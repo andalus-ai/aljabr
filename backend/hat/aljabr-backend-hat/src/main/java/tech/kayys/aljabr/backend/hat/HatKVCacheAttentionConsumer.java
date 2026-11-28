@@ -52,6 +52,21 @@ public final class HatKVCacheAttentionConsumer {
             int queryPosition,
             boolean causal,
             float scale) {
+        return decodeWithMetrics(lease, layer, query, queryHeads, queryPosition, causal, scale).output();
+    }
+
+    /**
+     * Runs staged decode and reports host-to-HAT staging and copy-out costs.
+     * Timings are wall-clock measurements, not device-only kernel timings.
+     */
+    public HatKVCacheAttentionResult decodeWithMetrics(
+            KVCacheReadView lease,
+            int layer,
+            float[] query,
+            int queryHeads,
+            int queryPosition,
+            boolean causal,
+            float scale) {
         Objects.requireNonNull(lease, "lease");
         Objects.requireNonNull(query, "query");
         if (queryHeads <= 0 || !Float.isFinite(scale) || scale <= 0.0f) {
@@ -79,10 +94,12 @@ public final class HatKVCacheAttentionConsumer {
                 Math.multiplyExact(kvHeads, headDimension));
         float[] keyValues = new float[cacheElements];
         float[] valueValues = new float[cacheElements];
+        float[] output = new float[Math.multiplyExact(queryHeads, headDimension)];
+
+        long stagingStart = System.nanoTime();
         lease.readKeyRange(layer, 0, sequenceLength, keyValues, 0);
         lease.readValueRange(layer, 0, sequenceLength, valueValues, 0);
 
-        float[] output = new float[Math.multiplyExact(queryHeads, headDimension)];
         synchronized (executionLock) {
             try (Arena arena = Arena.ofShared()) {
                 ArenaAndLookupCarrier carrier =
@@ -95,13 +112,28 @@ public final class HatKVCacheAttentionConsumer {
                 hatQuery.copyFrom(query);
                 hatKeys.copyFrom(keyValues);
                 hatValues.copyFrom(valueValues);
+                long stagingNanos = System.nanoTime() - stagingStart;
+
+                long dispatchStart = System.nanoTime();
                 accelerator.compute((@Reflect Compute) cc ->
                         HatKVCacheAttentionKernel.dispatch(cc, hatQuery, hatKeys,
                                 hatValues, hatOutput, queryHeads, kvHeads,
                                 headDimension, sequenceLength, lastPosition, scale));
+                long dispatchNanos = System.nanoTime() - dispatchStart;
+
+                long copyOutStart = System.nanoTime();
                 hatOutput.copyTo(output);
+                long copyOutNanos = System.nanoTime() - copyOutStart;
+
+                return new HatKVCacheAttentionResult(
+                        output,
+                        Math.multiplyExact(Math.multiplyExact((long) cacheElements, 2L), Float.BYTES),
+                        Math.multiplyExact((long) query.length, Float.BYTES),
+                        Math.multiplyExact((long) output.length, Float.BYTES),
+                        stagingNanos,
+                        dispatchNanos,
+                        copyOutNanos);
             }
         }
-        return output;
     }
 }
