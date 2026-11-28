@@ -161,7 +161,7 @@ class FormatTargetCapabilityTest {
         var source = new ModelDescriptor(ModelIdentity.of("graph-model"), "llama", "safetensors",
                 Map.of(), Map.of(), List.of())
                 .withGraphCollection(new GraphCollection(List.of(
-                        GraphDescriptor.of("encoder", Map.of(), List.of(), GraphSignature.empty()))));
+                        GraphDescriptor.of("encoder", List.of(), List.of(), GraphSignature.empty()))));
 
         assertEquals(CompatibilityReport.ConversionFidelity.FULL,
                 new GgufTargetCapability().assess(source).fidelity());
