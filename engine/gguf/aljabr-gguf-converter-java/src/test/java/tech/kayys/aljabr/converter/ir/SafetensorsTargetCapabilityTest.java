@@ -38,6 +38,21 @@ class SafetensorsTargetCapabilityTest {
                 d.code().equals("GGUF_TYPED_METADATA_FLATTENED")));
     }
     @Test
+    void classifiesF8E4M3AsLosslesslySupported() {
+        var tensor = new TensorDescriptor("weight", "F8_E4M3", List.of(256L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("fp8-e4m3"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        CompatibilityReport report = new SafetensorsTargetCapability().assess(model);
+
+        assertEquals(CompatibilityReport.ConversionFidelity.FULL, report.fidelity());
+        assertTrue(report.diagnostics().stream().noneMatch(d ->
+                d.code().equals("SAFETENSORS_DTYPE_UNSUPPORTED")
+                        || d.code().equals("GGML_QUANTIZATION_DEQUANTIZED")));
+    }
+
+    @Test
     void reportsModelAndTensorStringExtensionsAsUntransferred() {
         var tensor = new TensorDescriptor("weight", "F32", List.of(2L),
                 "contiguous", null, null, Map.of("vendor.attribute", "value"));
