@@ -202,6 +202,20 @@ class FormatTargetCapabilityTest {
                         && step.path().equals("/extensions/vendor.extra")));
     }
 
+
+    @Test
+    void safetensorsPlanDescribesGgufOpaqueExtensionsAsMetadataRewrites() {
+        var source = new ModelDescriptor(ModelIdentity.of("test"), "llama", "gguf",
+                Map.of(), Map.of("vendor.extra", "value"), List.of(tensor("weight", "F32", List.of(2L))));
+
+        var steps = new SafetensorsTargetCapability().planTransformations(source);
+
+        assertTrue(steps.stream().anyMatch(step ->
+                step.action() == TransformationStep.Action.REWRITE
+                        && step.path().equals("/extensions/vendor.extra")
+                        && step.targetRepresentation().equals("Safetensors namespaced metadata envelope")));
+    }
+
     @Test
     void ggufPlanDescribesScalarShapeRewrite() {
         var source = model("llama", "safetensors", tensor("scalar", "F32", List.of()));
