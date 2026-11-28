@@ -15,9 +15,7 @@ import java.util.logging.Logger;
  * featured bindings can still expose the operations they support.</p>
  */
 final class GgufMetalBindingDiscovery {
-    record Result(
-            boolean enabled,
-            Object instance,
+    record MatrixOperations(
             MethodHandle q4kHandle,
             MethodHandle q4kSoftcapHandle,
             MethodHandle q6kHandle,
@@ -26,16 +24,23 @@ final class GgufMetalBindingDiscovery {
             MethodHandle pairHandle,
             MethodHandle tripleHandle,
             MethodHandle batchHandle,
-            MethodHandle tripleBatchHandle,
+            MethodHandle tripleBatchHandle
+    ) {}
+
+    record FusedOperations(
             MethodHandle ffnFusedHandle,
             MethodHandle ffnFusedBatchHandle,
             MethodHandle woFfnFusedHandle,
             MethodHandle woFfnFusedLayerBatchHandle,
             MethodHandle woFfnNextQkvFusedHandle,
             MethodHandle woFfnLogitsFusedHandle,
+            MethodHandle softcapHandle
+    ) {}
+
+    record AttentionOperations(MethodHandle fa4Handle) {}
+
+    record DecodeOperations(
             MethodHandle registerModelBufferHandle,
-            MethodHandle softcapHandle,
-            MethodHandle fa4Handle,
             MethodHandle initKvCacheHandle,
             MethodHandle syncKvCacheHandle,
             MethodHandle registerNormBufferHandle,
@@ -45,6 +50,15 @@ final class GgufMetalBindingDiscovery {
             MethodHandle registerTokenEmbdHandle,
             MethodHandle decodeStepHandle,
             MethodHandle decodeStepTokenHandle
+    ) {}
+
+    record Result(
+            boolean enabled,
+            Object instance,
+            MatrixOperations matrix,
+            FusedOperations fused,
+            AttentionOperations attention,
+            DecodeOperations decode
     ) {}
 
     private GgufMetalBindingDiscovery() {}
@@ -404,13 +418,19 @@ final class GgufMetalBindingDiscovery {
         }
 
 
-        return new Result(enabled, instance, q4kHandle, q4kSoftcapHandle, q6kHandle,
-                q6kSoftcapHandle, q8_0Handle, pairHandle, tripleHandle, batchHandle,
-                tripleBatchHandle, ffnFusedHandle, ffnFusedBatchHandle, woFfnFusedHandle,
-                woFfnFusedLayerBatchHandle, woFfnNextQkvFusedHandle, woFfnLogitsFusedHandle,
-                registerModelBufferHandle, softcapHandle, fa4Handle, initKvCacheHandle,
-                syncKvCacheHandle, registerNormBufferHandle, registerRopeFreqsHandle,
-                registerDecodeLayerHandle, registerOutputHandle, registerTokenEmbdHandle,
-                decodeStepHandle, decodeStepTokenHandle);
+        return new Result(
+                enabled,
+                instance,
+                new MatrixOperations(q4kHandle, q4kSoftcapHandle, q6kHandle,
+                        q6kSoftcapHandle, q8_0Handle, pairHandle, tripleHandle,
+                        batchHandle, tripleBatchHandle),
+                new FusedOperations(ffnFusedHandle, ffnFusedBatchHandle,
+                        woFfnFusedHandle, woFfnFusedLayerBatchHandle,
+                        woFfnNextQkvFusedHandle, woFfnLogitsFusedHandle, softcapHandle),
+                new AttentionOperations(fa4Handle),
+                new DecodeOperations(registerModelBufferHandle, initKvCacheHandle,
+                        syncKvCacheHandle, registerNormBufferHandle, registerRopeFreqsHandle,
+                        registerDecodeLayerHandle, registerOutputHandle, registerTokenEmbdHandle,
+                        decodeStepHandle, decodeStepTokenHandle));
     }
 }
