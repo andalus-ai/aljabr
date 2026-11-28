@@ -128,6 +128,9 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
             throw new IOException("Conversion plan transformations do not match the target capability strategy");
         }
         CompatibilityReport assessed = capability.assess(model);
+        if (!plan.compatibility().equals(assessed)) {
+            throw new IOException("Conversion plan compatibility report does not match the target capability assessment");
+        }
         if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
             throw new IOException("GGUF target capability assessment is UNSUPPORTED: "
                     + assessed.diagnostics());
