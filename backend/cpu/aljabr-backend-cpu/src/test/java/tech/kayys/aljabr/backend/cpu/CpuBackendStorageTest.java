@@ -461,6 +461,28 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void emptySliceAtMultipleDimensionBoundariesClampsOffsetToStorageCapacity() {
+        HostStorage storage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 3), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend);
+        Tensor empty = null;
+        try {
+            empty = backend.slice(input, new long[] { 2, 3 }, new long[] { 0, 0 });
+
+            assertArrayEquals(new long[] { 0, 0 }, empty.shape().dims());
+            assertArrayEquals(new long[] { 3, 1 }, empty.layout().strides());
+            assertEquals(6, empty.layout().storageOffset());
+            assertArrayEquals(new float[0], empty.toFloatArray(), 0f);
+            assertSame(storage, empty.storage());
+            assertEquals(2, storage.references());
+        } finally {
+            if (empty != null) empty.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
     void bufferBackedContiguousSliceKeepsLegacyBufferAccessorWorking() {
         CpuBuffer buffer = new CpuBuffer(4L * Float.BYTES);
         for (int i = 0; i < 4; i++) {
