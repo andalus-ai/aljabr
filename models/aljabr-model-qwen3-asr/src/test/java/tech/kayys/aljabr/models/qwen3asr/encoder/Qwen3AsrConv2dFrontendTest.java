@@ -34,13 +34,13 @@ class Qwen3AsrConv2dFrontendTest {
                 () -> new Qwen3AsrConv2dFrontend(2, 1,
                         new Qwen3AsrConv2dFrontend.Weights(
                                 conv(1, 1), conv(1, 1), conv(1, 1),
-                                new float[][]{{0}})));
+                                new float[][]{{0, 0}})));
     }
 
     private static Qwen3AsrConv2dFrontend.Weights weights() {
         return new Qwen3AsrConv2dFrontend.Weights(
                 conv(1, 1), conv(1, 1), conv(1, 1),
-                new float[][]{{1, 0}, {0, 1}});
+                new float[][]{{1}, {1}});
     }
 
     private static Qwen3AsrConv2dFrontend.Weights tinyWeights() {
