@@ -95,7 +95,7 @@ public class UNet2DConditional extends NNModule {
             decoders.add(register("decoder_stage_" + index, new UNetDecoderBlock2D(
                     backend, stage.channels(), stage.channels(), outputChannels, timeDim,
                     stage.attentionHeads(), stage.hasAttention() ? stage.attentionHeadDim() : 1,
-                    config.contextDim())));
+                    config.contextDim(), Math.addExact(stage.residualBlocks(), 1))));
         }
         this.decoderStages = List.copyOf(decoders);
 
