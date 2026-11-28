@@ -15,7 +15,8 @@ CHECKPOINT_SHA256="197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553
 
 usage() {
     echo "Usage: $0 [--forward|--parity]"
-    echo "  --forward  Also execute the full 16-layer vision forward pass."\necho "  --parity   Compare projected image features with a Hugging Face reference."
+    echo "  --forward  Also execute the full 16-layer vision forward pass."
+    echo "  --parity   Compare projected image features with a Hugging Face reference."
     echo
     echo "Override download location with ALJABR_EMBEDDING_GEMMA2_DIR."
 }
