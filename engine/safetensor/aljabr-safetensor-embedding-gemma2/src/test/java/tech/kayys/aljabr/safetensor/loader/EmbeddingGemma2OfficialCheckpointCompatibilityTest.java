@@ -66,6 +66,48 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
         }
     }
 
+    @Test
+    void comparesOfficialCheckpointAgainstHuggingFaceVisionReference() throws Exception {
+        String referencePath = System.getenv("ALJABR_EMBEDDING_GEMMA2_REFERENCE");
+        Assumptions.assumeTrue(referencePath != null && !referencePath.isBlank(),
+                "Set ALJABR_EMBEDDING_GEMMA2_REFERENCE to a Hugging Face reference JSON fixture");
+
+        LoadedPipeline loaded = loadPipeline(configuredCheckpoint());
+        List<EmbeddingGemma2VisionImageProcessor.RgbImage> images = List.of(
+                gradientImage(16, 16),
+                gradientImage(31, 19));
+        List<float[][]> actual = loaded.pipeline().encodeBatch(images);
+
+        ObjectMapper json = new ObjectMapper();
+        JsonNode reference = json.readTree(Path.of(referencePath).toFile());
+        assertEquals("google/embeddinggemma-2", reference.path("model").asText());
+        JsonNode expectedImages = reference.path("images");
+        assertEquals(images.size(), expectedImages.size(), "reference image count");
+
+        for (int image = 0; image < images.size(); image++) {
+            JsonNode expected = expectedImages.get(image);
+            assertEquals(images.get(image).width(), expected.path("width").asInt(), "reference image width");
+            assertEquals(images.get(image).height(), expected.path("height").asInt(), "reference image height");
+            JsonNode expectedFeatures = expected.path("features");
+            assertEquals(expectedFeatures.size(), actual.get(image).length,
+                    "soft-token count for image " + image);
+            for (int token = 0; token < actual.get(image).length; token++) {
+                JsonNode expectedToken = expectedFeatures.get(token);
+                assertEquals(expectedToken.size(), actual.get(image)[token].length,
+                        "hidden width for image " + image + ", token " + token);
+                for (int dimension = 0; dimension < actual.get(image)[token].length; dimension++) {
+                    float expectedValue = (float) expectedToken.get(dimension).asDouble();
+                    float actualValue = actual.get(image)[token][dimension];
+                    float tolerance = 2e-3f + 2e-3f * Math.abs(expectedValue);
+                    assertTrue(Math.abs(actualValue - expectedValue) <= tolerance,
+                            "HF parity mismatch at image=" + image + ", token=" + token
+                                    + ", dimension=" + dimension + ": expected=" + expectedValue
+                                    + ", actual=" + actualValue + ", tolerance=" + tolerance);
+                }
+            }
+        }
+    }
+
     private static void assertOfficialImageFeatures(
             float[][] features, int expectedSoftTokens, int textHiddenSize, int imageIndex) {
         assertEquals(expectedSoftTokens, features.length,
