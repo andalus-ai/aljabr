@@ -70,7 +70,7 @@ public class UNet2DConditional extends NNModule {
             encoders.add(register("encoder_stage_" + index, new UNetEncoderBlock2D(
                     backend, stage.channels(), stage.channels(), timeDim,
                     stage.attentionHeads(), stage.hasAttention() ? stage.attentionHeadDim() : 1,
-                    config.contextDim())));
+                    config.contextDim(), stage.residualBlocks())));
             if (index + 1 < config.stages().size()) {
                 int nextChannels = config.stages().get(index + 1).channels();
                 downsamples.add(register("downsample_" + index,
