@@ -6,8 +6,10 @@ import java.util.concurrent.CompletionStage;
  * Optional SPI for explicitly moving borrowed KV regions to another backend
  * or memory domain.
  *
- * <p>Implementations must not silently convert element encodings or logical
- * layouts. Both K and V regions are transferred for the requested layer.
+ * <p>Implementations must honor {@link KVCacheBufferReadView#readiness()}
+ * before reading source data. They must not silently convert element
+ * encodings or logical layouts. Both K and V regions are transferred for the
+ * requested layer, and the target element type must match both source regions.
  * The returned stage completes successfully only after destination writes
  * are visible to consumers. The resulting transfer owns the destination
  * allocation until it is closed.</p>
@@ -38,9 +40,11 @@ public interface KVCacheBufferTransferService {
      * @param source active borrowed source view; caller keeps it open until
      *        the returned stage completes
      * @param layer layer whose K/V regions are transferred
-     * @param target destination backend, memory domain, device, and encoding
-     * @return stage yielding an owning transfer after destination writes are
-     *         visible; failures must release partial destination allocations
+     * @param target destination backend, memory domain, device, and encoding;
+     *        element type must equal the source K and V element types
+     * @return stage yielding an owning transfer after source readiness has
+     *         been honored and destination writes are visible; failures must
+     *         release partial destination allocations
      */
     CompletionStage<KVCacheBufferTransfer> transfer(
             KVCacheBufferReadView source,
