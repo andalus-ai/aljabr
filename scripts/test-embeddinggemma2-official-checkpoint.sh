@@ -43,7 +43,7 @@ verify_checkpoint() {
 RUN_FORWARD=false
 while (($#)); do
     case "$1" in
-        --forward) RUN_FORWARD=true ;;
+        --forward) RUN_FORWARD=true ;;\n        --parity) RUN_PARITY=true ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -93,6 +93,15 @@ download model.safetensors
 verify_checkpoint
 
 cd "$REPO_ROOT"
+if [[ "$RUN_PARITY" == true ]]; then
+    if [[ -z "$ALJABR_EMBEDDING_GEMMA2_REFERENCE" || ! -s "$ALJABR_EMBEDDING_GEMMA2_REFERENCE" ]]; then
+        echo "Set ALJABR_EMBEDDING_GEMMA2_REFERENCE to a generated Hugging Face reference JSON file." >&2
+        exit 2
+    fi
+    echo "Running official checkpoint Hugging Face numerical parity test..."
+    ALJABR_EMBEDDING_GEMMA2_CHECKPOINT="$CHECKPOINT" ALJABR_EMBEDDING_GEMMA2_RUN_FORWARD=true ./gradlew :engine:safetensor:aljabr-safetensor-embedding-gemma2:test --tests tech.kayys.aljabr.safetensor.loader.EmbeddingGemma2OfficialCheckpointCompatibilityTest.comparesOfficialCheckpointAgainstHuggingFaceVisionReference
+    exit $?
+fi
 if [[ "$RUN_FORWARD" == true ]]; then
     echo "Running checkpoint mapping and full vision forward test..."
     ALJABR_EMBEDDING_GEMMA2_CHECKPOINT="$CHECKPOINT" \
