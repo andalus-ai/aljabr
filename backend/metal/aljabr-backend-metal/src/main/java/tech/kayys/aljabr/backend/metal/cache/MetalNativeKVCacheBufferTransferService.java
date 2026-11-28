@@ -98,10 +98,10 @@ public final class MetalNativeKVCacheBufferTransferService
         try {
             NativeKVCacheBufferAccess.withReadOnlySegment(source, key, segment ->
                     destination.copyFromHostRegion(layer, true, segment,
-                            key.byteOffset(), key.byteLength()));
+                            0, key.byteLength()));
             NativeKVCacheBufferAccess.withReadOnlySegment(source, value, segment ->
                     destination.copyFromHostRegion(layer, false, segment,
-                            value.byteOffset(), value.byteLength()));
+                            0, value.byteLength()));
 
             KVCacheBufferReadView destinationView =
                     destination.openBufferReadView(source.visibleSequenceLength());
