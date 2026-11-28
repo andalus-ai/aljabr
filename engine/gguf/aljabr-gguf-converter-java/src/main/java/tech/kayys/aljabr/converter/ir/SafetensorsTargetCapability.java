@@ -40,7 +40,7 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
         for (TensorDescriptor tensor : source.tensors()) {
             String type = tensor.dataType().toUpperCase(Locale.ROOT);
             String path = "/tensors/" + pointerSegment(tensor.name()) + "/dataType";
-            if (DEQUANTIZABLE_GGML.contains(type)) {
+            if ("gguf".equalsIgnoreCase(source.sourceFormat()) && DEQUANTIZABLE_GGML.contains(type)) {
                 diagnostics.add(new CompatibilityReport.Diagnostic(
                         CompatibilityReport.Severity.WARNING,
                         "GGML_QUANTIZATION_DEQUANTIZED",
@@ -75,7 +75,7 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
                         type,
                         "F32",
                         "Safetensors stores scalar values; the GGML block representation is expanded to F32"));
-            } else {
+            } else if (SUPPORTED.contains(type)) {
                 steps.add(new TransformationStep(
                         tensorPath + "/payload",
                         TransformationStep.Action.PRESERVE,
