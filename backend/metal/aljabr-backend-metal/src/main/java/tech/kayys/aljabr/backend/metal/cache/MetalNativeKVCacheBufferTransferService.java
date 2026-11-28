@@ -119,11 +119,7 @@ public final class MetalNativeKVCacheBufferTransferService
     }
 
     private static boolean isSupportedSourceRegion(KVCacheBufferRegion region) {
-        return region.memoryDomain() == KVCacheMemoryDomain.HOST_NATIVE
-                && "cpu".equals(region.backendId())
-                && region.deviceId().isEmpty()
-                && region.elementType() == KVCacheElementType.FLOAT32
-                && region.handle().getClass().getSimpleName().equals("NativeKVCacheBufferHandle");
+        return NativeKVCacheBufferAccess.supports(region);
     }
 
     private static final class OwnedMetalTransfer implements KVCacheBufferTransfer {
