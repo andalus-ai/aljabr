@@ -23,6 +23,34 @@ class EmbeddingGemma2AudioFeatureExtractorTest {
     }
 
     @Test
+    void followsReferenceSemicausalFrameMaskAtDurationBoundaries() {
+        // Hugging Face Gemma4AudioFeatureExtractor pads to a 128-sample
+        // multiple, prepends frameLength/2 zeros, unfolds frameLength+1
+        // samples, and marks a frame valid from its final unfold sample.
+        assertFrameMask(160, new boolean[]{false});
+        assertFrameMask(161, new boolean[]{true});
+        assertFrameMask(640, new boolean[]{true, true, true});
+        assertFrameMask(641, new boolean[]{true, true, true, false});
+        assertFrameMask(1_280, new boolean[]{true, true, true, true, true, true, true});
+        assertFrameMask(1_600, new boolean[]{
+                true, true, true, true, true, true, true, true, true, false
+        });
+    }
+
+    private void assertFrameMask(int sampleCount, boolean[] expectedMask) {
+        var result = extractor.extract(new float[sampleCount], 16_000);
+        assertArrayEquals(expectedMask, result.inputFeaturesMask(), "sampleCount=" + sampleCount);
+        float[][] features = result.inputFeatures();
+        for (int frame = 0; frame < expectedMask.length; frame++) {
+            if (!expectedMask[frame]) {
+                for (float value : features[frame]) {
+                    assertEquals(0.0f, value, "invalid frame must be zeroed");
+                }
+            }
+        }
+    }
+
+    @Test
     void silenceProducesLogMelFloorAndNoNonFiniteValues() {
         var result = extractor.extract(new float[16_000], 16_000);
         float expected = (float) Math.log(0.001);
