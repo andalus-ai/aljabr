@@ -108,6 +108,13 @@ public final class VideoFrameBatchConsumer {
      * @param <B> batch type
      * @return terminal outcome and count of batches successfully processed and closed
      */
+    /** Uses default controls and returns a structured terminal outcome. */
+    public static <B extends AutoCloseable> VideoBatchProcessingResult consumeWithResult(
+            Iterable<? extends B> batches,
+            BatchProcessor<? super B> processor) {
+        return consumeWithResult(batches, processor, VideoBatchProcessingContext.defaults());
+    }
+
     public static <B extends AutoCloseable> VideoBatchProcessingResult consumeWithResult(
             Iterable<? extends B> batches,
             BatchProcessor<? super B> processor,
