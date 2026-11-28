@@ -19,9 +19,9 @@ class GgufMetalBindingDiscoveryTest {
 
             assertFalse(result.enabled());
             assertNull(result.instance());
-            assertNull(result.q4kHandle());
-            assertNull(result.fa4Handle());
-            assertNull(result.decodeStepHandle());
+            assertNull(result.matrix().q4kHandle());
+            assertNull(result.attention().fa4Handle());
+            assertNull(result.decode().decodeStepHandle());
         } finally {
             if (previous == null) {
                 System.clearProperty("aljabr.metal.disable");
