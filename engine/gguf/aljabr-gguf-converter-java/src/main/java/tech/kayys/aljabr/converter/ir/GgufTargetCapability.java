@@ -72,12 +72,16 @@ public final class GgufTargetCapability implements TargetFormatCapability {
     public List<TransformationStep> planTransformations(ModelDescriptor source) {
         List<TransformationStep> steps = new ArrayList<>();
         for (TensorDescriptor tensor : source.tensors()) {
+            String type = tensor.dataType().toUpperCase(Locale.ROOT);
+            if (!SUPPORTED.contains(type)) {
+                continue;
+            }
             String tensorPath = "/tensors/" + pointerSegment(tensor.name());
             steps.add(new TransformationStep(
                     tensorPath + "/payload",
                     TransformationStep.Action.PRESERVE,
-                    tensor.dataType().toUpperCase(Locale.ROOT),
-                    tensor.dataType().toUpperCase(Locale.ROOT),
+                    type,
+                    type,
                     "GGUF writer transfers the supported GGML tensor payload representation"));
             if (tensor.shape().isEmpty()) {
                 steps.add(new TransformationStep(
