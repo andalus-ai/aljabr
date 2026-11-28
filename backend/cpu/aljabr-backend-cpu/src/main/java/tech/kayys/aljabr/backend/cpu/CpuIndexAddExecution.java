@@ -66,6 +66,10 @@ final class CpuIndexAddExecution {
 
         final long outerSize = outer;
         final long innerSize = inner;
+        int[] sourceAxisIndices = new int[selected.length];
+        for (int i = 0; i < sourceAxisIndices.length; i++) {
+            sourceAxisIndices[i] = i;
+        }
         long outputElements = plan.outputShape().numel();
         HostAccessibleStorage output = backend.allocateOutput(dtype.memoryFootprintBytes(outputElements));
         try {
@@ -81,7 +85,7 @@ final class CpuIndexAddExecution {
             }
 
             long sourceAxisSize = sourceDimensions[selectedAxis];
-            CpuIndexedAxisTraversal.forEach(outerSize, sourceAxisSize, innerSize, selected,
+            CpuIndexedAxisTraversal.forEach(outerSize, sourceAxisSize, innerSize, selected, sourceAxisIndices,
                     (outerIndex, selectionPosition, selectedIndex, innerIndex, sourceLogical, outputLogical) -> {
                         long destinationLogical = Math.addExact(
                                 Math.multiplyExact(
