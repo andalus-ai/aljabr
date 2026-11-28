@@ -116,11 +116,12 @@ public final class VideoFrameBatchConsumer {
         Objects.requireNonNull(processor, "processor");
         Objects.requireNonNull(context, "context");
 
+        AtomicLong completed = new AtomicLong();
         try {
-            long completed = consume(batches, processor, context);
+            long total = consumeInternal(batches, processor, context, completed::set);
             return new VideoBatchProcessingResult(
                     VideoBatchProcessingResult.Outcome.COMPLETED,
-                    completed,
+                    total,
                     Optional.empty());
         } catch (CancellationException cancelled) {
             return new VideoBatchProcessingResult(
@@ -130,13 +131,9 @@ public final class VideoFrameBatchConsumer {
         } catch (Exception failure) {
             return new VideoBatchProcessingResult(
                     VideoBatchProcessingResult.Outcome.FAILED,
-                    completedBatchesFromProgress(context),
+                    completed.get(),
                     Optional.of(failure));
         }
-    }
-
-    private static long completedBatchesFromProgress(VideoBatchProcessingContext context) {
-        return context.completedBatches();
     }
 
     /** A batch operation that may fail with a checked exception. */
