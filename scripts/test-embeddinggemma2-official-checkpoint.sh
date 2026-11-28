@@ -14,8 +14,8 @@ MODEL_URL="https://huggingface.co/google/embeddinggemma-2/resolve/${MODEL_REVISI
 CHECKPOINT_SHA256="197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79"
 
 usage() {
-    echo "Usage: $0 [--forward]"
-    echo "  --forward  Also execute the full 16-layer vision forward pass."
+    echo "Usage: $0 [--forward|--parity]"
+    echo "  --forward  Also execute the full 16-layer vision forward pass."\necho "  --parity   Compare projected image features with a Hugging Face reference."
     echo
     echo "Override download location with ALJABR_EMBEDDING_GEMMA2_DIR."
 }
@@ -41,9 +41,12 @@ verify_checkpoint() {
 }
 
 RUN_FORWARD=false
+RUN_PARITY=false
 while (($#)); do
     case "$1" in
-        --forward) RUN_FORWARD=true ;;\n        --parity) RUN_PARITY=true ;;
+        --forward) RUN_FORWARD=true ;;
+        --parity) RUN_PARITY=true ;;
+        --parity) RUN_PARITY=true ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
     esac
@@ -94,7 +97,7 @@ verify_checkpoint
 
 cd "$REPO_ROOT"
 if [[ "$RUN_PARITY" == true ]]; then
-    if [[ -z "$ALJABR_EMBEDDING_GEMMA2_REFERENCE" || ! -s "$ALJABR_EMBEDDING_GEMMA2_REFERENCE" ]]; then
+    if [[ -z "${ALJABR_EMBEDDING_GEMMA2_REFERENCE:-}" || ! -s "${ALJABR_EMBEDDING_GEMMA2_REFERENCE:-}" ]]; then
         echo "Set ALJABR_EMBEDDING_GEMMA2_REFERENCE to a generated Hugging Face reference JSON file." >&2
         exit 2
     fi
