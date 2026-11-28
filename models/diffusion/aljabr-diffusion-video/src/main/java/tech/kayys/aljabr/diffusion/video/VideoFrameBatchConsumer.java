@@ -4,6 +4,8 @@ import java.util.Iterator;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongConsumer;
 
 /**
  * Consumes resource-owning video batches one at a time.
@@ -55,9 +57,18 @@ public final class VideoFrameBatchConsumer {
             Iterable<? extends B> batches,
             BatchProcessor<? super B> processor,
             VideoBatchProcessingContext context) throws Exception {
+        return consumeInternal(batches, processor, context, ignored -> { });
+    }
+
+    private static <B extends AutoCloseable> long consumeInternal(
+            Iterable<? extends B> batches,
+            BatchProcessor<? super B> processor,
+            VideoBatchProcessingContext context,
+            LongConsumer completedBatchObserver) throws Exception {
         Objects.requireNonNull(batches, "batches");
         Objects.requireNonNull(processor, "processor");
         Objects.requireNonNull(context, "context");
+        Objects.requireNonNull(completedBatchObserver, "completedBatchObserver");
 
         long processed = 0;
         Iterator<? extends B> iterator = batches.iterator();
@@ -75,6 +86,7 @@ public final class VideoFrameBatchConsumer {
                 context.throwIfCancellationRequested();
             }
             processed = Math.incrementExact(processed);
+            completedBatchObserver.accept(processed);
             context.reportProgress(processed);
         }
     }
@@ -113,7 +125,7 @@ public final class VideoFrameBatchConsumer {
         } catch (CancellationException cancelled) {
             return new VideoBatchProcessingResult(
                     VideoBatchProcessingResult.Outcome.CANCELLED,
-                    completedBatchesFromProgress(context),
+                    completed.get(),
                     Optional.of(cancelled));
         } catch (Exception failure) {
             return new VideoBatchProcessingResult(
