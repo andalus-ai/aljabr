@@ -62,6 +62,23 @@ class UNet2DConditionalBackendTest {
         }
     }
 
+
+    @Test
+    void supportsDifferentResidualBlockCountsPerStage() {
+        UNet2DConditionalConfig config = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
+                new UNetStageConfig(32, 8, 1),
+                new UNetStageConfig(64, 8, 2),
+                new UNetStageConfig(128, null, 3)));
+        CpuBackend backend = new CpuBackend();
+        try (UNet2DConditional model = new UNet2DConditional(backend, config)) {
+            assertThat(config.stages().stream().map(UNetStageConfig::residualBlocks))
+                    .containsExactly(1, 2, 3);
+            assertThat(model.children()).containsKeys(
+                    "encoder_stage_0", "encoder_stage_1", "encoder_stage_2",
+                    "decoder_stage_2", "decoder_stage_1", "decoder_stage_0");
+        }
+    }
+
     @Test
     void rejectsInvalidStageTopologyAndAttentionDimensions() {
         assertThatThrownBy(() -> new UNet2DConditionalConfig(
@@ -71,6 +88,9 @@ class UNet2DConditionalBackendTest {
         assertThatThrownBy(() -> new UNetStageConfig(24, 8))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("divisible by 32");
+        assertThatThrownBy(() -> new UNetStageConfig(64, null, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("residualBlocks");
         assertThatThrownBy(() -> new UNetStageConfig(64, 7))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("divisible by attentionHeads");
