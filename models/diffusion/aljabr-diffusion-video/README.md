@@ -76,3 +76,16 @@ Compose it with `VideoFrameBatchStream.mapChunks` to pack and consume one bounde
 - Progress is emitted after successful processing and close, with the completed batch count and an `OptionalLong` total. Unknown totals remain unknown; the consumer does not pre-count or materialize a lazy source.
 - Progress-listener failures stop consumption after the current batch has been closed.
 - The context is synchronous and per invocation. It does not introduce executors, scheduling, threads, or asynchronous prefetch.
+
+## Structured processing outcomes
+
+`VideoFrameBatchConsumer.consumeWithResult` provides a terminal summary for callers that prefer an outcome value over exception propagation.
+
+- `COMPLETED` means the source was exhausted normally.
+- `CANCELLED` means cancellation was observed. The cancellation exception is retained in the result.
+- `FAILED` means iteration, processing, closing, cancellation polling, or progress notification failed for a non-cancellation exception.
+- `completedBatches` counts batches that were processed and successfully closed, including when a later progress callback fails.
+- Failures are retained as the original exception, including any suppressed close failures. Fatal JVM errors are not converted into result values.
+- Argument validation errors are still thrown. The original `consume` methods continue to propagate exceptions for callers that prefer exception-based control flow.
+
+The result does not invent a skipped count: this consumer has no skip policy, and it cannot infer work that a lazy source never yielded.
