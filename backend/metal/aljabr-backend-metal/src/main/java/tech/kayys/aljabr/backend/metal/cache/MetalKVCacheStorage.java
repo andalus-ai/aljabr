@@ -225,6 +225,33 @@ public final class MetalKVCacheStorage
         }
     }
 
+    /**
+     * Copies one contiguous host-native FLOAT32 region into this storage.
+     * Used only by the explicit transfer adapter before a destination lease
+     * is published to consumers.
+     */
+    synchronized void copyFromHostRegion(int layer, boolean keyRegion,
+            MemorySegment source, long sourceOffset, long byteLength) {
+        ensureOpen();
+        checkLayer(layer);
+        checkNoActiveLeases("populate a transfer destination");
+        Objects.requireNonNull(source, "source");
+        if (sourceOffset < 0 || byteLength < 0
+                || sourceOffset > source.byteSize() - byteLength) {
+            throw new IllegalArgumentException("Source region exceeds its native allocation");
+        }
+        long destinationCapacity = byteSize(layout.maxSequenceLength(), layout.layerStride(layer));
+        if (byteLength > destinationCapacity
+                || byteLength % Float.BYTES != 0) {
+            throw new IllegalArgumentException("Transferred region exceeds destination capacity or is misaligned");
+        }
+        MemorySegment destination = (keyRegion ? keys[layer] : values[layer]).contents();
+        if (byteLength > 0) {
+            destination.asSlice(0, byteLength)
+                    .copyFrom(source.asSlice(sourceOffset, byteLength));
+        }
+    }
+
     private void checkBorrowedPrefixMutation(int firstPosition, int tokenCount) {
         if (tokenCount == 0) return;
         for (MetalBufferLease lease : activeLeases) {
