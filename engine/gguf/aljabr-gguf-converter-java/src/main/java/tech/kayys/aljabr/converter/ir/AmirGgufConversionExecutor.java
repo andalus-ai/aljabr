@@ -123,7 +123,11 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
         if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
             throw new IOException("Conversion plan is UNSUPPORTED: " + plan.compatibility().diagnostics());
         }
-        CompatibilityReport assessed = new GgufTargetCapability().assess(model);
+        GgufTargetCapability capability = new GgufTargetCapability();
+        if (!plan.transformations().equals(capability.planTransformations(model))) {
+            throw new IOException("Conversion plan transformations do not match the target capability strategy");
+        }
+        CompatibilityReport assessed = capability.assess(model);
         if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
             throw new IOException("GGUF target capability assessment is UNSUPPORTED: "
                     + assessed.diagnostics());
