@@ -89,3 +89,24 @@ Compose it with `VideoFrameBatchStream.mapChunks` to pack and consume one bounde
 - Argument validation errors are still thrown. The original `consume` methods continue to propagate exceptions for callers that prefer exception-based control flow.
 
 The result does not invent a skipped count: this consumer has no skip policy, and it cannot infer work that a lazy source never yielded.
+
+
+## Composed batch pipeline
+
+`VideoFrameBatchPipeline.run` is the convenience entry point when an application wants to compose chunking, packing, bounded processing, cleanup, cancellation, progress, and a terminal result in one call.
+
+```java
+VideoBatchProcessingResult result = VideoFrameBatchPipeline.run(
+        sequence,
+        8,
+        VideoFrameSequenceChunker.TailPolicy.INCLUDE_PARTIAL,
+        chunk -> packForYourModel(chunk),
+        batch -> runYourModel(batch),
+        processingContext);
+```
+
+- The packer is injected; the pipeline does not prescribe a pixel layout, tensor type, codec, backend, or device.
+- Packing is lazy and happens only as the consumer requests a chunk. The pipeline does not pre-count, prefetch, or retain prior batches.
+- Each produced batch is closed before the next chunk is packed. The source conditioning owner remains caller-owned and must stay open for the call.
+- Cancellation, progress, and terminal outcomes use the existing `VideoBatchProcessingContext` and `VideoBatchProcessingResult` contracts.
+- The lower-level chunker, stream mapper, and consumer remain public and independently usable. This facade is optional convenience, not a replacement or a scheduler.
