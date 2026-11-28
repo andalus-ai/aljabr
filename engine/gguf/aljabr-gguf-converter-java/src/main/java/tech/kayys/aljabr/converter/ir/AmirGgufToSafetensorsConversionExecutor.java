@@ -35,7 +35,7 @@ import java.util.Objects;
  * Converts GGUF tensor payloads into Safetensors using bounded-memory streaming.
  *
  * <p>F8_E4M3, F32/F16/BF16/F64 and integer scalar payloads are copied without changing
- * their representation. MXFP4, NVFP4, TQ1_0, TQ2_0, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_S, IQ3_XXS, IQ4_NL, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q4_0, Q4_1, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0 are dequantized to F32. Other quantized
+ * their representation. Q1_0, MXFP4, NVFP4, TQ1_0, TQ2_0, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_S, IQ3_XXS, IQ4_NL, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q4_0, Q4_1, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0 are dequantized to F32. Other quantized
  * GGML encodings are rejected until a verified decoder is available.
  *
  * <p>GGUF scalar and array metadata is retained in a versioned, type-tagged
@@ -162,6 +162,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         return switch (dtype) {
             case "F8_E4M3", "F32", "F16", "BF16", "F64", "I8", "I16", "I32", "I64" ->
                     TensorEncoding.raw(dtype, bytesPerElement(dtype));
+            case "Q1_0" -> TensorEncoding.dequantized("Q1_0", 18, 128);
             case "MXFP4" -> TensorEncoding.dequantized("MXFP4", 17, 32);
             case "NVFP4" -> TensorEncoding.dequantized("NVFP4", 68, 64);
             case "TQ1_0" -> TensorEncoding.dequantized("TQ1_0", 54, 256);
@@ -193,7 +194,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
 
     private static boolean isDequantizedType(String dtype) {
         return switch (dtype.toUpperCase(Locale.ROOT)) {
-            case "MXFP4", "NVFP4", "TQ1_0", "TQ2_0", "IQ1_M", "IQ1_S", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_S", "IQ3_XXS", "IQ4_NL", "IQ4_XS", "Q2_0", "Q2_K", "Q3_K", "Q4_K", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q5_K", "Q6_K", "Q8_0" -> true;
+            case "Q1_0", "MXFP4", "NVFP4", "TQ1_0", "TQ2_0", "IQ1_M", "IQ1_S", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_S", "IQ3_XXS", "IQ4_NL", "IQ4_XS", "Q2_0", "Q2_K", "Q3_K", "Q4_K", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q5_K", "Q6_K", "Q8_0" -> true;
             default -> false;
         };
     }
@@ -294,6 +295,10 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             values.clear();
             for (int i = 0; i < count; i++) {
                 int base = i * blockBytes;
+                if (type.equals("Q1_0")) {
+                    dequantizeQ1Block(source, base, values);
+                    continue;
+                }
                 if (type.equals("MXFP4")) {
                     dequantizeMXFP4Block(source, base, values);
                     continue;
@@ -476,6 +481,20 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                     output.putFloat(vectorScale * Iq2XSGrid.value(gridIndex, lane) * sign);
                 }
             }
+        }
+    }
+
+    /**
+     * Decodes one 128-value GGML Q1_0 block. Each bit is one signed unit
+     * multiplied by the FP16 scale: zero bits map to -d and one bits to +d.
+     * Bits are consumed least-significant first, matching GGML reference order.
+     */
+    private static void dequantizeQ1Block(byte[] source, int base, ByteBuffer output) {
+        float scale = halfToFloat(source[base] & 0xff, source[base + 1] & 0xff);
+        for (int value = 0; value < 128; value++) {
+            int packed = source[base + 2 + (value >>> 3)] & 0xff;
+            int bit = (packed >>> (value & 7)) & 1;
+            output.putFloat(bit == 1 ? scale : -scale);
         }
     }
 
