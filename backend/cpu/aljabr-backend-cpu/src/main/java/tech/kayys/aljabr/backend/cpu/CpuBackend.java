@@ -517,9 +517,14 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         // A slice is a logical sub-view of the input: preserve its physical
         // strides and advance the storage offset by the requested coordinates.
         // This works for contiguous, offset, and already-strided input tensors.
+        HostAccessibleStorage storage = hostStorage(a); // Reject device-only storage at the CPU boundary.
+        if (outShape.numel() == 0) {
+            // Empty views address no elements. Clamp their otherwise-unused
+            // offset when multiple dimensions are sliced at their upper bound.
+            long storageElements = storage.sizeBytes() / a.dtype().blockByteSize();
+            outputOffset = Math.min(outputOffset, storageElements);
+        }
         TensorLayout outputLayout = new TensorLayout(outShape, inputStrides, outputOffset);
-        hostStorage(a); // Reject device-only storage at the CPU boundary.
-        TensorStorage storage = a.storage();
         storage.retain();
         try {
             return new DefaultTensor(
