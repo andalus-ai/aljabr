@@ -27,10 +27,11 @@ class EmbeddingGemma2AudioFeatureExtractorTest {
         // Hugging Face Gemma4AudioFeatureExtractor pads to a 128-sample
         // multiple, prepends frameLength/2 zeros, unfolds frameLength+1
         // samples, and marks a frame valid from its final unfold sample.
+        // At 641 samples, frame 3 ends on the 641st real sample and is valid.
         assertFrameMask(160, new boolean[]{false});
         assertFrameMask(161, new boolean[]{true});
         assertFrameMask(640, new boolean[]{true, true, true});
-        assertFrameMask(641, new boolean[]{true, true, true, false});
+        assertFrameMask(641, new boolean[]{true, true, true, true});
         assertFrameMask(1_280, new boolean[]{true, true, true, true, true, true, true});
         assertFrameMask(1_600, new boolean[]{
                 true, true, true, true, true, true, true, true, true, false
