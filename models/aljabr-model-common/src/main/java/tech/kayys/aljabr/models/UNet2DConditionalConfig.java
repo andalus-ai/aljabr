@@ -1,45 +1,97 @@
 package tech.kayys.aljabr.models;
 
+import java.util.List;
+import java.util.Objects;
+
 /**
- * Immutable architecture dimensions for the current two-resolution conditional UNet.
+ * Immutable architecture configuration for an arbitrary-depth conditional
+ * 2D UNet.
  *
- * <p>The configuration controls channel widths and attention head count while
- * leaving checkpoint-specific tensor naming and timestep/conditioning mapping
- * to the model-family adapter. The current block implementations use 32-group
- * normalization, so both feature widths must be divisible by 32.</p>
+ * <p>Each stage describes one spatial resolution. The model creates one
+ * encoder block and one matching decoder block per stage, with learned
+ * stride-2 downsampling between encoder stages and target-aligned nearest
+ * neighbor upsampling in the decoder. Checkpoint-specific block counts,
+ * tensor naming, timestep parameterization, and conditioning remain the
+ * responsibility of the model-family adapter.</p>
  */
-public record UNet2DConditionalConfig(
-        int inChannels,
-        int outChannels,
-        int tembDim,
-        int contextDim,
-        int baseChannels,
-        int expandedChannels,
-        int attentionHeads) {
+public final class UNet2DConditionalConfig {
 
     public static final int NORMALIZATION_GROUPS = 32;
 
-    public UNet2DConditionalConfig {
-        if (inChannels <= 0 || outChannels <= 0 || tembDim <= 0 || contextDim <= 0
-                || baseChannels <= 0 || expandedChannels <= 0 || attentionHeads <= 0) {
-            throw new IllegalArgumentException("UNet dimensions must be positive");
-        }
-        if (baseChannels % NORMALIZATION_GROUPS != 0
-                || expandedChannels % NORMALIZATION_GROUPS != 0) {
-            throw new IllegalArgumentException(
-                    "baseChannels and expandedChannels must be divisible by " + NORMALIZATION_GROUPS);
-        }
-        if (baseChannels % attentionHeads != 0 || expandedChannels % attentionHeads != 0) {
-            throw new IllegalArgumentException("channel widths must be divisible by attentionHeads");
-        }
-        Math.multiplyExact(tembDim, 4);
+    private final int inChannels;
+    private final int outChannels;
+    private final int tembDim;
+    private final int contextDim;
+    private final List<UNetStageConfig> stages;
+
+    /**
+     * Source-compatible constructor for the original two-resolution layout.
+     */
+    public UNet2DConditionalConfig(
+            int inChannels,
+            int outChannels,
+            int tembDim,
+            int contextDim,
+            int baseChannels,
+            int expandedChannels,
+            int attentionHeads) {
+        this(inChannels, outChannels, tembDim, contextDim, List.of(
+                new UNetStageConfig(baseChannels, attentionHeads),
+                new UNetStageConfig(expandedChannels, attentionHeads)));
     }
 
-    /** Standard scaffold dimensions retained for source compatibility. */
+    public UNet2DConditionalConfig(
+            int inChannels,
+            int outChannels,
+            int tembDim,
+            int contextDim,
+            List<UNetStageConfig> stages) {
+        if (inChannels <= 0 || outChannels <= 0 || tembDim <= 0 || contextDim <= 0) {
+            throw new IllegalArgumentException("UNet dimensions must be positive");
+        }
+        if (Math.multiplyExact(tembDim, 4) <= 0) {
+            throw new IllegalArgumentException("timestep embedding dimension is invalid");
+        }
+        Objects.requireNonNull(stages, "stages must not be null");
+        if (stages.size() < 2) {
+            throw new IllegalArgumentException("UNet topology requires at least two resolution stages");
+        }
+        this.inChannels = inChannels;
+        this.outChannels = outChannels;
+        this.tembDim = tembDim;
+        this.contextDim = contextDim;
+        this.stages = List.copyOf(stages);
+        if (this.stages.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("stages must not contain null entries");
+        }
+    }
+
+    /** Standard two-resolution scaffold dimensions retained for compatibility. */
     public static UNet2DConditionalConfig standard(
             int inChannels, int outChannels, int tembDim, int contextDim) {
         return new UNet2DConditionalConfig(
                 inChannels, outChannels, tembDim, contextDim, 320, 640, 8);
+    }
+
+    public int inChannels() { return inChannels; }
+    public int outChannels() { return outChannels; }
+    public int tembDim() { return tembDim; }
+    public int contextDim() { return contextDim; }
+    public List<UNetStageConfig> stages() { return stages; }
+
+    /** First-resolution width retained for existing callers. */
+    public int baseChannels() { return stages.getFirst().channels(); }
+
+    /** Second-resolution width retained for existing callers. */
+    public int expandedChannels() { return stages.get(1).channels(); }
+
+    /** First-stage head count retained for existing callers. */
+    public int attentionHeads() {
+        Integer heads = stages.getFirst().attentionHeads();
+        if (heads == null) {
+            throw new IllegalStateException("attention is disabled for the first stage");
+        }
+        return heads;
     }
 
     public int timeEmbeddingDim() {
@@ -47,10 +99,10 @@ public record UNet2DConditionalConfig(
     }
 
     public int baseHeadDim() {
-        return baseChannels / attentionHeads;
+        return stages.getFirst().attentionHeadDim();
     }
 
     public int expandedHeadDim() {
-        return expandedChannels / attentionHeads;
+        return stages.get(1).attentionHeadDim();
     }
 }
