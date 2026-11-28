@@ -620,6 +620,12 @@ public class MetalRunner extends AbstractAljabrRunner {
     @Override
     public void close() {
         initialized = false;
+        if (metal != null && metal.isNativeAvailable() && weightsMapped != null) {
+            int releaseStatus = metal.releaseModelBuffer(weightsMapped, weightsMapped.byteSize());
+            if (releaseStatus != 0) {
+                log.warnf("[Metal] Native model-buffer cache retirement returned %d", releaseStatus);
+            }
+        }
         if (weightsArena != null) {
             try {
                 weightsArena.close();
