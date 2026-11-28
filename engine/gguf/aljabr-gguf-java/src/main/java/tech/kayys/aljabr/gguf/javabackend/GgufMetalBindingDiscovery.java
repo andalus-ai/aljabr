@@ -15,9 +15,7 @@ import java.util.logging.Logger;
  * featured bindings can still expose the operations they support.</p>
  */
 final class GgufMetalBindingDiscovery {
-    record Result(
-            boolean enabled,
-            Object instance,
+    record MatrixOperations(
             MethodHandle q4kHandle,
             MethodHandle q4kSoftcapHandle,
             MethodHandle q6kHandle,
@@ -26,16 +24,23 @@ final class GgufMetalBindingDiscovery {
             MethodHandle pairHandle,
             MethodHandle tripleHandle,
             MethodHandle batchHandle,
-            MethodHandle tripleBatchHandle,
+            MethodHandle tripleBatchHandle
+    ) {}
+
+    record FusedOperations(
             MethodHandle ffnFusedHandle,
             MethodHandle ffnFusedBatchHandle,
             MethodHandle woFfnFusedHandle,
             MethodHandle woFfnFusedLayerBatchHandle,
             MethodHandle woFfnNextQkvFusedHandle,
             MethodHandle woFfnLogitsFusedHandle,
+            MethodHandle softcapHandle
+    ) {}
+
+    record AttentionOperations(MethodHandle fa4Handle) {}
+
+    record DecodeOperations(
             MethodHandle registerModelBufferHandle,
-            MethodHandle softcapHandle,
-            MethodHandle fa4Handle,
             MethodHandle initKvCacheHandle,
             MethodHandle syncKvCacheHandle,
             MethodHandle registerNormBufferHandle,
@@ -47,11 +52,78 @@ final class GgufMetalBindingDiscovery {
             MethodHandle decodeStepTokenHandle
     ) {}
 
+    record Result(
+            boolean enabled,
+            Object instance,
+            MatrixOperations matrix,
+            FusedOperations fused,
+            AttentionOperations attention,
+            DecodeOperations decode
+    ) {}
+
     private GgufMetalBindingDiscovery() {}
 
     static Result discover(Logger log) {
         boolean enabled = false;
         Object instance = null;
+        MatrixOperations matrix = emptyMatrixOperations();
+        FusedOperations fused = emptyFusedOperations();
+        AttentionOperations attention = new AttentionOperations(null);
+        DecodeOperations decode = emptyDecodeOperations();
+
+        boolean disableMetal = Boolean.getBoolean("aljabr.metal.disable") ||
+                "false".equalsIgnoreCase(System.getProperty("aljabr.metal.enabled"));
+
+        if (!disableMetal) {
+            try {
+                // MetalLibraryDiscovery remains the single source of truth for native library resolution.
+                Class<?> mbClass = Class.forName("tech.kayys.aljabr.metal.binding.MetalBinding");
+                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+                MethodHandle initMH = lookup.findStatic(mbClass, "initialize", MethodType.methodType(boolean.class));
+                boolean initialized = (boolean) initMH.invokeExact();
+
+                if (initialized) {
+                    MethodHandle getInstanceMH = lookup.findStatic(mbClass, "getInstance", MethodType.methodType(mbClass));
+                    instance = getInstanceMH.invoke();
+                    MethodHandle initRuntimeMH = lookup.findVirtual(mbClass, "init", MethodType.methodType(int.class));
+                    int rc = (int) initRuntimeMH.invoke(instance);
+
+                    if (rc == 0) {
+                        MethodHandle isActiveMH = lookup.findVirtual(mbClass, "isRuntimeActive", MethodType.methodType(boolean.class));
+                        boolean active = (boolean) isActiveMH.invoke(instance);
+                        if (active) {
+                            matrix = bindMatrixOperations(mbClass, instance, lookup, log);
+                            fused = bindFusedOperations(mbClass, instance, lookup, log);
+                            attention = bindAttentionOperations(mbClass, instance, lookup, log);
+                            decode = bindDecodeOperations(mbClass, instance, lookup, log);
+                            enabled = true;
+                            log.fine("Aljabr Metal GPU acceleration enabled for Java GGUF backend.");
+                        }
+                    }
+                }
+            } catch (ClassNotFoundException e) {
+                log.fine("MetalBinding not on classpath, continuing with CPU vector execution.");
+            } catch (Throwable t) {
+                log.log(Level.WARNING, "Failed to initialize Aljabr Metal GPU acceleration: " + t.getMessage(), t);
+            }
+        }
+
+        return new Result(enabled, instance, matrix, fused, attention, decode);
+    }
+
+    private static MatrixOperations emptyMatrixOperations() {
+        return new MatrixOperations(null, null, null, null, null, null, null, null, null);
+    }
+
+    private static FusedOperations emptyFusedOperations() {
+        return new FusedOperations(null, null, null, null, null, null, null);
+    }
+
+    private static DecodeOperations emptyDecodeOperations() {
+        return new DecodeOperations(null, null, null, null, null, null, null, null, null, null);
+    }
+
+    private static MatrixOperations bindMatrixOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
         MethodHandle q4kHandle = null;
         MethodHandle q4kSoftcapHandle = null;
         MethodHandle q6kHandle = null;
@@ -61,54 +133,7 @@ final class GgufMetalBindingDiscovery {
         MethodHandle tripleHandle = null;
         MethodHandle batchHandle = null;
         MethodHandle tripleBatchHandle = null;
-        MethodHandle ffnFusedHandle = null;
-        MethodHandle ffnFusedBatchHandle = null;
-        MethodHandle woFfnFusedHandle = null;
-        MethodHandle woFfnFusedLayerBatchHandle = null;
-        MethodHandle woFfnNextQkvFusedHandle = null;
-        MethodHandle woFfnLogitsFusedHandle = null;
-        MethodHandle registerModelBufferHandle = null;
-        MethodHandle softcapHandle = null;
-        MethodHandle fa4Handle = null;
-        MethodHandle initKvCacheHandle = null;
-        MethodHandle syncKvCacheHandle = null;
-        MethodHandle registerNormBufferHandle = null;
-        MethodHandle registerRopeFreqsHandle = null;
-        MethodHandle registerDecodeLayerHandle = null;
-        MethodHandle registerOutputHandle = null;
-        MethodHandle registerTokenEmbdHandle = null;
-        MethodHandle decodeStepHandle = null;
-        MethodHandle decodeStepTokenHandle = null;
-
-        boolean disableMetal = Boolean.getBoolean("aljabr.metal.disable") ||
-                "false".equalsIgnoreCase(System.getProperty("aljabr.metal.enabled"));
-
-        if (!disableMetal) {
-            try {
-                // MetalLibraryDiscovery is the single source of truth for native
-                // library resolution. It prioritizes explicit overrides, local
-                // build outputs, and ~/.aljabr/libs. Do not force discovery into
-                // the legacy ~/.aqli location, which may contain stale binaries.
-
-                Class<?> mbClass = Class.forName("tech.kayys.aljabr.metal.binding.MetalBinding");
-                MethodHandles.Lookup lookup = MethodHandles.publicLookup();
-
-                MethodHandle initMH = lookup.findStatic(mbClass, "initialize", MethodType.methodType(boolean.class));
-                boolean initialized = (boolean) initMH.invokeExact();
-
-                if (initialized) {
-                    MethodHandle getInstanceMH = lookup.findStatic(mbClass, "getInstance", MethodType.methodType(mbClass));
-                    instance = getInstanceMH.invoke();
-
-                    MethodHandle initRuntimeMH = lookup.findVirtual(mbClass, "init", MethodType.methodType(int.class));
-                    int rc = (int) initRuntimeMH.invoke(instance);
-
-                    if (rc == 0) {
-                        MethodHandle isActiveMH = lookup.findVirtual(mbClass, "isRuntimeActive", MethodType.methodType(boolean.class));
-                        boolean active = (boolean) isActiveMH.invoke(instance);
-
-                        if (active) {
-                            // matvecTransposedRightQ4K(MemorySegment C, MemorySegment A, MemorySegment B, int K, int N)
+// matvecTransposedRightQ4K(MemorySegment C, MemorySegment A, MemorySegment B, int K, int N)
                             q4kHandle = lookup.findVirtual(mbClass, "matvecTransposedRightQ4K",
                                     MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class, int.class, int.class))
                                     .bindTo(instance);
@@ -185,8 +210,18 @@ final class GgufMetalBindingDiscovery {
                                         .bindTo(instance);
                             } catch (NoSuchMethodException ignored) {
                             }
+        return new MatrixOperations(q4kHandle, q4kSoftcapHandle, q6kHandle, q6kSoftcapHandle, q8_0Handle, pairHandle, tripleHandle, batchHandle, tripleBatchHandle);
+    }
 
-                            // ffnGatedFused(MemorySegment outDown, MemorySegment inA, MemorySegment gateW, MemorySegment upW, MemorySegment downW, int dim, int ffnDim, int typeGate, int typeUp, int typeDown, int activationKind)
+    private static FusedOperations bindFusedOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
+        MethodHandle ffnFusedHandle = null;
+        MethodHandle ffnFusedBatchHandle = null;
+        MethodHandle woFfnFusedHandle = null;
+        MethodHandle woFfnFusedLayerBatchHandle = null;
+        MethodHandle woFfnNextQkvFusedHandle = null;
+        MethodHandle woFfnLogitsFusedHandle = null;
+        MethodHandle softcapHandle = null;
+// ffnGatedFused(MemorySegment outDown, MemorySegment inA, MemorySegment gateW, MemorySegment upW, MemorySegment downW, int dim, int ffnDim, int typeGate, int typeUp, int typeDown, int activationKind)
                             try {
                                 ffnFusedHandle = lookup.findVirtual(mbClass, "ffnGatedFused",
                                         MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class,
@@ -206,13 +241,7 @@ final class GgufMetalBindingDiscovery {
                             } catch (NoSuchMethodException ignored) {
                             }
 
-                            // registerModelBuffer(MemorySegment basePtr, long totalBytes)
-                            try {
-                                registerModelBufferHandle = lookup.findVirtual(mbClass, "registerModelBuffer",
-                                        MethodType.methodType(int.class, MemorySegment.class, long.class))
-                                        .bindTo(instance);
-                            } catch (NoSuchMethodException ignored) {
-                            }
+                            
 
                             // woFfnFused(...)
                             try {
@@ -294,8 +323,12 @@ final class GgufMetalBindingDiscovery {
                                          .bindTo(instance);
                              } catch (NoSuchMethodException ignored) {
                              }
+        return new FusedOperations(ffnFusedHandle, ffnFusedBatchHandle, woFfnFusedHandle, woFfnFusedLayerBatchHandle, woFfnNextQkvFusedHandle, woFfnLogitsFusedHandle, softcapHandle);
+    }
 
-                            // FlashAttention-4 GPU SDPA lookup
+    private static AttentionOperations bindAttentionOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
+        MethodHandle fa4Handle = null;
+// FlashAttention-4 GPU SDPA lookup
                             try {
                                 Class<?> faClass = Class.forName("tech.kayys.aljabr.metal.binding.MetalFlashAttentionBinding");
                                 MethodHandle faInit = lookup.findStatic(faClass, "initialize", MethodType.methodType(boolean.class));
@@ -310,8 +343,28 @@ final class GgufMetalBindingDiscovery {
                             } catch (Throwable t) {
                                 log.fine("MetalFlashAttentionBinding lookup failed: " + t.getMessage());
                             }
+        return new AttentionOperations(fa4Handle);
+    }
 
-                            // Decode step bindings
+    private static DecodeOperations bindDecodeOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
+        MethodHandle registerModelBufferHandle = null;
+        MethodHandle initKvCacheHandle = null;
+        MethodHandle syncKvCacheHandle = null;
+        MethodHandle registerNormBufferHandle = null;
+        MethodHandle registerRopeFreqsHandle = null;
+        MethodHandle registerDecodeLayerHandle = null;
+        MethodHandle registerOutputHandle = null;
+        MethodHandle registerTokenEmbdHandle = null;
+        MethodHandle decodeStepHandle = null;
+        MethodHandle decodeStepTokenHandle = null;
+// registerModelBuffer(MemorySegment basePtr, long totalBytes)
+                            try {
+                                registerModelBufferHandle = lookup.findVirtual(mbClass, "registerModelBuffer",
+                                        MethodType.methodType(int.class, MemorySegment.class, long.class))
+                                        .bindTo(instance);
+                            } catch (NoSuchMethodException ignored) {
+                            }
+// Decode step bindings
                             try {
                                 initKvCacheHandle = lookup.findVirtual(mbClass, "initKVCache",
                                         MethodType.methodType(int.class, int.class, int.class, MemorySegment.class))
@@ -390,27 +443,7 @@ final class GgufMetalBindingDiscovery {
                                         .bindTo(instance);
                                 log.fine("[GgufMetalBridge] decodeStepToken handle bound.");
                             } catch (Throwable t) { log.warning("[GgufMetalBridge] decodeStepToken bind FAILED: " + t); }
-
-                            enabled = true;
-                            log.fine("Aljabr Metal GPU acceleration enabled for Java GGUF backend.");
-                        }
-                    }
-                }
-            } catch (ClassNotFoundException e) {
-                log.fine("MetalBinding not on classpath, continuing with CPU vector execution.");
-            } catch (Throwable t) {
-                log.log(Level.WARNING, "Failed to initialize Aljabr Metal GPU acceleration: " + t.getMessage(), t);
-            }
-        }
-
-
-        return new Result(enabled, instance, q4kHandle, q4kSoftcapHandle, q6kHandle,
-                q6kSoftcapHandle, q8_0Handle, pairHandle, tripleHandle, batchHandle,
-                tripleBatchHandle, ffnFusedHandle, ffnFusedBatchHandle, woFfnFusedHandle,
-                woFfnFusedLayerBatchHandle, woFfnNextQkvFusedHandle, woFfnLogitsFusedHandle,
-                registerModelBufferHandle, softcapHandle, fa4Handle, initKvCacheHandle,
-                syncKvCacheHandle, registerNormBufferHandle, registerRopeFreqsHandle,
-                registerDecodeLayerHandle, registerOutputHandle, registerTokenEmbdHandle,
-                decodeStepHandle, decodeStepTokenHandle);
+        return new DecodeOperations(registerModelBufferHandle, initKvCacheHandle, syncKvCacheHandle, registerNormBufferHandle, registerRopeFreqsHandle, registerDecodeLayerHandle, registerOutputHandle, registerTokenEmbdHandle, decodeStepHandle, decodeStepTokenHandle);
     }
+
 }
