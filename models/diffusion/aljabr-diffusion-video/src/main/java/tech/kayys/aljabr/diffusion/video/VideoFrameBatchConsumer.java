@@ -2,6 +2,8 @@ package tech.kayys.aljabr.diffusion.video;
 
 import java.util.Iterator;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.CancellationException;
 
 /**
  * Consumes resource-owning video batches one at a time.
@@ -75,6 +77,54 @@ public final class VideoFrameBatchConsumer {
             processed = Math.incrementExact(processed);
             context.reportProgress(processed);
         }
+    }
+
+
+    /**
+     * Consumes batches and returns a terminal summary instead of propagating
+     * ordinary processing failures or cancellation.
+     *
+     * <p>Argument validation failures are still thrown. Exceptions raised
+     * during iteration, processing, resource cleanup, cancellation polling,
+     * or progress notification are captured in the result. Fatal errors are
+     * not caught. A cancellation exception is classified as CANCELLED;
+     * other exceptions are classified as FAILED.</p>
+     *
+     * @param batches lazy source of resource-owning batches
+     * @param processor operation to perform for each batch
+     * @param context cancellation and progress controls for this run
+     * @param <B> batch type
+     * @return terminal outcome and count of batches successfully processed and closed
+     */
+    public static <B extends AutoCloseable> VideoBatchProcessingResult consumeWithResult(
+            Iterable<? extends B> batches,
+            BatchProcessor<? super B> processor,
+            VideoBatchProcessingContext context) {
+        Objects.requireNonNull(batches, "batches");
+        Objects.requireNonNull(processor, "processor");
+        Objects.requireNonNull(context, "context");
+
+        try {
+            long completed = consume(batches, processor, context);
+            return new VideoBatchProcessingResult(
+                    VideoBatchProcessingResult.Outcome.COMPLETED,
+                    completed,
+                    Optional.empty());
+        } catch (CancellationException cancelled) {
+            return new VideoBatchProcessingResult(
+                    VideoBatchProcessingResult.Outcome.CANCELLED,
+                    completedBatchesFromProgress(context),
+                    Optional.of(cancelled));
+        } catch (Exception failure) {
+            return new VideoBatchProcessingResult(
+                    VideoBatchProcessingResult.Outcome.FAILED,
+                    completedBatchesFromProgress(context),
+                    Optional.of(failure));
+        }
+    }
+
+    private static long completedBatchesFromProgress(VideoBatchProcessingContext context) {
+        return context.completedBatches();
     }
 
     /** A batch operation that may fail with a checked exception. */
