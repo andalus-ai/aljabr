@@ -47,7 +47,6 @@ while (($#)); do
     case "$1" in
         --forward) RUN_FORWARD=true ;;
         --parity) RUN_PARITY=true ;;
-        --parity) RUN_PARITY=true ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
     esac
