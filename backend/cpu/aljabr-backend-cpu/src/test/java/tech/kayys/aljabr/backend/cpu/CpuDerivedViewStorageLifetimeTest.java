@@ -2,6 +2,7 @@ package tech.kayys.aljabr.backend.cpu;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.util.List;
 
@@ -65,7 +66,7 @@ class CpuDerivedViewStorageLifetimeTest {
             transposed = source.transpose();
             assertArrayEquals(new float[] {1f, 4f, 2f, 5f, 3f, 6f},
                     transposed.toFloatArray());
-            assertEquals(false, transposed.layout().isContiguous());
+            assertFalse(transposed.layout().isContiguous());
 
             slice = transposed.slice(new long[] {1, 0}, new long[] {2, 2});
             source.release();
