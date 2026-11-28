@@ -142,19 +142,13 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         if (!plan.transformations().equals(capability.planTransformations(model))) {
             throw new IOException("Conversion plan transformations do not match the target capability strategy");
         }
-        CompatibilityReport.ConversionFidelity fidelity = plan.compatibility().fidelity();
-        if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
-            throw new IOException("Conversion plan is UNSUPPORTED: " + plan.compatibility().diagnostics());
+        CompatibilityReport assessed = capability.assess(model);
+        if (!plan.compatibility().equals(assessed)) {
+            throw new IOException("Conversion plan compatibility report does not match the target capability assessment");
         }
-        boolean hasLossyQuantization = model.tensors().stream().anyMatch(tensor ->
-                isDequantizedType(tensor.dataType()));
-        boolean hasFlattenedLegacyMetadata = model.extensions().keySet().stream()
-                .anyMatch(key -> key.startsWith("gguf.metadata."));
-        boolean partial = hasUnrepresentableLayers(model)
-                || model.architecture().equalsIgnoreCase("unknown")
-                || hasLossyQuantization || hasFlattenedLegacyMetadata;
-        if (partial && fidelity != CompatibilityReport.ConversionFidelity.PARTIAL) {
-            throw new IOException("Dequantization, legacy flattened metadata, or unrepresented AMIR layers require a PARTIAL plan");
+        CompatibilityReport.ConversionFidelity fidelity = assessed.fidelity();
+        if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
+            throw new IOException("Conversion plan is UNSUPPORTED: " + assessed.diagnostics());
         }
         if (fidelity == CompatibilityReport.ConversionFidelity.PARTIAL && !request.acknowledgePartial()) {
             throw new IOException("GGUF-to-Safetensors conversion is PARTIAL; explicit acknowledgement is required");
@@ -1082,24 +1076,12 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static boolean hasUnrepresentableLayers(ModelDescriptor model) {
-        return model.graphCollection().isPresent()
-                || model.componentCollection().filter(collection ->
-                        !AmirModelLayerCodec.hasNoGraphBindings(collection)).isPresent();
-    }
-
     private static List<String> untransferredKeys(ModelDescriptor model) {
-        List<String> keys = new ArrayList<>();
-        model.graphCollection().ifPresent(ignored -> keys.add("model:graphCollection"));
-        model.componentCollection().filter(collection ->
-                !AmirModelLayerCodec.hasNoGraphBindings(collection))
-                .ifPresent(ignored -> keys.add("model:componentCollection"));
-        model.extensions().keySet().stream()
+        return model.extensions().keySet().stream()
                 .filter(key -> key.startsWith("gguf.metadata."))
                 .sorted()
-                .forEach(key -> keys.add("model:legacy-typed-metadata:"
-                        + key.substring("gguf.metadata.".length())));
-        return List.copyOf(keys);
+                .map(key -> "model:legacy-typed-metadata:" + key.substring("gguf.metadata.".length()))
+                .toList();
     }
 
     private static Path filePath(URI source) throws IOException {
