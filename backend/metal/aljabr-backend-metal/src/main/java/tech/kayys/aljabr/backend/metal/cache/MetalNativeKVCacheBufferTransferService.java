@@ -103,12 +103,12 @@ public final class MetalNativeKVCacheBufferTransferService
                     destination.copyFromHostRegion(layer, false, segment,
                             0, value.byteLength()));
 
-            KVCacheBufferReadView destinationView =
-                    destination.openBufferReadView(source.visibleSequenceLength());
             long bytes = Math.addExact(key.byteLength(), value.byteLength());
             KVCacheBufferTransferMetadata metadata = new KVCacheBufferTransferMetadata(
                     KVCacheBufferTransferKind.HOST_DEVICE_COPY,
                     bytes, source.backendId(), target.backendId());
+            KVCacheBufferReadView destinationView =
+                    destination.openBufferReadView(source.visibleSequenceLength());
             success = true;
             return new OwnedMetalTransfer(destination, destinationView, metadata);
         } finally {
@@ -153,8 +153,11 @@ public final class MetalNativeKVCacheBufferTransferService
         public synchronized void close() {
             if (closed) return;
             closed = true;
-            destinationView.close();
-            storage.close();
+            try {
+                destinationView.close();
+            } finally {
+                storage.close();
+            }
         }
     }
 }
