@@ -26,6 +26,7 @@ public final class HuggingFaceWordPieceLoader {
                     || json.model.vocab == null || json.model.vocab.isEmpty()) {
                 throw new IOException("tokenizer.json does not contain a WordPiece vocabulary: " + path);
             }
+            validatePipeline(json, path);
             Map<String, Integer> vocabulary = new HashMap<>(json.model.vocab);
             Map<String, Integer> specialTokens = new HashMap<>();
             if (json.added_tokens != null) {
@@ -62,10 +63,24 @@ public final class HuggingFaceWordPieceLoader {
         }
     }
 
+    private static void validatePipeline(TokenizerJson json, Path path) throws IOException {
+        if (json.normalizer != null && json.normalizer.type != null
+                && !"BertNormalizer".equalsIgnoreCase(json.normalizer.type)) {
+            throw new IOException("Unsupported WordPiece normalizer '" + json.normalizer.type
+                    + "' in " + path + "; expected BertNormalizer");
+        }
+        if (json.pre_tokenizer != null && json.pre_tokenizer.type != null
+                && !"BertPreTokenizer".equalsIgnoreCase(json.pre_tokenizer.type)) {
+            throw new IOException("Unsupported WordPiece pre-tokenizer '" + json.pre_tokenizer.type
+                    + "' in " + path + "; expected BertPreTokenizer");
+        }
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     static final class TokenizerJson {
         public Model model;
         public Normalizer normalizer;
+        public PreTokenizer pre_tokenizer;
         public List<AddedToken> added_tokens;
 
         @JsonIgnoreProperties(ignoreUnknown = true)
@@ -79,10 +94,16 @@ public final class HuggingFaceWordPieceLoader {
 
         @JsonIgnoreProperties(ignoreUnknown = true)
         static final class Normalizer {
+            public String type;
             public Boolean lowercase;
             public Boolean strip_accents;
             public Boolean clean_text;
             public Boolean handle_chinese_chars;
+        }
+
+        @JsonIgnoreProperties(ignoreUnknown = true)
+        static final class PreTokenizer {
+            public String type;
         }
 
         @JsonIgnoreProperties(ignoreUnknown = true)
