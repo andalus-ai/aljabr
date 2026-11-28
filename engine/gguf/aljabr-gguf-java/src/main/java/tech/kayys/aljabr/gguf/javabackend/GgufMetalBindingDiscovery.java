@@ -123,7 +123,7 @@ final class GgufMetalBindingDiscovery {
         return new DecodeOperations(null, null, null, null, null, null, null, null, null, null);
     }
 
-    private static MatrixOperations bindMatrixOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
+    static MatrixOperations bindMatrixOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
         MethodHandle q4kHandle = null;
         MethodHandle q4kSoftcapHandle = null;
         MethodHandle q6kHandle = null;
