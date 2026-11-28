@@ -3,6 +3,8 @@ package tech.kayys.aljabr.models;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
@@ -22,6 +24,7 @@ class UNet2DConditionalBackendTest {
                     .allSatisfy(tensor -> assertThat(tensor.backend()).isSameAs(backend));
             assertThat(model.inChannels()).isEqualTo(4);
             assertThat(model.outChannels()).isEqualTo(4);
+            assertThat(model.stageCount()).isEqualTo(2);
         }
     }
 
@@ -36,6 +39,41 @@ class UNet2DConditionalBackendTest {
             assertThat(model.children().values())
                     .allSatisfy(child -> assertThat(child.computeBackend()).isSameAs(backend));
         }
+    }
+
+    @Test
+    void buildsArbitraryDepthTopologyWithPerStageAttentionPolicies() {
+        UNet2DConditionalConfig config = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
+                new UNetStageConfig(32, 8),
+                new UNetStageConfig(64, null),
+                new UNetStageConfig(128, 8),
+                new UNetStageConfig(256, null)));
+        CpuBackend backend = new CpuBackend();
+
+        try (UNet2DConditional model = new UNet2DConditional(backend, config)) {
+            assertThat(model.stageCount()).isEqualTo(4);
+            assertThat(model.children()).containsKeys(
+                    "encoder_stage_0", "encoder_stage_1", "encoder_stage_2", "encoder_stage_3",
+                    "downsample_0", "downsample_1", "downsample_2",
+                    "decoder_stage_3", "decoder_stage_2", "decoder_stage_1", "decoder_stage_0");
+            assertThat(config.stages()).hasSize(4);
+            assertThat(config.stages().get(1).hasAttention()).isFalse();
+            assertThat(config.stages().get(2).attentionHeadDim()).isEqualTo(16);
+        }
+    }
+
+    @Test
+    void rejectsInvalidStageTopologyAndAttentionDimensions() {
+        assertThatThrownBy(() -> new UNet2DConditionalConfig(
+                4, 4, 8, 12, List.of(new UNetStageConfig(32, 8))))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("at least two");
+        assertThatThrownBy(() -> new UNetStageConfig(24, 8))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("divisible by 32");
+        assertThatThrownBy(() -> new UNetStageConfig(64, 7))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("divisible by attentionHeads");
     }
 
     @Test
