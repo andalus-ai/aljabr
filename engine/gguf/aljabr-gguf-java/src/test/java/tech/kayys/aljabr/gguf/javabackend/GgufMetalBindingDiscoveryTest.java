@@ -1,11 +1,13 @@
 package tech.kayys.aljabr.gguf.javabackend;
 
+import java.lang.invoke.MethodHandles;
 import java.util.logging.Logger;
 
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 class GgufMetalBindingDiscoveryTest {
     @Test
@@ -30,4 +32,25 @@ class GgufMetalBindingDiscoveryTest {
             }
         }
     }
+    @Test
+    void partialMatrixBindingKeepsRequiredOperationAndLeavesMissingOptionalOperationsAbsent() throws Throwable {
+        PartialMetalBindingFixture fixture = new PartialMetalBindingFixture();
+
+        GgufMetalBindingDiscovery.MatrixOperations operations =
+                GgufMetalBindingDiscovery.bindMatrixOperations(
+                        PartialMetalBindingFixture.class,
+                        fixture,
+                        MethodHandles.publicLookup(),
+                        Logger.getLogger("test"));
+
+        assertNotNull(operations.q4kHandle());
+        assertNull(operations.q4kSoftcapHandle());
+        assertNull(operations.q6kHandle());
+        assertNull(operations.q8_0Handle());
+        assertNull(operations.pairHandle());
+        assertNull(operations.tripleHandle());
+        assertNull(operations.batchHandle());
+        assertNull(operations.tripleBatchHandle());
+    }
+
 }
