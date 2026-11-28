@@ -27,6 +27,8 @@ to use their established dispatch/fallback behavior unless an application
 selects this consumer. The portable logical read-view path remains available
 when no HAT backend is installed.
 
+`decodeWithMetrics` returns explicit byte counts for K/V staging, query staging, and output copy-out, plus wall-clock durations for staging, dispatch, and copy-out. Dispatch duration includes the current HAT backend's synchronization behavior; it must not be interpreted as device-only kernel time. These counters make transfer overhead visible without changing the default `decode` return type.
+
 Before promoting this path as a production optimization, add parity coverage
 for multi-head GQA, nontrivial head dimensions, longer sequences, numerical
 edge cases, and compare it against CPU reference attention. Benchmark staging
