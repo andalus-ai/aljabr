@@ -632,6 +632,9 @@ public class MetalRunner extends AbstractAljabrRunner {
             } catch (Exception ignored) {
             }
         }
+        weightsMapped = null;
+        layerSlices = null;
+        weightsArena = null;
         log.info("[Metal] Closed");
     }
 }
