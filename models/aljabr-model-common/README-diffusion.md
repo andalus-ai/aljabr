@@ -22,3 +22,10 @@ adapter. Those belong in checkpoint/family mapping implementations.
 documented in its source as a simplified scaffold, not a complete
 checkpoint-compatible Stable Diffusion UNet. This adapter establishes the
 reusable invocation seam; it does not claim end-to-end checkpoint support.
+
+
+## Arbitrary-depth conditional UNet topology
+
+`UNet2DConditionalConfig` accepts an ordered list of `UNetStageConfig` values. Each entry defines the feature width at one resolution and optionally enables spatial attention by specifying a head count. The model creates one encoder stage and one decoder stage per entry, inserts learned stride-2 downsampling between encoder stages, and consumes skip tensors in reverse order while resizing decoder features to each skip's exact spatial dimensions.
+
+The original seven-argument configuration constructor and standard two-stage defaults remain available. The current topology uses one residual/attention block per resolution; configurable residual-block counts, checkpoint-specific topology, and full Stable Diffusion/Flux checkpoint compatibility remain separate follow-up work.
