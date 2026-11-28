@@ -138,6 +138,10 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                 || !plan.sourceIdentity().equals(model.identity())) {
             throw new IOException("Conversion plan does not match this GGUF model and Safetensors target");
         }
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        if (!plan.transformations().equals(capability.planTransformations(model))) {
+            throw new IOException("Conversion plan transformations do not match the target capability strategy");
+        }
         CompatibilityReport.ConversionFidelity fidelity = plan.compatibility().fidelity();
         if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
             throw new IOException("Conversion plan is UNSUPPORTED: " + plan.compatibility().diagnostics());
