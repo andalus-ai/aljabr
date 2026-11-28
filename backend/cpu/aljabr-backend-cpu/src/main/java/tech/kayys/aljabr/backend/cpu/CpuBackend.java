@@ -607,7 +607,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             MemorySegment destination = output.segment();
             long[] sourceDimensions = input.shape().dims();
             TensorLayout sourceLayout = input.layout();
-            CpuIndexedAxisTraversal.forEach(outer, axisSize, inner, selected,
+            CpuIndexedAxisTraversal.forEach(outer, axisSize, inner, selected, selected,
                     (outerIndex, selectionPosition, selectedIndex, innerIndex, logicalIndex, outputLogicalIndex) -> {
                         long sourceElementOffset = CpuTensorLayoutAccess.logicalElementOffset(
                                 sourceDimensions, sourceLayout, logicalIndex);
