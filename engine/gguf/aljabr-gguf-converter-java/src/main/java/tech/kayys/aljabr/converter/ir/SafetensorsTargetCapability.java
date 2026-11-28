@@ -99,16 +99,19 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
     }
 
     private static void appendOmissions(ModelDescriptor source, List<TransformationStep> steps) {
+        boolean ggufEnvelope = "gguf".equalsIgnoreCase(source.sourceFormat());
         new AmirFidelityEvaluator().evaluate(source, AmirFormatCapabilities.safetensors())
                 .diagnostics().stream()
                 .filter(diagnostic -> diagnostic.code().startsWith("UNTRANSFERRED_"))
                 .filter(diagnostic -> diagnostic.path().isPresent())
                 .forEach(diagnostic -> steps.add(new TransformationStep(
                         diagnostic.path().orElseThrow(),
-                        TransformationStep.Action.OMIT,
+                        ggufEnvelope ? TransformationStep.Action.REWRITE : TransformationStep.Action.OMIT,
                         diagnostic.code().substring("UNTRANSFERRED_".length()),
-                        "not represented",
-                        diagnostic.message())));
+                        ggufEnvelope ? "Safetensors namespaced metadata envelope" : "not represented",
+                        ggufEnvelope
+                                ? "Opaque source extension is retained as namespaced Safetensors metadata"
+                                : diagnostic.message())));
     }
 
     private static String pointerSegment(String value) {
