@@ -58,6 +58,32 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
+    void copiesF8E4M3PayloadLosslesslyIncludingEveryBitPattern() throws Exception {
+        byte[] values = new byte[256];
+        for (int i = 0; i < values.length; i++) {
+            values[i] = (byte) i;
+        }
+        Path source = writeContainer(values);
+        var tensor = tensor("weight", "F8_E4M3", List.of(256L), source, 8L, values.length);
+        var model = model("fp8-e4m3", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("fp8-e4m3.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.FULL),
+                ConversionRequest.to(output.toUri()));
+
+        assertEquals(256L, result.payloadBytes());
+        assertEquals(CompatibilityReport.ConversionFidelity.FULL, result.compatibility().fidelity());
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F8_E4M3", tensorHeader.get("dtype").getAsString());
+        assertEquals(List.of(256), tensorHeader.getAsJsonArray("shape").asList().stream()
+                .map(value -> value.getAsInt()).toList());
+        int dataStart = dataStart(file);
+        assertArrayEquals(values, java.util.Arrays.copyOfRange(file, dataStart, dataStart + values.length));
+    }
+
+    @Test
     void reversesGgmlFastestFirstDimensionsWithoutReorderingPayload() throws Exception {
         byte[] values = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
                 .putFloat(1).putFloat(2).putFloat(3).putFloat(4).putFloat(5).putFloat(6).array();
