@@ -23,6 +23,7 @@ public final class UNet2DConditionalConfig {
     private final int tembDim;
     private final int contextDim;
     private final List<UNetStageConfig> stages;
+    private final UNetMidBlockConfig midBlock;
 
     /**
      * Source-compatible constructor for the original two-resolution layout.
@@ -46,6 +47,16 @@ public final class UNet2DConditionalConfig {
             int tembDim,
             int contextDim,
             List<UNetStageConfig> stages) {
+        this(inChannels, outChannels, tembDim, contextDim, stages, null);
+    }
+
+    /**
+     * Creates a topology with an independently configurable bottleneck.
+     * A null midBlock retains one residual block and inherits final-stage attention.
+     */
+    public UNet2DConditionalConfig(
+            int inChannels, int outChannels, int tembDim, int contextDim,
+            List<UNetStageConfig> stages, UNetMidBlockConfig midBlock) {
         if (inChannels <= 0 || outChannels <= 0 || tembDim <= 0 || contextDim <= 0) {
             throw new IllegalArgumentException("UNet dimensions must be positive");
         }
@@ -64,6 +75,10 @@ public final class UNet2DConditionalConfig {
         if (this.stages.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("stages must not contain null entries");
         }
+        this.midBlock = midBlock == null
+                ? UNetMidBlockConfig.fromBottleneckStage(this.stages.getLast())
+                : midBlock;
+        this.midBlock.validateChannels(this.stages.getLast().channels());
     }
 
     /** Standard two-resolution scaffold dimensions retained for compatibility. */
@@ -78,6 +93,7 @@ public final class UNet2DConditionalConfig {
     public int tembDim() { return tembDim; }
     public int contextDim() { return contextDim; }
     public List<UNetStageConfig> stages() { return stages; }
+    public UNetMidBlockConfig midBlock() { return midBlock; }
 
     /** First-resolution width retained for existing callers. */
     public int baseChannels() { return stages.getFirst().channels(); }
