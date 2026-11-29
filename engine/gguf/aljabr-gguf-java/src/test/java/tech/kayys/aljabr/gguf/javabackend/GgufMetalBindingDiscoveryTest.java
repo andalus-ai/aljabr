@@ -1,10 +1,12 @@
 package tech.kayys.aljabr.gguf.javabackend;
 
+import java.lang.invoke.MethodHandles;
 import java.util.logging.Logger;
 
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 class GgufMetalBindingDiscoveryTest {
@@ -19,9 +21,9 @@ class GgufMetalBindingDiscoveryTest {
 
             assertFalse(result.enabled());
             assertNull(result.instance());
-            assertNull(result.q4kHandle());
-            assertNull(result.fa4Handle());
-            assertNull(result.decodeStepHandle());
+            assertNull(result.matrix().q4kHandle());
+            assertNull(result.attention().fa4Handle());
+            assertNull(result.decode().decodeStepHandle());
         } finally {
             if (previous == null) {
                 System.clearProperty("aljabr.metal.disable");
@@ -30,4 +32,25 @@ class GgufMetalBindingDiscoveryTest {
             }
         }
     }
+    @Test
+    void partialMatrixBindingKeepsRequiredOperationAndLeavesMissingOptionalOperationsAbsent() throws Throwable {
+        PartialMetalBindingFixture fixture = new PartialMetalBindingFixture();
+
+        GgufMetalBindingDiscovery.MatrixOperations operations =
+                GgufMetalBindingDiscovery.bindMatrixOperations(
+                        PartialMetalBindingFixture.class,
+                        fixture,
+                        MethodHandles.publicLookup(),
+                        Logger.getLogger("test"));
+
+        assertNotNull(operations.q4kHandle());
+        assertNull(operations.q4kSoftcapHandle());
+        assertNull(operations.q6kHandle());
+        assertNull(operations.q8_0Handle());
+        assertNull(operations.pairHandle());
+        assertNull(operations.tripleHandle());
+        assertNull(operations.batchHandle());
+        assertNull(operations.tripleBatchHandle());
+    }
+
 }
