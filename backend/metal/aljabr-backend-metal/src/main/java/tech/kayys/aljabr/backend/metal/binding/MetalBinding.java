@@ -100,11 +100,13 @@ public class MetalBinding {
     private static final String FN_REGISTER_NORM_BUFFER = "aljabr_metal_register_norm_buffer";
     private static final String FN_REGISTER_ROPE_FREQS = "aljabr_metal_register_rope_freqs";
     private static final String FN_REGISTER_DECODE_LAYER = "aljabr_metal_register_decode_layer";
+    private static final String FN_RESET_DECODE_MODEL = "aljabr_metal_reset_decode_model";
     private static final String FN_REGISTER_OUTPUT = "aljabr_metal_register_output";
     private static final String FN_REGISTER_TOKEN_EMBD = "aljabr_metal_register_token_embd";
     private static final String FN_DECODE_STEP = "aljabr_metal_decode_step";
     private static final String FN_DECODE_STEP_TOKEN = "aljabr_metal_decode_step_token";
     private static final String FN_REGISTER_MODEL_BUFFER = "aljabr_metal_register_model_buffer";
+    private static final String FN_RELEASE_MODEL_BUFFER = "aljabr_metal_release_model_buffer";
     private static final String FN_MATVEC_T_HALF = "aljabr_metal_matvec_t_half";
     private static final String FN_MATVEC_TB_HALF_PAIR = "aljabr_metal_matvec_tb_half_pair";
     private static final String FN_MATVEC_TB_HALF_TRIPLE_MIXED = "aljabr_metal_matvec_tb_half_triple_mixed";
@@ -1089,6 +1091,15 @@ public class MetalBinding {
         return (int) invoke(FN_REGISTER_MODEL_BUFFER, basePtr, totalBytes);
     }
 
+    /** Retire native weight wrappers for a model after its inference work has quiesced. */
+    public int releaseModelBuffer(MemorySegment basePtr, long totalBytes) {
+        if (useCpuFallback())
+            return 0;
+        if (!handles.containsKey(FN_RELEASE_MODEL_BUFFER))
+            return -2;
+        return (int) invoke(FN_RELEASE_MODEL_BUFFER, basePtr, totalBytes);
+    }
+
     public int initKVCache(int nLayers, int maxSeq, MemorySegment layerStrides) {
         if (!handles.containsKey(FN_INIT_KV_CACHE))
             return -2;
@@ -1145,6 +1156,15 @@ public class MetalBinding {
         if (!handles.containsKey(FN_REGISTER_ROPE_FREQS))
             return -2;
         return (int) invoke(FN_REGISTER_ROPE_FREQS, layer, freqData, freqLen);
+    }
+
+    /** Clear model-specific native decode registrations after inference has quiesced. */
+    public int resetDecodeModel() {
+        if (useCpuFallback())
+            return 0;
+        if (!handles.containsKey(FN_RESET_DECODE_MODEL))
+            return -2;
+        return (int) invoke(FN_RESET_DECODE_MODEL);
     }
 
     public int registerDecodeLayer(
@@ -1972,6 +1992,8 @@ public class MetalBinding {
 
         bind(FN_REGISTER_MODEL_BUFFER, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
+        bind(FN_RELEASE_MODEL_BUFFER, FunctionDescriptor.of(ValueLayout.JAVA_INT,
+                ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
 
         bind(FN_INIT_KV_CACHE, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
@@ -1994,6 +2016,7 @@ public class MetalBinding {
         bind(FN_REGISTER_ROPE_FREQS, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
 
+        bind(FN_RESET_DECODE_MODEL, FunctionDescriptor.of(ValueLayout.JAVA_INT));
         bind(FN_REGISTER_DECODE_LAYER, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
