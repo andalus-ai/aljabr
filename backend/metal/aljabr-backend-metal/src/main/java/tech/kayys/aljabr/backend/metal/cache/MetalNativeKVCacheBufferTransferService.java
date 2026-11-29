@@ -2,7 +2,6 @@ package tech.kayys.aljabr.backend.metal.cache;
 
 import java.util.Objects;
 import java.util.Optional;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 
 import tech.kayys.aljabr.cache.KVCacheBufferLayout;
