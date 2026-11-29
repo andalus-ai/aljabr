@@ -23,6 +23,8 @@ class Qwen3AsrTensorAudioEncoderLayerTest {
         Qwen3AsrTensorAudioEncoderLayer layer =
                 Qwen3AsrAudioEncoderLayerFactory.from(config, 0, checkpoint);
         Tensor input = TensorFactory.of(new float[]{0.2f, -0.4f, 1.1f, 0.3f}, backend, 2, 2);
+        checkpoint.values().forEach(Tensor::release);
+        checkpoint.clear();
         Tensor actual = null;
         try {
             float[][] values = {{0.2f, -0.4f}, {1.1f, 0.3f}};
