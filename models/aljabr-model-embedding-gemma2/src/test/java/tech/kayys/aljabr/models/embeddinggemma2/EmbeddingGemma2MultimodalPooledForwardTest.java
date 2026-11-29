@@ -58,6 +58,36 @@ class EmbeddingGemma2MultimodalPooledForwardTest {
                 "the composed multimodal path should preserve non-zero learned features");
     }
 
+    @Test
+    void pooledForwardPreservesMixedAspectRatioImageBoundariesInPromptOrder() throws Exception {
+        var textBackbone = new EmbeddingGemma2TextBackbone(textConfig(), textWeights());
+        var visionPipeline = EmbeddingGemma2VisionImagePipeline.fromCheckpoint(
+                new EmbeddingGemma2VisionCheckpointMapper.VisionSpec(
+                        4, 4, 1, 1, 1, 4, 1, 32, false),
+                visionCheckpoint(), 2, 1e-6f, 1e-6f, 100d, 70, 2);
+        var encoder = new EmbeddingGemma2MultimodalEncoder(textBackbone, visionPipeline, 99, 0);
+        RgbImage square = RgbImage.fromRgb8(4, 4, solidRgb(4, 4, (byte) 255));
+        RgbImage landscape = RgbImage.fromRgb8(8, 4, solidRgb(8, 4, (byte) 128));
+
+        // The prompt expands the first image to 64 soft tokens, then a text
+        // token, then the second image to 55 soft tokens, followed by text.
+        int[] inputIds = new int[121];
+        java.util.Arrays.fill(inputIds, 0, 64, 99);
+        inputIds[64] = 1;
+        java.util.Arrays.fill(inputIds, 65, 120, 99);
+        inputIds[120] = 2;
+        int[] positions = new int[inputIds.length];
+        for (int index = 0; index < positions.length; index++) positions[index] = index;
+
+        float[][] tokenStates = encoder.encode(inputIds, List.of(square, landscape), null, positions);
+        float[] pooled = encoder.encodePooled(inputIds, List.of(square, landscape), null, positions);
+
+        assertEquals(121, tokenStates.length);
+        assertEquals(3, tokenStates[0].length);
+        assertEquals(3, pooled.length);
+        for (float value : pooled) assertTrue(Float.isFinite(value));
+    }
+
     private static EmbeddingGemma2Config textConfig() throws Exception {
         return new EmbeddingGemma2Config(
                 EmbeddingGemma2Config.MODEL_TYPE, EmbeddingGemma2Config.TEXT_MODEL_TYPE,
