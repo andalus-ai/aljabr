@@ -30,6 +30,9 @@ publishing {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    // The opt-in official checkpoint test materializes large BF16 tensors as Java arrays.
+    // Give only that test invocation a larger worker heap; ordinary module tests keep
+    // Gradle's default test-worker memory limit.
     if (!System.getenv("ALJABR_EMBEDDING_GEMMA2_CHECKPOINT").isNullOrBlank()) {
         // The opt-in official checkpoint test materializes large BF16 tensors as Java arrays.
         // Give only that test invocation a larger worker heap; ordinary module tests keep
