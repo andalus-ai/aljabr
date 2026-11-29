@@ -4,10 +4,13 @@ import org.junit.jupiter.api.Test;
 import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ConversionPlan;
 import tech.kayys.aljabr.spi.model.ir.ModelIdentity;
+import tech.kayys.aljabr.spi.model.ir.ModelDescriptor;
+import tech.kayys.aljabr.spi.model.ir.MetadataValue;
 import tech.kayys.aljabr.spi.model.ir.TransformationStep;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -51,6 +54,25 @@ class SafetensorsTransformationDispatcherTest {
                 () -> applied.require("/tensors/layer.weight/shape", TransformationStep.Action.REWRITE));
 
         assertTrue(error.getMessage().contains("/tensors/layer.weight/shape"));
+    }
+
+
+    @Test
+    void metadataEncoderEmitsOnlyMetadataTransformationsPresentInThePlan() throws Exception {
+        ModelDescriptor model = new ModelDescriptor(ModelIdentity.of("metadata-filter"), "llama", "gguf",
+                Map.of("general.name", "demo"), Map.of(), List.of())
+                .withTypedMetadata(Map.of("general.alignment",
+                        new MetadataValue.Scalar(MetadataValue.Kind.UINT32, 32L)));
+        ConversionPlan plan = new ConversionPlan(model.identity(), "gguf", "safetensors",
+                new CompatibilityReport(CompatibilityReport.ConversionFidelity.FULL, List.of()),
+                List.of(step("/metadata/general.name", TransformationStep.Action.REWRITE)));
+
+        Map<String, String> metadata = SafetensorsMetadataEncoder.encode(
+                model, SafetensorsTransformationDispatcher.dispatch(plan));
+
+        assertEquals("demo", metadata.get("aljabr.source.metadata.general.name"));
+        assertFalse(metadata.keySet().stream().anyMatch(key ->
+                key.startsWith(AmirTypedMetadataCodec.PREFIX)));
     }
 
     private static ConversionPlan plan(List<TransformationStep> steps) {
