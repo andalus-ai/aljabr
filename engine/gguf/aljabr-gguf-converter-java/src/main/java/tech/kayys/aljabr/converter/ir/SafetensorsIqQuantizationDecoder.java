@@ -242,11 +242,11 @@ final class SafetensorsIqQuantizationDecoder {
         int quantizedOffset = base + 2;
         for (int i = 0; i < 16; i++) {
             int packed = source[quantizedOffset + i] & 0xff;
-            output.putFloat(scale * SafetensorsQuantizationSupport.IQ4_NL_VALUES[packed & 0x0f]);
+            output.putFloat(scale * SafetensorsQuantizationSupport.iq4NlValue(packed & 0x0f));
         }
         for (int i = 0; i < 16; i++) {
             int packed = source[quantizedOffset + i] & 0xff;
-            output.putFloat(scale * SafetensorsQuantizationSupport.IQ4_NL_VALUES[packed >>> 4]);
+            output.putFloat(scale * SafetensorsQuantizationSupport.iq4NlValue(packed >>> 4));
         }
     }
 
@@ -269,11 +269,11 @@ final class SafetensorsIqQuantizationDecoder {
             int groupQuantizedOffset = quantizedOffset + group * 16;
             for (int i = 0; i < 16; i++) {
                 int packed = source[groupQuantizedOffset + i] & 0xff;
-                output.putFloat(groupScale * SafetensorsQuantizationSupport.IQ4_NL_VALUES[packed & 0x0f]);
+                output.putFloat(groupScale * SafetensorsQuantizationSupport.iq4NlValue(packed & 0x0f));
             }
             for (int i = 0; i < 16; i++) {
                 int packed = source[groupQuantizedOffset + i] & 0xff;
-                output.putFloat(groupScale * SafetensorsQuantizationSupport.IQ4_NL_VALUES[packed >>> 4]);
+                output.putFloat(groupScale * SafetensorsQuantizationSupport.iq4NlValue(packed >>> 4));
             }
         }
     }
