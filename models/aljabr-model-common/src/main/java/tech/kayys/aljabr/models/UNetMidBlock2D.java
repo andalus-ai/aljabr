@@ -30,8 +30,10 @@ public final class UNetMidBlock2D extends NNModule {
             throw new IllegalArgumentException("attentionHeads must be positive when attention is enabled");
         }
         this.attention = attentionHeads == null ? null : register(
-                "attention", Objects.requireNonNull(attentionFactory, "attentionFactory must not be null")
-                        .create(backend, channels, attentionHeads, attentionHeadDim, contextDim),\n                        "attentionFactory returned null"));
+                "attention", Objects.requireNonNull(
+                        Objects.requireNonNull(attentionFactory, "attentionFactory must not be null")
+                                .create(backend, channels, attentionHeads, attentionHeadDim, contextDim),
+                        "attentionFactory returned null"));
     }
 
     @Override
