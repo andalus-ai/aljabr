@@ -66,3 +66,26 @@ after cleanup and after the coordinator has stopped using the source view.
 Consequently, callers must keep the source view open until that completion
 stage settles, even when they have called `cancel()`. The coordinator
 does not claim that provider-native work can be interrupted.
+
+
+## Route capabilities and cost planning
+
+A transfer service may expose an optional `KVCacheBufferTransferCapabilities`
+profile for a specific source/layer/target route. Profiles describe source and
+destination backend and memory domains, destination device identity, element
+encoding, minimum/preferred byte alignment, maximum concurrent transfers, and
+advisory setup/throughput estimates. Providers that cannot publish reliable
+metadata return an empty profile; they remain usable through explicit service
+selection.
+
+`KVCacheBufferTransferPlanner` considers only services with a matching profile
+that also affirm `supports`. The `supports` method remains authoritative and
+must remain allocation-free. The planner chooses the lowest estimated duration
+for the layer's combined K+V byte length. Estimates are advisory, not latency
+guarantees. A zero throughput estimate means unknown cost and contributes only
+the setup estimate; overflow saturates at the maximum representable duration.
+
+The concurrency limit is descriptive metadata for future schedulers. The
+current multi-layer coordinator remains sequential and does not infer that it
+may safely increase concurrency merely because a provider advertises a limit.
+No route is selected implicitly by compatibility validation.
