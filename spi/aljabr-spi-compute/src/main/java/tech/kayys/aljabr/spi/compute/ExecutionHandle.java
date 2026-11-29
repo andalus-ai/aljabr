@@ -20,9 +20,9 @@ import tech.kayys.aljabr.core.memory.TensorStorage;
  * before completion is published. Dependency-aware submissions retain their
  * resources while waiting for prerequisites as well as while executing.</p>
  *
- * <p>The handle exposes a read-only completion stage; callers cannot cancel
- * the underlying operation by mutating its future. Cancellation is not yet
- * supported.</p>
+ * <p>The handle exposes a read-only completion stage; callers cannot mutate
+ * its future. Cancellation requests are cooperative and never interrupt the
+ * executor thread or release resources while a task is running.</p>
  */
 public final class ExecutionHandle<T> {
 
@@ -60,6 +60,43 @@ public final class ExecutionHandle<T> {
             CancellableTask<T> task) {
         return submitInternal(executor, resources,
                 Objects.requireNonNull(task, "task"));
+    }
+
+    /**
+     * Retains operation storage immediately, waits for all prerequisite handles
+     * to succeed, and then submits the task to the supplied executor.
+     *
+     * <p>If a prerequisite fails or is cancelled, the task is not submitted and
+     * the retained storage is released before this handle completes.</p>
+     */
+    public static <T> ExecutionHandle<T> submitAfter(
+            Executor executor,
+            Collection<? extends TensorStorage> resources,
+            Collection<? extends ExecutionHandle<?>> dependencies,
+            CheckedSupplier<T> task) {
+        Objects.requireNonNull(executor, "executor");
+        Objects.requireNonNull(dependencies, "dependencies");
+        Objects.requireNonNull(task, "task");
+        List<CompletableFuture<?>> prerequisites = dependencies.stream()
+                .map(dependency -> Objects.requireNonNull(dependency, "dependency").completion)
+                .map(completion -> (CompletableFuture<?>) completion)
+                .toList();
+        OperationResourceLease lease = OperationResourceLease.acquire(resources);
+        ExecutionHandle<T> handle = new ExecutionHandle<>();
+        CompletableFuture.allOf(prerequisites.toArray(CompletableFuture<?>[]::new))
+                .whenComplete((ignored, dependencyFailure) -> {
+                    if (dependencyFailure != null) {
+                        handle.failBeforeExecution(lease, unwrapCompletionFailure(dependencyFailure));
+                        return;
+                    }
+                    try {
+                        executor.execute(() -> handle.run(ignoredToken -> task.get(), lease));
+                    } catch (RuntimeException | Error submissionFailure) {
+                        handle.releaseAfterFailure(lease, submissionFailure);
+                        handle.publish(null, submissionFailure);
+                    }
+                });
+        return handle;
     }
 
     private static <T> ExecutionHandle<T> submitInternal(
@@ -182,12 +219,14 @@ public final class ExecutionHandle<T> {
     }
 
     private void publish(T result, Throwable failure) {
-        if (failure == null) {
-            state.set(ExecutionState.SUCCEEDED);
-            completion.complete(result);
-        } else {
-            state.set(ExecutionState.FAILED);
-            completion.completeExceptionally(failure);
+        synchronized (lifecycleLock) {
+            if (failure == null) {
+                state.set(ExecutionState.SUCCEEDED);
+                completion.complete(result);
+            } else {
+                state.set(ExecutionState.FAILED);
+                completion.completeExceptionally(failure);
+            }
         }
     }
 
