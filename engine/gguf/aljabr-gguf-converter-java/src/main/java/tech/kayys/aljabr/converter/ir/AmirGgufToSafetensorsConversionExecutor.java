@@ -1,7 +1,5 @@
 package tech.kayys.aljabr.converter.ir;
 
-import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter;
-import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter.TensorSpec;
 import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ConversionExecutionResult;
 import tech.kayys.aljabr.spi.model.ir.ConversionPlan;
@@ -13,10 +11,9 @@ import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
 
 import java.io.IOException;
 import java.net.URI;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter.TensorSpec;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -101,23 +98,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         }
 
         Map<String, String> metadata = SafetensorsMetadataEncoder.encode(model, transformations);
-        Path parent = target.getParent();
-        Files.createDirectories(parent);
-        Path temporary = Files.createTempFile(parent, "aljabr-gguf-conversion-", ".partial");
-        boolean committed = false;
-        try {
-            StreamingSafetensorWriter.write(temporary, specs, metadata);
-            try {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException unsupported) {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-            committed = true;
-        } finally {
-            if (!committed) {
-                Files.deleteIfExists(temporary);
-            }
-        }
+        SafetensorsFileWriter.writeAtomically(target, specs, metadata);
 
         return new ConversionExecutionResult(
                 SOURCE_FORMAT, TARGET_FORMAT, target.toUri(), specs.size(), outputBytes,
