@@ -35,7 +35,7 @@ class SafetensorsTargetCapabilityTest {
 
         assertEquals(CompatibilityReport.ConversionFidelity.FULL, report.fidelity());
         assertTrue(report.diagnostics().stream().noneMatch(d ->
-                d.code().equals("GGUF_TYPED_METADATA_FLATTENED")));
+                d.path().orElse("").equals("/extensions/gguf.metadata.general.alignment")));
     }
     @Test
     void classifiesF8E4M3AsLosslesslySupported() {

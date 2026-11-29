@@ -11,9 +11,9 @@ import tech.kayys.aljabr.spi.compute.ExecutionHandle;
  * CPU reference adapter for the provider-neutral execution lifecycle.
  *
  * <p>The queue delegates scheduling to an injected executor and delegates
- * resource retention, completion publication, cancellation, and failure
- * propagation to {@link ExecutionHandle}. It does not own or shut down the
- * supplied executor.</p>
+ * resource retention, dependency handling, completion publication, and
+ * failure propagation to {@link ExecutionHandle}. It does not own or shut
+ * down the supplied executor.</p>
  */
 public final class CpuExecutionQueue {
 
@@ -42,5 +42,13 @@ public final class CpuExecutionQueue {
             Collection<? extends TensorStorage> resources,
             ExecutionHandle.CancellableTask<T> task) {
         return ExecutionHandle.submitCancellable(executor, resources, task);
+     * Submits CPU work after all dependencies complete successfully.
+     * Dependencies may belong to other queues or executors.
+     */
+    public <T> ExecutionHandle<T> submitAfter(
+            Collection<? extends TensorStorage> resources,
+            Collection<? extends ExecutionHandle<?>> dependencies,
+            ExecutionHandle.CheckedSupplier<T> task) {
+        return ExecutionHandle.submitAfter(executor, resources, dependencies, task);
     }
 }
