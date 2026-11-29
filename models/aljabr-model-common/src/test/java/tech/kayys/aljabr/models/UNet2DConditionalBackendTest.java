@@ -80,6 +80,39 @@ class UNet2DConditionalBackendTest {
     }
 
     @Test
+    void supportsAttentionOnlyAfterTheFinalResidualBlock() {
+        UNetStageConfig stage = new UNetStageConfig(64, UNetAttentionConfig.afterLastResidual(8), 3);
+        CpuBackend backend = new CpuBackend();
+        try (UNetEncoderBlock2D encoder = new UNetEncoderBlock2D(backend,64,64,32,stage.attention(),stage.attentionHeadDim(),12,3);
+             UNetDecoderBlock2D decoder = new UNetDecoderBlock2D(backend,64,64,64,32,stage.attention(),stage.attentionHeadDim(),12,4)) {
+            assertThat(encoder.attentionBlockCount()).isEqualTo(1);
+            assertThat(encoder.children()).containsKeys("resnet","resnet_1","resnet_2","attention_2");
+            assertThat(decoder.attentionBlockCount()).isEqualTo(1);
+            assertThat(decoder.children()).containsKeys("resnet_in","resnet_1","resnet_2","resnet_3","attention_3");
+        }
+    }
+
+    @Test
+    void disabledAttentionDoesNotCreateAttentionModules() {
+        UNetStageConfig stage = new UNetStageConfig(64,UNetAttentionConfig.disabled(),2);
+        CpuBackend backend = new CpuBackend();
+        try (UNetEncoderBlock2D encoder = new UNetEncoderBlock2D(backend,64,64,32,stage.attention(),1,12,2)) {
+            assertThat(encoder.attentionBlockCount()).isZero();
+            assertThat(encoder.children()).doesNotContainKey("attention");
+        }
+    }
+
+    @Test
+    void rejectsInvalidAttentionPolicies() {
+        assertThatThrownBy(() -> new UNetAttentionConfig(null,UNetAttentionConfig.Placement.AFTER_LAST_RESIDUAL))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("positive head count");
+        assertThatThrownBy(() -> new UNetAttentionConfig(8,UNetAttentionConfig.Placement.DISABLED))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must not specify heads");
+        assertThatThrownBy(() -> new UNetStageConfig(64,UNetAttentionConfig.afterLastResidual(7),2))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("divisible by attentionHeads");
+    }
+
+    @Test
     void rejectsInvalidStageTopologyAndAttentionDimensions() {
         assertThatThrownBy(() -> new UNet2DConditionalConfig(
                 4, 4, 8, 12, List.of(new UNetStageConfig(32, 8))))
