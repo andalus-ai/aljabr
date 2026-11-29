@@ -37,6 +37,29 @@ class SafetensorsTargetCapabilityTest {
         assertTrue(report.diagnostics().stream().noneMatch(d ->
                 d.path().orElse("").equals("/extensions/gguf.metadata.general.alignment")));
     }
+
+    @Test
+    void plansSourceAndTypedMetadataEnvelopeRewritesExplicitly() {
+        var model = new ModelDescriptor(
+                ModelIdentity.of("metadata-plan"), "llama", "gguf",
+                Map.of("general.architecture", "llama", "general.name", "demo"),
+                Map.of(), List.of())
+                .withTypedMetadata(Map.of("general.alignment",
+                        new MetadataValue.Scalar(MetadataValue.Kind.UINT32, 32L)));
+
+        var steps = new SafetensorsTargetCapability().planTransformations(model);
+
+        assertTrue(steps.stream().anyMatch(step ->
+                step.path().equals("/metadata/general.architecture")
+                        && step.action() == tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE));
+        assertTrue(steps.stream().anyMatch(step ->
+                step.path().equals("/metadata/general.name")
+                        && step.action() == tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE));
+        assertTrue(steps.stream().anyMatch(step ->
+                step.path().equals("/typedMetadata/general.alignment")
+                        && step.action() == tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE));
+    }
+
     @Test
     void classifiesF8E4M3AsLosslesslySupported() {
         var tensor = new TensorDescriptor("weight", "F8_E4M3", List.of(256L),

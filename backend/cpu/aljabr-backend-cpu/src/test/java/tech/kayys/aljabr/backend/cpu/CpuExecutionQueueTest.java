@@ -9,10 +9,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Queue;
-import java.util.concurrent.CancellationException;\nimport java.util.concurrent.CompletionException;
+import java.util.concurrent.CancellationException;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.atomic.AtomicInteger;\nimport java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.Test;
 
@@ -82,6 +84,63 @@ class CpuExecutionQueueTest {
         assertEquals(1, storage.references(), "failed enqueue must roll back the lease");
         storage.release();
         assertEquals(0, storage.references());
+    }
+
+    @Test
+    void dependencySubmissionRetainsResourcesUntilPrerequisitesSucceed() {
+        ManualExecutor executor = new ManualExecutor();
+        CpuExecutionQueue queue = new CpuExecutionQueue(executor);
+        CountingStorage prerequisiteStorage = new CountingStorage();
+        CountingStorage dependentStorage = new CountingStorage();
+
+        var prerequisite = queue.submit(List.of(prerequisiteStorage), () -> "ready");
+        var dependent = queue.submitAfter(
+                List.of(dependentStorage), List.of(prerequisite), () -> "dependent");
+
+        assertEquals(2, dependentStorage.references());
+        assertEquals(ExecutionState.SUBMITTED, dependent.state());
+
+        executor.runNext();
+        assertEquals("ready", prerequisite.await());
+        assertFalse(dependent.isDone());
+        assertEquals(2, dependentStorage.references());
+
+        executor.runNext();
+        assertEquals("dependent", dependent.await());
+        assertEquals(1, dependentStorage.references());
+
+        prerequisiteStorage.release();
+        dependentStorage.release();
+    }
+
+    @Test
+    void dependencyFailureSkipsTaskAndReleasesRetainedResources() {
+        ManualExecutor executor = new ManualExecutor();
+        CpuExecutionQueue queue = new CpuExecutionQueue(executor);
+        CountingStorage prerequisiteStorage = new CountingStorage();
+        CountingStorage dependentStorage = new CountingStorage();
+        IllegalStateException dependencyFailure = new IllegalStateException("prerequisite failed");
+        AtomicInteger invocations = new AtomicInteger();
+
+        var prerequisite = queue.submit(List.of(prerequisiteStorage), () -> {
+            throw dependencyFailure;
+        });
+        var dependent = queue.submitAfter(
+                List.of(dependentStorage), List.of(prerequisite), () -> {
+                    invocations.incrementAndGet();
+                    return "must not execute";
+                });
+
+        executor.runNext();
+
+        CompletionException observed = assertThrows(CompletionException.class, dependent::await);
+        assertSame(dependencyFailure, observed.getCause());
+        assertEquals(0, invocations.get());
+        assertEquals(ExecutionState.FAILED, dependent.state());
+        assertEquals(1, dependentStorage.references());
+
+        prerequisiteStorage.release();
+        dependentStorage.release();
     }
 
     @Test
