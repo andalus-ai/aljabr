@@ -13,7 +13,7 @@ import tech.kayys.aljabr.core.tensor.internal.TensorOperationValidator;
  * Owns CPU indexAdd validation, layout-aware traversal, and output lifecycle.
  *
  * <p>Storage representation is delegated to {@link CpuIndexAddValueAccess};
- * backend allocation and tensor construction remain owned by {@link CpuBackend}.
+ * backend allocation and tensor construction remain owned by {@link CpuBackend}.</p>
  */
 final class CpuIndexAddExecution {
     private final CpuBackend backend;
@@ -64,6 +64,8 @@ final class CpuIndexAddExecution {
             inner = Math.multiplyExact(inner, destinationDimensions[i]);
         }
 
+        final long outerSize = outer;
+        final long innerSize = inner;
         long outputElements = plan.outputShape().numel();
         HostAccessibleStorage output = backend.allocateOutput(dtype.memoryFootprintBytes(outputElements));
         try {
@@ -79,6 +81,13 @@ final class CpuIndexAddExecution {
             }
 
             long sourceAxisSize = sourceDimensions[selectedAxis];
+            CpuIndexedAxisTraversal.forEachBySelectionPosition(outerSize, sourceAxisSize, innerSize, selected,
+                    (outerIndex, selectionPosition, selectedIndex, innerIndex, sourceLogical, outputLogical) -> {
+                        long destinationLogical = Math.addExact(
+                                Math.multiplyExact(
+                                        Math.addExact(Math.multiplyExact(outerIndex, destinationAxisSize), selectedIndex),
+                                        innerSize),
+                                innerIndex);
             for (long outerIndex = 0; outerIndex < outer; outerIndex++) {
                 for (int indexPosition = 0; indexPosition < selected.length; indexPosition++) {
                     long sourceBase = Math.multiplyExact(
@@ -91,9 +100,7 @@ final class CpuIndexAddExecution {
                         arithmetic.add(updates, sourceDimensions, sourceLayout,
                                 result, destinationDimensions, resultLayout,
                                 sourceLogical, destinationLogical);
-                    }
-                }
-            }
+                    });
             return backend.out(plan.outputShape(), dtype, output);
         } catch (RuntimeException | Error failure) {
             output.release();

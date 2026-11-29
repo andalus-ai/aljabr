@@ -9,7 +9,7 @@ import tech.kayys.aljabr.core.tensor.TensorLayout;
  * Dtype-specific element operations for CPU indexAdd.
  *
  * <p>The execution loop resolves this strategy once, keeping dtype dispatch
- * outside the tensor traversal while retaining the existing storage accessors.
+ * outside tensor traversal while retaining the existing storage accessors.
  */
 enum CpuIndexAddArithmetic {
     I32 {

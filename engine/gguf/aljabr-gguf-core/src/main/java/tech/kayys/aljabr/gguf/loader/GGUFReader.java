@@ -76,7 +76,7 @@ public final class GGUFReader implements AutoCloseable {
                 ValueLayout.JAVA_DOUBLE.withByteAlignment(1).withOrder(ByteOrder.LITTLE_ENDIAN);
 
         public Cursor(MemorySegment seg) {
-            this.seg = seg;
+            this.seg = java.util.Objects.requireNonNull(seg, "seg");
             this.pos = 0;
         }
 
@@ -130,8 +130,8 @@ public final class GGUFReader implements AutoCloseable {
 
         public String str() {
             long length = i64();
-            if (length < 0 || length > Integer.MAX_VALUE) {
-                throw new IllegalStateException("Invalid string length: " + length);
+            if (length < 0 || length > Integer.MAX_VALUE || length > remainingBytes()) {
+                throw new IllegalArgumentException("Invalid GGUF string length: " + length);
             }
             byte[] bytes = new byte[(int) length];
             MemorySegment.copy(seg, ValueLayout.JAVA_BYTE, pos, bytes, 0, (int) length);
@@ -140,6 +140,9 @@ public final class GGUFReader implements AutoCloseable {
         }
 
         public void skip(long n) {
+            if (n < 0 || n > remainingBytes()) {
+                throw new IllegalArgumentException("Invalid GGUF cursor skip: " + n);
+            }
             pos += n;
         }
 
@@ -147,7 +150,14 @@ public final class GGUFReader implements AutoCloseable {
             return pos;
         }
 
+        public long remainingBytes() {
+            return seg.byteSize() - pos;
+        }
+
         public void seek(long p) {
+            if (p < 0 || p > seg.byteSize()) {
+                throw new IllegalArgumentException("Invalid GGUF cursor position: " + p);
+            }
             this.pos = p;
         }
     }
