@@ -114,6 +114,9 @@ class UNet2DConditionalBackendTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must not specify heads");
         assertThatThrownBy(() -> new UNetStageConfig(64,UNetAttentionConfig.afterLastResidual(7),2))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("divisible by attentionHeads");
+    }
+
+    @Test
     void bottleneckCanDisableAttentionAndDefaultsRemainCompatible() {
         UNet2DConditionalConfig custom = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
                 new UNetStageConfig(32, 8), new UNetStageConfig(64, 8)),
