@@ -286,6 +286,26 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void catSkipsEmptyInputsWhenConcatenatingAlongAnAxis() {
+        HostStorage emptyStorage = new HostStorage();
+        HostStorage valuesStorage = new HostStorage(1f, 2f, 3f, 4f);
+        DefaultTensor empty = tensor(emptyStorage, 2, 0);
+        DefaultTensor values = tensor(valuesStorage, 2, 2);
+        Tensor concatenated = null;
+        try {
+            concatenated = backend.cat(List.of(empty, values), 1);
+            assertArrayEquals(new long[] {2, 2}, concatenated.shape().dims());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f}, concatenated.toFloatArray(), 0f);
+        } finally {
+            if (concatenated != null) concatenated.release();
+            values.release();
+            empty.release();
+        }
+        assertEquals(0, emptyStorage.references());
+        assertEquals(0, valuesStorage.references());
+    }
+
+    @Test
     void catReadsStridedInputsWhenConcatenatingAlongInnerAxis() {
         HostStorage firstStorage = new HostStorage(99f, 1f, 99f, 2f);
         HostStorage secondStorage = new HostStorage(3f, 99f, 4f);
