@@ -97,6 +97,7 @@ public class MetalBinding {
     private static final String FN_REGISTER_NORM_BUFFER = "aljabr_metal_register_norm_buffer";
     private static final String FN_REGISTER_ROPE_FREQS = "aljabr_metal_register_rope_freqs";
     private static final String FN_REGISTER_DECODE_LAYER = "aljabr_metal_register_decode_layer";
+    private static final String FN_RESET_DECODE_MODEL = "aljabr_metal_reset_decode_model";
     private static final String FN_REGISTER_OUTPUT = "aljabr_metal_register_output";
     private static final String FN_REGISTER_TOKEN_EMBD = "aljabr_metal_register_token_embd";
     private static final String FN_DECODE_STEP = "aljabr_metal_decode_step";
@@ -1119,6 +1120,15 @@ public class MetalBinding {
         return (int) invoke(FN_REGISTER_ROPE_FREQS, layer, freqData, freqLen);
     }
 
+    /** Clear model-specific native decode registrations after inference has quiesced. */
+    public int resetDecodeModel() {
+        if (useCpuFallback())
+            return 0;
+        if (!handles.containsKey(FN_RESET_DECODE_MODEL))
+            return -2;
+        return (int) invoke(FN_RESET_DECODE_MODEL);
+    }
+
     public int registerDecodeLayer(
             int layer, int kvLayerIndex,
             MemorySegment wQ, MemorySegment wK, MemorySegment wV, MemorySegment wO,
@@ -1936,6 +1946,7 @@ public class MetalBinding {
         bind(FN_REGISTER_ROPE_FREQS, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
 
+        bind(FN_RESET_DECODE_MODEL, FunctionDescriptor.of(ValueLayout.JAVA_INT));
         bind(FN_REGISTER_DECODE_LAYER, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
