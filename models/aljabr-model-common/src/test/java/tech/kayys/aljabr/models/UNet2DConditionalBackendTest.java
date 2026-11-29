@@ -80,6 +80,49 @@ class UNet2DConditionalBackendTest {
     }
 
     @Test
+    void configuresBottleneckDepthAndAttentionIndependentlyFromResolutionStages() {
+        UNet2DConditionalConfig config = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
+                new UNetStageConfig(32, 8, 1),
+                new UNetStageConfig(64, null, 2),
+                new UNetStageConfig(128, null, 3)),
+                new UNetMidBlockConfig(4, 8));
+        CpuBackend backend = new CpuBackend();
+        try (UNet2DConditional model = new UNet2DConditional(backend, config)) {
+            assertThat(model.config().midBlock().residualBlocks()).isEqualTo(4);
+            assertThat(model.config().midBlock().hasAttention()).isTrue();
+            assertThat(model.children().get("mid").children()).containsKeys(
+                    "resnet", "resnet_1", "resnet_2", "resnet_3",
+                    "attention", "attention_1", "attention_2", "attention_3");
+        }
+    }
+
+    @Test
+    void bottleneckCanDisableAttentionAndDefaultsRemainCompatible() {
+        UNet2DConditionalConfig custom = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
+                new UNetStageConfig(32, 8), new UNetStageConfig(64, 8)),
+                new UNetMidBlockConfig(2, null));
+        assertThat(custom.midBlock().residualBlocks()).isEqualTo(2);
+        assertThat(custom.midBlock().hasAttention()).isFalse();
+
+        UNet2DConditionalConfig legacy = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
+                new UNetStageConfig(32, 8), new UNetStageConfig(64, 8)));
+        assertThat(legacy.midBlock().residualBlocks()).isEqualTo(1);
+        assertThat(legacy.midBlock().attentionHeads()).isEqualTo(8);
+    }
+
+    @Test
+    void rejectsInvalidBottleneckPolicy() {
+        assertThatThrownBy(() -> new UNetMidBlockConfig(0, null))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("residualBlocks");
+        assertThatThrownBy(() -> new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
+                new UNetStageConfig(32, 8), new UNetStageConfig(64, null)),
+                new UNetMidBlockConfig(2, 7)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("divisible by mid-block attentionHeads");
+    }
+
+    @Test
     void rejectsInvalidStageTopologyAndAttentionDimensions() {
         assertThatThrownBy(() -> new UNet2DConditionalConfig(
                 4, 4, 8, 12, List.of(new UNetStageConfig(32, 8))))
