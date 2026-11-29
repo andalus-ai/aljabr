@@ -1,6 +1,5 @@
 package tech.kayys.aljabr.models;
 
-import java.util.List;
 import java.util.Objects;
 
 /** Immutable bottleneck policy for a conditional 2D UNet. */
