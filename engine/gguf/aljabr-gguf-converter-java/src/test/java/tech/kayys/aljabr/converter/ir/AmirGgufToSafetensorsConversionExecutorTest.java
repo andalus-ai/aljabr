@@ -57,6 +57,32 @@ class AmirGgufToSafetensorsConversionExecutorTest {
                 .get("aljabr.source.architecture").getAsString());
     }
 
+
+    @Test
+    void executesCapabilityPlannedTensorAndMetadataRewrites() throws Exception {
+        byte[] values = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
+                .putFloat(1).putFloat(2).putFloat(3).putFloat(4).putFloat(5).putFloat(6).array();
+        Path source = writeContainer(values);
+        var tensor = tensor("weight", "F32", List.of(2L, 3L), source, 8L, values.length);
+        var model = model("planned-rewrite", "llama", List.of(tensor))
+                .withTypedMetadata(Map.of("general.alignment",
+                        new MetadataValue.Scalar(MetadataValue.Kind.UINT32, 32L)));
+        var capability = new SafetensorsTargetCapability();
+        var plan = new ConversionPlan(model.identity(), "gguf", "safetensors",
+                capability.assess(model), capability.planTransformations(model));
+        Path output = temporaryDirectory.resolve("planned-rewrite.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan, ConversionRequest.to(output.toUri()));
+
+        JsonObject header = header(Files.readAllBytes(output));
+        assertEquals(List.of(3, 2), header.getAsJsonObject("weight").getAsJsonArray("shape").asList().stream()
+                .map(value -> value.getAsInt()).toList());
+        JsonObject metadata = header.getAsJsonObject("__metadata__");
+        assertEquals("planned-rewrite", metadata.get("aljabr.source.metadata.general.name").getAsString());
+        assertTrue(metadata.keySet().stream().anyMatch(key -> key.startsWith(AmirTypedMetadataCodec.PREFIX)));
+    }
+
     @Test
     void dequantizesQ1_0BitsLeastSignificantFirstUsingFp16Scale() throws Exception {
         byte[] block = new byte[18];
@@ -956,6 +982,30 @@ class AmirGgufToSafetensorsConversionExecutorTest {
         assertEquals(7.0f, values.getFloat(160 * Float.BYTES), 0.0f);
         assertEquals(-10.0f, values.getFloat(192 * Float.BYTES), 0.0f);
         assertEquals(-24.0f, values.getFloat(224 * Float.BYTES), 0.0f);
+    }
+
+    @Test
+    void dequantizesMultipleKQuantBlocksAtTheirCorrectOutputOffsets() throws Exception {
+        byte[] payload = new byte[84 * 2];
+        payload[84 + 81] = 0x3c; // second Q2_K block has fp16 d = 1
+
+        Path source = writeContainer(payload);
+        var tensor = tensor("weight", "Q2_K", List.of(512L), source, 8L, payload.length);
+        var model = model("q2_k_two_blocks", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("q2_k_two_blocks.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 512 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(0.0f, values.getFloat(0), 0.0f);
+        assertEquals(0.0f, values.getFloat(256 * Float.BYTES), 0.0f);
+        assertEquals(0.0f, values.getFloat(511 * Float.BYTES), 0.0f);
     }
 
     @Test
