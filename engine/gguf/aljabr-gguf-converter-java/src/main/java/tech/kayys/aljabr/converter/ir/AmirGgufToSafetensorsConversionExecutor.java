@@ -34,7 +34,7 @@ import java.util.Objects;
 /**
  * Converts GGUF tensor payloads into Safetensors using bounded-memory streaming.
  *
- * <p>F8_E4M3, F32/F16/BF16/F64 and integer scalar payloads are copied without changing
+ * <p>F8_E4M3/F8_E5M2, F32/F16/BF16/F64 and integer scalar payloads are copied without changing
  * their representation. Q1_0, MXFP4, NVFP4, TQ1_0, TQ2_0, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_S, IQ3_XXS, IQ4_NL, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q4_0, Q4_1, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0 are dequantized to F32. Other quantized
  * GGML encodings are rejected until a verified decoder is available.
  *
@@ -162,7 +162,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
     private static TensorEncoding encoding(TensorDescriptor tensor) throws IOException {
         String dtype = tensor.dataType().toUpperCase(Locale.ROOT);
         return switch (dtype) {
-            case "F8_E4M3", "F32", "F16", "BF16", "F64", "I8", "I16", "I32", "I64" ->
+            case "F8_E4M3", "F8_E5M2", "F32", "F16", "BF16", "F64", "I8", "I16", "I32", "I64" ->
                     TensorEncoding.raw(dtype, bytesPerElement(dtype));
             case "Q1_0" -> TensorEncoding.dequantized("Q1_0", 18, 128);
             case "MXFP4" -> TensorEncoding.dequantized("MXFP4", 17, 32);
@@ -203,7 +203,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
 
     private static int bytesPerElement(String dtype) {
         return switch (dtype) {
-            case "I8", "F8_E4M3" -> 1;
+            case "I8", "F8_E4M3", "F8_E5M2" -> 1;
             case "F16", "BF16", "I16" -> 2;
             case "F32", "I32" -> 4;
             case "F64", "I64" -> 8;
