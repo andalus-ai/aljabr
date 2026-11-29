@@ -17,6 +17,7 @@ import tech.kayys.aljabr.spi.provider.ProviderContext;
 import tech.kayys.aljabr.spi.provider.ProviderDiscovery;
 import tech.kayys.aljabr.spi.provider.ProviderDiscoveryResult;
 import tech.kayys.aljabr.spi.provider.ProviderException;
+import tech.kayys.aljabr.spi.provider.OperationSupportDescriptor;
 
 /**
  * Owns provider initialization and the device session backing a selected compute backend.
@@ -219,7 +220,7 @@ public final class ComputeRuntime implements AutoCloseable {
      *         make a reliable claim
      * @throws IllegalStateException if this runtime has been closed
      */
-    public tech.kayys.aljabr.spi.provider.OperationSupportDescriptor operationSupport(
+    public OperationSupportDescriptor operationSupport(
             String operationId,
             Map<String, String> constraints) {
         ensureOpen();
