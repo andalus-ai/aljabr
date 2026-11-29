@@ -4,6 +4,7 @@ import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ModelDescriptor;
 import tech.kayys.aljabr.spi.model.ir.TargetFormatCapability;
 import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
+import tech.kayys.aljabr.spi.model.ir.TransformationStep;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +23,7 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
             "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64", "BOOL");
 
     private static final Set<String> GGML_QUANTIZED = Set.of(
-            "IQ1_M", "IQ1_S", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_S", "IQ3_XXS",
+            "Q1_0", "MXFP4", "NVFP4", "TQ1_0", "TQ2_0", "IQ1_M", "IQ1_S", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_S", "IQ3_XXS",
             "IQ4_NL", "IQ4_XS", "Q2_0", "Q2_K", "Q3_K", "Q4_K",
             "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q5_K", "Q6_K", "Q8_0");
 
@@ -58,6 +59,61 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
 
         return report(diagnostics);
     }
+
+
+    @Override
+    public List<TransformationStep> planTransformations(ModelDescriptor source) {
+        List<TransformationStep> steps = new ArrayList<>();
+        boolean fromGguf = "gguf".equalsIgnoreCase(source.sourceFormat());
+        for (TensorDescriptor tensor : source.tensors()) {
+            String tensorPath = "/tensors/" + pointerSegment(tensor.name());
+            String type = tensor.dataType().toUpperCase(Locale.ROOT);
+            if (fromGguf && DEQUANTIZABLE_GGML.contains(type)) {
+                steps.add(new TransformationStep(
+                        tensorPath + "/dataType",
+                        TransformationStep.Action.DEQUANTIZE,
+                        type,
+                        "F32",
+                        "Safetensors stores scalar values; the GGML block representation is expanded to F32"));
+            } else if (SUPPORTED.contains(type)) {
+                steps.add(new TransformationStep(
+                        tensorPath + "/payload",
+                        TransformationStep.Action.PRESERVE,
+                        type,
+                        type,
+                        "Tensor payload representation is copied without dtype conversion"));
+            }
+            if (fromGguf && tensor.shape().size() > 1) {
+                List<Long> targetShape = new ArrayList<>(tensor.shape());
+                java.util.Collections.reverse(targetShape);
+                steps.add(new TransformationStep(
+                        tensorPath + "/shape",
+                        TransformationStep.Action.REWRITE,
+                        tensor.shape().toString(),
+                        targetShape.toString(),
+                        "GGML dimension order is reversed for Safetensors shape order"));
+            }
+        }
+        appendOmissions(source, steps);
+        return List.copyOf(steps);
+    }
+
+    private static void appendOmissions(ModelDescriptor source, List<TransformationStep> steps) {
+        boolean ggufEnvelope = "gguf".equalsIgnoreCase(source.sourceFormat());
+        new AmirFidelityEvaluator().evaluate(source, AmirFormatCapabilities.safetensors())
+                .diagnostics().stream()
+                .filter(diagnostic -> diagnostic.code().startsWith("UNTRANSFERRED_"))
+                .filter(diagnostic -> diagnostic.path().isPresent())
+                .forEach(diagnostic -> steps.add(new TransformationStep(
+                        diagnostic.path().orElseThrow(),
+                        ggufEnvelope ? TransformationStep.Action.REWRITE : TransformationStep.Action.OMIT,
+                        diagnostic.code().substring("UNTRANSFERRED_".length()),
+                        ggufEnvelope ? "Safetensors namespaced metadata envelope" : "not represented",
+                        ggufEnvelope
+                                ? "Opaque source extension is retained as namespaced Safetensors metadata"
+                                : diagnostic.message())));
+    }
+
 
     private static String pointerSegment(String value) {
         return value.replace("~", "~0").replace("/", "~1");
