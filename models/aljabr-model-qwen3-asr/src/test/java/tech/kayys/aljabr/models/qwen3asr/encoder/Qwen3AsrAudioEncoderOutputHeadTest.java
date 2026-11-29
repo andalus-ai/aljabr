@@ -43,11 +43,12 @@ class Qwen3AsrAudioEncoderOutputHeadTest {
 
     @Test
     void rejectsInvalidCheckpointShapesAndNonFiniteInputs() {
+        var invalidWeights = new Qwen3AsrAudioEncoderOutputHead.Weights(
+                new float[2], new float[2],
+                new float[][]{{1, 0}}, new float[2],
+                new float[][]{{1, 0}, {0, 1}}, new float[2]);
         assertThrows(IllegalArgumentException.class,
-                () -> new Qwen3AsrAudioEncoderOutputHead.Weights(
-                        new float[2], new float[2],
-                        new float[][]{{1, 0}}, new float[2],
-                        new float[][]{{1, 0}, {0, 1}}, new float[2]));
+                () -> new Qwen3AsrAudioEncoderOutputHead(2, 2, invalidWeights));
 
         var identity = new float[][]{{1, 0}, {0, 1}};
         var zeros = new float[]{0, 0};
