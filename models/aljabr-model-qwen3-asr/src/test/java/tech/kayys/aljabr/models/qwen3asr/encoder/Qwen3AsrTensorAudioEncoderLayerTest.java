@@ -84,18 +84,6 @@ class Qwen3AsrTensorAudioEncoderLayerTest {
         target.put(name, TensorFactory.of(values, backend, shape));
     }
 
-    private static float[] flatten(float[][] matrix) {
-        return new float[]{matrix[0][0], matrix[0][1], matrix[1][0], matrix[1][1]};
-    }
-
-    private static float[] flatten(float[][] matrix, int ignored) {
-        return flatten(matrix);
-    }
-
-    private static float[] flatten(float[][] values, long... ignored) {
-        return flatten(values);
-    }
-
     private static float[] flatten(float[][] values) {
         float[] result = new float[values.length * values[0].length];
         int offset = 0;
