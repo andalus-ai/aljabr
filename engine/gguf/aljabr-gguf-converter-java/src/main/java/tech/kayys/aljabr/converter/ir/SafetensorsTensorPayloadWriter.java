@@ -140,7 +140,7 @@ final class SafetensorsTensorPayloadWriter {
         }
     }
 
-private static void dequantize(
+    private static void dequantize(
             FileChannel input, long offset, List<Long> shape, TensorEncoding encoding,
             WritableByteChannel output) throws IOException {
         long elements = 1L;
@@ -169,70 +169,6 @@ private static void dequantize(
             block += count;
         }
     }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
     private static void readFully(FileChannel channel, ByteBuffer buffer, long position) throws IOException {
         while (buffer.hasRemaining()) {
