@@ -923,15 +923,7 @@ final class SafetensorsTensorPayloadWriter {
         }
     }
 
-    /**
-     * GGUF stores dimensions in ggml order (dimension zero is contiguous /
-     * fastest-changing). Safetensors consumers use the conventional outermost-
-     * to-innermost shape order, so the dimensions must always be reversed.
-     *
-     * <p>This is a metadata-only transformation: the payload byte sequence is
-     * intentionally copied unchanged.
-     */
-    private record TensorEncoding(
+    record TensorEncoding(
             String ggmlType, String safetensorsDtype, int scalarBytes, boolean dequantized, int elementsPerBlock) {
         static TensorEncoding raw(String dtype, int scalarBytes) {
             return new TensorEncoding(dtype, dtype, scalarBytes, false, 1);
