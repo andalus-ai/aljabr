@@ -66,10 +66,6 @@ final class CpuIndexAddExecution {
 
         final long outerSize = outer;
         final long innerSize = inner;
-        int[] sourceAxisIndices = new int[selected.length];
-        for (int i = 0; i < sourceAxisIndices.length; i++) {
-            sourceAxisIndices[i] = i;
-        }
         long outputElements = plan.outputShape().numel();
         HostAccessibleStorage output = backend.allocateOutput(dtype.memoryFootprintBytes(outputElements));
         try {
