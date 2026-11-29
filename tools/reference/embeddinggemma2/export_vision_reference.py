@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import torch
 from PIL import Image
+import transformers
 from transformers import AutoModel, AutoProcessor
 
 MODEL_ID = "google/embeddinggemma-2"
@@ -65,6 +66,12 @@ def main() -> None:
         "revision": args.revision,
         "reference": "Hugging Face Transformers AutoModel.get_image_features",
         "dtype": "float32",
+        "software": {
+            "torch": torch.__version__,
+            "transformers": transformers.__version__,
+            "numpy": np.__version__,
+            "pillow": Image.__version__,
+        },
         "images": [
             {
                 "width": image.width,
