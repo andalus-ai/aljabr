@@ -15,8 +15,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Owns GGUF tensor payload validation, bounded-memory copying and verified
- * block decoders used by the Safetensors adapter.
+ * Validates tensor payloads, performs bounded-memory copies and coordinates
+ * the quantization-family decoders used by the Safetensors adapter.
  */
 final class SafetensorsTensorPayloadWriter {
     private SafetensorsTensorPayloadWriter() { }
