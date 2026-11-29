@@ -8,6 +8,11 @@ on:
         required: false
         type: boolean
         default: false
+      run_parity:
+        description: "Generate Hugging Face reference features and compare every Java image feature"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +25,7 @@ jobs:
   official-checkpoint:
     name: Verify google/embeddinggemma-2 (Java 25)
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 180
 
     steps:
       - name: Checkout Aljabr
@@ -33,13 +38,29 @@ jobs:
           java-version: "25"
           cache: gradle
 
-      - name: Download, verify, and map official checkpoint
+      - name: Set up Python for optional Hugging Face reference
+        if: ${{ inputs.run_parity }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install optional Hugging Face reference dependencies
+        if: ${{ inputs.run_parity }}
+        run: python -m pip install --upgrade torch transformers pillow numpy
+
+      - name: Generate Hugging Face reference features
+        if: ${{ inputs.run_parity }}
+        run: python tools/reference/embeddinggemma2/export_vision_reference.py --output .cache/embeddinggemma2/vision-reference.json
+      - name: Download, verify, and run official checkpoint validation
         shell: bash
         env:
-          GRADLE_OPTS: -Xmx4G
+          GRADLE_OPTS: -Xmx1G
+          ALJABR_EMBEDDING_GEMMA2_REFERENCE: .cache/embeddinggemma2/vision-reference.json
         run: |
           set -euo pipefail
-          if [[ "${{ inputs.run_forward }}" == "true" ]]; then
+          if [[ "${{ inputs.run_parity }}" == "true" ]]; then
+            bash scripts/test-embeddinggemma2-official-checkpoint.sh --parity
+          elif [[ "${{ inputs.run_forward }}" == "true" ]]; then
             bash scripts/test-embeddinggemma2-official-checkpoint.sh --forward
           else
             bash scripts/test-embeddinggemma2-official-checkpoint.sh
@@ -54,3 +75,4 @@ jobs:
           path: |
             engine/safetensor/aljabr-safetensor-embedding-gemma2/build/test-results/test/**
             engine/safetensor/aljabr-safetensor-embedding-gemma2/build/reports/tests/test/**
+            .cache/embeddinggemma2/vision-reference.json
