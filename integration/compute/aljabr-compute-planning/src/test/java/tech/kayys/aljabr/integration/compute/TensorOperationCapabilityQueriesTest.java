@@ -3,7 +3,6 @@ package tech.kayys.aljabr.integration.compute;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
 import java.util.Map;
@@ -98,7 +97,28 @@ class TensorOperationCapabilityQueriesTest {
                         input, new long[] {3, 0}, null, null, 1.0e-5f));
         assertThrows(IllegalArgumentException.class,
                 () -> TensorOperationCapabilityQueries.layerNormConstraints(
+                        input, new long[] {2, 4}, null, null, 1.0e-5f));
+        assertThrows(IllegalArgumentException.class,
+                () -> TensorOperationCapabilityQueries.layerNormConstraints(
                         input, new long[0], null, null, 1.0e-5f));
+    }
+
+    @Test
+    void rejectsNormalizationParametersWithIncorrectShapes() {
+        Tensor input = tensor(DType.F32, new Shape(2, 3, 4));
+        Tensor wrongLayerNormWeight = tensor(DType.F32, new Shape(12));
+        Tensor wrongRmsNormWeight = tensor(DType.F32, new Shape(4, 4));
+        Tensor wrongBatchNormWeight = tensor(DType.F32, new Shape(3, 4));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> TensorOperationCapabilityQueries.layerNormConstraints(
+                        input, new long[] {3, 4}, wrongLayerNormWeight, null, 1.0e-5f));
+        assertThrows(IllegalArgumentException.class,
+                () -> TensorOperationCapabilityQueries.rmsNormConstraints(
+                        input, wrongRmsNormWeight, 1.0e-6f));
+        assertThrows(IllegalArgumentException.class,
+                () -> TensorOperationCapabilityQueries.batchNormConstraints(
+                        input, wrongBatchNormWeight, null, null, null, false, 0.1f, 1.0e-5f));
     }
 
     @Test
