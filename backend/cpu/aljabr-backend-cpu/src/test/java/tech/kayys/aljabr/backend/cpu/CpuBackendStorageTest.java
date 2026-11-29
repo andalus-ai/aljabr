@@ -286,6 +286,16 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void catHandlesEmptyInputsAtBothBoundariesAndAllEmptyInputs() {
+        HostStorage leadingStorage = new HostStorage();
+        HostStorage valuesStorage = new HostStorage(1f, 2f, 3f, 4f);
+        HostStorage trailingStorage = new HostStorage();
+        DefaultTensor leading = tensor(leadingStorage, 2, 0);
+        DefaultTensor values = tensor(valuesStorage, 2, 2);
+        DefaultTensor trailing = tensor(trailingStorage, 2, 0);
+        Tensor concatenated = null;
+        try {
+            concatenated = backend.cat(List.of(leading, values, trailing), 1);
     void catSkipsEmptyInputsWhenConcatenatingAlongAnAxis() {
         HostStorage emptyStorage = new HostStorage();
         HostStorage valuesStorage = new HostStorage(1f, 2f, 3f, 4f);
@@ -298,11 +308,31 @@ class CpuBackendStorageTest {
             assertArrayEquals(new float[] {1f, 2f, 3f, 4f}, concatenated.toFloatArray(), 0f);
         } finally {
             if (concatenated != null) concatenated.release();
+            trailing.release();
             values.release();
-            empty.release();
+            leading.release();
         }
-        assertEquals(0, emptyStorage.references());
+        assertEquals(0, leadingStorage.references());
         assertEquals(0, valuesStorage.references());
+        assertEquals(0, trailingStorage.references());
+
+        HostStorage firstEmptyStorage = new HostStorage();
+        HostStorage secondEmptyStorage = new HostStorage();
+        DefaultTensor firstEmpty = tensor(firstEmptyStorage, 2, 0);
+        DefaultTensor secondEmpty = tensor(secondEmptyStorage, 2, 0);
+        Tensor emptyResult = null;
+        try {
+            emptyResult = backend.cat(List.of(firstEmpty, secondEmpty), 1);
+            assertArrayEquals(new long[] {2, 0}, emptyResult.shape().dims());
+            assertEquals(0, emptyResult.numel());
+            assertArrayEquals(new float[0], emptyResult.toFloatArray(), 0f);
+        } finally {
+            if (emptyResult != null) emptyResult.release();
+            secondEmpty.release();
+            firstEmpty.release();
+        }
+        assertEquals(0, firstEmptyStorage.references());
+        assertEquals(0, secondEmptyStorage.references());
     }
 
     @Test
