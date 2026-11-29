@@ -13,10 +13,12 @@ repositories { mavenCentral(); mavenLocal() }
 dependencies {
     implementation(project(":spi:aljabr-spi-model"))
     implementation(project(":spi:aljabr-spi-tokenizer"))
+    implementation(project(":plugins:ml:aljabr-nn"))
     // Reuse Whisper-compatible PCM and log-Mel DSP; no Qwen-specific DSP fork.
     implementation(project(":models:aljabr-model-whisper"))
     implementation("jakarta.enterprise:jakarta.enterprise.cdi-api")
     implementation("jakarta.inject:jakarta.inject-api")
+    testImplementation(project(":backend:cpu:aljabr-backend-cpu"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
