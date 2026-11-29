@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.safetensor.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.foreign.Arena;
@@ -31,6 +32,23 @@ class EmbeddingGemma2AudioSafetensorLoaderTest {
         assertEquals(1, weights.layers().size());
         assertEquals(3, weights.outputProjection().length);
         assertEquals(2, weights.layers().get(0).selfAttention().query().kernel().length);
+    }
+
+    @Test
+    void mapsAudioTowerAndAudioToTextBridgeFromOneCheckpointSession() {
+        Map<String, int[]> shapes = tinyAudioCheckpointShapes();
+        shapes.put("embed_audio.embedding_projection.weight", new int[] {2, 3});
+        var session = session(shapes, SafetensorDType.F32);
+
+        EmbeddingGemma2AudioSafetensorLoader.AudioComponents components;
+        try (session) {
+            components = new EmbeddingGemma2AudioSafetensorLoader(new SafetensorShardLoader())
+                    .mapComponents(session, config("float32"), 2, 1e-6f);
+        }
+
+        assertNotNull(components.encoder());
+        assertEquals(3, components.embedder().multimodalHiddenSize());
+        assertEquals(2, components.embedder().textHiddenSize());
     }
 
     @Test
