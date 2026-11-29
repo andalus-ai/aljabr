@@ -69,3 +69,20 @@ checkpoint-specific parameter mapping remains a separate responsibility.
 ## Independent bottleneck policy
 
 UNetMidBlockConfig configures bottleneck residual depth and attention independently of the resolution stages. Its attention head count can be disabled with null or selected independently when divisible into the final stage's channel width. Existing UNet2DConditionalConfig constructors remain source-compatible and retain the historical default of one bottleneck residual block with the final stage's attention policy. This is a generic topology control, not a claim of exact Stable Diffusion or Flux bottleneck parity.
+
+
+## Dimension-aware cross-attention
+
+The NN module `CrossAttention` accepts independent query and context
+embedding widths, projects both into a shared attention width, and projects
+the result to an independently configured output width. It supports
+batch-first sequence tensors, optional additive masks, and the backend's
+causal-attention option. Inputs are borrowed; the returned output is newly
+owned.
+
+The diffusion `SpatialTransformer` now uses this primitive directly for
+conditioning cross-attention. It no longer inserts an extra context-width
+projection before the key/value projections. This keeps context-dimension
+handling in the attention primitive and provides a reusable foundation for
+family-specific parameter mapping. It does not yet establish exact
+Stable Diffusion checkpoint parameter names or full UNet topology parity.
