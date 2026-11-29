@@ -985,6 +985,30 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
+    void dequantizesMultipleKQuantBlocksAtTheirCorrectOutputOffsets() throws Exception {
+        byte[] payload = new byte[84 * 2];
+        payload[84 + 81] = 0x3c; // second Q2_K block has fp16 d = 1
+
+        Path source = writeContainer(payload);
+        var tensor = tensor("weight", "Q2_K", List.of(512L), source, 8L, payload.length);
+        var model = model("q2_k_two_blocks", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("q2_k_two_blocks.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 512 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(0.0f, values.getFloat(0), 0.0f);
+        assertEquals(0.0f, values.getFloat(256 * Float.BYTES), 0.0f);
+        assertEquals(0.0f, values.getFloat(511 * Float.BYTES), 0.0f);
+    }
+
+    @Test
     void requiresAcknowledgementForLossyDequantization() throws Exception {
         byte[] block = new byte[18];
         Path source = writeContainer(block);
