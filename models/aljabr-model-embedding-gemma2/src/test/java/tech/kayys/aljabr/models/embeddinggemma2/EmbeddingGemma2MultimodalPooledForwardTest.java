@@ -3,7 +3,6 @@ package tech.kayys.aljabr.models.embeddinggemma2;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -53,7 +52,9 @@ class EmbeddingGemma2MultimodalPooledForwardTest {
             }
             assertEquals((float) (sum / 64), pooled[dimension], 1e-6f);
         }
-        assertTrue(java.util.Arrays.stream(pooled).anyMatch(value -> Math.abs(value) > 1e-6f),
+        boolean hasNonZeroFeature = false;
+        for (float value : pooled) hasNonZeroFeature |= Math.abs(value) > 1e-6f;
+        assertTrue(hasNonZeroFeature,
                 "the composed multimodal path should preserve non-zero learned features");
     }
 
@@ -62,7 +63,7 @@ class EmbeddingGemma2MultimodalPooledForwardTest {
                 EmbeddingGemma2Config.MODEL_TYPE, EmbeddingGemma2Config.TEXT_MODEL_TYPE,
                 2, 2, 1, 1, 1, 2, 2,
                 EmbeddingGemma2Config.DEFAULT_HIDDEN_ACTIVATION,
-                3, 16, 16, 8192, "float32", 1.0e-6,
+                3, 16, 8192, 8192, "float32", 1.0e-6,
                 null, List.of("full_attention"), Map.of(),
                 new ObjectMapper().readTree("""
                     {
