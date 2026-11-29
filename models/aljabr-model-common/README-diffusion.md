@@ -34,3 +34,20 @@ The original seven-argument configuration constructor and standard two-stage def
 ## Per-stage residual depth
 
 `UNetStageConfig` accepts a `residualBlocks` count in addition to channels and optional attention heads. The count controls encoder residual blocks at that resolution; the matching decoder creates one additional residual block to fuse the skip tensor. The two-argument stage constructor remains available and defaults to one encoder residual block. Attention, when enabled, is applied after each residual block in the stage. This is a generic composition policy; model-family adapters remain responsible for matching exact checkpoint block ordering and parameter naming.
+
+
+## Pluggable UNet attention
+
+UNet encoder, decoder, and bottleneck stages depend on the abstract
+`UNetAttentionBlock` contract rather than directly constructing
+`SpatialTransformer`. Supply an `UNetAttentionFactory` to a stage to
+select an alternative backend- or model-family-specific implementation.
+The factory-created attention module is registered as a child of its owning
+stage, so normal module traversal, parameter collection, and lifecycle
+management continue to work. The default factory wraps the existing
+`SpatialTransformer`; existing constructors retain that behavior.
+
+Attention implementations borrow feature and context tensors and return
+newly owned output tensors. The abstraction does not itself guarantee
+Stable Diffusion, Flux, or other checkpoint compatibility: each family still
+needs its own attention semantics, parameter layout, and weight mapping.
