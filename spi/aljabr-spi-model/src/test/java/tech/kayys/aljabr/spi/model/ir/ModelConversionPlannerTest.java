@@ -62,6 +62,37 @@ class ModelConversionPlannerTest {
                 capability("GGUF", CompatibilityReport.ConversionFidelity.FULL))));
     }
 
+
+    @Test
+    void includesTargetProviderTransformationStepsInPlan() {
+        var step = new TransformationStep(
+                "/tensors/weight/dataType",
+                TransformationStep.Action.DEQUANTIZE,
+                "Q4_K",
+                "F32",
+                "Expand quantized values");
+        TargetFormatCapability provider = new TargetFormatCapability() {
+            @Override
+            public String targetFormat() {
+                return "safetensors";
+            }
+
+            @Override
+            public CompatibilityReport assess(ModelDescriptor ignored) {
+                return new CompatibilityReport(CompatibilityReport.ConversionFidelity.PARTIAL, List.of());
+            }
+
+            @Override
+            public List<TransformationStep> planTransformations(ModelDescriptor ignored) {
+                return List.of(step);
+            }
+        };
+
+        var plan = new ModelConversionPlanner(List.of(provider)).plan(source, "safetensors");
+
+        assertEquals(List.of(step), plan.transformations());
+    }
+
     private static TargetFormatCapability capability(
             String format, CompatibilityReport.ConversionFidelity fidelity) {
         return new TargetFormatCapability() {
