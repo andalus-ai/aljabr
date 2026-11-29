@@ -10,6 +10,108 @@ public final class VideoFrameBatchPacker {
     }
 
     /**
+     * Creates a lazy stream of independently owned packed batches from bounded
+     * frame chunks. Packing occurs only when an iterator's next() is requested.
+     *
+     * <p>Each batch owns its packed heap buffer and does not depend on the source
+     * conditioning-set lifetime after packing. The source owner must remain open
+     * while the stream may still request and pack further chunks.</p>
+     *
+     * @param sequence source frames in validated temporal order
+     * @param chunkSize maximum frames per packed batch
+     * @param tailPolicy policy for a final incomplete chunk
+     * @param layout contiguous output layout for every batch
+     * @return repeatable, pull-based stream of packed batches
+     */
+    public static Iterable<VideoFrameBatch> stream(
+            VideoFrameSequence sequence,
+            int chunkSize,
+            VideoFrameSequenceChunker.TailPolicy tailPolicy,
+            VideoFrameBatchLayout layout) {
+        Objects.requireNonNull(layout, "layout");
+        return VideoFrameBatchStream.mapChunks(
+                sequence, chunkSize, tailPolicy, chunk -> pack(chunk, layout));
+    }
+
+
+    /**
+     * Packs and consumes bounded frame chunks one at a time.
+     *
+     * <p>This convenience method composes {@link #stream(VideoFrameSequence, int,
+     * VideoFrameSequenceChunker.TailPolicy, VideoFrameBatchLayout)} with
+     * {@link VideoFrameBatchValueConsumer}. Each packed batch is an ordinary
+     * heap-owned value; it is not closed by the consumer. The source
+     * conditioning owner must remain open until this method returns because
+     * subsequent chunks are packed lazily.</p>
+     *
+     * @param sequence source frames in validated temporal order
+     * @param chunkSize maximum frames per packed batch
+     * @param tailPolicy policy for a final incomplete chunk
+     * @param layout contiguous output layout for every batch
+     * @param processor operation applied to each packed batch
+     * @return number of successfully processed packed batches
+     * @throws Exception if packing, iteration, processing, cancellation polling,
+     *                   or progress notification fails
+     */
+    public static long consume(
+            VideoFrameSequence sequence,
+            int chunkSize,
+            VideoFrameSequenceChunker.TailPolicy tailPolicy,
+            VideoFrameBatchLayout layout,
+            VideoFrameBatchValueConsumer.BatchProcessor<? super VideoFrameBatch> processor)
+            throws Exception {
+        return consume(sequence, chunkSize, tailPolicy, layout, processor,
+                VideoBatchProcessingContext.defaults());
+    }
+
+    /**
+     * Packs and consumes bounded frame chunks with cancellation and progress.
+     *
+     * <p>Processing is synchronous and pull-based. The next chunk is not packed
+     * until the previous batch has been processed and its progress callback
+     * has completed. No executor, scheduler, or prefetch queue is introduced.</p>
+     */
+    public static long consume(
+            VideoFrameSequence sequence,
+            int chunkSize,
+            VideoFrameSequenceChunker.TailPolicy tailPolicy,
+            VideoFrameBatchLayout layout,
+            VideoFrameBatchValueConsumer.BatchProcessor<? super VideoFrameBatch> processor,
+            VideoBatchProcessingContext context) throws Exception {
+        return VideoFrameBatchValueConsumer.consume(
+                stream(sequence, chunkSize, tailPolicy, layout), processor, context);
+    }
+
+    /** Packs and consumes bounded chunks, returning a structured terminal outcome. */
+    public static VideoBatchProcessingResult consumeWithResult(
+            VideoFrameSequence sequence,
+            int chunkSize,
+            VideoFrameSequenceChunker.TailPolicy tailPolicy,
+            VideoFrameBatchLayout layout,
+            VideoFrameBatchValueConsumer.BatchProcessor<? super VideoFrameBatch> processor) {
+        return consumeWithResult(sequence, chunkSize, tailPolicy, layout, processor,
+                VideoBatchProcessingContext.defaults());
+    }
+
+    /**
+     * Packs and consumes bounded chunks with cancellation, progress, and a
+     * structured terminal outcome. Ordinary exceptions are captured by the
+     * value consumer; invalid arguments are rejected eagerly.
+     */
+    public static VideoBatchProcessingResult consumeWithResult(
+            VideoFrameSequence sequence,
+            int chunkSize,
+            VideoFrameSequenceChunker.TailPolicy tailPolicy,
+            VideoFrameBatchLayout layout,
+            VideoFrameBatchValueConsumer.BatchProcessor<? super VideoFrameBatch> processor,
+            VideoBatchProcessingContext context) {
+        Objects.requireNonNull(processor, "processor");
+        Objects.requireNonNull(context, "context");
+        Iterable<VideoFrameBatch> batches = stream(sequence, chunkSize, tailPolicy, layout);
+        return VideoFrameBatchValueConsumer.consumeWithResult(batches, processor, context);
+    }
+
+    /**
      * Packs all frames into the requested layout, converting per-frame HWC/CHW
      * storage as necessary. All frames must have identical width, height, and
      * channel count.

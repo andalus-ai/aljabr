@@ -1,0 +1,34 @@
+{
+  "normalizer": {
+    "type": "BertNormalizer",
+    "clean_text": true,
+    "handle_chinese_chars": true,
+    "strip_accents": null,
+    "lowercase": true
+  },
+  "pre_tokenizer": {
+    "type": "BertPreTokenizer"
+  },
+  "model": {
+    "type": "WordPiece",
+    "unk_token": "[UNK]",
+    "continuing_subword_prefix": "##",
+    "max_input_chars_per_word": 100,
+    "vocab": {
+      "[PAD]": 0,
+      "[UNK]": 100,
+      "[CLS]": 101,
+      "[SEP]": 102,
+      "!": 999,
+      "happy": 3406,
+      "dog": 3898,
+      "cafe": 7667
+    }
+  },
+  "added_tokens": [
+    {"id": 100, "content": "[UNK]", "special": true},
+    {"id": 101, "content": "[CLS]", "special": true},
+    {"id": 102, "content": "[SEP]", "special": true},
+    {"id": 0, "content": "[PAD]", "special": true}
+  ]
+}

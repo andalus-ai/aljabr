@@ -202,9 +202,9 @@ public final class TensorOperationValidator {
         }
         int axis = (int) normalized;
         long axisSize = input.dim(axis);
-        if (axisSize <= 0 || parts > axisSize || axisSize % parts != 0) {
+        if ((axisSize > 0 && parts > axisSize) || axisSize % parts != 0) {
             throw new IllegalArgumentException(
-                    "split requires a positive axis size evenly divisible by parts; axis size="
+                    "split requires an axis size evenly divisible by parts; axis size="
                             + axisSize + ", parts=" + parts);
         }
         long chunkSize = axisSize / parts;

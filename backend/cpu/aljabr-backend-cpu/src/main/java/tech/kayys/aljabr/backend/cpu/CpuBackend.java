@@ -38,6 +38,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     private final CpuSpatialExecution spatialExecution;
     private final CpuReductionExecution reductionExecution;
     private final CpuNormalizationExecution normalizationExecution;
+    private final CpuIndexSelectExecution indexSelectExecution;
     private final CpuIndexAddExecution indexAddExecution;
 
     public CpuBackend() {
@@ -74,6 +75,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         this.spatialExecution = new CpuSpatialExecution(this::allocateOutput, this::out);
         this.reductionExecution = new CpuReductionExecution(this::allocateOutput, this::out);
         this.normalizationExecution = new CpuNormalizationExecution(this::allocateOutput, this::out);
+        this.indexSelectExecution = new CpuIndexSelectExecution(this);
         this.indexAddExecution = new CpuIndexAddExecution(this);
     }
 
@@ -563,63 +565,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
 
     @Override
     public Tensor indexSelect(Tensor input, int axis, Tensor indices) {
-        Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(indices, "indices");
-        TensorOperationValidator.IndexSelectPlan plan =
-                TensorOperationValidator.validateIndexSelect(input.shape(), indices.shape(), axis);
-        if (input.backend() != this || indices.backend() != this) {
-            throw new IllegalArgumentException("CPU indexSelect requires both tensors to use this backend");
-        }
-        if (input.dtype().isQuantized()) {
-            throw new UnsupportedOperationException(
-                    "CPU indexSelect does not yet support block-quantized tensors; actual dtype=" + input.dtype());
-        }
-        if (indices.dtype() != DType.I32) {
-            throw new IllegalArgumentException(
-                    "CPU indexSelect indices must use I32; actual dtype=" + indices.dtype());
-        }
-
-        int[] selected = indices.toIntArray();
-        long axisSize = input.shape().dim(plan.axis());
-        for (int i = 0; i < selected.length; i++) {
-            if (selected[i] < 0 || selected[i] >= axisSize) {
-                throw new IndexOutOfBoundsException(
-                        "index-select index " + selected[i] + " at position " + i
-                                + " is outside axis " + plan.axis() + " with size " + axisSize);
-            }
-        }
-
-        long[] dimensions = input.shape().dims();
-        int selectedAxis = plan.axis();
-        long outer = 1;
-        long inner = 1;
-        for (int i = 0; i < selectedAxis; i++) {
-            outer = Math.multiplyExact(outer, dimensions[i]);
-        }
-        for (int i = selectedAxis + 1; i < dimensions.length; i++) {
-            inner = Math.multiplyExact(inner, dimensions[i]);
-        }
-        long outputElements = plan.outputShape().numel();
-        int elementBytes = input.dtype().blockByteSize();
-        HostAccessibleStorage output = allocateOutput(input.dtype().memoryFootprintBytes(outputElements));
-        try {
-            MemorySegment source = seg(input);
-            MemorySegment destination = output.segment();
-            long[] sourceDimensions = input.shape().dims();
-            TensorLayout sourceLayout = input.layout();
-            CpuIndexedAxisTraversal.forEach(outer, axisSize, inner, selected,
-                    (outerIndex, selectionPosition, selectedIndex, innerIndex, logicalIndex, outputLogicalIndex) -> {
-                        long sourceElementOffset = CpuTensorLayoutAccess.logicalElementOffset(
-                                sourceDimensions, sourceLayout, logicalIndex);
-                        long sourceByteOffset = Math.multiplyExact(sourceElementOffset, elementBytes);
-                        long destinationByteOffset = Math.multiplyExact(outputLogicalIndex, elementBytes);
-                        MemorySegment.copy(source, sourceByteOffset, destination, destinationByteOffset, elementBytes);
-                    });
-            return out(plan.outputShape(), input.dtype(), output);
-        } catch (RuntimeException | Error failure) {
-            output.release();
-            throw failure;
-        }
+        return indexSelectExecution.indexSelect(input, axis, indices);
     }
 
     @Override
