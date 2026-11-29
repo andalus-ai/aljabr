@@ -114,6 +114,9 @@ class UNet2DConditionalBackendTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must not specify heads");
         assertThatThrownBy(() -> new UNetStageConfig(64,UNetAttentionConfig.afterLastResidual(7),2))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("divisible by attentionHeads");
+    }
+
+    @Test
     void bottleneckCanDisableAttentionAndDefaultsRemainCompatible() {
         UNet2DConditionalConfig custom = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
                 new UNetStageConfig(32, 8), new UNetStageConfig(64, 8)),
@@ -283,9 +286,25 @@ class UNet2DConditionalBackendTest {
     }
 
     @Test
+    void attentionProviderReplacementPreservesExplicitMidBlockPolicy() {
+        UNetMidBlockConfig midBlock = new UNetMidBlockConfig(3, null);
+        UNet2DConditionalConfig original = new UNet2DConditionalConfig(
+                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)),
+                midBlock);
+        UNetAttentionFactory replacement = (backend, channels, heads, headDim, contextDim) ->
+                new TestAttentionBlock((CpuBackend) backend);
+
+        UNet2DConditionalConfig customized = original.withAttentionFactory(replacement);
+
+        assertThat(customized.attentionFactory()).isSameAs(replacement);
+        assertThat(customized.midBlock()).isSameAs(midBlock);
+    }
+
+    @Test
     void rejectsNullAttentionProviderInModelConfiguration() {
         assertThatThrownBy(() -> new UNet2DConditionalConfig(
-                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)), null))
+                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)),
+                (UNetAttentionFactory) null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("attentionFactory");
     }
