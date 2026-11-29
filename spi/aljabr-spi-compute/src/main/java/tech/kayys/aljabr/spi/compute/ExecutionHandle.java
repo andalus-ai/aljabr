@@ -13,16 +13,14 @@ import java.util.concurrent.atomic.AtomicReference;
 import tech.kayys.aljabr.core.memory.TensorStorage;
 
 /**
- * Completion handle for one submitted operation.
+ * Completion handle for one accepted compute operation.
  *
- * <p>Submission retains all declared storage before handing work to an
- * executor. The retained references are released after the task exits and
- * before completion is published. Dependency-aware submissions retain their
- * resources while waiting for prerequisites as well as while executing.</p>
+ * <p>Each operation retains its declared storage before it is submitted or
+ * begins waiting for dependencies. The lease is released only after the task
+ * can no longer access that storage, and before completion is published.</p>
  *
- * <p>The handle exposes a read-only completion stage; callers cannot cancel
- * the underlying operation by mutating its future. Cancellation is not yet
- * supported.</p>
+ * <p>Dependencies are completion relationships, not queue identities. They
+ * never block a worker while waiting for another operation.</p>
  */
 public final class ExecutionHandle<T> {
 
@@ -37,9 +35,11 @@ public final class ExecutionHandle<T> {
     }
 
     /**
-     * Retains the operation's storage and submits its task immediately.
+     * Retains operation storage and submits a task immediately.
      *
-     * @throws RuntimeException or Error if resource acquisition or submission fails
+     * <p>The task does not receive a cancellation token. A cancellation
+     * request can prevent queued work from starting or suppress a running
+     * task's result, but cannot interrupt that task.</p>
      */
     public static <T> ExecutionHandle<T> submit(
             Executor executor,
@@ -51,8 +51,8 @@ public final class ExecutionHandle<T> {
 
     /**
      * Retains operation storage and submits a task that can cooperatively
-     * observe cancellation. A cancellation request never interrupts the
-     * executor thread and never releases resources while the task is running.
+     * observe cancellation. Cancellation never interrupts the executor thread
+     * and never releases storage while the task is running.
      */
     public static <T> ExecutionHandle<T> submitCancellable(
             Executor executor,
@@ -60,6 +60,54 @@ public final class ExecutionHandle<T> {
             CancellableTask<T> task) {
         return submitInternal(executor, resources,
                 Objects.requireNonNull(task, "task"));
+    }
+
+    /**
+     * Retains storage immediately and schedules the task only after every
+     * dependency has completed successfully.
+     *
+     * <p>No executor thread is blocked while dependencies are pending. The
+     * task is submitted to {@code executor}, which may differ from every
+     * dependency's executor. A prerequisite failure or cancellation skips the
+     * task and releases this operation's lease before publishing completion.</p>
+     */
+    public static <T> ExecutionHandle<T> submitAfter(
+            Executor executor,
+            Collection<? extends TensorStorage> resources,
+            Collection<? extends ExecutionHandle<?>> dependencies,
+            CheckedSupplier<T> task) {
+        Objects.requireNonNull(executor, "executor");
+        Objects.requireNonNull(dependencies, "dependencies");
+        Objects.requireNonNull(task, "task");
+
+        List<ExecutionHandle<?>> prerequisites = List.copyOf(dependencies);
+        if (prerequisites.isEmpty()) {
+            return submit(executor, resources, task);
+        }
+
+        OperationResourceLease lease = OperationResourceLease.acquire(resources);
+        ExecutionHandle<T> handle = new ExecutionHandle<>();
+        try {
+            CompletableFuture<?>[] completions = prerequisites.stream()
+                    .map(dependency -> dependency.completion)
+                    .toArray(CompletableFuture<?>[]::new);
+
+            CompletableFuture.allOf(completions).whenComplete((ignored, failure) -> {
+                if (failure != null) {
+                    handle.failBeforeExecution(lease, unwrapCompletionFailure(failure));
+                    return;
+                }
+                try {
+                    executor.execute(() -> handle.run(ignoredToken -> task.get(), lease));
+                } catch (RuntimeException | Error submissionFailure) {
+                    handle.failBeforeExecution(lease, submissionFailure);
+                }
+            });
+        } catch (RuntimeException | Error registrationFailure) {
+            handle.releaseAfterFailure(lease, registrationFailure);
+            throw registrationFailure;
+        }
+        return handle;
     }
 
     private static <T> ExecutionHandle<T> submitInternal(
@@ -81,7 +129,7 @@ public final class ExecutionHandle<T> {
     /**
      * Requests cooperative cancellation.
      *
-     * @return true when the request was accepted; false if the operation is
+     * @return true if the request was accepted; false if the operation is
      * already terminal. A true result does not mean execution has stopped.
      */
     public boolean cancel() {
@@ -99,7 +147,7 @@ public final class ExecutionHandle<T> {
         return cancellationToken.isCancellationRequested();
     }
 
-    /** Read-only completion stage. Completion is published after resource cleanup. */
+    /** Read-only completion stage; completion is published after lease cleanup. */
     public CompletionStage<T> completion() {
         return completion.minimalCompletionStage();
     }
@@ -114,7 +162,7 @@ public final class ExecutionHandle<T> {
         return state.get().isTerminal();
     }
 
-    /** Waits for completion and returns the result, propagating task failures. */
+    /** Waits for completion and propagates task or cancellation failures. */
     public T await() {
         return completion.join();
     }
@@ -142,58 +190,69 @@ public final class ExecutionHandle<T> {
             }
         }
 
-        try {
-            lease.close();
-        } catch (Throwable cleanupFailure) {
+        Throwable cleanupFailure = closeLease(lease);
+        if (cleanupFailure != null) {
             if (failure == null) {
                 failure = cleanupFailure;
             } else if (cleanupFailure != failure) {
                 failure.addSuppressed(cleanupFailure);
             }
         }
-
-        synchronized (lifecycleLock) {
-            if (failure != null) {
-                state.set(ExecutionState.FAILED);
-                completion.completeExceptionally(failure);
-            } else if (cancellationToken.isCancellationRequested()) {
-                state.set(ExecutionState.CANCELLED);
-                completion.cancel(false);
-            } else {
-                state.set(ExecutionState.SUCCEEDED);
-                completion.complete(result);
-            }
-        publish(result, failure);
+        finish(result, failure);
     }
 
     private void failBeforeExecution(OperationResourceLease lease, Throwable failure) {
-        releaseAfterFailure(lease, failure);
-        publish(null, failure);
+        Throwable cleanupFailure = closeLease(lease);
+        if (cleanupFailure != null && cleanupFailure != failure) {
+            failure.addSuppressed(cleanupFailure);
+        }
+        finish(null, failure);
     }
 
     private void releaseAfterFailure(OperationResourceLease lease, Throwable failure) {
-        try {
-            lease.close();
-        } catch (Throwable cleanupFailure) {
-            if (cleanupFailure != failure) {
-                failure.addSuppressed(cleanupFailure);
-            }
+        Throwable cleanupFailure = closeLease(lease);
+        if (cleanupFailure != null && cleanupFailure != failure) {
+            failure.addSuppressed(cleanupFailure);
         }
     }
 
-    private void publish(T result, Throwable failure) {
-        if (failure == null) {
-            state.set(ExecutionState.SUCCEEDED);
-            completion.complete(result);
-        } else {
-            state.set(ExecutionState.FAILED);
+    private Throwable closeLease(OperationResourceLease lease) {
+        try {
+            lease.close();
+            return null;
+        } catch (Throwable cleanupFailure) {
+            return cleanupFailure;
+        }
+    }
+
+    private void finish(T result, Throwable failure) {
+        ExecutionState terminal;
+        synchronized (lifecycleLock) {
+            if (failure != null) {
+                terminal = failure instanceof CancellationException
+                        ? ExecutionState.CANCELLED : ExecutionState.FAILED;
+            } else if (cancellationToken.isCancellationRequested()) {
+                terminal = ExecutionState.CANCELLED;
+            } else {
+                terminal = ExecutionState.SUCCEEDED;
+            }
+            state.set(terminal);
+        }
+
+        if (terminal == ExecutionState.CANCELLED) {
+            completion.cancel(false);
+        } else if (terminal == ExecutionState.FAILED) {
             completion.completeExceptionally(failure);
+        } else {
+            completion.complete(result);
         }
     }
 
     private static Throwable unwrapCompletionFailure(Throwable failure) {
         Throwable current = failure;
-        while (current instanceof CompletionException && current.getCause() != null) {
+        while ((current instanceof CompletionException
+                || current instanceof java.util.concurrent.ExecutionException)
+                && current.getCause() != null) {
             current = current.getCause();
         }
         return current;
