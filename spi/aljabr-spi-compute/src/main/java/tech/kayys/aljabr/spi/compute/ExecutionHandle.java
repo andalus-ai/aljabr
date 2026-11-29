@@ -198,15 +198,22 @@ public final class ExecutionHandle<T> {
                 failure.addSuppressed(cleanupFailure);
             }
         }
-        finish(result, failure);
+        finish(result, failure, false);
     }
 
     private void failBeforeExecution(OperationResourceLease lease, Throwable failure) {
+        boolean cancellationFailure = failure instanceof CancellationException;
         Throwable cleanupFailure = closeLease(lease);
         if (cleanupFailure != null && cleanupFailure != failure) {
-            failure.addSuppressed(cleanupFailure);
+            if (cancellationFailure) {
+                cleanupFailure.addSuppressed(failure);
+                failure = cleanupFailure;
+                cancellationFailure = false;
+            } else {
+                failure.addSuppressed(cleanupFailure);
+            }
         }
-        finish(null, failure);
+        finish(null, failure, cancellationFailure);
     }
 
     private void releaseAfterFailure(OperationResourceLease lease, Throwable failure) {
@@ -225,11 +232,11 @@ public final class ExecutionHandle<T> {
         }
     }
 
-    private void finish(T result, Throwable failure) {
+    private void finish(T result, Throwable failure, boolean cancellationFailure) {
         ExecutionState terminal;
         synchronized (lifecycleLock) {
             if (failure != null) {
-                terminal = failure instanceof CancellationException
+                terminal = cancellationFailure
                         ? ExecutionState.CANCELLED : ExecutionState.FAILED;
             } else if (cancellationToken.isCancellationRequested()) {
                 terminal = ExecutionState.CANCELLED;
