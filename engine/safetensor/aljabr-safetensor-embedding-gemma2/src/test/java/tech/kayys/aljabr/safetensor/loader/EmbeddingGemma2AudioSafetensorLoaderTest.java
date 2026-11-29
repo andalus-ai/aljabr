@@ -34,6 +34,24 @@ class EmbeddingGemma2AudioSafetensorLoaderTest {
     }
 
     @Test
+    void mapsAudioTowerAndAudioToTextBridgeFromOneCheckpointSession() {
+        Map<String, int[]> shapes = tinyAudioCheckpointShapes();
+        shapes.put("embed_audio.embedding_projection.weight", new int[] {2, 3});
+        var session = session(shapes, SafetensorDType.F32);
+
+        EmbeddingGemma2AudioSafetensorLoader.AudioComponents components;
+        try (session) {
+            components = new EmbeddingGemma2AudioSafetensorLoader(new SafetensorShardLoader())
+                    .mapComponents(session, config("float32"), 2, 1e-6f);
+        }
+
+        assertEquals(1, components.encoder().config().numHiddenLayers());
+        assertEquals(3, components.encoder().config().outputProjectionSize());
+        assertEquals(3, components.embedder().multimodalHiddenSize());
+        assertEquals(2, components.embedder().textHiddenSize());
+    }
+
+    @Test
     void rejectsCheckpointDtypeThatConflictsWithAudioConfig() {
         var session = session(tinyAudioCheckpointShapes(), SafetensorDType.F32);
         try (session) {
