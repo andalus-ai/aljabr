@@ -10,6 +10,7 @@ import tech.kayys.aljabr.core.nn.Conv2d;
 import tech.kayys.aljabr.core.nn.MultiheadAttention;
 import tech.kayys.aljabr.core.nn.CrossAttention;
 import tech.kayys.aljabr.core.nn.Linear;
+import tech.kayys.aljabr.core.nn.GEGLU;
 
 /**
  * Spatial transformer block for diffusion models.
@@ -33,7 +34,7 @@ public class SpatialTransformer extends UNetAttentionBlock {
     private final LayerNorm norm2;
     private final CrossAttention crossAttn;
     private final LayerNorm norm3;
-    private final Linear ff1;
+    private final GEGLU ff1;
     private final Linear ff2;
     private final Conv2d projOut;
 
@@ -73,7 +74,7 @@ public class SpatialTransformer extends UNetAttentionBlock {
                 backend, innerDim, contextDim, innerDim, innerDim, numHeads));
 
         this.norm3 = register("norm3", new LayerNorm(backend, innerDim));
-        this.ff1 = register("ff_net_primary", new Linear(backend, innerDim, innerDim * 4L));
+        this.ff1 = register("ff_net_primary", new GEGLU(backend, innerDim, innerDim * 4L));
         this.ff2 = register("ff_net_secondary", new Linear(backend, innerDim * 4L, innerDim));
 
         this.projOut = register("proj_out", new Conv2d(backend, innerDim, inChannels, 1, 1, 0));
@@ -134,7 +135,7 @@ public class SpatialTransformer extends UNetAttentionBlock {
         residual = x;
         x = norm3.forward(x.reshape(batch * height * width, innerDim))
                 .reshape(batch, height * width, innerDim);
-        x = ff1.forward(x).silu();
+        x = ff1.forward(x);
         x = ff2.forward(x).add(residual);
 
         x = x.transpose().reshape(batch, innerDim, height, width);
