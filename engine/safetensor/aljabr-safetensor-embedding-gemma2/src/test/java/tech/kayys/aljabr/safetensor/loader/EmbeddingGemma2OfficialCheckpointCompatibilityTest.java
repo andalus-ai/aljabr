@@ -114,6 +114,84 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
     }
 
     @Test
+    void comparesOfficialCheckpointAgainstHuggingFaceAudioReference() throws Exception {
+        String referencePath = System.getenv("ALJABR_EMBEDDING_GEMMA2_AUDIO_REFERENCE");
+        Assumptions.assumeTrue(referencePath != null && !referencePath.isBlank(),
+                "Set ALJABR_EMBEDDING_GEMMA2_AUDIO_REFERENCE to a Hugging Face audio reference JSON fixture");
+
+        Path checkpoint = configuredCheckpoint();
+        Path directory = checkpoint.getParent();
+        ObjectMapper json = new ObjectMapper();
+        JsonNode modelConfig = json.readTree(directory.resolve("config.json").toFile());
+        JsonNode processorConfig = json.readTree(directory.resolve("processor_config.json").toFile());
+        EmbeddingGemma2AudioConfig audioConfig =
+                EmbeddingGemma2AudioConfig.fromJson(modelConfig, processorConfig);
+
+        int sampleRate = audioConfig.samplingRate();
+        int sampleCount = sampleRate;
+        float frequencyHz = 440.0f;
+        float amplitude = 0.2f;
+        float[] waveform = new float[sampleCount];
+        for (int sample = 0; sample < sampleCount; sample++) {
+            waveform[sample] = (float) (amplitude * Math.sin(
+                    2.0 * Math.PI * frequencyHz * sample / sampleRate));
+        }
+
+        var audioEncoder = new EmbeddingGemma2AudioSafetensorLoader(testShardLoader(json))
+                .load(checkpoint, audioConfig);
+        var processor = new tech.kayys.aljabr.models.embeddinggemma2.audio.EmbeddingGemma2AudioProcessor(
+                audioConfig);
+        var processed = processor.process(waveform, 1, sampleRate);
+        var features = processed.features();
+        var output = audioEncoder.compute(
+                new float[][][] {features.inputFeatures()},
+                new boolean[][] {features.inputFeaturesMask()});
+        float[][] actual = output.lastHiddenState()[0];
+        boolean[] actualMask = output.attentionMask()[0];
+
+        JsonNode reference = json.readTree(Path.of(referencePath).toFile());
+        assertEquals("google/embeddinggemma-2", reference.path("model").asText());
+        assertEquals(OFFICIAL_MODEL_REVISION, reference.path("revision").asText(),
+                "reference must use the same immutable checkpoint revision as the Java loader");
+        assertEquals("Hugging Face Transformers AutoModel.get_audio_features",
+                reference.path("reference").asText(),
+                "reference must come from the documented HF audio feature API");
+        assertEquals("float32", reference.path("dtype").asText(),
+                "reference must be exported in float32 for stable cross-runtime comparison");
+
+        JsonNode audio = reference.path("input");
+        assertEquals(sampleRate, audio.path("sample_rate").asInt(), "reference sample rate");
+        assertEquals(sampleCount, audio.path("sample_count").asInt(), "reference waveform sample count");
+        assertEquals((double) frequencyHz, audio.path("frequency_hz").asDouble(), 1e-6,
+                "reference waveform frequency");
+        assertEquals((double) amplitude, audio.path("amplitude").asDouble(), 1e-6,
+                "reference waveform amplitude");
+
+        JsonNode expectedFeatures = reference.path("features");
+        assertTrue(expectedFeatures.isArray() && !expectedFeatures.isEmpty(),
+                "reference features must be a non-empty token matrix");
+        assertEquals(expectedFeatures.size(), actual.length, "audio soft-token count");
+        assertEquals(actual.length, actualMask.length, "audio mask length");
+        for (int token = 0; token < actual.length; token++) {
+            JsonNode expectedToken = expectedFeatures.get(token);
+            assertEquals(expectedToken.size(), actual[token].length, "audio hidden width at token " + token);
+            for (int dimension = 0; dimension < actual[token].length; dimension++) {
+                float expectedValue = (float) expectedToken.get(dimension).asDouble();
+                float actualValue = actual[token][dimension];
+                float tolerance = 2e-3f + 2e-3f * Math.abs(expectedValue);
+                assertTrue(Math.abs(actualValue - expectedValue) <= tolerance,
+                        "HF audio parity mismatch at token=" + token + ", dimension=" + dimension
+                                + ": expected=" + expectedValue + ", actual=" + actualValue
+                                + ", tolerance=" + tolerance);
+            }
+        }
+        int validTokens = 0;
+        for (boolean valid : actualMask) if (valid) validTokens++;
+        assertEquals(processor.audioPlaceholderCount(processed), validTokens,
+                "audio tower mask must agree with processor placeholder expansion");
+    }
+
+    @Test
     void executesOfficialCheckpointThroughRealImagePipeline() throws Exception {
         Assumptions.assumeTrue("true".equalsIgnoreCase(System.getenv(FORWARD_ENV)),
                 () -> "Set " + FORWARD_ENV + "=true to run the full official-checkpoint vision forward pass");
