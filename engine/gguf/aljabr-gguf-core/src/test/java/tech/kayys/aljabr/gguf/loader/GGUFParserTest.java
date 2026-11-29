@@ -33,6 +33,49 @@ class GGUFParserTest {
     }
 
     @Test
+    void rejectsNegativeHeaderCounts() {
+        ByteBuffer buffer = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));
+        buffer.putInt(3);
+        buffer.putLong(-1);
+        buffer.putLong(0);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new GGUFParser().parse(MemorySegment.ofBuffer(buffer.flip()), null));
+    }
+
+    @Test
+    void rejectsInvalidTensorDimensions() {
+        ByteBuffer buffer = ByteBuffer.allocate(128).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));
+        buffer.putInt(3);
+        buffer.putLong(1);
+        buffer.putLong(0);
+        putString(buffer, "invalid");
+        buffer.putInt(0);
+        buffer.flip();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new GGUFParser().parse(MemorySegment.ofBuffer(buffer), null));
+    }
+
+    @Test
+    void rejectsNonPowerOfTwoAlignment() {
+        ByteBuffer buffer = ByteBuffer.allocate(128).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));
+        buffer.putInt(3);
+        buffer.putLong(0);
+        buffer.putLong(1);
+        putString(buffer, "general.alignment");
+        buffer.putInt(4); // UINT32
+        buffer.putInt(48);
+        buffer.flip();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new GGUFParser().parse(MemorySegment.ofBuffer(buffer), null));
+    }
+
+    @Test
     void preservesOriginalScalarAndArrayMetadataTypes() {
         ByteBuffer buffer = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN);
         buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));
