@@ -67,7 +67,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         Objects.requireNonNull(model, "model must not be null");
         Objects.requireNonNull(plan, "plan must not be null");
         Objects.requireNonNull(request, "request must not be null");
-        validatePlan(model, plan, request);
+        SafetensorsTransformationDispatcher.AppliedPlan transformations = validatePlan(model, plan, request);
 
         if (!"file".equalsIgnoreCase(request.output().getScheme())) {
             throw new IOException("Safetensors executor requires a file: output URI: " + request.output());
@@ -91,6 +91,15 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             if (target.equals(source)) {
                 throw new IOException("Output must not replace a source GGUF container: " + source);
             }
+            String tensorPath = "/tensors/" + pointerSegment(tensor.name());
+            if (isDequantizedType(tensor.dataType())) {
+                transformations.require(tensorPath + "/dataType", tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.DEQUANTIZE);
+            } else {
+                transformations.require(tensorPath + "/payload", tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.PRESERVE);
+            }
+            if (tensor.shape().size() > 1) {
+                transformations.require(tensorPath + "/shape", tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE);
+            }
             TensorEncoding encoding = encoding(tensor);
             validatePayload(tensor, payload, source, encoding);
             try {
@@ -101,7 +110,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             specs.add(new TensorSpec(
                     tensor.name(),
                     encoding.safetensorsDtype(),
-                    safetensorsShape(tensor),
+                    safetensorsShape(tensor, transformations),
                     encoding.outputBytes(tensor),
                     channel -> writePayload(payload, source, tensor, encoding, channel)));
         }
@@ -130,8 +139,8 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                 plan.compatibility(), untransferredKeys(model));
     }
 
-    private static void validatePlan(ModelDescriptor model, ConversionPlan plan, ConversionRequest request)
-            throws IOException {
+    private static SafetensorsTransformationDispatcher.AppliedPlan validatePlan(
+            ModelDescriptor model, ConversionPlan plan, ConversionRequest request) throws IOException {
         if (!SOURCE_FORMAT.equalsIgnoreCase(model.sourceFormat())
                 || !SOURCE_FORMAT.equalsIgnoreCase(plan.sourceFormat())
                 || !TARGET_FORMAT.equalsIgnoreCase(plan.targetFormat())
@@ -157,6 +166,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         if (fidelity == CompatibilityReport.ConversionFidelity.PARTIAL && !request.acknowledgePartial()) {
             throw new IOException("GGUF-to-Safetensors conversion is PARTIAL; explicit acknowledgement is required");
         }
+        return SafetensorsTransformationDispatcher.dispatch(plan);
     }
 
     private static TensorEncoding encoding(TensorDescriptor tensor) throws IOException {
@@ -1062,8 +1072,12 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
      * <p>This is a metadata-only transformation: the payload byte sequence is
      * intentionally copied unchanged.
      */
-    private static List<Long> safetensorsShape(TensorDescriptor tensor) {
-        if (tensor.shape().size() < 2) {
+    private static List<Long> safetensorsShape(
+            TensorDescriptor tensor, SafetensorsTransformationDispatcher.AppliedPlan transformations)
+            throws IOException {
+        if (tensor.shape().size() < 2
+                || !transformations.has("/tensors/" + pointerSegment(tensor.name()) + "/shape",
+                        tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE)) {
             return tensor.shape();
         }
         List<Long> reversed = new ArrayList<>(tensor.shape());
@@ -1093,6 +1107,10 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                     "Safetensors tensor extension"));
         }
         return Map.copyOf(values);
+    }
+
+    private static String pointerSegment(String value) {
+        return value.replace("~", "~0").replace("/", "~1");
     }
 
     private static String keyPart(String value) {
