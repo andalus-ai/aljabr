@@ -87,6 +87,63 @@ class CpuExecutionQueueTest {
     }
 
     @Test
+    void dependencySubmissionRetainsResourcesUntilPrerequisitesSucceed() {
+        ManualExecutor executor = new ManualExecutor();
+        CpuExecutionQueue queue = new CpuExecutionQueue(executor);
+        CountingStorage prerequisiteStorage = new CountingStorage();
+        CountingStorage dependentStorage = new CountingStorage();
+
+        var prerequisite = queue.submit(List.of(prerequisiteStorage), () -> "ready");
+        var dependent = queue.submitAfter(
+                List.of(dependentStorage), List.of(prerequisite), () -> "dependent");
+
+        assertEquals(2, dependentStorage.references());
+        assertEquals(ExecutionState.SUBMITTED, dependent.state());
+
+        executor.runNext();
+        assertEquals("ready", prerequisite.await());
+        assertFalse(dependent.isDone());
+        assertEquals(2, dependentStorage.references());
+
+        executor.runNext();
+        assertEquals("dependent", dependent.await());
+        assertEquals(1, dependentStorage.references());
+
+        prerequisiteStorage.release();
+        dependentStorage.release();
+    }
+
+    @Test
+    void dependencyFailureSkipsTaskAndReleasesRetainedResources() {
+        ManualExecutor executor = new ManualExecutor();
+        CpuExecutionQueue queue = new CpuExecutionQueue(executor);
+        CountingStorage prerequisiteStorage = new CountingStorage();
+        CountingStorage dependentStorage = new CountingStorage();
+        IllegalStateException dependencyFailure = new IllegalStateException("prerequisite failed");
+        AtomicInteger invocations = new AtomicInteger();
+
+        var prerequisite = queue.submit(List.of(prerequisiteStorage), () -> {
+            throw dependencyFailure;
+        });
+        var dependent = queue.submitAfter(
+                List.of(dependentStorage), List.of(prerequisite), () -> {
+                    invocations.incrementAndGet();
+                    return "must not execute";
+                });
+
+        executor.runNext();
+
+        CompletionException observed = assertThrows(CompletionException.class, dependent::await);
+        assertSame(dependencyFailure, observed.getCause());
+        assertEquals(0, invocations.get());
+        assertEquals(ExecutionState.FAILED, dependent.state());
+        assertEquals(1, dependentStorage.references());
+
+        prerequisiteStorage.release();
+        dependentStorage.release();
+    }
+
+    @Test
     void repeatedStorageArgumentsAreRetainedOnlyOncePerLease() {
         ManualExecutor executor = new ManualExecutor();
         CpuExecutionQueue queue = new CpuExecutionQueue(executor);
