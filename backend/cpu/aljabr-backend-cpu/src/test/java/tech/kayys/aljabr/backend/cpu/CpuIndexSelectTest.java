@@ -9,7 +9,12 @@ import java.lang.foreign.ValueLayout;
 
 import org.junit.jupiter.api.Test;
 
+import tech.kayys.aljabr.core.memory.CpuBuffer;
 import tech.kayys.aljabr.core.tensor.DType;
+import tech.kayys.aljabr.core.tensor.DefaultTensor;
+import tech.kayys.aljabr.core.tensor.DeviceType;
+import tech.kayys.aljabr.core.tensor.Shape;
+import tech.kayys.aljabr.core.tensor.TensorLayout;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
 import tech.kayys.aljabr.core.memory.HostAccessibleStorage;
@@ -37,6 +42,29 @@ class CpuIndexSelectTest {
                 Tensor selected = transposed.indexSelect(0, indices)) {
             assertArrayEquals(new long[] {2, 2}, selected.shape().dims());
             assertArrayEquals(new float[] {3, 6, 1, 4}, selected.toFloatArray());
+        }
+    }
+
+    @Test
+    void readsNonContiguousOffsetIndexVectorWhenSelectingFromStridedInput() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4, 5, 6}, backend, 2, 3);
+                Tensor transposed = input.transpose(0, 1)) {
+            CpuBuffer indexStorage = new CpuBuffer(4L * Integer.BYTES);
+            MemorySegment indexSegment = indexStorage.segment();
+            indexSegment.set(ValueLayout.JAVA_INT, 0L, 99);
+            indexSegment.set(ValueLayout.JAVA_INT, (long) Integer.BYTES, 2);
+            indexSegment.set(ValueLayout.JAVA_INT, 2L * Integer.BYTES, 99);
+            indexSegment.set(ValueLayout.JAVA_INT, 3L * Integer.BYTES, 0);
+            try (Tensor indices = new DefaultTensor(
+                    new Shape(2), DType.I32, DeviceType.CPU, indexStorage, backend,
+                    new TensorLayout(new Shape(2), new long[] {2}, 1));
+                    Tensor selected = transposed.indexSelect(0, indices)) {
+                assertArrayEquals(new long[] {2}, indices.layout().strides());
+                assertEquals(1, indices.layout().storageOffset());
+                assertArrayEquals(new long[] {2, 2}, selected.shape().dims());
+                assertArrayEquals(new float[] {3, 6, 1, 4}, selected.toFloatArray());
+            }
         }
     }
 
