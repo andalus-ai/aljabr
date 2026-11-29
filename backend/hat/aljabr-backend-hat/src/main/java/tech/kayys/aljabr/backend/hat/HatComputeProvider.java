@@ -271,18 +271,21 @@ public final class HatComputeProvider implements ComputeProvider {
                 if (momentumSupport != OperationSupport.DELEGATED) {
                     return new OperationSupportDescriptor(operationId, momentumSupport, null);
                 }
+                String runningStatsPresent = constraints.get("running_stats_present");
                 String runningMeanDtype = constraints.get("running_mean_dtype");
                 String runningVarDtype = constraints.get("running_var_dtype");
-                if (runningMeanDtype == null || runningVarDtype == null) {
+                if (runningStatsPresent != null
+                        && !"true".equalsIgnoreCase(runningStatsPresent)
+                        && !"false".equalsIgnoreCase(runningStatsPresent)) {
                     return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
                 }
-                String runningMeanDtype = constraints.get("running_mean_dtype");
-                String runningVarDtype = constraints.get("running_var_dtype");
                 if ("false".equalsIgnoreCase(runningStatsPresent)) {
                     if (runningMeanDtype != null || runningVarDtype != null) {
                         return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
                     }
                 } else {
+                    // An omitted presence flag retains the legacy requirement that
+                    // both running-stat dtypes be supplied before support is claimed.
                     if (runningMeanDtype == null || runningVarDtype == null) {
                         return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
                     }
