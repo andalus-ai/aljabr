@@ -183,6 +183,17 @@ public class SafetensorLoadCache {
         return ttlSeconds > 0 && Instant.now().isAfter(entry.insertedAt().plusSeconds(ttlSeconds));
     }
 
+    private void closeResultQuietly(SafetensorLoadResult result) {
+        try {
+            if (result != null && !result.isClosed()) {
+                result.close();
+                metrics.recordClose();
+            }
+        } catch (RuntimeException failure) {
+            log.warnf(failure, "SafetensorLoadCache: error closing uncached result");
+        }
+    }
+
     private final class CacheEntry {
         private final SafetensorLoadResult result;
         private final SafetensorShardSession session;

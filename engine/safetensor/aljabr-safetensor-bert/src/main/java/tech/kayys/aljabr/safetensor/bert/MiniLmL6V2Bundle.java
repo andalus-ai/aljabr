@@ -62,7 +62,27 @@ public final class MiniLmL6V2Bundle implements AutoCloseable {
         ensureOpen();
         Objects.requireNonNull(sentences, "sentences must not be null");
         if (sentences.isEmpty()) return new float[0][];
+        TokenBatch tokenBatch = tokenizeBatch(sentences, tokenizer);
+        int batch = tokenBatch.batchSize();
+        int sequence = tokenBatch.sequenceLength();
+        Tensor idsTensor = TensorFactory.of(tokenBatch.inputIds(), model.encoder().computeBackend(), batch, sequence);
+        Tensor maskTensor = null;
+        try {
+            maskTensor = TensorFactory.of(tokenBatch.attentionMask(), model.encoder().computeBackend(), batch, sequence);
+            return model.embed(idsTensor, maskTensor);
+        } finally {
+            if (maskTensor != null) maskTensor.release();
+            idsTensor.release();
+        }
+    }
+
+
+    static TokenBatch tokenizeBatch(List<String> sentences, Tokenizer tokenizer) {
+        Objects.requireNonNull(sentences, "sentences must not be null");
+        Objects.requireNonNull(tokenizer, "tokenizer must not be null");
         int batch = sentences.size();
+        if (batch == 0) return new TokenBatch(0, 0, new int[0], new int[0]);
+
         long[][] encoded = new long[batch][];
         int sequence = 1;
         for (int row = 0; row < batch; row++) {
@@ -94,17 +114,10 @@ public final class MiniLmL6V2Bundle implements AutoCloseable {
                 attentionMask[offset] = 1;
             }
         }
-
-        Tensor idsTensor = TensorFactory.of(inputIds, model.encoder().computeBackend(), batch, sequence);
-        Tensor maskTensor = null;
-        try {
-            maskTensor = TensorFactory.of(attentionMask, model.encoder().computeBackend(), batch, sequence);
-            return model.embed(idsTensor, maskTensor);
-        } finally {
-            if (maskTensor != null) maskTensor.release();
-            idsTensor.release();
-        }
+        return new TokenBatch(batch, sequence, inputIds, attentionMask);
     }
+
+    record TokenBatch(int batchSize, int sequenceLength, int[] inputIds, int[] attentionMask) { }
 
     public MiniLmL6V2 model() {
         return model;
