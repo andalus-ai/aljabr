@@ -515,28 +515,43 @@ public class QuantizationEngine {
             AccelTensor source = entry.getValue();
             int idx = doneCount.incrementAndGet();
             long t0 = System.currentTimeMillis();
+            AccelTensor materialized = null;
+            AccelTensor candidate = null;
+            boolean retainedCandidate = false;
             try {
-                AccelTensor materialized = materializeForQuantization(source);
-                AccelTensor candidate = quantizer.quantizeTensor(materialized, config);
+                materialized = materializeForQuantization(source);
+                candidate = quantizer.quantizeTensor(materialized, config);
                 long ms = System.currentTimeMillis() - t0;
                 if (!isUsableQuantizedTensor(candidate)) {
                     log.warnf("Quantizer %s produced unsupported tensor for %s (%d/%d, %d ms)",
                             effectiveStrategy, name, idx, totalToQuant, ms);
-                    if (candidate != null && candidate != source && candidate != materialized) candidate.close();
                     freshQuant.put(name, source);
                     return;
                 }
+
+                freshQuant.put(name, candidate);
+                retainedCandidate = true;
+                quantizedFresh.incrementAndGet();
                 log.debugf("Quantized inference tensor %s (%d/%d, %d ms)",
                         name, idx, totalToQuant, ms);
-                freshQuant.put(name, candidate);
-                quantizedFresh.incrementAndGet();
-                if (materialized != source) materialized.close();
-                source.close();
             } catch (Exception e) {
                 long ms = System.currentTimeMillis() - t0;
                 log.warnf(e, "Failed to quantize inference tensor %s (%d/%d, %d ms); keeping original",
                         name, idx, totalToQuant, ms);
                 freshQuant.put(name, source);
+            } finally {
+                // The output may alias either input. Close only tensors that are
+                // no longer reachable from the result map.
+                if (materialized != null && materialized != source && materialized != candidate) {
+                    closeTensorQuietly(materialized, name, "materialized input");
+                }
+                if (retainedCandidate) {
+                    if (candidate != source) {
+                        closeTensorQuietly(source, name, "source input");
+                    }
+                } else if (candidate != null && candidate != source && candidate != materialized) {
+                    closeTensorQuietly(candidate, name, "discarded quantizer output");
+                }
             }
         });
 
@@ -604,6 +619,17 @@ public class QuantizationEngine {
         return tensor.dequantize();
     }
 
+
+    private void closeTensorQuietly(AccelTensor tensor, String tensorName, String resourceName) {
+        if (tensor == null || tensor.isClosed()) {
+            return;
+        }
+        try {
+            tensor.close();
+        } catch (RuntimeException e) {
+            log.warnf(e, "Failed to close %s for inference tensor %s", resourceName, tensorName);
+        }
+    }
 
     private boolean isUsableQuantizedTensor(AccelTensor tensor) {
         if (tensor == null) {
