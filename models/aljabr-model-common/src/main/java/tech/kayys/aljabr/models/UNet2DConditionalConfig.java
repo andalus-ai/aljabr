@@ -16,6 +16,8 @@ import java.util.Objects;
  */
 public final class UNet2DConditionalConfig {
 
+    private enum Canonical { INSTANCE }
+
     public static final int NORMALIZATION_GROUPS = 32;
 
     private final int inChannels;
@@ -40,7 +42,7 @@ public final class UNet2DConditionalConfig {
             int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages) {
         this(inChannels, outChannels, tembDim, contextDim, stages,
-                UNetAttentionFactory.spatialTransformer(), null, true);
+                UNetAttentionFactory.spatialTransformer(), null, Canonical.INSTANCE);
     }
 
     /**
@@ -53,7 +55,7 @@ public final class UNet2DConditionalConfig {
     public UNet2DConditionalConfig(
             int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages, UNetAttentionFactory attentionFactory) {
-        this(inChannels, outChannels, tembDim, contextDim, stages, attentionFactory, null, true);
+        this(inChannels, outChannels, tembDim, contextDim, stages, attentionFactory, null, Canonical.INSTANCE);
     }
 
     /**
@@ -64,13 +66,13 @@ public final class UNet2DConditionalConfig {
             int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages, UNetMidBlockConfig midBlock) {
         this(inChannels, outChannels, tembDim, contextDim, stages,
-                UNetAttentionFactory.spatialTransformer(), midBlock, true);
+                UNetAttentionFactory.spatialTransformer(), midBlock, Canonical.INSTANCE);
     }
 
     private UNet2DConditionalConfig(
             int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages, UNetAttentionFactory attentionFactory,
-            UNetMidBlockConfig midBlock, boolean initialize) {
+            UNetMidBlockConfig midBlock, Canonical canonical) {
         if (inChannels <= 0 || outChannels <= 0 || tembDim <= 0 || contextDim <= 0) {
             throw new IllegalArgumentException("UNet dimensions must be positive");
         }
@@ -101,7 +103,7 @@ public final class UNet2DConditionalConfig {
     public UNet2DConditionalConfig withAttentionFactory(UNetAttentionFactory factory) {
         return new UNet2DConditionalConfig(
                 inChannels, outChannels, tembDim, contextDim, stages,
-                Objects.requireNonNull(factory, "factory"), midBlock, true);
+                Objects.requireNonNull(factory, "factory"), midBlock, Canonical.INSTANCE);
     }
 
     /** Standard two-resolution scaffold dimensions retained for compatibility. */
