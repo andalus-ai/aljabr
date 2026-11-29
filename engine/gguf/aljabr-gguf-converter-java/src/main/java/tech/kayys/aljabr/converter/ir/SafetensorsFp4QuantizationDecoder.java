@@ -23,11 +23,11 @@ final class SafetensorsFp4QuantizationDecoder {
         float scale = e8m0ToFloatHalf(source[base] & 0xff);
         for (int lane = 0; lane < 16; lane++) {
             int packed = source[base + 1 + lane] & 0xff;
-            output.putFloat(SafetensorsQuantizationSupport.MXFP4_VALUES[packed & 0x0f] * scale);
+            output.putFloat(SafetensorsQuantizationSupport.mxfp4Value(packed & 0x0f) * scale);
         }
         for (int lane = 0; lane < 16; lane++) {
             int packed = source[base + 1 + lane] & 0xff;
-            output.putFloat(SafetensorsQuantizationSupport.MXFP4_VALUES[packed >>> 4] * scale);
+            output.putFloat(SafetensorsQuantizationSupport.mxfp4Value(packed >>> 4) * scale);
         }
     }
 
@@ -52,11 +52,11 @@ final class SafetensorsFp4QuantizationDecoder {
             int quantizedBase = base + 4 + subBlock * 8;
             for (int lane = 0; lane < 8; lane++) {
                 int packed = source[quantizedBase + lane] & 0xff;
-                output.putFloat(SafetensorsQuantizationSupport.MXFP4_VALUES[packed & 0x0f] * scale);
+                output.putFloat(SafetensorsQuantizationSupport.mxfp4Value(packed & 0x0f) * scale);
             }
             for (int lane = 0; lane < 8; lane++) {
                 int packed = source[quantizedBase + lane] & 0xff;
-                output.putFloat(SafetensorsQuantizationSupport.MXFP4_VALUES[packed >>> 4] * scale);
+                output.putFloat(SafetensorsQuantizationSupport.mxfp4Value(packed >>> 4) * scale);
             }
         }
     }
