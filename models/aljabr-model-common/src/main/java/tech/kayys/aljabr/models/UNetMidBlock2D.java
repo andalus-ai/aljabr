@@ -8,6 +8,7 @@ import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.nn.NNModule;
 import tech.kayys.aljabr.core.tensor.Tensor;
 
+/** Reusable UNet bottleneck stage with residual processing and pluggable spatial attention. */
 /** Bottleneck stage with configurable residual depth and optional per-block attention. */
 public final class UNetMidBlock2D extends NNModule {
     private final List<ResnetBlock2D> residualBlocks;
