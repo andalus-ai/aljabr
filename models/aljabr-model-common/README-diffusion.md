@@ -44,8 +44,9 @@ UNet encoder, decoder, and bottleneck stages depend on the abstract
 select an alternative backend- or model-family-specific implementation.
 The factory-created attention module is registered as a child of its owning
 stage, so normal module traversal, parameter collection, and lifecycle
-management continue to work. The default factory wraps the existing
-`SpatialTransformer`; existing constructors retain that behavior.
+management continue to work. The existing `SpatialTransformer` implements the contract directly and remains
+the default; this preserves its module-tree and parameter paths. Existing
+constructors retain that behavior.
 
 Attention implementations borrow feature and context tensors and return
 newly owned output tensors. The abstraction does not itself guarantee
