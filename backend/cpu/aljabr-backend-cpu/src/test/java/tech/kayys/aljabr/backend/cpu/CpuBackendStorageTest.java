@@ -296,14 +296,6 @@ class CpuBackendStorageTest {
         Tensor concatenated = null;
         try {
             concatenated = backend.cat(List.of(leading, values, trailing), 1);
-    void catSkipsEmptyInputsWhenConcatenatingAlongAnAxis() {
-        HostStorage emptyStorage = new HostStorage();
-        HostStorage valuesStorage = new HostStorage(1f, 2f, 3f, 4f);
-        DefaultTensor empty = tensor(emptyStorage, 2, 0);
-        DefaultTensor values = tensor(valuesStorage, 2, 2);
-        Tensor concatenated = null;
-        try {
-            concatenated = backend.cat(List.of(empty, values), 1);
             assertArrayEquals(new long[] {2, 2}, concatenated.shape().dims());
             assertArrayEquals(new float[] {1f, 2f, 3f, 4f}, concatenated.toFloatArray(), 0f);
         } finally {
@@ -333,6 +325,26 @@ class CpuBackendStorageTest {
         }
         assertEquals(0, firstEmptyStorage.references());
         assertEquals(0, secondEmptyStorage.references());
+    }
+
+    @Test
+    void catSkipsEmptyInputsWhenConcatenatingAlongAnAxis() {
+        HostStorage emptyStorage = new HostStorage();
+        HostStorage valuesStorage = new HostStorage(1f, 2f, 3f, 4f);
+        DefaultTensor empty = tensor(emptyStorage, 2, 0);
+        DefaultTensor values = tensor(valuesStorage, 2, 2);
+        Tensor concatenated = null;
+        try {
+            concatenated = backend.cat(List.of(empty, values), 1);
+            assertArrayEquals(new long[] {2, 2}, concatenated.shape().dims());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f}, concatenated.toFloatArray(), 0f);
+        } finally {
+            if (concatenated != null) concatenated.release();
+            values.release();
+            empty.release();
+        }
+        assertEquals(0, emptyStorage.references());
+        assertEquals(0, valuesStorage.references());
     }
 
     @Test
@@ -1527,6 +1539,27 @@ class CpuBackendStorageTest {
                 assertArrayEquals(new float[0], chunk.toFloatArray(), 0f);
             }
             assertEquals(4, storage.references());
+        } finally {
+            for (Tensor chunk : chunks) chunk.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+    void splitPreservesEmptyChunksWhenAnotherDimensionIsEmpty() {
+        HostStorage storage = new HostStorage();
+        DefaultTensor input = tensor(storage, 2, 0);
+        List<Tensor> chunks = List.of();
+        try {
+            chunks = backend.split(input, 0, 2);
+            assertEquals(2, chunks.size());
+            for (Tensor chunk : chunks) {
+                assertArrayEquals(new long[] {1, 0}, chunk.shape().dims());
+                assertEquals(0, chunk.numel());
+                assertArrayEquals(new float[0], chunk.toFloatArray(), 0f);
+            }
+            assertEquals(3, storage.references());
         } finally {
             for (Tensor chunk : chunks) chunk.release();
             input.release();

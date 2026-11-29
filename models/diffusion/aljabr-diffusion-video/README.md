@@ -130,6 +130,18 @@ VideoBatchProcessingResult result = VideoFrameBatchPipeline.run(
 - Cancellation, progress, and terminal outcomes use the existing `VideoBatchProcessingContext` and `VideoBatchProcessingResult` contracts.
 - The lower-level chunker, stream mapper, and consumer remain public and independently usable. This facade is optional convenience, not a replacement or a scheduler.
 
+
+## Typed packed-batch consumption
+
+`VideoFrameBatchPacker.consume` and `consumeWithResult` compose the packed stream directly with `VideoFrameBatchValueConsumer`.
+
+- Applications provide a typed processor for `VideoFrameBatch` and do not need to manually compose the stream and generic value consumer.
+- Chunk packing remains lazy: the next batch is packed only after the prior processor and progress callback complete.
+- Tail policy, THWC/TCHW layout, cancellation, progress, and structured outcomes use the same lower-level contracts as the composable APIs.
+- Packed batches own independent heap buffers and are not closed by the value consumer.
+- The original prepared conditioning owner must remain open until consumption completes because future chunks may still need source frame data.
+- The lower-level `stream` and `VideoFrameBatchValueConsumer` APIs remain available when applications need custom composition.
+
 ## Bounded value-batch consumption
 
 `VideoFrameBatchValueConsumer` processes ordinary values, including heap-backed `VideoFrameBatch` instances, without requiring `AutoCloseable`.
