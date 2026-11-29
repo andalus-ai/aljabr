@@ -20,7 +20,8 @@ The script pins the same immutable Hugging Face snapshot as the official
 checkpoint download script. It evaluates two deterministic RGB gradient
 images (16x16 and 31x19) through the official processor and
 `AutoModel.get_image_features`, then writes each image's projected text-space
-soft-token matrix to JSON.
+soft-token matrix to JSON. The fixture also records the exact PyTorch,
+Transformers, NumPy, and Pillow versions used to produce the reference.
 
 ## Compare with Aljabr
 
