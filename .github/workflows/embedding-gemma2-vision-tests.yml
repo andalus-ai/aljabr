@@ -1,0 +1,36 @@
+name: EmbeddingGemma 2 Vision Tests
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/embedding-gemma2-vision-tests.yml"
+      - "engine/safetensor/aljabr-safetensor-embedding-gemma2/**"
+      - "models/aljabr-model-embedding-gemma2/**"
+      - "scripts/test-embeddinggemma2-official-checkpoint.sh"
+      - "tools/reference/embeddinggemma2/**"
+  workflow_dispatch:
+
+concurrency:
+  group: embedding-gemma2-vision-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vision-module:
+    name: EmbeddingGemma 2 Safetensors vision module
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compile and test vision module
+        run: ./gradlew --no-daemon :engine:safetensor:aljabr-safetensor-embedding-gemma2:test
