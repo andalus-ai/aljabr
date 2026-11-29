@@ -34,3 +34,8 @@ The original seven-argument configuration constructor and standard two-stage def
 ## Per-stage residual depth
 
 `UNetStageConfig` accepts a `residualBlocks` count in addition to channels and optional attention heads. The count controls encoder residual blocks at that resolution; the matching decoder creates one additional residual block to fuse the skip tensor. The two-argument stage constructor remains available and defaults to one encoder residual block. Attention, when enabled, is applied after each residual block in the stage. This is a generic composition policy; model-family adapters remain responsible for matching exact checkpoint block ordering and parameter naming.
+
+
+## Independent bottleneck policy
+
+UNetMidBlockConfig configures bottleneck residual depth and attention independently of the resolution stages. Its attention head count can be disabled with null or selected independently when divisible into the final stage's channel width. Existing UNet2DConditionalConfig constructors remain source-compatible and retain the historical default of one bottleneck residual block with the final stage's attention policy. This is a generic topology control, not a claim of exact Stable Diffusion or Flux bottleneck parity.
