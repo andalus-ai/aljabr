@@ -6,31 +6,32 @@ import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.nn.NNModule;
 import tech.kayys.aljabr.core.tensor.Tensor;
 
-/**
- * Reusable UNet bottleneck stage with residual processing and optional
- * spatial attention.
- */
+/** Reusable UNet bottleneck stage with residual processing and pluggable spatial attention. */
 public final class UNetMidBlock2D extends NNModule {
 
     private final ResnetBlock2D resnet;
-    private final SpatialTransformer attention;
+    private final UNetAttentionBlock attention;
 
     public UNetMidBlock2D(
-            ComputeBackend backend,
-            int channels,
-            int timeEmbeddingDim,
-            Integer attentionHeads,
-            int attentionHeadDim,
-            int contextDim) {
+            ComputeBackend backend, int channels, int timeEmbeddingDim,
+            Integer attentionHeads, int attentionHeadDim, int contextDim) {
+        this(backend, channels, timeEmbeddingDim, attentionHeads,
+                attentionHeadDim, contextDim, UNetAttentionFactory.spatialTransformer());
+    }
+
+    public UNetMidBlock2D(
+            ComputeBackend backend, int channels, int timeEmbeddingDim,
+            Integer attentionHeads, int attentionHeadDim, int contextDim,
+            UNetAttentionFactory attentionFactory) {
         super(backend);
         this.resnet = register("resnet", new ResnetBlock2D(
                 backend, channels, channels, timeEmbeddingDim));
-        this.attention = attentionHeads == null ? null : register(
-                "attention", new SpatialTransformer(
-                        backend, channels, attentionHeads, attentionHeadDim, contextDim));
         if (attentionHeads != null && attentionHeads <= 0) {
             throw new IllegalArgumentException("attentionHeads must be positive when attention is enabled");
         }
+        this.attention = attentionHeads == null ? null : register(
+                "attention", Objects.requireNonNull(attentionFactory, "attentionFactory must not be null")
+                        .create(backend, channels, attentionHeads, attentionHeadDim, contextDim));
     }
 
     @Override
@@ -44,7 +45,5 @@ public final class UNetMidBlock2D extends NNModule {
         return attention == null ? hidden : attention.forward(hidden, context);
     }
 
-    public boolean hasAttention() {
-        return attention != null;
-    }
+    public boolean hasAttention() { return attention != null; }
 }
