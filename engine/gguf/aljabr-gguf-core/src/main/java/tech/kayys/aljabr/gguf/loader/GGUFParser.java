@@ -55,7 +55,7 @@ public final class GGUFParser {
         }
 
         // 3. Tensor Info
-        List<GGUFTensorInfo> tensors = new ArrayList<>((int) nTensors);
+        List<GGUFTensorInfo> tensors = new ArrayList<>();
         for (long i = 0; i < nTensors; i++) {
             String name = c.str();
             int nDims = c.i32();
@@ -153,7 +153,7 @@ public final class GGUFParser {
                 || length > c.remainingBytes() / minimumBytesPerElement) {
             throw new IllegalArgumentException("Invalid GGUF metadata array length: " + length);
         }
-        List<GgufMetaValue> values = new ArrayList<>((int) length);
+        List<GgufMetaValue> values = new ArrayList<>();
         for (int i = 0; i < length; i++) {
             values.add(readTypedValue(c, elementType.id));
         }
