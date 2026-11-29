@@ -36,6 +36,9 @@ final class SafetensorsTransformationDispatcher {
         }
 
         boolean has(String path, TransformationStep.Action action) {
+            if (steps.isEmpty()) {
+                return true; // Preserve the legacy four-argument ConversionPlan behavior.
+            }
             TransformationStep step = steps.get(path);
             return step != null && step.action() == action;
         }
