@@ -52,5 +52,24 @@ class GgufMetalBindingDiscoveryTest {
         assertNull(operations.batchHandle());
         assertNull(operations.tripleBatchHandle());
     }
+    @Test
+    void partialFusedBindingKeepsAvailableOperationAndLeavesMissingOptionalOperationsAbsent() throws Throwable {
+        PartialMetalBindingFixture fixture = new PartialMetalBindingFixture();
+
+        GgufMetalBindingDiscovery.FusedOperations operations =
+                GgufMetalFusedBindings.bindFusedOperations(
+                        PartialMetalBindingFixture.class,
+                        fixture,
+                        MethodHandles.publicLookup(),
+                        Logger.getLogger("test"));
+
+        assertNotNull(operations.ffnFusedHandle());
+        assertNull(operations.ffnFusedBatchHandle());
+        assertNull(operations.woFfnFusedHandle());
+        assertNull(operations.woFfnFusedLayerBatchHandle());
+        assertNull(operations.woFfnNextQkvFusedHandle());
+        assertNull(operations.woFfnLogitsFusedHandle());
+        assertNull(operations.softcapHandle());
+    }
 
 }
