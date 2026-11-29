@@ -116,6 +116,26 @@ class KMeansAlgorithmTest {
         }
     }
 
+    @Test
+    void everyAccessorRejectsUseAfterCloseAndCloseIsIdempotent() {
+        Tensor vectors = tensor(new float[] { 0, 0, 1, 1 }, 2, 2);
+        ClusteringResult result = algorithm.fit(
+                new ClusteringDataset(vectors), KMeansConfig.defaults(1, 3L));
+        try {
+            result.close();
+            result.close();
+
+            assertThatThrownBy(result::centroids).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::sampleCount).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::clusterCount).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> result.clusterOf(0)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::metrics).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::metadata).isInstanceOf(IllegalStateException.class);
+        } finally {
+            vectors.close();
+        }
+    }
+
     private Tensor tensor(float[] values, long... shape) {
         return TensorFactory.of(values, backend, shape);
     }
