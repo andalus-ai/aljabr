@@ -552,9 +552,6 @@ public class QuantizationEngine {
                 } else if (candidate != null && candidate != source && candidate != materialized) {
                     closeTensorQuietly(candidate, name, "discarded quantizer output");
                 }
-                if (!retainedCandidate && materialized != null && materialized != source) {
-                    closeTensorQuietly(materialized, name, "materialized fallback input");
-                }
             }
         });
 
