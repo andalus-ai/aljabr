@@ -75,26 +75,67 @@ No FFmpeg, ImageIO, Python, PyTorch, ComfyUI, tensor backend, or device-selectio
 
 This is synchronous pull-based flow control. It does not create worker threads, prefetch, or provide asynchronous backpressure.
 
+## Bounded-memory batch consumption
 
-## Lazy packed batch stream
+`VideoFrameBatchConsumer.consume` processes resource-owning batch values one at a time.
 
-`VideoFrameBatchPacker.stream` connects the generic lazy chunk stream to Aljabr's concrete backend-neutral `VideoFrameBatch` representation.
+- Each batch is closed with try-with-resources before the source iterator is asked for another value.
+- Processing failure still closes the current batch; a close failure is attached as a suppressed exception.
+- A close failure after successful processing stops consumption and is propagated; later batches are not requested.
+- The method returns the number of batches successfully processed and closed.
+- The consumer owns each produced batch, but not the source sequence or its prepared conditioning set.
+
+Compose it with `VideoFrameBatchStream.mapChunks` to pack and consume one bounded chunk at a time. Keep the source conditioning owner open for the duration of the call. The processor must not retain a batch beyond its callback unless it explicitly copies or retains the needed data into independently owned storage.
+
+## Batch processing controls
+
+`VideoBatchProcessingContext` supplies optional synchronous cancellation and progress reporting to `VideoFrameBatchConsumer.consume`.
+
+- Cancellation is polled before requesting the next batch, before processing, and after the processor callback. It does not interrupt an active callback.
+- A batch is always closed when cancellation is observed while it is being processed. Cancellation observed before successful completion does not increment the completed count or emit a progress event.
+- Progress is emitted after successful processing and close, with the completed batch count and an `OptionalLong` total. Unknown totals remain unknown; the consumer does not pre-count or materialize a lazy source.
+- Progress-listener failures stop consumption after the current batch has been closed.
+- The context is synchronous and per invocation. It does not introduce executors, scheduling, threads, or asynchronous prefetch.
+
+## Structured processing outcomes
+
+`VideoFrameBatchConsumer.consumeWithResult` provides a terminal summary for callers that prefer an outcome value over exception propagation.
+
+- `COMPLETED` means the source was exhausted normally.
+- `CANCELLED` means cancellation was observed. The cancellation exception is retained in the result.
+- `FAILED` means iteration, processing, closing, cancellation polling, or progress notification failed for a non-cancellation exception.
+- `completedBatches` counts batches that were processed and successfully closed, including when a later progress callback fails.
+- Failures are retained as the original exception, including any suppressed close failures. Fatal JVM errors are not converted into result values.
+- Argument validation errors are still thrown. The original `consume` methods continue to propagate exceptions for callers that prefer exception-based control flow.
+
+The result does not invent a skipped count: this consumer has no skip policy, and it cannot infer work that a lazy source never yielded.
+
+## Composed batch pipeline
+
+`VideoFrameBatchPipeline.run` is the convenience entry point when an application wants to compose chunking, packing, bounded processing, cleanup, cancellation, progress, and a terminal result in one call.
 
 ```java
-Iterable<VideoFrameBatch> batches = VideoFrameBatchPacker.stream(
+VideoBatchProcessingResult result = VideoFrameBatchPipeline.run(
         sequence,
         8,
         VideoFrameSequenceChunker.TailPolicy.INCLUDE_PARTIAL,
-        VideoFrameBatchLayout.TCHW);
-
-for (VideoFrameBatch batch : batches) {
-    processPackedBatch(batch);
-}
+        chunk -> packForYourModel(chunk),
+        batch -> runYourModel(batch),
+        processingContext);
 ```
 
-- Packing happens only when `next()` is requested; `hasNext()` does not allocate or pack.
-- Each batch owns an independent heap buffer and preserves per-frame input IDs, sequence indices, and timestamps.
-- `THWC` and `TCHW` are explicit output layouts; source HWC/CHW frames are converted during packing.
-- Iterators are repeatable and independent. Every pass packs new batch instances.
-- The source conditioning owner must remain open until all desired batches have been packed. Already packed batches remain independent afterward.
-- This stream produces ordinary heap-owned values, not resource-owning `AutoCloseable` batches. Do not force no-op close semantics onto `VideoFrameBatch`; use ordinary iteration or an appropriate value consumer.
+- The packer is injected; the pipeline does not prescribe a pixel layout, tensor type, codec, backend, or device.
+- Packing is lazy and happens only as the consumer requests a chunk. The pipeline does not pre-count, prefetch, or retain prior batches.
+- Each produced batch is closed before the next chunk is packed. The source conditioning owner remains caller-owned and must stay open for the call.
+- Cancellation, progress, and terminal outcomes use the existing `VideoBatchProcessingContext` and `VideoBatchProcessingResult` contracts.
+- The lower-level chunker, stream mapper, and consumer remain public and independently usable. This facade is optional convenience, not a replacement or a scheduler.
+
+## Bounded value-batch consumption
+
+`VideoFrameBatchValueConsumer` processes ordinary values, including heap-backed `VideoFrameBatch` instances, without requiring `AutoCloseable`.
+
+- The next value is requested only after the previous processor callback and progress notification finish.
+- Cancellation, progress, and terminal outcomes reuse `VideoBatchProcessingContext`, `VideoBatchProgress`, and `VideoBatchProcessingResult`.
+- The consumer does not close, retain, or claim ownership of values. Their lifecycle remains defined by their actual type and source.
+- Use `VideoFrameBatchConsumer` for resource-owning values that must be closed after processing; use this value consumer for ordinary heap-owned batches.
+- The source conditioning owner must remain open while lazy packing may still request additional chunks. Already packed `VideoFrameBatch` values own independent buffers.
