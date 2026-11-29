@@ -38,7 +38,7 @@ public final class GEGLU extends NNModule {
     public Tensor forward(Tensor input) {
         Objects.requireNonNull(input, "input must not be null");
         validateInputBackend(input);
-        if (input.shape().rank() < 2 || input.shape().dim(-1) != inputDim) {
+        if (input.shape().rank() < 2 || input.shape().dim(input.shape().rank() - 1) != inputDim) {
             throw new IllegalArgumentException(
                     "GEGLU expected final dimension " + inputDim + " but got " + input.shape());
         }

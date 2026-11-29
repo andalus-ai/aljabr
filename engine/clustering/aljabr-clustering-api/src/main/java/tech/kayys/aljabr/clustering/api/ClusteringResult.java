@@ -10,9 +10,11 @@ import tech.kayys.aljabr.core.tensor.Tensor;
  * only until this result is closed. Assignment lookup is long-indexed so the
  * public contract is not restricted to Java array-sized datasets.</p>
  *
- * <p>Assignments are the final labels associated with the returned centroids.
- * Implementations must ensure that {@link #clusterOf(long)} and the reported
- * objective describe the same final model. All accessors are valid only while
+ * <p>Each assignment identifies a nearest centroid in the returned centroid
+ * tensor under the algorithm's configured distance metric. If multiple
+ * centroids are equally near, the lowest centroid index wins. The reported
+ * objective is evaluated using these same final centroids and assignments;
+ * it must not describe an earlier iteration. All accessors are valid only while
  * the result is open; calling them after {@link #close()} must fail with an
  * {@link IllegalStateException}. Closing a result more than once is safe.</p>
  */
@@ -24,7 +26,10 @@ public interface ClusteringResult extends AutoCloseable {
 
     int clusterCount();
 
-    /** Returns the assigned cluster index for the given sample. */
+    /**
+     * Returns the nearest-centroid assignment for the sample. Equal-distance
+     * ties are resolved in favor of the lowest centroid index.
+     */
     int clusterOf(long sampleIndex);
 
     ClusteringMetrics metrics();

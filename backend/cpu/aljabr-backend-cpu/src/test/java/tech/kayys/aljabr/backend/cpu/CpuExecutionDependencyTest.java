@@ -126,6 +126,59 @@ class CpuExecutionDependencyTest {
         assertEquals(4, dependent.await());
     }
 
+    @Test
+    void cancelledPrerequisiteCancelsDependentAndReleasesItsLease() {
+        ManualExecutor upstreamExecutor = new ManualExecutor();
+        ManualExecutor dependentExecutor = new ManualExecutor();
+        CpuExecutionQueue upstreamQueue = new CpuExecutionQueue(upstreamExecutor);
+        CpuExecutionQueue dependentQueue = new CpuExecutionQueue(dependentExecutor);
+        CountingStorage dependentStorage = new CountingStorage();
+
+        var upstream = upstreamQueue.submitCancellable(List.of(), token -> "not run");
+        var dependent = dependentQueue.submitAfter(
+                List.of(dependentStorage), List.of(upstream), () -> "must not run");
+
+        assertTrue(upstream.cancel());
+        upstreamExecutor.runNext();
+
+        assertEquals(ExecutionState.CANCELLED, upstream.state());
+        assertEquals(ExecutionState.CANCELLED, dependent.state());
+        assertThrows(java.util.concurrent.CancellationException.class, dependent::await);
+        assertEquals(1, dependentStorage.references());
+        assertEquals(0, dependentExecutor.size());
+        dependentStorage.release();
+    }
+
+    @Test
+    void cancellationWhileWaitingSkipsScheduledTaskWithoutEarlyRelease() {
+        ManualExecutor upstreamExecutor = new ManualExecutor();
+        ManualExecutor dependentExecutor = new ManualExecutor();
+        CpuExecutionQueue upstreamQueue = new CpuExecutionQueue(upstreamExecutor);
+        CpuExecutionQueue dependentQueue = new CpuExecutionQueue(dependentExecutor);
+        CountingStorage dependentStorage = new CountingStorage();
+        AtomicInteger invocations = new AtomicInteger();
+
+        var upstream = upstreamQueue.submit(List.of(), () -> "ready");
+        var dependent = dependentQueue.submitAfter(
+                List.of(dependentStorage), List.of(upstream),
+                () -> invocations.incrementAndGet());
+
+        assertTrue(dependent.cancel());
+        assertEquals(2, dependentStorage.references(),
+                "waiting operation keeps its lease until its scheduled skip is observed");
+
+        upstreamExecutor.runNext();
+        assertEquals(1, dependentExecutor.size());
+        assertEquals(2, dependentStorage.references());
+
+        dependentExecutor.runNext();
+
+        assertEquals(0, invocations.get());
+        assertEquals(ExecutionState.CANCELLED, dependent.state());
+        assertEquals(1, dependentStorage.references());
+        dependentStorage.release();
+    }
+
     private static final class ManualExecutor implements Executor {
         private final Queue<Runnable> tasks = new ArrayDeque<>();
 

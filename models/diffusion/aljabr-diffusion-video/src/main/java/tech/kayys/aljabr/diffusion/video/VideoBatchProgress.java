@@ -6,7 +6,7 @@ import java.util.OptionalLong;
 /**
  * Snapshot of successfully processed and released batches.
  *
- * @param completedBatches number of batches processed and closed
+ * @param completedBatches batches processed successfully, including any cleanup required by the consumer
  * @param totalBatches known total, or empty when the source length is unknown
  */
 public record VideoBatchProgress(long completedBatches, OptionalLong totalBatches) {
