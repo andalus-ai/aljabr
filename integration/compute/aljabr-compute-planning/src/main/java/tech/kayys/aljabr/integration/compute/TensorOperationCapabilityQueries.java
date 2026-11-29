@@ -35,26 +35,47 @@ public final class TensorOperationCapabilityQueries {
 
     /** Queries LayerNorm, deriving the normalized element count and affine layouts. */
     public static OperationSupportDescriptor layerNorm(
-            ComputeRuntime runtime,
-            Tensor input,
-            long[] normalizedShape,
-            Tensor weight,
-            Tensor bias,
-            float eps) {
-        Objects.requireNonNull(input, "input");
-        long normalizedNumel = positiveProduct(normalizedShape, "normalizedShape");
-        Map<String, String> constraints = new LinkedHashMap<>();
-        constraints.put("normalized_numel", Long.toString(normalizedNumel));
-        constraints.put("eps", Float.toString(eps));
-        addOptionalTensor(constraints, "weight", weight);
-        addOptionalTensor(constraints, "bias", bias);
-        return TensorCapabilityPlanner.query(
-                runtime, "tensor.layer_norm", List.of(input), constraints);
+            ComputeRuntime runtime, Tensor input, long[] normalizedShape,
+            Tensor weight, Tensor bias, float eps) {
+        return TensorCapabilityPlanner.query(runtime, "tensor.layer_norm", List.of(
+                Objects.requireNonNull(input, "input")),
+                layerNormConstraints(input, normalizedShape, weight, bias, eps));
     }
 
     /** Queries RMSNorm, deriving its final dimension and weight layout. */
     public static OperationSupportDescriptor rmsNorm(
             ComputeRuntime runtime, Tensor input, Tensor weight, float eps) {
+        return TensorCapabilityPlanner.query(runtime, "tensor.rms_norm", List.of(
+                Objects.requireNonNull(input, "input")),
+                rmsNormConstraints(input, weight, eps));
+    }
+
+    /**
+     * Queries BatchNorm. Running statistics must either both be present or
+     * both be absent; the latter is supported by the CPU fallback.
+     */
+    public static OperationSupportDescriptor batchNorm(
+            ComputeRuntime runtime, Tensor input, Tensor weight, Tensor bias,
+            Tensor runningMean, Tensor runningVar, boolean training,
+            float momentum, float eps) {
+        return TensorCapabilityPlanner.query(runtime, "tensor.batch_norm", List.of(
+                Objects.requireNonNull(input, "input")),
+                batchNormConstraints(input, weight, bias, runningMean, runningVar,
+                        training, momentum, eps));
+    }
+
+    static Map<String, String> layerNormConstraints(
+            Tensor input, long[] normalizedShape, Tensor weight, Tensor bias, float eps) {
+        Objects.requireNonNull(input, "input");
+        Map<String, String> constraints = new LinkedHashMap<>();
+        constraints.put("normalized_numel", Long.toString(positiveProduct(normalizedShape, "normalizedShape")));
+        constraints.put("eps", Float.toString(eps));
+        addOptionalTensor(constraints, "weight", weight);
+        addOptionalTensor(constraints, "bias", bias);
+        return Map.copyOf(constraints);
+    }
+
+    static Map<String, String> rmsNormConstraints(Tensor input, Tensor weight, float eps) {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(weight, "weight");
         int rank = input.shape().rank();
@@ -65,24 +86,12 @@ public final class TensorOperationCapabilityQueries {
         constraints.put("last_dim", Long.toString(input.shape().dims()[rank - 1]));
         constraints.put("eps", Float.toString(eps));
         addOptionalTensor(constraints, "weight", weight);
-        return TensorCapabilityPlanner.query(
-                runtime, "tensor.rms_norm", List.of(input), constraints);
+        return Map.copyOf(constraints);
     }
 
-    /**
-     * Queries inference BatchNorm. Running statistics must either both be
-     * present or both be absent; the latter is supported by the CPU fallback.
-     */
-    public static OperationSupportDescriptor batchNorm(
-            ComputeRuntime runtime,
-            Tensor input,
-            Tensor weight,
-            Tensor bias,
-            Tensor runningMean,
-            Tensor runningVar,
-            boolean training,
-            float momentum,
-            float eps) {
+    static Map<String, String> batchNormConstraints(
+            Tensor input, Tensor weight, Tensor bias, Tensor runningMean, Tensor runningVar,
+            boolean training, float momentum, float eps) {
         Objects.requireNonNull(input, "input");
         if ((runningMean == null) != (runningVar == null)) {
             throw new IllegalArgumentException(
@@ -92,7 +101,6 @@ public final class TensorOperationCapabilityQueries {
         if (rank < 2) {
             throw new IllegalArgumentException("BatchNorm input must have rank of at least two");
         }
-
         Map<String, String> constraints = new LinkedHashMap<>();
         constraints.put("channels", Long.toString(input.shape().dims()[1]));
         constraints.put("training", Boolean.toString(training));
@@ -103,16 +111,12 @@ public final class TensorOperationCapabilityQueries {
         addOptionalTensor(constraints, "bias", bias);
         addOptionalTensor(constraints, "running_mean", runningMean);
         addOptionalTensor(constraints, "running_var", runningVar);
-        return TensorCapabilityPlanner.query(
-                runtime, "tensor.batch_norm", List.of(input), constraints);
+        return Map.copyOf(constraints);
     }
 
-    private static void addOptionalTensor(
-            Map<String, String> constraints, String name, Tensor tensor) {
+    private static void addOptionalTensor(Map<String, String> constraints, String name, Tensor tensor) {
         constraints.put(name + "_present", Boolean.toString(tensor != null));
-        if (tensor == null) {
-            return;
-        }
+        if (tensor == null) return;
         Objects.requireNonNull(tensor.layout(), name + ".layout()");
         Objects.requireNonNull(tensor.shape(), name + ".shape()");
         if (!tensor.layout().shape().equals(tensor.shape())) {
@@ -126,15 +130,11 @@ public final class TensorOperationCapabilityQueries {
 
     private static long positiveProduct(long[] dimensions, String name) {
         Objects.requireNonNull(dimensions, name);
-        if (dimensions.length == 0) {
-            throw new IllegalArgumentException(name + " must not be empty");
-        }
+        if (dimensions.length == 0) throw new IllegalArgumentException(name + " must not be empty");
         long product = 1;
         try {
             for (long dimension : dimensions) {
-                if (dimension <= 0) {
-                    throw new IllegalArgumentException(name + " dimensions must be positive");
-                }
+                if (dimension <= 0) throw new IllegalArgumentException(name + " dimensions must be positive");
                 product = Math.multiplyExact(product, dimension);
             }
         } catch (ArithmeticException overflow) {
