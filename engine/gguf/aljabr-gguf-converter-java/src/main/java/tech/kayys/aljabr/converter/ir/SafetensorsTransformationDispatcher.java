@@ -77,6 +77,11 @@ final class SafetensorsTransformationDispatcher {
                 case DEQUANTIZE -> path.endsWith("/dataType");
                 case REWRITE -> path.endsWith("/shape")
                         || path.startsWith("/metadata/")
+                        || path.startsWith("/typedMetadata/")
+                        || path.equals("/architectureDescriptor")
+                        || path.equals("/graphs")
+                        || path.equals("/assets")
+                        || path.equals("/components")
                         || path.startsWith("/extensions/")
                         || path.startsWith("/tensors/");
                 case OMIT -> path.startsWith("/metadata/")
