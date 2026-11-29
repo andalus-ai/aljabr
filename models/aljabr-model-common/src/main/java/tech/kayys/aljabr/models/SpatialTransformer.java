@@ -4,7 +4,6 @@ import java.util.Objects;
 
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
-import tech.kayys.aljabr.core.nn.NNModule;
 import tech.kayys.aljabr.core.nn.GroupNorm;
 import tech.kayys.aljabr.core.nn.LayerNorm;
 import tech.kayys.aljabr.core.nn.Conv2d;
@@ -18,7 +17,7 @@ import tech.kayys.aljabr.core.nn.Linear;
  * backend. Context features are projected to the transformer inner dimension
  * before cross-attention.</p>
  */
-public class SpatialTransformer extends NNModule {
+public class SpatialTransformer extends UNetAttentionBlock {
 
     private static final int NORM_GROUPS = 32;
 
