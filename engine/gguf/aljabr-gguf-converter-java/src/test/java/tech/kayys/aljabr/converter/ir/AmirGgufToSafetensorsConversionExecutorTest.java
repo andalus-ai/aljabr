@@ -57,6 +57,32 @@ class AmirGgufToSafetensorsConversionExecutorTest {
                 .get("aljabr.source.architecture").getAsString());
     }
 
+
+    @Test
+    void executesCapabilityPlannedTensorAndMetadataRewrites() throws Exception {
+        byte[] values = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
+                .putFloat(1).putFloat(2).putFloat(3).putFloat(4).putFloat(5).putFloat(6).array();
+        Path source = writeContainer(values);
+        var tensor = tensor("weight", "F32", List.of(2L, 3L), source, 8L, values.length);
+        var model = model("planned-rewrite", "llama", List.of(tensor))
+                .withTypedMetadata(Map.of("general.alignment",
+                        new MetadataValue.Scalar(MetadataValue.Kind.UINT32, 32L)));
+        var capability = new SafetensorsTargetCapability();
+        var plan = new ConversionPlan(model.identity(), "gguf", "safetensors",
+                capability.assess(model), capability.planTransformations(model));
+        Path output = temporaryDirectory.resolve("planned-rewrite.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan, ConversionRequest.to(output.toUri()));
+
+        JsonObject header = header(Files.readAllBytes(output));
+        assertEquals(List.of(3, 2), header.getAsJsonObject("weight").getAsJsonArray("shape").asList().stream()
+                .map(value -> value.getAsInt()).toList());
+        JsonObject metadata = header.getAsJsonObject("__metadata__");
+        assertEquals("planned-rewrite", metadata.get("aljabr.source.metadata.general.name").getAsString());
+        assertTrue(metadata.keySet().stream().anyMatch(key -> key.startsWith(AmirTypedMetadataCodec.PREFIX)));
+    }
+
     @Test
     void dequantizesQ1_0BitsLeastSignificantFirstUsingFp16Scale() throws Exception {
         byte[] block = new byte[18];
