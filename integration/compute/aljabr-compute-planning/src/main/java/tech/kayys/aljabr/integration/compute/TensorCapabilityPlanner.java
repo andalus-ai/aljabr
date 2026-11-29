@@ -7,6 +7,7 @@ import java.util.Objects;
 
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorLayout;
+import tech.kayys.aljabr.runtime.compute.ComputeRuntime;
 import tech.kayys.aljabr.spi.compute.ProviderSession;
 import tech.kayys.aljabr.spi.provider.OperationSupportDescriptor;
 
@@ -47,6 +48,31 @@ public final class TensorCapabilityPlanner {
             List<? extends Tensor> inputs,
             Map<String, String> operationConstraints) {
         Objects.requireNonNull(session, "session");
+        return query(session::operationSupport, operationId, inputs, operationConstraints);
+    }
+
+    /**
+     * Queries through an open {@link ComputeRuntime}, keeping provider-session
+     * ownership encapsulated by the runtime.
+     *
+     * <p>The runtime must remain open for the duration of this call. This
+     * method performs capability inspection only; it does not change the
+     * runtime's explicitly selected backend.</p>
+     */
+    public static OperationSupportDescriptor query(
+            ComputeRuntime runtime,
+            String operationId,
+            List<? extends Tensor> inputs,
+            Map<String, String> operationConstraints) {
+        Objects.requireNonNull(runtime, "runtime");
+        return query(runtime::operationSupport, operationId, inputs, operationConstraints);
+    }
+
+    private static OperationSupportDescriptor query(
+            SupportQuery supportQuery,
+            String operationId,
+            List<? extends Tensor> inputs,
+            Map<String, String> operationConstraints) {
         if (operationId == null || operationId.isBlank()) {
             throw new IllegalArgumentException("operationId must not be blank");
         }
@@ -81,7 +107,7 @@ public final class TensorCapabilityPlanner {
             constraints.put(key, value);
         });
 
-        return session.operationSupport(operationId, Map.copyOf(constraints));
+        return supportQuery.query(operationId, Map.copyOf(constraints));
     }
 
     private static void addTensorMetadata(
@@ -114,6 +140,11 @@ public final class TensorCapabilityPlanner {
         constraints.put("contiguous", Boolean.toString(layout.isContiguous()));
         constraints.put("storage_offset", Long.toString(layout.storageOffset()));
         constraints.put("device", tensor.device().name());
+    }
+
+    @FunctionalInterface
+    private interface SupportQuery {
+        OperationSupportDescriptor query(String operationId, Map<String, String> constraints);
     }
 
     private static String join(long[] values) {
