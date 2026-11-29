@@ -33,6 +33,18 @@ class HatBatchNormRunningStatsCapabilityTest {
                             "dtype", "F32", "training", "false", "rank", "4",
                             "running_stats_present", "maybe",
                             "weight_present", "false", "bias_present", "false")).support());
+
+            // Providers predating the explicit presence flag must continue to
+            // require both running-stat dtypes before claiming delegated support.
+            assertEquals(OperationSupport.UNKNOWN,
+                    session.operationSupport("tensor.batch_norm", Map.of(
+                            "dtype", "F32", "training", "false", "rank", "4",
+                            "weight_present", "false", "bias_present", "false")).support());
+            assertEquals(OperationSupport.DELEGATED,
+                    session.operationSupport("tensor.batch_norm", Map.of(
+                            "dtype", "F32", "training", "false", "rank", "4",
+                            "running_mean_dtype", "F32", "running_var_dtype", "F32",
+                            "weight_present", "false", "bias_present", "false")).support());
         } finally {
             provider.close();
         }
