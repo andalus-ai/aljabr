@@ -13,11 +13,13 @@ import tech.kayys.aljabr.spi.model.ir.GraphCollection;
 import tech.kayys.aljabr.spi.model.ir.GraphDescriptor;
 import tech.kayys.aljabr.spi.model.ir.GraphSignature;
 import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
+import tech.kayys.aljabr.spi.model.ir.TransformationStep;
 
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class FormatTargetCapabilityTest {
 
@@ -161,12 +163,70 @@ class FormatTargetCapabilityTest {
         var source = new ModelDescriptor(ModelIdentity.of("graph-model"), "llama", "safetensors",
                 Map.of(), Map.of(), List.of())
                 .withGraphCollection(new GraphCollection(List.of(
-                        GraphDescriptor.of("encoder", Map.of(), List.of(), GraphSignature.empty()))));
+                        GraphDescriptor.of("encoder", List.of(), List.of(), GraphSignature.empty()))));
 
         assertEquals(CompatibilityReport.ConversionFidelity.FULL,
                 new GgufTargetCapability().assess(source).fidelity());
         assertEquals(CompatibilityReport.ConversionFidelity.FULL,
                 new SafetensorsTargetCapability().assess(source).fidelity());
+    }
+
+
+    @Test
+    void safetensorsPlanDescribesGgufDequantizationAndShapeRewrite() {
+        var source = model("llama", "gguf", tensor("weight", "Q4_K", List.of(2L, 256L)));
+
+        var steps = new SafetensorsTargetCapability().planTransformations(source);
+
+        assertTrue(steps.stream().anyMatch(step ->
+                step.action() == TransformationStep.Action.DEQUANTIZE
+                        && step.path().equals("/tensors/weight/dataType")
+                        && step.sourceRepresentation().equals("Q4_K")
+                        && step.targetRepresentation().equals("F32")));
+        assertTrue(steps.stream().anyMatch(step ->
+                step.action() == TransformationStep.Action.REWRITE
+                        && step.path().equals("/tensors/weight/shape")
+                        && step.sourceRepresentation().equals("[2, 256]")
+                        && step.targetRepresentation().equals("[256, 2]")));
+    }
+
+    @Test
+    void safetensorsPlanDescribesOpaqueExtensionOmissions() {
+        var source = new ModelDescriptor(ModelIdentity.of("test"), "llama", "safetensors",
+                Map.of(), Map.of("vendor.extra", "value"), List.of(tensor("weight", "F32", List.of(2L))));
+
+        var steps = new SafetensorsTargetCapability().planTransformations(source);
+
+        assertTrue(steps.stream().anyMatch(step ->
+                step.action() == TransformationStep.Action.OMIT
+                        && step.path().equals("/extensions/vendor.extra")));
+    }
+
+
+    @Test
+    void safetensorsPlanDescribesGgufOpaqueExtensionsAsMetadataRewrites() {
+        var source = new ModelDescriptor(ModelIdentity.of("test"), "llama", "gguf",
+                Map.of(), Map.of("vendor.extra", "value"), List.of(tensor("weight", "F32", List.of(2L))));
+
+        var steps = new SafetensorsTargetCapability().planTransformations(source);
+
+        assertTrue(steps.stream().anyMatch(step ->
+                step.action() == TransformationStep.Action.REWRITE
+                        && step.path().equals("/extensions/vendor.extra")
+                        && step.targetRepresentation().equals("Safetensors namespaced metadata envelope")));
+    }
+
+    @Test
+    void ggufPlanDescribesScalarShapeRewrite() {
+        var source = model("llama", "safetensors", tensor("scalar", "F32", List.of()));
+
+        var steps = new GgufTargetCapability().planTransformations(source);
+
+        assertTrue(steps.stream().anyMatch(step ->
+                step.action() == TransformationStep.Action.REWRITE
+                        && step.path().equals("/tensors/scalar/shape")
+                        && step.sourceRepresentation().equals("[]")
+                        && step.targetRepresentation().equals("[1]")));
     }
 
     private static ModelDescriptor model(String architecture, String format, TensorDescriptor tensor) {

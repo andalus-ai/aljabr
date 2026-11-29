@@ -400,16 +400,19 @@ public final class Gemma3TextBackbone {
                 }
             }
 
-            float[][] attentionOutput = { linearVector(attended, layer.attentionOutput()) };
-            attentionOutput = rmsNorm(attentionOutput, layer.postAttentionNorm());
-            float[][] afterAttention = add(input, attentionOutput);
+            float[] attentionOutput = linearVector(attended, layer.attentionOutput());
+            rmsNormVectorInPlace(attentionOutput, layer.postAttentionNorm());
+            float[] afterAttention = new float[hidden];
+            for (int dimension = 0; dimension < hidden; dimension++) {
+                afterAttention[dimension] = input[0][dimension] + attentionOutput[dimension];
+            }
             float[] normalizedFeedForward = rmsNormVector(
-                    afterAttention[0], layer.preFeedForwardNorm());
+                    afterAttention, layer.preFeedForwardNorm());
             float[] gated = gatedGeluProjection(
                     normalizedFeedForward, layer.feedForwardGate(), layer.feedForwardUp());
             float[] feedForward = linearVector(gated, layer.feedForwardDown());
             rmsNormVectorInPlace(feedForward, layer.postFeedForwardNorm());
-            addVectorInPlace(feedForward, afterAttention[0]);
+            addVectorInPlace(feedForward, afterAttention);
             return new float[][] { feedForward };
         }
     }
