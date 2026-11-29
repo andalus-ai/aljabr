@@ -14,23 +14,29 @@ import tech.kayys.aljabr.core.memory.TensorStorage;
  * Completion handle for one submitted operation.
  *
  * <p>Submission retains all declared storage before handing work to the
- * executor. Retained references are released after the task exits (or a
- * queued task is skipped) and before completion is published. Cancellation
- * is cooperative and never interrupts an executor thread.</p>
+ * executor. The retained references are released after the task exits and
+ * before completion is published. The handle exposes a read-only completion
+ * stage; callers cannot cancel the underlying operation by mutating its
+ * future.</p>
+ *
+ * <p>Cancellation and cross-queue dependencies are intentionally not part of
+ * this first primitive. Providers must not infer cancellation or ordering
+ * guarantees from this type.</p>
  */
 public final class ExecutionHandle<T> {
 
     private final CompletableFuture<T> completion = new CompletableFuture<>();
     private final AtomicReference<ExecutionState> state =
             new AtomicReference<>(ExecutionState.SUBMITTED);
-    private final Object lifecycleLock = new Object();
-    private final ExecutionCancellationToken cancellationToken =
-            new ExecutionCancellationToken();
 
     private ExecutionHandle() {
     }
 
-    /** Retains operation storage and submits a non-cancellable task. */
+    /**
+     * Retains the operation's storage and submits its task.
+     *
+     * @throws RuntimeException or Error if resource acquisition or submission fails
+     */
     public static <T> ExecutionHandle<T> submit(
             Executor executor,
             Collection<? extends TensorStorage> resources,
