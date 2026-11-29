@@ -30,30 +30,61 @@ public final class Qwen3AsrAudioEncoderLayerFactory {
         }
 
         String prefix = "encoder.layers." + layerIndex + ".";
-        String[] names = {
-            "attention_norm.scale", "attention_norm.bias",
-            "attention.query.weight", "attention.query.bias",
-            "attention.key.weight", "attention.key.bias",
-            "attention.value.weight", "attention.value.bias",
-            "attention.output.weight", "attention.output.bias",
-            "feed_forward_norm.scale", "feed_forward_norm.bias",
-            "feed_forward.input.weight", "feed_forward.input.bias",
-            "feed_forward.output.weight", "feed_forward.output.bias"
-        };
+        Map<String, long[]> expected = expectedShapes(config);
+        Tensor first = null;
+        for (Map.Entry<String, long[]> entry : expected.entrySet()) {
+            String parameterName = prefix + entry.getKey();
+            Tensor source = parameters.get(parameterName);
+            if (source == null) {
+                throw new IllegalArgumentException("missing Qwen3-ASR encoder parameter: " + parameterName);
+            }
+            if (first == null) {
+                first = source;
+            } else if (source.backend() != first.backend()) {
+                throw new IllegalArgumentException("all Qwen3-ASR layer parameters must use one backend");
+            }
+            if (!java.util.Arrays.equals(source.shape().dims(), entry.getValue())) {
+                throw new IllegalArgumentException("Qwen3-ASR parameter '" + parameterName
+                        + "' must have shape " + java.util.Arrays.toString(entry.getValue())
+                        + ", got " + source.shape());
+            }
+        }
+
         Map<String, Tensor> retained = new LinkedHashMap<>();
         try {
-            for (String name : names) {
-                String parameterName = prefix + name;
-                Tensor source = parameters.get(parameterName);
-                if (source == null) {
-                    throw new IllegalArgumentException("missing Qwen3-ASR encoder parameter: " + parameterName);
-                }
-                retained.put(name, TensorOwnership.retain(source));
+            for (String name : expected.keySet()) {
+                retained.put(name, TensorOwnership.retain(parameters.get(prefix + name)));
             }
             return new Qwen3AsrTensorAudioEncoderLayer(config, retained);
         } catch (RuntimeException | Error failure) {
             retained.values().forEach(Tensor::release);
             throw failure;
         }
+    }
+
+    private static Map<String, long[]> expectedShapes(AudioEncoderConfig config) {
+        int hidden = config.modelDimension();
+        int intermediate = config.feedForwardDimension();
+        Map<String, long[]> shapes = new LinkedHashMap<>();
+        vector(shapes, "attention_norm.scale", hidden);
+        vector(shapes, "attention_norm.bias", hidden);
+        linear(shapes, "attention.query", hidden, hidden);
+        linear(shapes, "attention.key", hidden, hidden);
+        linear(shapes, "attention.value", hidden, hidden);
+        linear(shapes, "attention.output", hidden, hidden);
+        vector(shapes, "feed_forward_norm.scale", hidden);
+        vector(shapes, "feed_forward_norm.bias", hidden);
+        linear(shapes, "feed_forward.input", intermediate, hidden);
+        linear(shapes, "feed_forward.output", hidden, intermediate);
+        return shapes;
+    }
+
+    private static void linear(Map<String, long[]> shapes, String name, int output, int input) {
+        shapes.put(name + ".weight", new long[]{output, input});
+        vector(shapes, name + ".bias", output);
+    }
+
+    private static void vector(Map<String, long[]> shapes, String name, int width) {
+        shapes.put(name, new long[]{width});
     }
 }
