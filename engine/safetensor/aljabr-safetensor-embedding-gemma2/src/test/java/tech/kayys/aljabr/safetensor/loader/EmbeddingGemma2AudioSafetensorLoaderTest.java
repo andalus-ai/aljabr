@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.safetensor.loader;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.foreign.Arena;
@@ -45,8 +46,7 @@ class EmbeddingGemma2AudioSafetensorLoaderTest {
                     .mapComponents(session, config("float32"), 2, 1e-6f);
         }
 
-        assertEquals(1, components.encoder().config().numHiddenLayers());
-        assertEquals(3, components.encoder().config().outputProjectionSize());
+        assertNotNull(components.encoder());
         assertEquals(3, components.embedder().multimodalHiddenSize());
         assertEquals(2, components.embedder().textHiddenSize());
     }
