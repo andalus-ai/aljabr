@@ -38,14 +38,14 @@ class KVCacheBufferTransferCapabilitiesTest {
     void plannerChoosesLowestEstimatedCostAmongSupportedProfiles() {
         KVCacheBufferReadView source = sourceView();
         KVCacheBufferTransferService slower = service(profile(1024, 64, 64));
-        KVCacheBufferTransferService faster = service(profile(1024, 64, 128));
+        KVCacheBufferTransferService faster = service(profile(2048, 64, 128));
 
         Optional<KVCacheBufferTransferPlan> plan = KVCacheBufferTransferPlanner.plan(
                 source, 0, target, List.of(slower, faster));
 
         assertTrue(plan.isPresent());
         assertEquals(faster, plan.get().service());
-        assertEquals(1_000_000_100L, plan.get().estimatedDurationNanos());
+        assertEquals(250_000_100L, plan.get().estimatedDurationNanos());
     }
 
     private static KVCacheBufferTransferCapabilities profile(
