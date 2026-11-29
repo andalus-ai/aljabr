@@ -38,7 +38,22 @@ class SafetensorsTargetCapabilityTest {
                 d.code().equals("GGUF_TYPED_METADATA_FLATTENED")));
     }
     @Test
-    void treatsModelAndTensorStringExtensionsAsPreservedByEnvelope() {
+    void classifiesF8E4M3AsLosslesslySupported() {
+        var tensor = new TensorDescriptor("weight", "F8_E4M3", List.of(256L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("fp8-e4m3"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        CompatibilityReport report = new SafetensorsTargetCapability().assess(model);
+
+        assertEquals(CompatibilityReport.ConversionFidelity.FULL, report.fidelity());
+        assertTrue(report.diagnostics().stream().noneMatch(d ->
+                d.code().equals("SAFETENSORS_DTYPE_UNSUPPORTED")
+                        || d.code().equals("GGML_QUANTIZATION_DEQUANTIZED")));
+    }
+
+    @Test
+    void reportsModelAndTensorStringExtensionsAsUntransferred() {
         var tensor = new TensorDescriptor("weight", "F32", List.of(2L),
                 "contiguous", null, null, Map.of("vendor.attribute", "value"));
         var model = new ModelDescriptor(
@@ -51,9 +66,11 @@ class SafetensorsTargetCapabilityTest {
 
         CompatibilityReport report = new SafetensorsTargetCapability().assess(model);
 
-        assertEquals(CompatibilityReport.ConversionFidelity.FULL, report.fidelity());
-        assertTrue(report.diagnostics().stream().noneMatch(d ->
-                d.code().equals("OPAQUE_METADATA_REQUIRES_MAPPING")));
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, report.fidelity());
+        assertTrue(report.diagnostics().stream().anyMatch(d ->
+                d.path().orElse("").equals("/extensions/vendor.model.attribute")));
+        assertTrue(report.diagnostics().stream().anyMatch(d ->
+                d.path().orElse("").equals("/tensors/weight/extensions/vendor.attribute")));
     }
 
     @Test
@@ -71,6 +88,17 @@ class SafetensorsTargetCapabilityTest {
     }
 
     @Test
+    void classifiesQ1_0AsPartialBecauseQuantizedStorageIsExpanded() {
+        var tensor = new TensorDescriptor("weight", "Q1_0", List.of(128L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("q1_0"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL,
+                new SafetensorsTargetCapability().assess(model).fidelity());
+    }
+
+    @Test
     void classifiesIQ2XXSAsPartialBecauseQuantizedStorageIsExpanded() {
         var tensor = new TensorDescriptor("weight", "IQ2_XXS", List.of(256L),
                 "contiguous", null, null, Map.of());
@@ -82,10 +110,65 @@ class SafetensorsTargetCapabilityTest {
     }
 
     @Test
+    void classifiesTQ1AsPartialBecauseQuantizedStorageIsExpanded() {
+        var tensor = new TensorDescriptor("weight", "TQ1_0", List.of(256L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("tq1_0"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL,
+                new SafetensorsTargetCapability().assess(model).fidelity());
+    }
+
+    @Test
+    void classifiesTQ2AsPartialBecauseQuantizedStorageIsExpanded() {
+        var tensor = new TensorDescriptor("weight", "TQ2_0", List.of(256L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("tq2_0"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL,
+                new SafetensorsTargetCapability().assess(model).fidelity());
+    }
+
+    @Test
+    void classifiesIQ1MAsPartialBecauseQuantizedStorageIsExpanded() {
+        var tensor = new TensorDescriptor("weight", "IQ1_M", List.of(256L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("iq1_m"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL,
+                new SafetensorsTargetCapability().assess(model).fidelity());
+    }
+
+    @Test
     void classifiesIQ1SAsPartialBecauseQuantizedStorageIsExpanded() {
         var tensor = new TensorDescriptor("weight", "IQ1_S", List.of(256L),
                 "contiguous", null, null, Map.of());
         var model = new ModelDescriptor(ModelIdentity.of("iq1_s"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL,
+                new SafetensorsTargetCapability().assess(model).fidelity());
+    }
+
+    @Test
+    void classifiesNVFP4AsPartialBecauseQuantizedStorageIsExpanded() {
+        var tensor = new TensorDescriptor("weight", "NVFP4", List.of(64L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("nvfp4"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL,
+                new SafetensorsTargetCapability().assess(model).fidelity());
+    }
+
+    @Test
+    void classifiesMXFP4AsPartialBecauseQuantizedStorageIsExpanded() {
+        var tensor = new TensorDescriptor("weight", "MXFP4", List.of(32L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("mxfp4"), "llama", "gguf",
                 Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
 
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL,
@@ -106,7 +189,25 @@ class SafetensorsTargetCapabilityTest {
 
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, report.fidelity());
         assertTrue(report.diagnostics().stream().anyMatch(d ->
-                d.code().equals("GGUF_TYPED_METADATA_FLATTENED")));
+                d.path().orElse("").equals("/extensions/gguf.metadata.general.alignment")));
+    }
+
+
+    @Test
+    void rejectsUnknownDtypeInsteadOfTreatingItAsQuantized() {
+        var tensor = new TensorDescriptor("weight", "F128", List.of(2L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("unsupported-f128"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        CompatibilityReport report = new SafetensorsTargetCapability().assess(model);
+
+        assertEquals(CompatibilityReport.ConversionFidelity.UNSUPPORTED, report.fidelity());
+        assertTrue(report.diagnostics().stream().anyMatch(d ->
+                d.code().equals("SAFETENSORS_DTYPE_UNSUPPORTED")
+                        && d.severity() == CompatibilityReport.Severity.ERROR));
+        assertTrue(report.diagnostics().stream().noneMatch(d ->
+                d.code().equals("GGML_QUANTIZATION_DEQUANTIZED")));
     }
 
 }
