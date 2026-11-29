@@ -58,7 +58,7 @@ completions.
 
 ## Deliberate exclusions
 
-- Cancellation and cancellation propagation.
+- Cancellation propagation from a cancelled prerequisite to its dependent.
 - Dependency cycles and graph validation beyond explicit handle references.
 - Priority scheduling, queue affinity, and work stealing.
 - Native event/fence interop.
@@ -75,3 +75,18 @@ The CPU reference tests must prove:
 - upstream failure skips dependent work and releases dependent storage;
 - rejection by the dependent executor becomes an observable failure and releases dependent storage;
 - already-completed dependencies are handled without blocking.
+
+
+## Cancellation interaction
+
+A dependent handle may be cancelled while it is waiting for prerequisites.
+The request is cooperative and does not release its retained storage early.
+When the prerequisites resolve, the dependent runnable observes the request,
+skips its task, releases its lease, and completes as cancelled. If a
+prerequisite itself is cancelled, the dependent task is skipped and the
+dependent handle completes as cancelled after its lease is released.
+
+A prerequisite failure remains a failure. Cleanup failure takes precedence
+over cancellation and is reported as a failure, with the cancellation cause
+preserved as a suppressed exception where possible. Cancellation never
+interrupts a worker or claims that native work has stopped.
