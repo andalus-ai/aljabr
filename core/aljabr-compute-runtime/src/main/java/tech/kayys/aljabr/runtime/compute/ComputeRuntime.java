@@ -204,6 +204,32 @@ public final class ComputeRuntime implements AutoCloseable {
         return backendId;
     }
 
+    /**
+     * Queries the selected provider session for support of an operation under
+     * caller-supplied constraints.
+     *
+     * <p>This is an inspection API only. It does not select a different
+     * backend, execute the operation, or apply fallback policy. Callers that
+     * need tensor-derived constraints should use the compute-planning
+     * integration module.</p>
+     *
+     * @param operationId stable provider-neutral operation identifier
+     * @param constraints immutable-by-convention operation constraints
+     * @return the provider's support description, or UNKNOWN when it cannot
+     *         make a reliable claim
+     * @throws IllegalStateException if this runtime has been closed
+     */
+    public tech.kayys.aljabr.spi.provider.OperationSupportDescriptor operationSupport(
+            String operationId,
+            Map<String, String> constraints) {
+        ensureOpen();
+        if (operationId == null || operationId.isBlank()) {
+            throw new IllegalArgumentException("operationId must not be blank");
+        }
+        Objects.requireNonNull(constraints, "constraints");
+        return session.operationSupport(operationId, Map.copyOf(constraints));
+    }
+
     @Override
     public synchronized void close() {
         if (closed) {
