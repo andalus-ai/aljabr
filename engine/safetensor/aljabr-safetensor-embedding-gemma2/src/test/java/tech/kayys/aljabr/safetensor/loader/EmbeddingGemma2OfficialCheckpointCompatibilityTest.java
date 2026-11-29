@@ -247,6 +247,12 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
                 reference.path("reference").asText(), "reference must come from the documented HF feature API");
         assertEquals("float32", reference.path("dtype").asText(),
                 "reference must be exported in float32 for stable cross-runtime comparison");
+        JsonNode software = reference.path("software");
+        assertTrue(software.isObject(), "reference must record its exporter software versions");
+        for (String component : List.of("torch", "transformers", "numpy", "pillow")) {
+            assertTrue(!software.path(component).asText().isBlank(),
+                    "reference must record the " + component + " version");
+        }
         JsonNode expectedImages = reference.path("images");
         assertEquals(images.size(), expectedImages.size(), "reference image count");
 
