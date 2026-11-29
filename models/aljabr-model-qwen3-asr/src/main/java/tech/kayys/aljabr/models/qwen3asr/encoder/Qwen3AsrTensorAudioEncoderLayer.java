@@ -1,7 +1,5 @@
 package tech.kayys.aljabr.models.qwen3asr.encoder;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -108,8 +106,8 @@ public final class Qwen3AsrTensorAudioEncoderLayer implements AutoCloseable {
                      Tensor probabilities = scores.softmax(-1);
                      Tensor context = probabilities.matmul(vHeads);
                      Tensor merged = context.transpose(0, 1).reshape(length, hiddenSize);
-                     Tensor indices = TensorFactory.of(positions, backend, length);
-                     Tensor next = assembled.indexAdd(0, indices, merged)) {
+                     Tensor indices = TensorFactory.of(positions, backend, length)) {
+                    Tensor next = assembled.indexAdd(0, indices, merged);
                     assembled.release();
                     assembled = next;
                 }
