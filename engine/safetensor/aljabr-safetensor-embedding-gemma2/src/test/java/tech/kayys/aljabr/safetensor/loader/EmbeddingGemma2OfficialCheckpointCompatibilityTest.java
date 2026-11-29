@@ -172,6 +172,13 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
                 "reference features must be a non-empty token matrix");
         assertEquals(expectedFeatures.size(), actual.length, "audio soft-token count");
         assertEquals(actual.length, actualMask.length, "audio mask length");
+        JsonNode expectedMask = reference.path("attention_mask");
+        assertTrue(expectedMask.isArray(), "reference must include the encoder's post-subsampling attention mask");
+        assertEquals(actualMask.length, expectedMask.size(), "audio attention-mask length");
+        for (int token = 0; token < actualMask.length; token++) {
+            assertEquals(expectedMask.get(token).asBoolean(), actualMask[token],
+                    "audio attention mask at token " + token);
+        }
         for (int token = 0; token < actual.length; token++) {
             JsonNode expectedToken = expectedFeatures.get(token);
             assertEquals(expectedToken.size(), actual[token].length, "audio hidden width at token " + token);
