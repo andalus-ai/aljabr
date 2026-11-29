@@ -68,8 +68,10 @@ public final class ExecutionHandle<T> {
      *
      * <p>No executor thread is blocked while dependencies are pending. The
      * task is submitted to {@code executor}, which may differ from every
-     * dependency's executor. A prerequisite failure or cancellation skips the
-     * task and releases this operation's lease before publishing completion.</p>
+     * dependency's executor. The supplied executor controls the execution
+     * thread and may legally execute inline. A prerequisite failure or
+     * cancellation skips the task and releases this operation's lease before
+     * publishing completion.</p>
      */
     public static <T> ExecutionHandle<T> submitAfter(
             Executor executor,
