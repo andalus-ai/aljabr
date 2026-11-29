@@ -16,7 +16,16 @@ public final class HuggingFaceWordPieceLoader {
 
     public boolean supports(Path path) throws IOException {
         TokenizerJson json = mapper.readValue(path.toFile(), TokenizerJson.class);
-        return json.model != null && "WordPiece".equalsIgnoreCase(json.model.type);
+        if (json.model == null || !"WordPiece".equalsIgnoreCase(json.model.type)
+                || json.model.vocab == null || json.model.vocab.isEmpty()) {
+            return false;
+        }
+        try {
+            validatePipeline(json, path);
+            return true;
+        } catch (IOException unsupportedPipeline) {
+            return false;
+        }
     }
 
     public Tokenizer load(Path path) {
