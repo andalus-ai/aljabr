@@ -29,6 +29,9 @@ public final class ExecutionHandle<T> {
     private final CompletableFuture<T> completion = new CompletableFuture<>();
     private final AtomicReference<ExecutionState> state =
             new AtomicReference<>(ExecutionState.SUBMITTED);
+    private final Object lifecycleLock = new Object();
+    private final ExecutionCancellationToken cancellationToken =
+            new ExecutionCancellationToken();
 
     private ExecutionHandle() {
     }
@@ -94,51 +97,6 @@ public final class ExecutionHandle<T> {
     /** Whether cancellation has been requested, independently of completion. */
     public boolean isCancellationRequested() {
         return cancellationToken.isCancellationRequested();
-     * Submits work after every prerequisite has completed successfully.
-     *
-     * <p>This method never blocks a worker waiting for a dependency. The
-     * dependent operation's resources are retained immediately, then its task
-     * is scheduled on {@code executor} after all prerequisites succeed. If a
-     * prerequisite fails, the task is skipped and the dependent lease is
-     * released. Executor rejection after prerequisites complete is reported
-     * through the returned handle.</p>
-     *
-     * <p>When multiple prerequisites fail, the aggregate completion stage's
-     * failure is propagated. No ordering is promised between independent
-     * prerequisite completions.</p>
-     */
-    public static <T> ExecutionHandle<T> submitAfter(
-            Executor executor,
-            Collection<? extends TensorStorage> resources,
-            Collection<? extends ExecutionHandle<?>> dependencies,
-            CheckedSupplier<T> task) {
-        Objects.requireNonNull(executor, "executor");
-        Objects.requireNonNull(dependencies, "dependencies");
-        Objects.requireNonNull(task, "task");
-
-        List<ExecutionHandle<?>> prerequisites = List.copyOf(dependencies);
-        if (prerequisites.isEmpty()) {
-            return submit(executor, resources, task);
-        }
-
-        OperationResourceLease lease = OperationResourceLease.acquire(resources);
-        ExecutionHandle<T> handle = new ExecutionHandle<>();
-        CompletableFuture<?>[] prerequisiteCompletions = prerequisites.stream()
-                .map(dependency -> dependency.completion.toCompletableFuture())
-                .toArray(CompletableFuture<?>[]::new);
-
-        CompletableFuture.allOf(prerequisiteCompletions).whenComplete((ignored, failure) -> {
-            if (failure != null) {
-                handle.failBeforeExecution(lease, unwrapCompletionFailure(failure));
-                return;
-            }
-            try {
-                executor.execute(() -> handle.run(task, lease));
-            } catch (RuntimeException | Error submissionFailure) {
-                handle.failBeforeExecution(lease, submissionFailure);
-            }
-        });
-        return handle;
     }
 
     /** Read-only completion stage. Completion is published after resource cleanup. */
