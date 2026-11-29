@@ -1484,6 +1484,27 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void splitEmptyAxisReturnsEmptyViewsAndReleasesSharedStorage() {
+        HostStorage storage = new HostStorage();
+        DefaultTensor input = tensor(storage, 2, 0);
+        List<Tensor> chunks = List.of();
+        try {
+            chunks = backend.split(input, -1, 3);
+            assertEquals(3, chunks.size());
+            for (Tensor chunk : chunks) {
+                assertArrayEquals(new long[] {2, 0}, chunk.shape().dims());
+                assertEquals(0, chunk.numel());
+                assertArrayEquals(new float[0], chunk.toFloatArray(), 0f);
+            }
+            assertEquals(4, storage.references());
+        } finally {
+            for (Tensor chunk : chunks) chunk.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
     void splitNormalizesNegativeAxisAndPreservesNonContiguousLogicalOrder() {
         HostStorage storage = new HostStorage(1f, 5f, 2f, 6f, 3f, 7f, 4f, 8f);
         DefaultTensor input = new DefaultTensor(
