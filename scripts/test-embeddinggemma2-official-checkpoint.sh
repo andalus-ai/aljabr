@@ -14,9 +14,10 @@ MODEL_URL="https://huggingface.co/google/embeddinggemma-2/resolve/${MODEL_REVISI
 CHECKPOINT_SHA256="197a32965d4b1105faf060417baa899e193fb73cd401f42ec9295234d5553d79"
 
 usage() {
-    echo "Usage: $0 [--forward|--parity]"
-    echo "  --forward  Also execute the full 16-layer vision forward pass."
-    echo "  --parity   Compare projected image features with a Hugging Face reference."
+    echo "Usage: $0 [--forward|--audio-forward|--parity]"
+    echo "  --forward       Also execute the full 16-layer vision forward pass."
+    echo "  --audio-forward Execute the published audio tower on a one-second waveform."
+    echo "  --parity        Compare projected image features with a Hugging Face reference."
     echo
     echo "Override download location with ALJABR_EMBEDDING_GEMMA2_DIR."
 }
@@ -42,10 +43,12 @@ verify_checkpoint() {
 }
 
 RUN_FORWARD=false
+RUN_AUDIO_FORWARD=false
 RUN_PARITY=false
 while (($#)); do
     case "$1" in
         --forward) RUN_FORWARD=true ;;
+        --audio-forward) RUN_AUDIO_FORWARD=true ;;
         --parity) RUN_PARITY=true ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Unknown argument: $1" >&2; usage >&2; exit 2 ;;
@@ -105,7 +108,14 @@ if [[ "$RUN_PARITY" == true ]]; then
     ALJABR_EMBEDDING_GEMMA2_CHECKPOINT="$CHECKPOINT" ALJABR_EMBEDDING_GEMMA2_RUN_FORWARD=true ./gradlew :engine:safetensor:aljabr-safetensor-embedding-gemma2:test --tests tech.kayys.aljabr.safetensor.loader.EmbeddingGemma2OfficialCheckpointCompatibilityTest.comparesOfficialCheckpointAgainstHuggingFaceVisionReference
     exit $?
 fi
-if [[ "$RUN_FORWARD" == true ]]; then
+if [[ "$RUN_AUDIO_FORWARD" == true ]]; then
+    echo "Running official audio checkpoint waveform-to-tower forward test..."
+    ALJABR_EMBEDDING_GEMMA2_CHECKPOINT="$CHECKPOINT" \
+        ALJABR_EMBEDDING_GEMMA2_RUN_AUDIO_FORWARD=true \
+        ./gradlew :engine:safetensor:aljabr-safetensor-embedding-gemma2:test \
+        --tests 'tech.kayys.aljabr.safetensor.loader.EmbeddingGemma2OfficialCheckpointCompatibilityTest.mapsPublishedAudioCheckpointAndBuildsAudioEncoder' \
+        --tests 'tech.kayys.aljabr.safetensor.loader.EmbeddingGemma2OfficialCheckpointCompatibilityTest.executesPublishedAudioCheckpointThroughWaveformToTowerForward'
+elif [[ "$RUN_FORWARD" == true ]]; then
     echo "Running checkpoint mapping and full vision forward test..."
     ALJABR_EMBEDDING_GEMMA2_CHECKPOINT="$CHECKPOINT" \
         ALJABR_EMBEDDING_GEMMA2_RUN_FORWARD=true \
