@@ -94,8 +94,36 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
                         "GGML dimension order is reversed for Safetensors shape order"));
             }
         }
+        appendEnvelopeRewrites(source, steps);
         appendOmissions(source, steps);
         return List.copyOf(steps);
+    }
+
+
+    private static void appendEnvelopeRewrites(ModelDescriptor source, List<TransformationStep> steps) {
+        source.metadata().keySet().forEach(key -> steps.add(rewrite(
+                "/metadata/" + pointerSegment(key), "source metadata",
+                "namespaced Safetensors metadata")));
+        source.typedMetadata().keySet().forEach(key -> steps.add(rewrite(
+                "/typedMetadata/" + pointerSegment(key), "typed AMIR metadata",
+                "versioned Safetensors metadata envelope")));
+        source.architectureDescriptor().ifPresent(descriptor -> steps.add(rewrite(
+                "/architectureDescriptor", "typed architecture descriptor",
+                "versioned Safetensors architecture envelope")));
+        source.graphCollection().ifPresent(collection -> steps.add(rewrite(
+                "/graphs", "AMIR graph collection", "versioned Safetensors graph envelope")));
+        source.assetCollection().ifPresent(collection -> steps.add(rewrite(
+                "/assets", "AMIR asset collection", "versioned Safetensors asset envelope")));
+        source.componentCollection().ifPresent(collection -> steps.add(rewrite(
+                "/components", "AMIR component collection", "versioned Safetensors component envelope")));
+        source.tensors().forEach(tensor -> tensor.tensorType().ifPresent(type -> steps.add(rewrite(
+                "/tensors/" + pointerSegment(tensor.name()) + "/type",
+                "typed AMIR tensor metadata", "versioned Safetensors tensor-type envelope"))));
+    }
+
+    private static TransformationStep rewrite(String path, String source, String target) {
+        return new TransformationStep(path, TransformationStep.Action.REWRITE,
+                source, target, "The target adapter persists this AMIR value in its metadata envelope");
     }
 
     private static void appendOmissions(ModelDescriptor source, List<TransformationStep> steps) {

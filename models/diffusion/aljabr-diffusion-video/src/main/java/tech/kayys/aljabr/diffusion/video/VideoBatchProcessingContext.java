@@ -11,8 +11,9 @@ import java.util.function.Consumer;
  *
  * <p>The cancellation signal is polled between batches and immediately after
  * each processor callback. It does not interrupt a callback already in
- * progress. Progress is reported only after a batch has been processed and
- * successfully closed. Unknown source lengths are represented explicitly.</p>
+ * progress. Progress is reported after processing succeeds and, when the
+ * consuming API owns a resource lifecycle, after its cleanup succeeds.
+ * Unknown source lengths are represented explicitly.</p>
  */
 public final class VideoBatchProcessingContext {
     private static final BooleanSupplier NEVER_CANCELLED = () -> false;

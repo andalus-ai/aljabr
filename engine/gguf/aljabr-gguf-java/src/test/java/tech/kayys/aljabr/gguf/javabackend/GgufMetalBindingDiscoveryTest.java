@@ -32,6 +32,7 @@ class GgufMetalBindingDiscoveryTest {
             }
         }
     }
+
     @Test
     void partialMatrixBindingKeepsRequiredOperationAndLeavesMissingOptionalOperationsAbsent() throws Throwable {
         PartialMetalBindingFixture fixture = new PartialMetalBindingFixture();
@@ -46,11 +47,31 @@ class GgufMetalBindingDiscoveryTest {
         assertNotNull(operations.q4kHandle());
         assertNull(operations.q4kSoftcapHandle());
         assertNull(operations.q6kHandle());
+        assertNull(operations.q6kSoftcapHandle());
         assertNull(operations.q8_0Handle());
         assertNull(operations.pairHandle());
         assertNull(operations.tripleHandle());
         assertNull(operations.batchHandle());
         assertNull(operations.tripleBatchHandle());
+    }
+    @Test
+    void partialFusedBindingKeepsAvailableOperationAndLeavesMissingOptionalOperationsAbsent() throws Throwable {
+        PartialMetalBindingFixture fixture = new PartialMetalBindingFixture();
+
+        GgufMetalBindingDiscovery.FusedOperations operations =
+                GgufMetalFusedBindings.bindFusedOperations(
+                        PartialMetalBindingFixture.class,
+                        fixture,
+                        MethodHandles.publicLookup(),
+                        Logger.getLogger("test"));
+
+        assertNotNull(operations.ffnFusedHandle());
+        assertNull(operations.ffnFusedBatchHandle());
+        assertNull(operations.woFfnFusedHandle());
+        assertNull(operations.woFfnFusedLayerBatchHandle());
+        assertNull(operations.woFfnNextQkvFusedHandle());
+        assertNull(operations.woFfnLogitsFusedHandle());
+        assertNull(operations.softcapHandle());
     }
 
 }
