@@ -30,7 +30,7 @@ final class AmirModelLayerCodec {
     static final String ASSETS_KEY = "aljabr.amir.assets.v1";
     static final String COMPONENTS_KEY = "aljabr.amir.components.v1";
     static final String GRAPHS_KEY = "aljabr.amir.graphs.v1";
-    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().create();
+    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
 
     private AmirModelLayerCodec() { }
 
