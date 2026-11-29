@@ -13,7 +13,7 @@ import tech.kayys.aljabr.core.tensor.internal.TensorOperationValidator;
  * Owns CPU indexAdd validation, layout-aware traversal, and output lifecycle.
  *
  * <p>Storage representation is delegated to {@link CpuIndexAddValueAccess};
- * backend allocation and tensor construction remain owned by {@link CpuBackend}.
+ * backend allocation and tensor construction remain owned by {@link CpuBackend}.</p>
  */
 final class CpuIndexAddExecution {
     private final CpuBackend backend;
@@ -81,13 +81,22 @@ final class CpuIndexAddExecution {
             }
 
             long sourceAxisSize = sourceDimensions[selectedAxis];
-            CpuIndexedAxisTraversal.forEach(outerSize, sourceAxisSize, innerSize, selected,
+            CpuIndexedAxisTraversal.forEachBySelectionPosition(outerSize, sourceAxisSize, innerSize, selected,
                     (outerIndex, selectionPosition, selectedIndex, innerIndex, sourceLogical, outputLogical) -> {
                         long destinationLogical = Math.addExact(
                                 Math.multiplyExact(
                                         Math.addExact(Math.multiplyExact(outerIndex, destinationAxisSize), selectedIndex),
                                         innerSize),
                                 innerIndex);
+            for (long outerIndex = 0; outerIndex < outer; outerIndex++) {
+                for (int indexPosition = 0; indexPosition < selected.length; indexPosition++) {
+                    long sourceBase = Math.multiplyExact(
+                            Math.addExact(Math.multiplyExact(outerIndex, sourceAxisSize), indexPosition), inner);
+                    long destinationBase = Math.multiplyExact(
+                            Math.addExact(Math.multiplyExact(outerIndex, destinationAxisSize), selected[indexPosition]), inner);
+                    for (long innerIndex = 0; innerIndex < inner; innerIndex++) {
+                        long sourceLogical = Math.addExact(sourceBase, innerIndex);
+                        long destinationLogical = Math.addExact(destinationBase, innerIndex);
                         arithmetic.add(updates, sourceDimensions, sourceLayout,
                                 result, destinationDimensions, resultLayout,
                                 sourceLogical, destinationLogical);

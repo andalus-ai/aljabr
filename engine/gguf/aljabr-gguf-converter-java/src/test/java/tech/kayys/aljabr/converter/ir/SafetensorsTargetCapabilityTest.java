@@ -35,7 +35,7 @@ class SafetensorsTargetCapabilityTest {
 
         assertEquals(CompatibilityReport.ConversionFidelity.FULL, report.fidelity());
         assertTrue(report.diagnostics().stream().noneMatch(d ->
-                d.code().equals("GGUF_TYPED_METADATA_FLATTENED")));
+                d.path().orElse("").equals("/extensions/gguf.metadata.general.alignment")));
     }
     @Test
     void classifiesF8E4M3AsLosslesslySupported() {
@@ -84,6 +84,17 @@ class SafetensorsTargetCapabilityTest {
                         ModelComponent.of("tokenizer", ModelComponentKind.TOKENIZER))));
 
         assertEquals(CompatibilityReport.ConversionFidelity.FULL,
+                new SafetensorsTargetCapability().assess(model).fidelity());
+    }
+
+    @Test
+    void classifiesQ1_0AsPartialBecauseQuantizedStorageIsExpanded() {
+        var tensor = new TensorDescriptor("weight", "Q1_0", List.of(128L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("q1_0"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL,
                 new SafetensorsTargetCapability().assess(model).fidelity());
     }
 

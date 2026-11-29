@@ -205,7 +205,12 @@ public final class AmirSafetensorsConversionExecutor implements ModelConversionE
         if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
             throw new IOException("Conversion plan is UNSUPPORTED: " + plan.compatibility().diagnostics());
         }
-        CompatibilityReport assessed = new SafetensorsTargetCapability().assess(model);
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        if (!plan.transformations().isEmpty()
+                && !plan.transformations().equals(capability.planTransformations(model))) {
+            throw new IOException("Conversion plan transformations do not match the target capability strategy");
+        }
+        CompatibilityReport assessed = capability.assess(model);
         if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
             throw new IOException("Safetensors target capability assessment is UNSUPPORTED: "
                     + assessed.diagnostics());
