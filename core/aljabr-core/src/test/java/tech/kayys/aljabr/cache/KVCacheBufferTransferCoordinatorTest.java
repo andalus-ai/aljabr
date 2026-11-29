@@ -29,7 +29,7 @@ class KVCacheBufferTransferCoordinatorTest {
     @Test
     void preflightsAllLayersBeforeStartingTransfers() {
         List<Integer> started = new ArrayList<>();
-        KVCacheBufferTransferService service = service(started, -1, 1);
+        KVCacheBufferTransferService service = service(started, 1);
 
         assertThrows(IllegalArgumentException.class, () ->
                 KVCacheBufferTransferCoordinator.transferAll(source, service, target));
@@ -40,7 +40,7 @@ class KVCacheBufferTransferCoordinatorTest {
     void transfersInRequestedOrderAndBatchOwnsEveryTransfer() {
         List<Integer> started = new ArrayList<>();
         KVCacheBufferTransferOperation operation = KVCacheBufferTransferCoordinator.transfer(
-                source, service(started, -1, -1), target, List.of(2, 0));
+                source, service(started, -1), target, List.of(2, 0));
 
         KVCacheBufferTransferBatch batch = operation.completion().toCompletableFuture().join();
         assertEquals(List.of(2, 0), started);
@@ -96,7 +96,7 @@ class KVCacheBufferTransferCoordinatorTest {
     }
 
     private KVCacheBufferTransferService service(List<Integer> started,
-            int unsupportedLayer, int unused) {
+            int unsupportedLayer) {
         return new KVCacheBufferTransferService() {
             @Override public boolean supports(KVCacheBufferReadView view, int layer,
                     KVCacheBufferTransferTarget destination) {
