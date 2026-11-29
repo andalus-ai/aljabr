@@ -58,6 +58,33 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
+    void dequantizesQ1_0BitsLeastSignificantFirstUsingFp16Scale() throws Exception {
+        byte[] block = new byte[18];
+        block[0] = 0x00;
+        block[1] = 0x3c; // FP16 scale = 1.0
+        for (int i = 2; i < block.length; i++) block[i] = (byte) 0xaa;
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "Q1_0", List.of(128L), source, 8L, block.length);
+        var model = model("q1_0", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("q1_0.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        assertEquals(128L * Float.BYTES, result.payloadBytes());
+        byte[] file = Files.readAllBytes(output);
+        assertEquals("F32", header(file).getAsJsonObject("weight").get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 128 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < 128; i++) {
+            assertEquals((i & 1) == 0 ? -1.0f : 1.0f,
+                    values.getFloat(i * Float.BYTES), 0.0f);
+        }
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, result.compatibility().fidelity());
+    }
+
+    @Test
     void copiesF8E4M3PayloadLosslesslyIncludingEveryBitPattern() throws Exception {
         byte[] values = new byte[256];
         for (int i = 0; i < values.length; i++) {

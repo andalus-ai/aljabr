@@ -88,6 +88,17 @@ class SafetensorsTargetCapabilityTest {
     }
 
     @Test
+    void classifiesQ1_0AsPartialBecauseQuantizedStorageIsExpanded() {
+        var tensor = new TensorDescriptor("weight", "Q1_0", List.of(128L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("q1_0"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL,
+                new SafetensorsTargetCapability().assess(model).fidelity());
+    }
+
+    @Test
     void classifiesIQ2XXSAsPartialBecauseQuantizedStorageIsExpanded() {
         var tensor = new TensorDescriptor("weight", "IQ2_XXS", List.of(256L),
                 "contiguous", null, null, Map.of());
@@ -179,6 +190,24 @@ class SafetensorsTargetCapabilityTest {
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, report.fidelity());
         assertTrue(report.diagnostics().stream().anyMatch(d ->
                 d.path().orElse("").equals("/extensions/gguf.metadata.general.alignment")));
+    }
+
+
+    @Test
+    void rejectsUnknownDtypeInsteadOfTreatingItAsQuantized() {
+        var tensor = new TensorDescriptor("weight", "F128", List.of(2L),
+                "contiguous", null, null, Map.of());
+        var model = new ModelDescriptor(ModelIdentity.of("unsupported-f128"), "llama", "gguf",
+                Map.of("general.architecture", "llama"), Map.of(), List.of(tensor));
+
+        CompatibilityReport report = new SafetensorsTargetCapability().assess(model);
+
+        assertEquals(CompatibilityReport.ConversionFidelity.UNSUPPORTED, report.fidelity());
+        assertTrue(report.diagnostics().stream().anyMatch(d ->
+                d.code().equals("SAFETENSORS_DTYPE_UNSUPPORTED")
+                        && d.severity() == CompatibilityReport.Severity.ERROR));
+        assertTrue(report.diagnostics().stream().noneMatch(d ->
+                d.code().equals("GGML_QUANTIZATION_DEQUANTIZED")));
     }
 
 }

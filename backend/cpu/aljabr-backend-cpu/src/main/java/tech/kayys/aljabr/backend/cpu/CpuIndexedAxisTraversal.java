@@ -31,6 +31,12 @@ final class CpuIndexedAxisTraversal {
         if (selected == null) {
             throw new NullPointerException("selected");
         }
+        if (sourceAxisIndices == null) {
+            throw new NullPointerException("sourceAxisIndices");
+        }
+        if (sourceAxisIndices.length != selected.length) {
+            throw new IllegalArgumentException("Source-axis indices must match the selection length");
+        }
         if (consumer == null) {
             throw new NullPointerException("consumer");
         }
