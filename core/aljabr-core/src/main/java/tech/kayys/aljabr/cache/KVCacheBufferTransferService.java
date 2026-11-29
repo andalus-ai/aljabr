@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.cache;
 
+import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
 /**
@@ -33,6 +34,21 @@ public interface KVCacheBufferTransferService {
             KVCacheBufferReadView source,
             int layer,
             KVCacheBufferTransferTarget target);
+
+    /**
+     * Optional advisory capability profile for this exact source/layer/target
+     * route. Providers may return empty when they cannot publish reliable
+     * route constraints or estimates. This method must not allocate resources.
+     *
+     * <p>The profile does not replace {@link #supports}; callers must still
+     * use that method as the authoritative compatibility check.</p>
+     */
+    default Optional<KVCacheBufferTransferCapabilities> capabilities(
+            KVCacheBufferReadView source,
+            int layer,
+            KVCacheBufferTransferTarget target) {
+        return Optional.empty();
+    }
 
     /**
      * Transfers both K and V regions for one layer.
