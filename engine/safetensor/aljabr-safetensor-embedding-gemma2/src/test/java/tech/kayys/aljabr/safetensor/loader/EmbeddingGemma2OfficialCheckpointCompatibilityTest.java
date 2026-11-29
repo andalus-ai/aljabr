@@ -15,6 +15,7 @@ import java.util.List;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import tech.kayys.aljabr.models.embeddinggemma2.config.EmbeddingGemma2AudioConfig;
+import tech.kayys.aljabr.models.embeddinggemma2.config.EmbeddingGemma2Config;
 import tech.kayys.aljabr.models.embeddinggemma2.config.EmbeddingGemma2VisionConfig;
 import tech.kayys.aljabr.models.embeddinggemma2.vision.EmbeddingGemma2VisionImagePipeline;
 import tech.kayys.aljabr.models.embeddinggemma2.vision.EmbeddingGemma2VisionImageProcessor;
@@ -55,10 +56,16 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
         EmbeddingGemma2AudioConfig audioConfig =
                 EmbeddingGemma2AudioConfig.fromJson(modelConfig, processorConfig);
 
-        var encoder = new EmbeddingGemma2AudioSafetensorLoader(testShardLoader(json))
-                .load(checkpoint, audioConfig);
+        EmbeddingGemma2Config textConfig = EmbeddingGemma2Config.fromJson(modelConfig);
+        var components = new EmbeddingGemma2AudioSafetensorLoader(testShardLoader(json))
+                .loadComponents(checkpoint, audioConfig, textConfig.hiddenSize(), (float) textConfig.rmsNormEps());
 
-        assertNotNull(encoder, "published audio_tower tensors must map into a complete Java audio encoder");
+        assertNotNull(components.encoder(),
+                "published audio_tower tensors must map into a complete Java audio encoder");
+        assertNotNull(components.embedder(),
+                "published embed_audio projection must map into the text-space modality bridge");
+        assertEquals(audioConfig.outputProjectionSize(), components.embedder().multimodalHiddenSize());
+        assertEquals(textConfig.hiddenSize(), components.embedder().textHiddenSize());
     }
 
     @Test
@@ -247,6 +254,12 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
                 reference.path("reference").asText(), "reference must come from the documented HF feature API");
         assertEquals("float32", reference.path("dtype").asText(),
                 "reference must be exported in float32 for stable cross-runtime comparison");
+        JsonNode software = reference.path("software");
+        assertTrue(software.isObject(), "reference must record its exporter software versions");
+        for (String component : List.of("torch", "transformers", "numpy", "pillow")) {
+            assertTrue(!software.path(component).asText().isBlank(),
+                    "reference must record the " + component + " version");
+        }
         JsonNode expectedImages = reference.path("images");
         assertEquals(images.size(), expectedImages.size(), "reference image count");
 
