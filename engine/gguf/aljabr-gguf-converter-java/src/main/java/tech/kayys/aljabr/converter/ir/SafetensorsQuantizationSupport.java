@@ -1,10 +1,12 @@
 package tech.kayys.aljabr.converter.ir;
 
-/** Shared bit and floating-point primitives for GGML quantization decoders. */
+/** Shared bit, floating-point and codebook primitives for GGML quantization decoders. */
 final class SafetensorsQuantizationSupport {
     private SafetensorsQuantizationSupport() { }
-    static final int[] MXFP4_VALUES = {0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12};
-    static final int[] IQ4_NL_VALUES = {-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113};
+    private static final int[] MXFP4_VALUES = {0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12};
+    private static final int[] IQ4_NL_VALUES = {-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113};
+    static int mxfp4Value(int index) { return MXFP4_VALUES[index]; }
+    static int iq4NlValue(int index) { return IQ4_NL_VALUES[index]; }
     static int readUInt16LE(byte[] bytes, int offset) {
         return (bytes[offset] & 0xff) | ((bytes[offset + 1] & 0xff) << 8);
     }
