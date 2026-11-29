@@ -115,6 +115,6 @@ else
     echo "Running checkpoint mapping compatibility test..."
     ALJABR_EMBEDDING_GEMMA2_CHECKPOINT="$CHECKPOINT" \
         ./gradlew :engine:safetensor:aljabr-safetensor-embedding-gemma2:test \
-        --tests 'tech.kayys.aljabr.safetensor.loader.EmbeddingGemma2OfficialCheckpointCompatibilityTest.mapsPublishedCheckpointAndBuildsImagePipeline' \\
+        --tests 'tech.kayys.aljabr.safetensor.loader.EmbeddingGemma2OfficialCheckpointCompatibilityTest.mapsPublishedCheckpointAndBuildsImagePipeline' \
         --tests 'tech.kayys.aljabr.safetensor.loader.EmbeddingGemma2OfficialCheckpointCompatibilityTest.mapsPublishedAudioCheckpointAndBuildsAudioEncoder'
 fi
