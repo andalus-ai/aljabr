@@ -36,3 +36,4 @@ tasks.withType<Test>().configureEach {
     if (providers.environmentVariable("ALJABR_EMBEDDING_GEMMA2_CHECKPOINT").isPresent) {
         maxHeapSize = "4g"
     }
+}
