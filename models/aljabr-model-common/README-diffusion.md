@@ -86,3 +86,19 @@ projection before the key/value projections. This keeps context-dimension
 handling in the attention primitive and provides a reusable foundation for
 family-specific parameter mapping. It does not yet establish exact
 Stable Diffusion checkpoint parameter names or full UNet topology parity.
+
+
+## Gated diffusion feed-forward network
+
+The reusable NN module `GEGLU` implements the gated GELU projection used
+by diffusion transformer feed-forward networks. It projects the final input
+dimension to twice the hidden width, splits the result into value and gate
+halves, applies GELU to the gate, and multiplies the two halves. Leading
+batch/sequence dimensions are preserved.
+
+`SpatialTransformer` now uses GEGLU for its feed-forward expansion before
+the output projection. This replaces the previous plain Linear + SiLU
+approximation and makes the feed-forward activation semantics closer to
+common Stable Diffusion transformer blocks. The module's current parameter
+names and complete block topology are not yet asserted to match a specific
+checkpoint; exact mapping remains a separate family-adapter task.
