@@ -70,7 +70,7 @@ public class UNet2DConditional extends NNModule {
             encoders.add(register("encoder_stage_" + index, new UNetEncoderBlock2D(
                     backend, stage.channels(), stage.channels(), timeDim,
                     stage.attentionHeads(), stage.hasAttention() ? stage.attentionHeadDim() : 1,
-                    config.contextDim(), stage.residualBlocks())));
+                    config.contextDim(), stage.residualBlocks(), config.attentionFactory())));
             if (index + 1 < config.stages().size()) {
                 int nextChannels = config.stages().get(index + 1).channels();
                 downsamples.add(register("downsample_" + index,
@@ -80,11 +80,11 @@ public class UNet2DConditional extends NNModule {
         this.encoderStages = List.copyOf(encoders);
         this.downsamplers = List.copyOf(downsamples);
 
-        UNetStageConfig bottleneck = config.stages().getLast();
+        UNetMidBlockConfig midConfig = config.midBlock();
         this.mid = register("mid", new UNetMidBlock2D(
-                backend, lastChannels, timeDim, bottleneck.attentionHeads(),
-                bottleneck.hasAttention() ? bottleneck.attentionHeadDim() : 1,
-                config.contextDim()));
+                backend, lastChannels, timeDim, midConfig.attentionHeads(),
+                midConfig.hasAttention() ? midConfig.attentionHeadDim(lastChannels) : 1,
+                config.contextDim(), midConfig.residualBlocks()));
 
         List<UNetDecoderBlock2D> decoders = new ArrayList<>();
         for (int index = config.stages().size() - 1; index >= 0; index--) {
@@ -95,7 +95,7 @@ public class UNet2DConditional extends NNModule {
             decoders.add(register("decoder_stage_" + index, new UNetDecoderBlock2D(
                     backend, stage.channels(), stage.channels(), outputChannels, timeDim,
                     stage.attentionHeads(), stage.hasAttention() ? stage.attentionHeadDim() : 1,
-                    config.contextDim(), Math.addExact(stage.residualBlocks(), 1))));
+                    config.contextDim(), Math.addExact(stage.residualBlocks(), 1), config.attentionFactory())));
         }
         this.decoderStages = List.copyOf(decoders);
 
