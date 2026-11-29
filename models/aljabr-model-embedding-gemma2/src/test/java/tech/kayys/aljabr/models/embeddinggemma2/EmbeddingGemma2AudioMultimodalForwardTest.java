@@ -73,9 +73,9 @@ class EmbeddingGemma2AudioMultimodalForwardTest {
         poolingMask[expanded.length - 1] = false;
 
         float[][] tokenStates = encoder.encode(
-                prompt, pcm, 1, 16_000, poolingMask, positions);
+                expanded, pcm, 1, 16_000, poolingMask, positions);
         float[] pooled = encoder.encodePooled(
-                prompt, pcm, 1, 16_000, poolingMask, positions);
+                expanded, pcm, 1, 16_000, poolingMask, positions);
 
         assertEquals(expanded.length, tokenStates.length);
         assertEquals(textBackbone.embeddingDimension(), tokenStates[0].length);
