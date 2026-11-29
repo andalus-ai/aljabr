@@ -8,10 +8,23 @@ package tech.kayys.aljabr.backend.cpu;
  * addressing, and the operation-specific element transfer.</p>
  */
 final class CpuIndexedAxisTraversal {
-
     private CpuIndexedAxisTraversal() {
     }
 
+    /** Gather traversal: source coordinates use the selected input index. */
+    static void forEach(long outerSize, long sourceAxisSize, long innerSize,
+            int[] selected, ElementConsumer consumer) {
+        forEach(outerSize, sourceAxisSize, innerSize, selected, consumer, false);
+    }
+
+    /** Indexed-update traversal: source coordinates use selection order. */
+    static void forEachBySelectionPosition(long outerSize, long sourceAxisSize, long innerSize,
+            int[] selected, ElementConsumer consumer) {
+        forEach(outerSize, sourceAxisSize, innerSize, selected, consumer, true);
+    }
+
+    private static void forEach(long outerSize, long sourceAxisSize, long innerSize,
+            int[] selected, ElementConsumer consumer, boolean sourceUsesSelectionPosition) {
     /**
      * Traverses a gather operation: source coordinates use the selected tensor
      * index (the indexSelect contract).
