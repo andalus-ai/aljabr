@@ -6,6 +6,7 @@ import java.util.Objects;
 import tech.kayys.aljabr.core.memory.HostAccessibleStorage;
 import tech.kayys.aljabr.core.tensor.DType;
 import tech.kayys.aljabr.core.tensor.Tensor;
+import tech.kayys.aljabr.core.tensor.TensorLayout;
 import tech.kayys.aljabr.core.tensor.internal.TensorOperationValidator;
 
 /**
@@ -65,9 +66,15 @@ final class CpuIndexSelectExecution {
         try {
             MemorySegment source = CpuTensorStorageAccess.segment(input);
             MemorySegment destination = output.segment();
-            TensorLayoutAccess.copySelectedElements(
-                    source, destination, dimensions, input.layout(), outer, axisSize, inner,
-                    selected, elementBytes);
+            TensorLayout sourceLayout = input.layout();
+            CpuIndexedAxisTraversal.forEach(outer, axisSize, inner, selected,
+                    (outerIndex, selectionPosition, selectedIndex, innerIndex, logicalIndex, outputLogicalIndex) -> {
+                        long sourceElementOffset = CpuTensorLayoutAccess.logicalElementOffset(
+                                dimensions, sourceLayout, logicalIndex);
+                        long sourceByteOffset = Math.multiplyExact(sourceElementOffset, elementBytes);
+                        long destinationByteOffset = Math.multiplyExact(outputLogicalIndex, elementBytes);
+                        MemorySegment.copy(source, sourceByteOffset, destination, destinationByteOffset, elementBytes);
+                    });
             return backend.out(plan.outputShape(), input.dtype(), output);
         } catch (RuntimeException | Error failure) {
             output.release();
