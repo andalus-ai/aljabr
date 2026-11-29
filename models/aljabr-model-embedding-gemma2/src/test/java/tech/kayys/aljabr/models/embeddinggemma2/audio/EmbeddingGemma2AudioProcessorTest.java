@@ -186,4 +186,21 @@ class EmbeddingGemma2AudioProcessorTest {
         }
     }
 
+    @Test
+    void matchesPinnedTransformersAudioTokenCountsForNonRoundDurations() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+        int[][] referenceCases = {
+                {38_560, 60},   // 2.41 seconds
+                {48_000, 75},   // 3.00 seconds
+                {48_800, 76},   // 3.05 seconds
+                {99_360, 155}   // 6.21 seconds
+        };
+
+        for (int[] referenceCase : referenceCases) {
+            var processed = processor.process(new float[referenceCase[0]], 1, 16_000);
+            assertEquals(referenceCase[1], processor.audioPlaceholderCount(processed),
+                    "reference soft-token count for " + referenceCase[0] + " samples");
+        }
+    }
+
 }
