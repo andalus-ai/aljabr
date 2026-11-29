@@ -40,8 +40,8 @@ public final class GGUFParser {
         }
         long nTensors = c.i64();
         long nKv = c.i64();
-        validateCount("tensor", nTensors);
-        validateCount("metadata", nKv);
+        validateCount("tensor", nTensors, c.remainingBytes() / 32);
+        validateCount("metadata", nKv, c.remainingBytes() / 13);
 
         // 2. Metadata KV
         Map<String, Object> metadata = new HashMap<>();
@@ -104,8 +104,8 @@ public final class GGUFParser {
         return new GGUFModel(version, metadata, typedMetadata, tensors, dataStart, seg, arena);
     }
 
-    private static void validateCount(String label, long count) {
-        if (count < 0 || count > Integer.MAX_VALUE) {
+    private static void validateCount(String label, long count, long maximumFromFileSize) {
+        if (count < 0 || count > Integer.MAX_VALUE || count > maximumFromFileSize) {
             throw new IllegalArgumentException("Invalid GGUF " + label + " count: " + count);
         }
     }
@@ -148,7 +148,9 @@ public final class GGUFParser {
             throw new UnsupportedOperationException("Nested GGUF metadata arrays are not supported");
         }
         long length = c.i64();
-        if (length < 0 || length > Integer.MAX_VALUE) {
+        long minimumBytesPerElement = elementType == GgufMetaType.STRING ? 8 : 1;
+        if (length < 0 || length > Integer.MAX_VALUE
+                || length > c.remainingBytes() / minimumBytesPerElement) {
             throw new IllegalArgumentException("Invalid GGUF metadata array length: " + length);
         }
         List<GgufMetaValue> values = new ArrayList<>((int) length);
