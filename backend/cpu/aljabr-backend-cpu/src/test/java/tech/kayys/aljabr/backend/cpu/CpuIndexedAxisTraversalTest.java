@@ -16,9 +16,8 @@ class CpuIndexedAxisTraversalTest {
         List<Integer> destinationIndices = new ArrayList<>();
         List<Long> outputLogicalIndices = new ArrayList<>();
 
-        CpuIndexedAxisTraversal.forEach(2, 2, 2,
+        CpuIndexedAxisTraversal.forEachBySelectionPosition(2, 2, 2,
                 new int[] {2, 0},
-                new int[] {0, 1},
                 (outer, selectionPosition, selectedIndex, inner, sourceLogical, outputLogical) -> {
                     sourceLogicalIndices.add(sourceLogical);
                     destinationIndices.add(selectedIndex);
@@ -35,7 +34,6 @@ class CpuIndexedAxisTraversalTest {
         List<Long> sourceLogicalIndices = new ArrayList<>();
 
         CpuIndexedAxisTraversal.forEach(1, 3, 2,
-                new int[] {2, 0},
                 new int[] {2, 0},
                 (outer, selectionPosition, selectedIndex, inner, sourceLogical, outputLogical) ->
                         sourceLogicalIndices.add(sourceLogical));
