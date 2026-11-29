@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
+import tech.kayys.aljabr.core.nn.GEGLU;
 
 class SpatialTransformerBackendTest {
 
@@ -79,6 +80,7 @@ class SpatialTransformerBackendTest {
             Tensor output = null;
             try {
                 assertThat(transformer.children()).containsKey("attn2");
+                assertThat(transformer.children().get("ff_net_primary")).isInstanceOf(GEGLU.class);
                 assertThat(transformer.children()).doesNotContainKey("context_projection");
                 output = transformer.forward(input, context);
                 assertThat(output.shape().dims()).containsExactly(1L, 32L, 1L, 1L);
