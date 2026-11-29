@@ -41,3 +41,28 @@ copy and does not select a transfer implementation.
 Transfer is optional and provider/backend-specific. This API does not add a
 default CPU-to-device copy path, choose a backend, or claim cross-backend
 zero-copy. Existing compatible direct consumers remain on the direct path.
+
+
+## Multi-layer coordination
+
+`KVCacheBufferTransferCoordinator` composes the one-layer SPI for callers
+that need several layers or the complete cache. It preflights every requested
+layer with `supports` before starting the first allocation, rejects duplicate
+or out-of-range layer indices, and preserves the caller's requested order.
+`transferAll` selects every layer in ascending order.
+
+The initial coordinator is sequential by design. It does not assume that a
+provider supports concurrent reads from one borrowed source allocation and
+does not introduce hidden parallelism. A successful
+`KVCacheBufferTransferBatch` owns all per-layer transfers and closes them
+in reverse acquisition order. Its byte count is the checked sum of the
+per-layer transfer metadata.
+
+Cancellation is cooperative. An in-flight provider stage is allowed to settle;
+if it yields a transfer after cancellation was requested, that transfer is
+closed rather than published. Previously completed transfers are also closed
+on cancellation or failure. The operation's completion stage settles only
+after cleanup and after the coordinator has stopped using the source view.
+Consequently, callers must keep the source view open until that completion
+stage settles, even when they have called `cancel()`. The coordinator
+does not claim that provider-native work can be interrupted.
