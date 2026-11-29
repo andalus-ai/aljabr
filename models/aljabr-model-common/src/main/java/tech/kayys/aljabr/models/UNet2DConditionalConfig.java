@@ -40,7 +40,7 @@ public final class UNet2DConditionalConfig {
             int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages) {
         this(inChannels, outChannels, tembDim, contextDim, stages,
-                UNetAttentionFactory.spatialTransformer());
+                UNetAttentionFactory.spatialTransformer(), null, true);
     }
 
     /**
@@ -53,7 +53,7 @@ public final class UNet2DConditionalConfig {
     public UNet2DConditionalConfig(
             int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages, UNetAttentionFactory attentionFactory) {
-        this(inChannels, outChannels, tembDim, contextDim, stages, null);
+        this(inChannels, outChannels, tembDim, contextDim, stages, attentionFactory, null, true);
     }
 
     /**
@@ -63,6 +63,14 @@ public final class UNet2DConditionalConfig {
     public UNet2DConditionalConfig(
             int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages, UNetMidBlockConfig midBlock) {
+        this(inChannels, outChannels, tembDim, contextDim, stages,
+                UNetAttentionFactory.spatialTransformer(), midBlock, true);
+    }
+
+    private UNet2DConditionalConfig(
+            int inChannels, int outChannels, int tembDim, int contextDim,
+            List<UNetStageConfig> stages, UNetAttentionFactory attentionFactory,
+            UNetMidBlockConfig midBlock, boolean initialize) {
         if (inChannels <= 0 || outChannels <= 0 || tembDim <= 0 || contextDim <= 0) {
             throw new IllegalArgumentException("UNet dimensions must be positive");
         }
@@ -83,16 +91,17 @@ public final class UNet2DConditionalConfig {
         }
         this.attentionFactory = Objects.requireNonNull(
                 attentionFactory, "attentionFactory must not be null");
+        this.midBlock = midBlock == null
+                ? UNetMidBlockConfig.fromBottleneckStage(this.stages.getLast())
+                : midBlock;
+        this.midBlock.validateChannels(this.stages.getLast().channels());
     }
 
     /** Returns a copy of this topology using the supplied attention provider. */
     public UNet2DConditionalConfig withAttentionFactory(UNetAttentionFactory factory) {
         return new UNet2DConditionalConfig(
-                inChannels, outChannels, tembDim, contextDim, stages, factory);
-        this.midBlock = midBlock == null
-                ? UNetMidBlockConfig.fromBottleneckStage(this.stages.getLast())
-                : midBlock;
-        this.midBlock.validateChannels(this.stages.getLast().channels());
+                inChannels, outChannels, tembDim, contextDim, stages,
+                Objects.requireNonNull(factory, "factory"), midBlock, true);
     }
 
     /** Standard two-resolution scaffold dimensions retained for compatibility. */
