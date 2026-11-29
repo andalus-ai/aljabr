@@ -35,11 +35,13 @@ final class KMeansResult implements ClusteringResult {
 
     @Override
     public long sampleCount() {
+        ensureOpen();
         return assignments.length;
     }
 
     @Override
     public int clusterCount() {
+        ensureOpen();
         return Math.toIntExact(centroids.shape().dim(0));
     }
 
