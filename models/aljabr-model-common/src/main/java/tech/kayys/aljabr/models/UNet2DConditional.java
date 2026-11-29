@@ -80,11 +80,11 @@ public class UNet2DConditional extends NNModule {
         this.encoderStages = List.copyOf(encoders);
         this.downsamplers = List.copyOf(downsamples);
 
-        UNetStageConfig bottleneck = config.stages().getLast();
+        UNetMidBlockConfig midConfig = config.midBlock();
         this.mid = register("mid", new UNetMidBlock2D(
-                backend, lastChannels, timeDim, bottleneck.attentionHeads(),
-                bottleneck.hasAttention() ? bottleneck.attentionHeadDim() : 1,
-                config.contextDim(), config.attentionFactory()));
+                backend, lastChannels, timeDim, midConfig.attentionHeads(),
+                midConfig.hasAttention() ? midConfig.attentionHeadDim(lastChannels) : 1,
+                config.contextDim(), midConfig.residualBlocks()));
 
         List<UNetDecoderBlock2D> decoders = new ArrayList<>();
         for (int index = config.stages().size() - 1; index >= 0; index--) {

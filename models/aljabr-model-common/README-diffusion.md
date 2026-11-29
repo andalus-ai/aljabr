@@ -66,3 +66,6 @@ runtime provider without mutating the original configuration.
 The factory is runtime construction policy, not checkpoint metadata. Family
 adapters should select the provider when constructing the model, while
 checkpoint-specific parameter mapping remains a separate responsibility.
+## Independent bottleneck policy
+
+UNetMidBlockConfig configures bottleneck residual depth and attention independently of the resolution stages. Its attention head count can be disabled with null or selected independently when divisible into the final stage's channel width. Existing UNet2DConditionalConfig constructors remain source-compatible and retain the historical default of one bottleneck residual block with the final stage's attention policy. This is a generic topology control, not a claim of exact Stable Diffusion or Flux bottleneck parity.

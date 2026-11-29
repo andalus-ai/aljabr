@@ -24,6 +24,7 @@ public final class UNet2DConditionalConfig {
     private final int contextDim;
     private final List<UNetStageConfig> stages;
     private final UNetAttentionFactory attentionFactory;
+    private final UNetMidBlockConfig midBlock;
 
     /** Source-compatible constructor for the original two-resolution layout. */
     public UNet2DConditionalConfig(
@@ -52,6 +53,16 @@ public final class UNet2DConditionalConfig {
     public UNet2DConditionalConfig(
             int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages, UNetAttentionFactory attentionFactory) {
+        this(inChannels, outChannels, tembDim, contextDim, stages, null);
+    }
+
+    /**
+     * Creates a topology with an independently configurable bottleneck.
+     * A null midBlock retains one residual block and inherits final-stage attention.
+     */
+    public UNet2DConditionalConfig(
+            int inChannels, int outChannels, int tembDim, int contextDim,
+            List<UNetStageConfig> stages, UNetMidBlockConfig midBlock) {
         if (inChannels <= 0 || outChannels <= 0 || tembDim <= 0 || contextDim <= 0) {
             throw new IllegalArgumentException("UNet dimensions must be positive");
         }
@@ -78,6 +89,10 @@ public final class UNet2DConditionalConfig {
     public UNet2DConditionalConfig withAttentionFactory(UNetAttentionFactory factory) {
         return new UNet2DConditionalConfig(
                 inChannels, outChannels, tembDim, contextDim, stages, factory);
+        this.midBlock = midBlock == null
+                ? UNetMidBlockConfig.fromBottleneckStage(this.stages.getLast())
+                : midBlock;
+        this.midBlock.validateChannels(this.stages.getLast().channels());
     }
 
     /** Standard two-resolution scaffold dimensions retained for compatibility. */
@@ -93,6 +108,7 @@ public final class UNet2DConditionalConfig {
     public int contextDim() { return contextDim; }
     public List<UNetStageConfig> stages() { return stages; }
     public UNetAttentionFactory attentionFactory() { return attentionFactory; }
+    public UNetMidBlockConfig midBlock() { return midBlock; }
 
     /** First-resolution width retained for existing callers. */
     public int baseChannels() { return stages.getFirst().channels(); }
