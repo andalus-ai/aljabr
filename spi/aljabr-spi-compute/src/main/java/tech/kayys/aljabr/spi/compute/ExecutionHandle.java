@@ -2,6 +2,7 @@ package tech.kayys.aljabr.spi.compute;
 
 import java.util.Collection;
 import java.util.Objects;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
@@ -127,6 +128,10 @@ public final class ExecutionHandle<T> {
         if (!skipTask) {
             try {
                 result = task.get(cancellationToken);
+            } catch (CancellationException cancellation) {
+                if (!cancellationToken.isCancellationRequested()) {
+                    failure = cancellation;
+                }
             } catch (Throwable taskFailure) {
                 failure = taskFailure;
             }
