@@ -115,7 +115,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                     channel -> writePayload(payload, source, tensor, encoding, channel)));
         }
 
-        Map<String, String> metadata = metadata(model);
+        Map<String, String> metadata = metadata(model, transformations);
         Path parent = target.getParent();
         Files.createDirectories(parent);
         Path temporary = Files.createTempFile(parent, "aljabr-gguf-conversion-", ".partial");
@@ -1085,26 +1085,78 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         return List.copyOf(reversed);
     }
 
-    private static Map<String, String> metadata(ModelDescriptor model) {
+    private static Map<String, String> metadata(
+            ModelDescriptor model, SafetensorsTransformationDispatcher.AppliedPlan transformations) {
         Map<String, String> values = new LinkedHashMap<>();
         values.put("aljabr.source.format", SOURCE_FORMAT);
         values.put("aljabr.source.architecture", model.architecture());
-        model.metadata().forEach((key, value) ->
+
+        model.metadata().forEach((key, value) -> {
+            if (transformations.has("/metadata/" + pointerSegment(key),
+                    tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE)) {
                 AmirSourceMetadataCodec.putUnique(values, "aljabr.source.metadata." + key, value,
-                        "Safetensors source metadata"));
-        model.extensions().forEach((key, value) ->
+                        "Safetensors source metadata");
+            }
+        });
+        model.extensions().forEach((key, value) -> {
+            if (transformations.has("/extensions/" + pointerSegment(key),
+                    tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE)) {
                 AmirSourceMetadataCodec.putUnique(values, "aljabr.source.extension." + key, value,
-                        "Safetensors source extension"));
-        AmirTypedMetadataCodec.encode(model.typedMetadata()).forEach((key, value) ->
+                        "Safetensors source extension");
+            }
+        });
+
+        Map<String, tech.kayys.aljabr.spi.model.ir.MetadataValue> typedMetadata = new LinkedHashMap<>();
+        model.typedMetadata().forEach((key, value) -> {
+            if (transformations.has("/typedMetadata/" + pointerSegment(key),
+                    tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE)) {
+                typedMetadata.put(key, value);
+            }
+        });
+        AmirTypedMetadataCodec.encode(typedMetadata).forEach((key, value) ->
                 AmirSourceMetadataCodec.putUnique(values, key, value, "Safetensors typed metadata"));
-        AmirTensorTypeCodec.encode(model.tensors()).forEach((key, value) ->
+
+        List<TensorDescriptor> typedTensors = model.tensors().stream()
+                .filter(tensor -> transformations.has(
+                        "/tensors/" + pointerSegment(tensor.name()) + "/type",
+                        tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE))
+                .toList();
+        AmirTensorTypeCodec.encode(typedTensors).forEach((key, value) ->
                 AmirSourceMetadataCodec.putUnique(values, key, value, "Safetensors typed tensor metadata"));
-        AmirModelLayerCodec.encode(model).forEach((key, value) ->
-                AmirSourceMetadataCodec.putUnique(values, key, value, "Safetensors model layer metadata"));
+
+        model.architectureDescriptor().ifPresent(descriptor -> {
+            if (transformations.has("/architectureDescriptor",
+                    tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE)) {
+                AmirSourceMetadataCodec.putUnique(values, AmirArchitectureDescriptorCodec.KEY,
+                        AmirArchitectureDescriptorCodec.encode(descriptor),
+                        "Safetensors architecture descriptor");
+            }
+        });
+
+        AmirModelLayerCodec.encode(model).forEach((key, value) -> {
+            String path = switch (key) {
+                case AmirModelLayerCodec.GRAPHS_KEY -> "/graphs";
+                case AmirModelLayerCodec.ASSETS_KEY -> "/assets";
+                case AmirModelLayerCodec.COMPONENTS_KEY -> "/components";
+                default -> null;
+            };
+            if (path != null && transformations.has(path,
+                    tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE)) {
+                AmirSourceMetadataCodec.putUnique(values, key, value, "Safetensors model layer metadata");
+            }
+        });
+
         for (TensorDescriptor tensor : model.tensors()) {
-            tensor.extensions().forEach((key, value) -> AmirSourceMetadataCodec.putUnique(values,
-                    "aljabr.source.tensor." + keyPart(tensor.name()) + "." + keyPart(key), value,
-                    "Safetensors tensor extension"));
+            tensor.extensions().forEach((key, value) -> {
+                String path = "/tensors/" + pointerSegment(tensor.name())
+                        + "/extensions/" + pointerSegment(key);
+                if (transformations.has(path,
+                        tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE)) {
+                    AmirSourceMetadataCodec.putUnique(values,
+                            "aljabr.source.tensor." + keyPart(tensor.name()) + "." + keyPart(key),
+                            value, "Safetensors tensor extension");
+                }
+            });
         }
         return Map.copyOf(values);
     }
