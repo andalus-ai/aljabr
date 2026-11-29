@@ -211,6 +211,9 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
 
         var processorOutput = pipeline.preprocess(images);
         int[] expectedSoftTokens = processorOutput.numSoftTokensPerImage();
+        // Reuse the exact processor output whose token budget is asserted below.
+        // This keeps the official-checkpoint test representative of the production
+        // multimodal path and avoids running expensive resize/patch extraction twice.
         List<float[][]> batchFeatures = pipeline.encodeBatch(processorOutput);
 
         assertEquals(images.size(), batchFeatures.size(),
