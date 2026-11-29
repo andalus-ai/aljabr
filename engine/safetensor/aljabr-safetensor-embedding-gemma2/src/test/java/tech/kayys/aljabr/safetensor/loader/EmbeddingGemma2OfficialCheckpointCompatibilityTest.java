@@ -34,6 +34,7 @@ import tech.kayys.aljabr.safetensor.embeddinggemma2.EmbeddingGemma2VisionSafeten
 class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
     private static final String CHECKPOINT_ENV = "ALJABR_EMBEDDING_GEMMA2_CHECKPOINT";
     private static final String FORWARD_ENV = "ALJABR_EMBEDDING_GEMMA2_RUN_FORWARD";
+    private static final String OFFICIAL_MODEL_REVISION = "914f7f89142e33e77833254d9c9b90c3cef7303b";
 
     @Test
     void mapsPublishedCheckpointAndBuildsImagePipeline() throws Exception {
@@ -81,6 +82,12 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
         ObjectMapper json = new ObjectMapper();
         JsonNode reference = json.readTree(Path.of(referencePath).toFile());
         assertEquals("google/embeddinggemma-2", reference.path("model").asText());
+        assertEquals(OFFICIAL_MODEL_REVISION, reference.path("revision").asText(),
+                "reference must use the same immutable checkpoint revision as the Java loader");
+        assertEquals("Hugging Face Transformers AutoModel.get_image_features",
+                reference.path("reference").asText(), "reference must come from the documented HF feature API");
+        assertEquals("float32", reference.path("dtype").asText(),
+                "reference must be exported in float32 for stable cross-runtime comparison");
         JsonNode expectedImages = reference.path("images");
         assertEquals(images.size(), expectedImages.size(), "reference image count");
 
@@ -89,6 +96,8 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
             assertEquals(images.get(image).width(), expected.path("width").asInt(), "reference image width");
             assertEquals(images.get(image).height(), expected.path("height").asInt(), "reference image height");
             JsonNode expectedFeatures = expected.path("features");
+            assertTrue(expectedFeatures.isArray() && !expectedFeatures.isEmpty(),
+                    "reference features must be a non-empty token matrix for image " + image);
             assertEquals(expectedFeatures.size(), actual.get(image).length,
                     "soft-token count for image " + image);
             for (int token = 0; token < actual.get(image).length; token++) {
