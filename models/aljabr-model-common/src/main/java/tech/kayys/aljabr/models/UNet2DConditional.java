@@ -69,8 +69,8 @@ public class UNet2DConditional extends NNModule {
             UNetStageConfig stage = config.stages().get(index);
             encoders.add(register("encoder_stage_" + index, new UNetEncoderBlock2D(
                     backend, stage.channels(), stage.channels(), timeDim,
-                    stage.attention(), stage.hasAttention() ? stage.attentionHeadDim() : 1,
-                    config.contextDim(), stage.residualBlocks())));
+                    stage.attentionHeads(), stage.hasAttention() ? stage.attentionHeadDim() : 1,
+                    config.contextDim(), stage.residualBlocks(), config.attentionFactory())));
             if (index + 1 < config.stages().size()) {
                 int nextChannels = config.stages().get(index + 1).channels();
                 downsamples.add(register("downsample_" + index,
@@ -84,7 +84,7 @@ public class UNet2DConditional extends NNModule {
         this.mid = register("mid", new UNetMidBlock2D(
                 backend, lastChannels, timeDim, bottleneck.attentionHeads(),
                 bottleneck.hasAttention() ? bottleneck.attentionHeadDim() : 1,
-                config.contextDim()));
+                config.contextDim(), config.attentionFactory()));
 
         List<UNetDecoderBlock2D> decoders = new ArrayList<>();
         for (int index = config.stages().size() - 1; index >= 0; index--) {
@@ -95,7 +95,7 @@ public class UNet2DConditional extends NNModule {
             decoders.add(register("decoder_stage_" + index, new UNetDecoderBlock2D(
                     backend, stage.channels(), stage.channels(), outputChannels, timeDim,
                     stage.attentionHeads(), stage.hasAttention() ? stage.attentionHeadDim() : 1,
-                    config.contextDim(), Math.addExact(stage.residualBlocks(), 1))));
+                    config.contextDim(), Math.addExact(stage.residualBlocks(), 1), config.attentionFactory())));
         }
         this.decoderStages = List.copyOf(decoders);
 
