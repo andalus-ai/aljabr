@@ -34,6 +34,7 @@ import tech.kayys.aljabr.safetensor.embeddinggemma2.EmbeddingGemma2VisionSafeten
 class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
     private static final String CHECKPOINT_ENV = "ALJABR_EMBEDDING_GEMMA2_CHECKPOINT";
     private static final String FORWARD_ENV = "ALJABR_EMBEDDING_GEMMA2_RUN_FORWARD";
+    private static final String OFFICIAL_MODEL_REVISION = "914f7f89142e33e77833254d9c9b90c3cef7303b";
 
     @Test
     void mapsPublishedCheckpointAndBuildsImagePipeline() throws Exception {
@@ -63,6 +64,56 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
         for (int imageIndex = 0; imageIndex < images.size(); imageIndex++) {
             assertOfficialImageFeatures(batchFeatures.get(imageIndex),
                     expectedSoftTokens[imageIndex], loaded.textHiddenSize(), imageIndex);
+        }
+    }
+
+    @Test
+    void comparesOfficialCheckpointAgainstHuggingFaceVisionReference() throws Exception {
+        String referencePath = System.getenv("ALJABR_EMBEDDING_GEMMA2_REFERENCE");
+        Assumptions.assumeTrue(referencePath != null && !referencePath.isBlank(),
+                "Set ALJABR_EMBEDDING_GEMMA2_REFERENCE to a Hugging Face reference JSON fixture");
+
+        LoadedPipeline loaded = loadPipeline(configuredCheckpoint());
+        List<EmbeddingGemma2VisionImageProcessor.RgbImage> images = List.of(
+                gradientImage(16, 16),
+                gradientImage(31, 19));
+        List<float[][]> actual = loaded.pipeline().encodeBatch(images);
+
+        ObjectMapper json = new ObjectMapper();
+        JsonNode reference = json.readTree(Path.of(referencePath).toFile());
+        assertEquals("google/embeddinggemma-2", reference.path("model").asText());
+        assertEquals(OFFICIAL_MODEL_REVISION, reference.path("revision").asText(),
+                "reference must use the same immutable checkpoint revision as the Java loader");
+        assertEquals("Hugging Face Transformers AutoModel.get_image_features",
+                reference.path("reference").asText(), "reference must come from the documented HF feature API");
+        assertEquals("float32", reference.path("dtype").asText(),
+                "reference must be exported in float32 for stable cross-runtime comparison");
+        JsonNode expectedImages = reference.path("images");
+        assertEquals(images.size(), expectedImages.size(), "reference image count");
+
+        for (int image = 0; image < images.size(); image++) {
+            JsonNode expected = expectedImages.get(image);
+            assertEquals(images.get(image).width(), expected.path("width").asInt(), "reference image width");
+            assertEquals(images.get(image).height(), expected.path("height").asInt(), "reference image height");
+            JsonNode expectedFeatures = expected.path("features");
+            assertTrue(expectedFeatures.isArray() && !expectedFeatures.isEmpty(),
+                    "reference features must be a non-empty token matrix for image " + image);
+            assertEquals(expectedFeatures.size(), actual.get(image).length,
+                    "soft-token count for image " + image);
+            for (int token = 0; token < actual.get(image).length; token++) {
+                JsonNode expectedToken = expectedFeatures.get(token);
+                assertEquals(expectedToken.size(), actual.get(image)[token].length,
+                        "hidden width for image " + image + ", token " + token);
+                for (int dimension = 0; dimension < actual.get(image)[token].length; dimension++) {
+                    float expectedValue = (float) expectedToken.get(dimension).asDouble();
+                    float actualValue = actual.get(image)[token][dimension];
+                    float tolerance = 2e-3f + 2e-3f * Math.abs(expectedValue);
+                    assertTrue(Math.abs(actualValue - expectedValue) <= tolerance,
+                            "HF parity mismatch at image=" + image + ", token=" + token
+                                    + ", dimension=" + dimension + ": expected=" + expectedValue
+                                    + ", actual=" + actualValue + ", tolerance=" + tolerance);
+                }
+            }
         }
     }
 
