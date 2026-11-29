@@ -8,7 +8,7 @@ import java.util.concurrent.CancellationException;
  * Terminal outcome of one synchronous video batch-consumption run.
  *
  * @param outcome terminal state
- * @param completedBatches batches processed and successfully closed
+ * @param completedBatches batches processed successfully, including any cleanup required by the consumer
  * @param failure cancellation or processing failure, when present
  */
 public record VideoBatchProcessingResult(

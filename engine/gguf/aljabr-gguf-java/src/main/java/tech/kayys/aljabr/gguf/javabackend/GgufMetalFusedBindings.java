@@ -122,4 +122,4 @@ final class GgufMetalFusedBindings {
         }
         return new FusedOperations(ffnFusedHandle, ffnFusedBatchHandle, woFfnFusedHandle, woFfnFusedLayerBatchHandle, woFfnNextQkvFusedHandle, woFfnLogitsFusedHandle, softcapHandle);
     }
-    }
+}
