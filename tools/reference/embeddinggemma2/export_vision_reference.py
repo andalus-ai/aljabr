@@ -11,6 +11,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+import PIL
 import torch
 from PIL import Image
 import transformers
@@ -70,7 +71,7 @@ def main() -> None:
             "torch": torch.__version__,
             "transformers": transformers.__version__,
             "numpy": np.__version__,
-            "pillow": Image.__version__,
+            "pillow": PIL.__version__,
         },
         "images": [
             {
