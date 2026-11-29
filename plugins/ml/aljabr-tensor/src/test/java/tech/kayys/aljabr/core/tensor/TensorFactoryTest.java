@@ -415,61 +415,16 @@ class TensorFactoryTest {
     @Test
     void retainRejectsNullAndPropagatesUnsupportedStorage() {
         assertThrows(NullPointerException.class, () -> TensorOwnership.retain(null));
-        ComputeBackend backend = cpuBackend();
-        Tensor source = TensorFactory.zeros(backend, 1);
-        Tensor noStorage = new Tensor() {
-            @Override public Tensor eval() { return this; }
-            @Override public Shape shape() { return source.shape(); }
-            @Override public DeviceType device() { return source.device(); }
-            @Override public DType dtype() { return source.dtype(); }
-            @Override public ComputeBackend backend() { return source.backend(); }
-            @Override public Tensor add(Tensor other) { throw new UnsupportedOperationException(); }
-            @Override public Tensor sub(Tensor other) { throw new UnsupportedOperationException(); }
-            @Override public Tensor mul(Tensor other) { throw new UnsupportedOperationException(); }
-            @Override public Tensor mul(float scalar) { throw new UnsupportedOperationException(); }
-            @Override public Tensor div(float scalar) { throw new UnsupportedOperationException(); }
-            @Override public Tensor matmul(Tensor other) { throw new UnsupportedOperationException(); }
-            @Override public Tensor reshape(long... shape) { throw new UnsupportedOperationException(); }
-            @Override public Tensor softmax() { throw new UnsupportedOperationException(); }
-            @Override public Tensor slice(long[] offsets, long[] sizes) { throw new UnsupportedOperationException(); }
-            @Override public Tensor indexSelect(int axis, Tensor indices) { throw new UnsupportedOperationException(); }
-            @Override public Tensor pow(float exponent) { throw new UnsupportedOperationException(); }
-            @Override public Tensor mean() { throw new UnsupportedOperationException(); }
-            @Override public Tensor abs() { throw new UnsupportedOperationException(); }
-            @Override public Tensor crossEntropy(Tensor target) { throw new UnsupportedOperationException(); }
-            @Override public Tensor binaryCrossEntropy(Tensor target) { throw new UnsupportedOperationException(); }
-            @Override public Tensor div(Tensor other) { throw new UnsupportedOperationException(); }
-            @Override public Tensor add(float scalar) { throw new UnsupportedOperationException(); }
-            @Override public Tensor zerosLike() { throw new UnsupportedOperationException(); }
-            @Override public Tensor sqrt() { throw new UnsupportedOperationException(); }
-            @Override public Tensor cast(DType dtype) { throw new UnsupportedOperationException(); }
-            @Override public Tensor to(DeviceType device) { throw new UnsupportedOperationException(); }
-            @Override public float item() { throw new UnsupportedOperationException(); }
-            @Override public void backward() { throw new UnsupportedOperationException(); }
-            @Override public Tensor grad() { return null; }
-            @Override public void setGrad(Tensor grad) { throw new UnsupportedOperationException(); }
-            @Override public boolean requiresGrad() { return false; }
-            @Override public void setRequiresGrad(boolean value) { }
-            @Override public Tensor relu() { throw new UnsupportedOperationException(); }
-            @Override public Tensor gelu() { throw new UnsupportedOperationException(); }
-            @Override public Tensor sigmoid() { throw new UnsupportedOperationException(); }
-            @Override public Tensor tanh() { throw new UnsupportedOperationException(); }
-            @Override public Tensor log() { throw new UnsupportedOperationException(); }
-            @Override public Tensor exp() { throw new UnsupportedOperationException(); }
-            @Override public Tensor silu() { throw new UnsupportedOperationException(); }
-            @Override public Tensor flatten() { throw new UnsupportedOperationException(); }
-            @Override public Tensor unsqueeze(int dim) { throw new UnsupportedOperationException(); }
-            @Override public Tensor squeeze() { throw new UnsupportedOperationException(); }
-            @Override public Tensor transpose() { throw new UnsupportedOperationException(); }
-            @Override public Tensor transpose(int dim0, int dim1) { throw new UnsupportedOperationException(); }
-            @Override public void release() { }
-        };
-        try {
-            assertThrows(UnsupportedOperationException.class, () -> TensorOwnership.retain(noStorage));
-        } finally {
-            source.release();
-            backend.close();
-        }
+        Tensor noStorage = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] {Tensor.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("storage")) {
+                        throw new UnsupportedOperationException("storage is not exposed");
+                    }
+                    throw new UnsupportedOperationException("not needed by retain test");
+                });
+        assertThrows(UnsupportedOperationException.class, () -> TensorOwnership.retain(noStorage));
     }
 
     private static ComputeBackend cpuBackend() {
