@@ -158,12 +158,15 @@ class CpuExecutionQueueTest {
         ManualExecutor executor = new ManualExecutor();
         CpuExecutionQueue queue = new CpuExecutionQueue(executor);
         CountingStorage storage = new CountingStorage();
+        AtomicReference<tech.kayys.aljabr.spi.compute.ExecutionHandle<String>> handleRef =
+                new AtomicReference<>();
 
         var handle = queue.submitCancellable(List.of(storage), token -> {
+            assertTrue(handleRef.get().cancel());
             token.throwIfCancellationRequested();
             return "not reached";
         });
-        assertTrue(handle.cancel());
+        handleRef.set(handle);
         executor.runNext();
 
         assertEquals(ExecutionState.CANCELLED, handle.state());
