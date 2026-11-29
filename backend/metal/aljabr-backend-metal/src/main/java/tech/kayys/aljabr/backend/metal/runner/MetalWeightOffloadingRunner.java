@@ -639,6 +639,12 @@ public class MetalWeightOffloadingRunner extends AbstractAljabrRunner {
     @Override
     public void close() {
         initialized = false;
+        if (metal != null && metal.isNativeAvailable()) {
+            int resetStatus = metal.resetDecodeModel();
+            if (resetStatus != 0) {
+                log.warnf("[Metal] Native decode-state reset returned %d", resetStatus);
+            }
+        }
         if (metal != null && metal.isNativeAvailable() && weightsMapped != null) {
             int releaseStatus = metal.releaseModelBuffer(weightsMapped, weightsMapped.byteSize());
             if (releaseStatus != 0) {
