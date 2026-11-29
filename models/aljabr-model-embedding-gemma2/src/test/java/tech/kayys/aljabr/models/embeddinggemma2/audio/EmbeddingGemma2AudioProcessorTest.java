@@ -93,6 +93,21 @@ class EmbeddingGemma2AudioProcessorTest {
     }
 
     @Test
+    void keepsSoftTokenCountAlignedWithReferenceFeatureMaskAtDurationBoundaries() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+
+        // Counts are derived from valid frames after the two stride-2
+        // subsampling stages, not a rounded duration-only estimate.
+        assertThrows(IllegalArgumentException.class,
+                () -> processor.audioPlaceholderCount(processor.process(new float[160], 1, 16_000)));
+        assertEquals(1, processor.audioPlaceholderCount(processor.process(new float[161], 1, 16_000)));
+        assertEquals(1, processor.audioPlaceholderCount(processor.process(new float[640], 1, 16_000)));
+        assertEquals(1, processor.audioPlaceholderCount(processor.process(new float[641], 1, 16_000)));
+        assertEquals(2, processor.audioPlaceholderCount(processor.process(new float[1_280], 1, 16_000)));
+        assertEquals(3, processor.audioPlaceholderCount(processor.process(new float[1_600], 1, 16_000)));
+    }
+
+    @Test
     void derivesPlaceholderCountFromDownsampledFeatureMaskRatherThanDurationEstimate() {
         var processor = new EmbeddingGemma2AudioProcessor(config());
         boolean[] frameMask = {
