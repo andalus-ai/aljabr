@@ -2,6 +2,8 @@ package tech.kayys.aljabr.spi.tokenizer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.Map;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -16,6 +18,14 @@ class WordPieceTokenizerTest {
                 Map.entry("##ing", 9), Map.entry(",", 10), Map.entry("!", 11)),
                 Map.of("[CLS]", 1, "[SEP]", 2, "[PAD]", 3), 0, 1, 2, 3,
                 "##", true, false, true, 100);
+    }
+
+    @Test
+    void emitsRequestedSpecialTokensForEmptyInput() {
+        WordPieceTokenizer tokenizer = tokenizer();
+        assertArrayEquals(new long[] {1, 2},
+                tokenizer.encode("", new EncodeOptions().addBos(true).addEos(true)));
+        assertArrayEquals(new long[0], tokenizer.encode("", EncodeOptions.defaultOptions()));
     }
 
     @Test
@@ -76,6 +86,82 @@ class WordPieceTokenizerTest {
                     "BertNormalizer strip_accents=null follows lowercase=true");
             assertEquals(7, loaded.vocabSize());
             assertEquals(3, loaded.padTokenId());
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
+    void supportsReturnsFalseForUnsupportedNormalizerPipeline() throws Exception {
+        String json = """
+                {
+                  "normalizer": {"type":"Sequence","normalizers":[]},
+                  "model": {"type":"WordPiece","unk_token":"[UNK]",
+                    "vocab":{"[UNK]":0,"hello":1}}
+                }
+                """;
+        Path path = Files.createTempFile("bert-tokenizer-capability-normalizer", ".json");
+        try {
+            Files.writeString(path, json);
+            assertFalse(new HuggingFaceWordPieceLoader().supports(path));
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
+    void supportsReturnsFalseForUnsupportedPreTokenizerPipeline() throws Exception {
+        String json = """
+                {
+                  "pre_tokenizer": {"type":"Whitespace"},
+                  "model": {"type":"WordPiece","unk_token":"[UNK]",
+                    "vocab":{"[UNK]":0,"hello":1}}
+                }
+                """;
+        Path path = Files.createTempFile("bert-tokenizer-capability-pretokenizer", ".json");
+        try {
+            Files.writeString(path, json);
+            assertFalse(new HuggingFaceWordPieceLoader().supports(path));
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
+    void rejectsUnsupportedNormalizerInsteadOfSilentlyApplyingBertRules() throws Exception {
+        String json = """
+                {
+                  "normalizer": {"type":"Sequence","normalizers":[]},
+                  "model": {"type":"WordPiece","unk_token":"[UNK]",
+                    "vocab":{"[UNK]":0,"hello":1}}
+                }
+                """;
+        Path path = Files.createTempFile("bert-tokenizer-unsupported-normalizer", ".json");
+        try {
+            Files.writeString(path, json);
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> new HuggingFaceWordPieceLoader().load(path));
+            assertEquals(true, failure.getCause().getMessage().contains("expected BertNormalizer"));
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
+    void rejectsUnsupportedPreTokenizerInsteadOfSilentlyApplyingBertRules() throws Exception {
+        String json = """
+                {
+                  "pre_tokenizer": {"type":"Whitespace"},
+                  "model": {"type":"WordPiece","unk_token":"[UNK]",
+                    "vocab":{"[UNK]":0,"hello":1}}
+                }
+                """;
+        Path path = Files.createTempFile("bert-tokenizer-unsupported-pretokenizer", ".json");
+        try {
+            Files.writeString(path, json);
+            IllegalStateException failure = assertThrows(IllegalStateException.class,
+                    () -> new HuggingFaceWordPieceLoader().load(path));
+            assertEquals(true, failure.getCause().getMessage().contains("expected BertPreTokenizer"));
         } finally {
             Files.deleteIfExists(path);
         }

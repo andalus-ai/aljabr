@@ -375,6 +375,13 @@ class TensorOperationValidatorTest {
         assertThat(plan.parts()).isEqualTo(3);
         assertThat(plan.chunkSize()).isEqualTo(4);
         assertThat(plan.outputShape().dims()).containsExactly(2, 4, 4);
+
+        TensorOperationValidator.SplitPlan empty =
+                TensorOperationValidator.validateSplit(new Shape(2, 0, 3), -2, 4);
+        assertThat(empty.axis()).isEqualTo(1);
+        assertThat(empty.parts()).isEqualTo(4);
+        assertThat(empty.chunkSize()).isZero();
+        assertThat(empty.outputShape().dims()).containsExactly(2, 0, 3);
     }
 
     @Test
@@ -400,9 +407,6 @@ class TensorOperationValidatorTest {
         assertThatThrownBy(() -> TensorOperationValidator.validateSplit(new Shape(2, 3), 1, 2))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("axis size=3, parts=2");
-        assertThatThrownBy(() -> TensorOperationValidator.validateSplit(new Shape(2, 0, 3), 1, 1))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("axis size=0, parts=1");
     }
 
 }
