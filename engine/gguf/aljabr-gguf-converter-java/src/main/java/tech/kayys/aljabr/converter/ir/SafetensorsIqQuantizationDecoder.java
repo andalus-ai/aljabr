@@ -232,9 +232,6 @@ static void decode(String type, byte[] source, int base, ByteBuffer values) {
         }
     }
 
-    private static int SafetensorsQuantizationSupport.decodeIQ3SSignMask(int encoded) {
-        return encoded | ((Integer.bitCount(encoded) & 1) << 7);
-    }
 
     /**
      * GGML block_iq4_nl layout: fp16 scale followed by sixteen packed nibble pairs.
