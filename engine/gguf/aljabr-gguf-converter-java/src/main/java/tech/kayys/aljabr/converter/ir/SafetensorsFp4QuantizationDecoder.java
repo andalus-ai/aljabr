@@ -2,11 +2,11 @@ package tech.kayys.aljabr.converter.ir;
 
 import java.nio.ByteBuffer;
 
-/** Focused SafetensorsFp4QuantizationDecoder GGML block decoders used by the Safetensors adapter. */
+/** GGML FP4 family block decoder. */
 final class SafetensorsFp4QuantizationDecoder {
     private SafetensorsFp4QuantizationDecoder() { }
 
-static void decode(String type, byte[] source, int base, ByteBuffer values) {
+    static void decode(String type, byte[] source, int base, ByteBuffer values) {
         switch (type) {
             case "MXFP4" -> dequantizeMXFP4Block(source, base, values);
             case "NVFP4" -> dequantizeNVFP4Block(source, base, values);
