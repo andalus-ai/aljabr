@@ -2,11 +2,11 @@ package tech.kayys.aljabr.converter.ir;
 
 import java.nio.ByteBuffer;
 
-/** Focused SafetensorsIqQuantizationDecoder GGML block decoders used by the Safetensors adapter. */
+/** GGML importance-matrix quantization family block decoder. */
 final class SafetensorsIqQuantizationDecoder {
     private SafetensorsIqQuantizationDecoder() { }
 
-static void decode(String type, byte[] source, int base, ByteBuffer values) {
+    static void decode(String type, byte[] source, int base, ByteBuffer values) {
         switch (type) {
             case "IQ1_M" -> dequantizeIQ1MBlock(source, base, values);
             case "IQ1_S" -> dequantizeIQ1SBlock(source, base, values);
