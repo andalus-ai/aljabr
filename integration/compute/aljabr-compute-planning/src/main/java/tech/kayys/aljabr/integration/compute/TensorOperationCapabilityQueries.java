@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.integration.compute;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -67,8 +68,12 @@ public final class TensorOperationCapabilityQueries {
     static Map<String, String> layerNormConstraints(
             Tensor input, long[] normalizedShape, Tensor weight, Tensor bias, float eps) {
         Objects.requireNonNull(input, "input");
+        long normalizedNumel = positiveProduct(normalizedShape, "normalizedShape");
+        validateTrailingShape(input, normalizedShape, "normalizedShape");
+        validateParameterShape(weight, normalizedShape, "weight");
+        validateParameterShape(bias, normalizedShape, "bias");
         Map<String, String> constraints = new LinkedHashMap<>();
-        constraints.put("normalized_numel", Long.toString(positiveProduct(normalizedShape, "normalizedShape")));
+        constraints.put("normalized_numel", Long.toString(normalizedNumel));
         constraints.put("eps", Float.toString(eps));
         addOptionalTensor(constraints, "weight", weight);
         addOptionalTensor(constraints, "bias", bias);
@@ -82,8 +87,10 @@ public final class TensorOperationCapabilityQueries {
         if (rank == 0) {
             throw new IllegalArgumentException("RMSNorm input must have rank greater than zero");
         }
+        long lastDim = input.shape().dims()[rank - 1];
+        validateVectorParameter(weight, lastDim, "weight");
         Map<String, String> constraints = new LinkedHashMap<>();
-        constraints.put("last_dim", Long.toString(input.shape().dims()[rank - 1]));
+        constraints.put("last_dim", Long.toString(lastDim));
         constraints.put("eps", Float.toString(eps));
         addOptionalTensor(constraints, "weight", weight);
         return Map.copyOf(constraints);
@@ -101,8 +108,13 @@ public final class TensorOperationCapabilityQueries {
         if (rank < 2) {
             throw new IllegalArgumentException("BatchNorm input must have rank of at least two");
         }
+        long channels = input.shape().dims()[1];
+        validateVectorParameter(weight, channels, "weight");
+        validateVectorParameter(bias, channels, "bias");
+        validateVectorParameter(runningMean, channels, "runningMean");
+        validateVectorParameter(runningVar, channels, "runningVar");
         Map<String, String> constraints = new LinkedHashMap<>();
-        constraints.put("channels", Long.toString(input.shape().dims()[1]));
+        constraints.put("channels", Long.toString(channels));
         constraints.put("training", Boolean.toString(training));
         constraints.put("momentum", Float.toString(momentum));
         constraints.put("eps", Float.toString(eps));
@@ -112,6 +124,33 @@ public final class TensorOperationCapabilityQueries {
         addOptionalTensor(constraints, "running_mean", runningMean);
         addOptionalTensor(constraints, "running_var", runningVar);
         return Map.copyOf(constraints);
+    }
+
+    private static void validateTrailingShape(Tensor input, long[] normalizedShape, String name) {
+        long[] inputShape = input.shape().dims();
+        if (normalizedShape.length > inputShape.length) {
+            throw new IllegalArgumentException(name + " rank must not exceed input rank");
+        }
+        int offset = inputShape.length - normalizedShape.length;
+        for (int i = 0; i < normalizedShape.length; i++) {
+            if (inputShape[offset + i] != normalizedShape[i]) {
+                throw new IllegalArgumentException(name + " must match the trailing input dimensions");
+            }
+        }
+    }
+
+    private static void validateParameterShape(Tensor parameter, long[] expectedShape, String name) {
+        if (parameter != null && !Arrays.equals(parameter.shape().dims(), expectedShape)) {
+            throw new IllegalArgumentException(name + " shape must match normalizedShape");
+        }
+    }
+
+    private static void validateVectorParameter(Tensor parameter, long expectedSize, String name) {
+        if (parameter == null) return;
+        long[] dimensions = parameter.shape().dims();
+        if (dimensions.length != 1 || dimensions[0] != expectedSize) {
+            throw new IllegalArgumentException(name + " must be a vector matching the channel dimension");
+        }
     }
 
     private static void addOptionalTensor(Map<String, String> constraints, String name, Tensor tensor) {
