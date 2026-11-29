@@ -36,6 +36,19 @@ The original seven-argument configuration constructor and standard two-stage def
 `UNetStageConfig` accepts a `residualBlocks` count in addition to channels and optional attention heads. The count controls encoder residual blocks at that resolution; the matching decoder creates one additional residual block to fuse the skip tensor. The two-argument stage constructor remains available and defaults to one encoder residual block. Attention, when enabled, is applied after each residual block in the stage. This is a generic composition policy; model-family adapters remain responsible for matching exact checkpoint block ordering and parameter naming.
 
 
-## Configurable attention placement
+## Pluggable UNet attention
 
-UNetAttentionConfig separates attention placement from stage width and residual depth. The current supported policy can disable attention, apply SpatialTransformer after every residual block (the backward-compatible default when heads are supplied), or apply it only after the final residual block. Existing UNetStageConfig constructors remain source-compatible. This is an execution-placement policy only; alternate attention kernels and family-specific transformer variants remain separate implementations.
+UNet encoder, decoder, and bottleneck stages depend on the abstract
+`UNetAttentionBlock` contract rather than directly constructing
+`SpatialTransformer`. Supply an `UNetAttentionFactory` to a stage to
+select an alternative backend- or model-family-specific implementation.
+The factory-created attention module is registered as a child of its owning
+stage, so normal module traversal, parameter collection, and lifecycle
+management continue to work. The existing `SpatialTransformer` implements the contract directly and remains
+the default; this preserves its module-tree and parameter paths. Existing
+constructors retain that behavior.
+
+Attention implementations borrow feature and context tensors and return
+newly owned output tensors. The abstraction does not itself guarantee
+Stable Diffusion, Flux, or other checkpoint compatibility: each family still
+needs its own attention semantics, parameter layout, and weight mapping.

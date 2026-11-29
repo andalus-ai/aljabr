@@ -196,4 +196,31 @@ class UNet2DConditionalBackendTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("divisible by 32");
     }
+
+    @Test
+    void registersCustomAttentionImplementationsAsOwnedModules() {
+        CpuBackend backend = new CpuBackend();
+        UNetAttentionFactory factory = (b, channels, heads, headDim, contextDim) ->
+                new TestAttentionBlock(b);
+        try (UNetEncoderBlock2D encoder = new UNetEncoderBlock2D(
+                     backend, 64, 64, 32, 8, 8, 12, 1, factory);
+             UNetDecoderBlock2D decoder = new UNetDecoderBlock2D(
+                     backend, 64, 64, 64, 32, 8, 8, 12, 1, factory);
+             UNetMidBlock2D mid = new UNetMidBlock2D(
+                     backend, 64, 32, 8, 8, 12, factory)) {
+            assertThat(encoder.children().get("attention")).isInstanceOf(TestAttentionBlock.class);
+            assertThat(decoder.children().get("attention")).isInstanceOf(TestAttentionBlock.class);
+            assertThat(mid.children().get("attention")).isInstanceOf(TestAttentionBlock.class);
+            assertThat(encoder.children().get("attention").computeBackend()).isSameAs(backend);
+            assertThat(decoder.children().get("attention").computeBackend()).isSameAs(backend);
+            assertThat(mid.children().get("attention").computeBackend()).isSameAs(backend);
+        }
+    }
+
+    private static final class TestAttentionBlock extends UNetAttentionBlock {
+        private TestAttentionBlock(CpuBackend backend) { super(backend); }
+        @Override public Tensor forward(Tensor input, Tensor context) {
+            throw new UnsupportedOperationException("test module is used only to verify registration");
+        }
+    }
 }
