@@ -32,6 +32,7 @@ class GgufMetalBindingDiscoveryTest {
             }
         }
     }
+
     @Test
     void partialMatrixBindingKeepsRequiredOperationAndLeavesMissingOptionalOperationsAbsent() throws Throwable {
         PartialMetalBindingFixture fixture = new PartialMetalBindingFixture();
@@ -46,6 +47,7 @@ class GgufMetalBindingDiscoveryTest {
         assertNotNull(operations.q4kHandle());
         assertNull(operations.q4kSoftcapHandle());
         assertNull(operations.q6kHandle());
+        assertNull(operations.q6kSoftcapHandle());
         assertNull(operations.q8_0Handle());
         assertNull(operations.pairHandle());
         assertNull(operations.tripleHandle());
