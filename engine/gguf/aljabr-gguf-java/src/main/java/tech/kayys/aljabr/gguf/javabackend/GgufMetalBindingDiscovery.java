@@ -123,7 +123,7 @@ final class GgufMetalBindingDiscovery {
         return new DecodeOperations(null, null, null, null, null, null, null, null, null, null);
     }
 
-    private static MatrixOperations bindMatrixOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
+    static MatrixOperations bindMatrixOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
         MethodHandle q4kHandle = null;
         MethodHandle q4kSoftcapHandle = null;
         MethodHandle q6kHandle = null;
@@ -144,7 +144,7 @@ final class GgufMetalBindingDiscovery {
                                         MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class, int.class, int.class, float.class))
                                         .bindTo(instance);
                             } catch (Throwable t) {
-                                System.err.println("[q4kSoftcapHandle lookup failed] " + t);
+                                log.fine("Optional q4k softcap binding unavailable: " + t.getMessage());
                             }
 
                             // matvecTransposedRightQ6K(MemorySegment C, MemorySegment A, MemorySegment B, int K, int N)
@@ -161,7 +161,7 @@ final class GgufMetalBindingDiscovery {
                                         MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class, int.class, int.class, float.class))
                                         .bindTo(instance);
                             } catch (Throwable t) {
-                                System.err.println("[q6kSoftcapHandle lookup failed] " + t);
+                                log.fine("Optional q6k softcap binding unavailable: " + t.getMessage());
                             }
 
                             // matvecTransposedRightQ8_0(MemorySegment C, MemorySegment A, MemorySegment B, int K, int N)

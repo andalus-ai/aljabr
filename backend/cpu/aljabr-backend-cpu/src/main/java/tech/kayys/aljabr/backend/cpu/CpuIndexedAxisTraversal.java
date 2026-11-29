@@ -8,21 +8,34 @@ package tech.kayys.aljabr.backend.cpu;
  * addressing, and the operation-specific element transfer.</p>
  */
 final class CpuIndexedAxisTraversal {
-
     private CpuIndexedAxisTraversal() {
     }
 
-    static void forEach(
-            long outerSize,
-            long sourceAxisSize,
-            long innerSize,
-            int[] selected,
-            ElementConsumer consumer) {
+    /** Gather traversal: source coordinates use the selected input index. */
+    static void forEach(long outerSize, long sourceAxisSize, long innerSize,
+            int[] selected, ElementConsumer consumer) {
+        forEach(outerSize, sourceAxisSize, innerSize, selected, consumer, false);
+    }
+
+    /** Indexed-update traversal: source coordinates use selection order. */
+    static void forEachBySelectionPosition(long outerSize, long sourceAxisSize, long innerSize,
+            int[] selected, ElementConsumer consumer) {
+        forEach(outerSize, sourceAxisSize, innerSize, selected, consumer, true);
+    }
+
+    private static void forEach(long outerSize, long sourceAxisSize, long innerSize,
+            int[] selected, ElementConsumer consumer, boolean sourceUsesSelectionPosition) {
         if (outerSize < 0 || sourceAxisSize < 0 || innerSize < 0) {
             throw new IllegalArgumentException("Indexed axis dimensions must not be negative");
         }
         if (selected == null) {
             throw new NullPointerException("selected");
+        }
+        if (sourceAxisIndices == null) {
+            throw new NullPointerException("sourceAxisIndices");
+        }
+        if (sourceAxisIndices.length != selected.length) {
+            throw new IllegalArgumentException("Source-axis indices must match the selection length");
         }
         if (consumer == null) {
             throw new NullPointerException("consumer");
@@ -31,8 +44,9 @@ final class CpuIndexedAxisTraversal {
         for (long outerIndex = 0; outerIndex < outerSize; outerIndex++) {
             for (int selectionPosition = 0; selectionPosition < selected.length; selectionPosition++) {
                 int selectedIndex = selected[selectionPosition];
+                long sourceAxisCoordinate = sourceUsesSelectionPosition ? selectionPosition : selectedIndex;
                 long sourceBase = Math.multiplyExact(
-                        Math.addExact(Math.multiplyExact(outerIndex, sourceAxisSize), selectedIndex),
+                        Math.addExact(Math.multiplyExact(outerIndex, sourceAxisSize), sourceAxisCoordinate),
                         innerSize);
                 for (long innerIndex = 0; innerIndex < innerSize; innerIndex++) {
                     long sourceLogicalIndex = Math.addExact(sourceBase, innerIndex);
