@@ -4,9 +4,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import tech.kayys.aljabr.core.backend.ComputeBackend;
+import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.models.qwen3asr.Qwen3AsrConfig;
 import tech.kayys.aljabr.safetensor.loader.SafetensorShardLoader;
 import tech.kayys.aljabr.safetensor.loader.SafetensorTensor;
+import tech.kayys.aljabr.safetensor.tensor.SafetensorTensorBinding;
 
 /**
  * Open, lazy-shard-backed Qwen3-ASR audio checkpoint.
@@ -54,6 +57,21 @@ public final class Qwen3AsrSafetensorCheckpoint implements AutoCloseable {
     public SafetensorTensor tensor(String parameterName) {
         ensureOpen();
         return binding.tensorForParameter(parameterName);
+    }
+
+    /**
+     * Opens a parameter as an ordinary Aljabr tensor backed by the mapped
+     * Safetensors bytes. The returned tensor owns a retained session lease and
+     * may outlive this checkpoint; its caller must release it.
+     *
+     * <p>The selected backend controls subsequent operations. Binding itself
+     * does not copy or convert the checkpoint payload.</p>
+     */
+    public Tensor openTensor(String parameterName, ComputeBackend backend) {
+        ensureOpen();
+        String checkpointName = binding.checkpointNameForParameter(parameterName);
+        return SafetensorTensorBinding.openTensor(session, checkpointName,
+                Objects.requireNonNull(backend, "backend"));
     }
 
     public String checkpointNameForParameter(String parameterName) {
