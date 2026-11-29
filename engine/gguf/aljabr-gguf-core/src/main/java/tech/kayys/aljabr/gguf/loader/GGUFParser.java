@@ -154,7 +154,7 @@ public final class GGUFParser {
             throw new IllegalArgumentException("Invalid GGUF metadata array length: " + length);
         }
         List<GgufMetaValue> values = new ArrayList<>();
-        for (int i = 0; i < length; i++) {
+        for (long i = 0; i < length; i++) {
             values.add(readTypedValue(c, elementType.id));
         }
         return new GgufMetaValue.ArrayVal(elementType, values);
