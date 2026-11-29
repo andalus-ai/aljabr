@@ -5,6 +5,7 @@ import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ModelDescriptor;
 import tech.kayys.aljabr.spi.model.ir.TargetFormatCapability;
 import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
+import tech.kayys.aljabr.spi.model.ir.TransformationStep;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -64,6 +65,51 @@ public final class GgufTargetCapability implements TargetFormatCapability {
         }
 
         return report(diagnostics);
+    }
+
+
+    @Override
+    public List<TransformationStep> planTransformations(ModelDescriptor source) {
+        List<TransformationStep> steps = new ArrayList<>();
+        for (TensorDescriptor tensor : source.tensors()) {
+            String type = tensor.dataType().toUpperCase(Locale.ROOT);
+            if (!SUPPORTED.contains(type)) {
+                continue;
+            }
+            String tensorPath = "/tensors/" + pointerSegment(tensor.name());
+            steps.add(new TransformationStep(
+                    tensorPath + "/payload",
+                    TransformationStep.Action.PRESERVE,
+                    type,
+                    type,
+                    "GGUF writer transfers the supported GGML tensor payload representation"));
+            if (tensor.shape().isEmpty()) {
+                steps.add(new TransformationStep(
+                        tensorPath + "/shape",
+                        TransformationStep.Action.REWRITE,
+                        "[]",
+                        "[1]",
+                        "GGUF represents scalar tensors as a one-element one-dimensional tensor"));
+            } else {
+                steps.add(new TransformationStep(
+                        tensorPath + "/shape",
+                        TransformationStep.Action.PRESERVE,
+                        tensor.shape().toString(),
+                        tensor.shape().toString(),
+                        "Tensor dimensions are retained at the GGUF format boundary"));
+            }
+        }
+        new AmirFidelityEvaluator().evaluate(source, AmirFormatCapabilities.gguf())
+                .diagnostics().stream()
+                .filter(diagnostic -> diagnostic.code().startsWith("UNTRANSFERRED_"))
+                .filter(diagnostic -> diagnostic.path().isPresent())
+                .forEach(diagnostic -> steps.add(new TransformationStep(
+                        diagnostic.path().orElseThrow(),
+                        TransformationStep.Action.OMIT,
+                        diagnostic.code().substring("UNTRANSFERRED_".length()),
+                        "not represented",
+                        diagnostic.message())));
+        return List.copyOf(steps);
     }
 
     private static String pointerSegment(String value) {

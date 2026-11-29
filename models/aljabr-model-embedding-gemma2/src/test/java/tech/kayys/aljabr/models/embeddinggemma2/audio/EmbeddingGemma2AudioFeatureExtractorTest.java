@@ -23,6 +23,26 @@ class EmbeddingGemma2AudioFeatureExtractorTest {
     }
 
     @Test
+    void matchesIndependentImpulseSpectrumFixture() {
+        // Double-precision reference values from an independent RFFT + HTK
+        // triangular-filter calculation (512 FFT, 320 periodic-Hann window,
+        // 128 unnormalized HTK filters, natural log with 1e-3 floor).
+        // The impulse is centered in frame 2, so its window coefficient is 1.
+        float[] waveform = new float[640];
+        waveform[320] = 1.0f;
+
+        float[][] features = extractor.extract(waveform, 16_000).inputFeatures();
+        assertEquals(-6.9077553f, features[2][0], 1e-5f);
+        assertEquals(-0.2652585f, features[2][1], 1e-5f);
+        assertEquals(-1.4482024f, features[2][2], 1e-5f);
+        assertEquals(-1.1619695f, features[2][10], 1e-5f);
+        assertEquals(-0.2147912f, features[2][32], 1e-5f);
+        assertEquals(0.3984295f, features[2][64], 1e-5f);
+        assertEquals(1.0670677f, features[2][96], 1e-5f);
+        assertEquals(1.6698229f, features[2][127], 1e-5f);
+    }
+
+    @Test
     void followsReferenceSemicausalFrameMaskAtDurationBoundaries() {
         // Hugging Face Gemma4AudioFeatureExtractor pads to a 128-sample
         // multiple, prepends frameLength/2 zeros, unfolds frameLength+1
