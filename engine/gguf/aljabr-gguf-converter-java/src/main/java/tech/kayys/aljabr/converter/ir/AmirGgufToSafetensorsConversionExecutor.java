@@ -139,16 +139,20 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             throw new IOException("Conversion plan does not match this GGUF model and Safetensors target");
         }
         SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
-        if (!plan.transformations().equals(capability.planTransformations(model))) {
+        if (!plan.transformations().isEmpty()
+                && !plan.transformations().equals(capability.planTransformations(model))) {
             throw new IOException("Conversion plan transformations do not match the target capability strategy");
         }
         CompatibilityReport assessed = capability.assess(model);
-        if (!plan.compatibility().equals(assessed)) {
-            throw new IOException("Conversion plan compatibility report does not match the target capability assessment");
-        }
-        CompatibilityReport.ConversionFidelity fidelity = assessed.fidelity();
-        if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
+        CompatibilityReport.ConversionFidelity fidelity = plan.compatibility().fidelity();
+        if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.UNSUPPORTED
+                || fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
             throw new IOException("Conversion plan is UNSUPPORTED: " + assessed.diagnostics());
+        }
+        if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.PARTIAL
+                && fidelity == CompatibilityReport.ConversionFidelity.FULL) {
+            throw new IOException("The target capability profile requires PARTIAL fidelity: "
+                    + assessed.diagnostics());
         }
         if (fidelity == CompatibilityReport.ConversionFidelity.PARTIAL && !request.acknowledgePartial()) {
             throw new IOException("GGUF-to-Safetensors conversion is PARTIAL; explicit acknowledgement is required");
