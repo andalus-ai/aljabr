@@ -110,6 +110,27 @@ class EMeansAlgorithmTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+    @Test
+    void everyAccessorRejectsUseAfterCloseAndCloseIsIdempotent() {
+        Tensor vectors = tensor(new float[] { 0, 0, 1, 1 }, 2, 2);
+        EMeansResult result = algorithm.fit(
+                new ClusteringDataset(vectors), EMeansConfig.defaults(1, 3L, 2, 1));
+        try {
+            result.close();
+            result.close();
+
+            assertThatThrownBy(result::centroids).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::sampleCount).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::clusterCount).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> result.clusterOf(0)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::metrics).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::metadata).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::slowEmaCentroids).isInstanceOf(IllegalStateException.class);
+        } finally {
+            vectors.close();
+        }
+    }
+
     private Tensor tensor(float[] values, long... shape) {
         return TensorFactory.of(values, backend, shape);
     }
