@@ -37,6 +37,18 @@ and compares every output element. The initial tolerance is 2e-3 absolute and
 relative; tighten it only after observing CPU/backend behavior and confirming
 the reference and checkpoint dtypes.
 
+
+## Run on GitHub Actions
+
+The official-checkpoint workflow can perform both steps on a clean runner.
+Open **Actions → EmbeddingGemma 2 Official Checkpoint → Run workflow** and
+enable **run_parity**. This installs the optional Python reference dependencies,
+exports the pinned Hugging Face feature fixture, downloads and verifies the
+official Safetensors checkpoint, and runs the Java element-by-element
+comparison. The workflow uploads the generated reference JSON and JUnit
+reports as artifacts. The ordinary workflow-dispatch path remains Python-free
+when **run_parity** is disabled.
+
 Do not treat a successful checkpoint load, finite-output smoke test, or
 shape-only comparison as parity. Keep reference generation opt-in so ordinary
 Java builds remain Python-free and do not download model weights.
