@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.cache;
 
+import java.math.BigInteger;
 import java.util.Objects;
 
 /**
@@ -79,15 +80,12 @@ public record KVCacheBufferTransferCapabilities(
     public long estimateNanos(long bytes) {
         if (bytes < 0) throw new IllegalArgumentException("bytes must not be negative");
         if (estimatedBytesPerSecond == 0 || bytes == 0) return estimatedSetupNanos;
-        long transferNanos;
-        try {
-            transferNanos = Math.addExact(
-                    Math.multiplyExact(bytes, 1_000_000_000L) / estimatedBytesPerSecond,
-                    0L);
-            return Math.addExact(estimatedSetupNanos, transferNanos);
-        } catch (ArithmeticException overflow) {
-            return Long.MAX_VALUE;
-        }
+        BigInteger transferNanos = BigInteger.valueOf(bytes)
+                .multiply(BigInteger.valueOf(1_000_000_000L))
+                .divide(BigInteger.valueOf(estimatedBytesPerSecond));
+        BigInteger total = BigInteger.valueOf(estimatedSetupNanos).add(transferNanos);
+        return total.compareTo(BigInteger.valueOf(Long.MAX_VALUE)) > 0
+                ? Long.MAX_VALUE : total.longValueExact();
     }
 
     private boolean aligned(KVCacheBufferRegion region) {
