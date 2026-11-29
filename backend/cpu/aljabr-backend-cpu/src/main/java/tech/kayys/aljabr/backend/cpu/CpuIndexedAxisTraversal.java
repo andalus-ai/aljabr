@@ -12,23 +12,6 @@ final class CpuIndexedAxisTraversal {
     }
 
     /** Gather traversal: source coordinates use the selected input index. */
-    static void forEach(long outerSize, long sourceAxisSize, long innerSize,
-            int[] selected, ElementConsumer consumer) {
-        forEach(outerSize, sourceAxisSize, innerSize, selected, consumer, false);
-    }
-
-    /** Indexed-update traversal: source coordinates use selection order. */
-    static void forEachBySelectionPosition(long outerSize, long sourceAxisSize, long innerSize,
-            int[] selected, ElementConsumer consumer) {
-        forEach(outerSize, sourceAxisSize, innerSize, selected, consumer, true);
-    }
-
-    private static void forEach(long outerSize, long sourceAxisSize, long innerSize,
-            int[] selected, ElementConsumer consumer, boolean sourceUsesSelectionPosition) {
-    /**
-     * Traverses a gather operation: source coordinates use the selected tensor
-     * index (the indexSelect contract).
-     */
     static void forEach(
             long outerSize,
             long sourceAxisSize,
@@ -38,11 +21,7 @@ final class CpuIndexedAxisTraversal {
         forEach(outerSize, sourceAxisSize, innerSize, selected, consumer, false);
     }
 
-    /**
-     * Traverses an indexed update: source coordinates use the selection
-     * position, while destination coordinates use the selected tensor index
-     * (the indexAdd contract).
-     */
+    /** Indexed-update traversal: source coordinates use selection order. */
     static void forEachBySelectionPosition(
             long outerSize,
             long sourceAxisSize,
@@ -62,12 +41,8 @@ final class CpuIndexedAxisTraversal {
         if (outerSize < 0 || sourceAxisSize < 0 || innerSize < 0) {
             throw new IllegalArgumentException("Indexed axis dimensions must not be negative");
         }
-        if (selected == null) {
-            throw new NullPointerException("selected");
-        }
-        if (consumer == null) {
-            throw new NullPointerException("consumer");
-        }
+        Objects.requireNonNull(selected, "selected");
+        Objects.requireNonNull(consumer, "consumer");
 
         for (long outerIndex = 0; outerIndex < outerSize; outerIndex++) {
             for (int selectionPosition = 0; selectionPosition < selected.length; selectionPosition++) {
