@@ -1,13 +1,14 @@
 package tech.kayys.aljabr.backend.metal.cache;
 
 import java.util.Objects;
-import java.util.concurrent.CompletableFuture;
+import java.util.Optional;
 import java.util.concurrent.CompletionStage;
 
 import tech.kayys.aljabr.cache.KVCacheBufferLayout;
 import tech.kayys.aljabr.cache.KVCacheBufferReadView;
 import tech.kayys.aljabr.cache.KVCacheBufferRegion;
 import tech.kayys.aljabr.cache.KVCacheBufferTransfer;
+import tech.kayys.aljabr.cache.KVCacheBufferTransferCapabilities;
 import tech.kayys.aljabr.cache.KVCacheBufferTransferKind;
 import tech.kayys.aljabr.cache.KVCacheBufferTransferMetadata;
 import tech.kayys.aljabr.cache.KVCacheBufferTransferService;
@@ -72,6 +73,30 @@ public final class MetalNativeKVCacheBufferTransferService
         }
         long requiredBytes = expected.minimumByteLength(Float.BYTES);
         return key.byteLength() == requiredBytes && value.byteLength() == requiredBytes;
+    }
+
+    @Override
+    public Optional<KVCacheBufferTransferCapabilities> capabilities(
+            KVCacheBufferReadView source, int layer,
+            KVCacheBufferTransferTarget target) {
+        if (!supports(source, layer, target)) {
+            return Optional.empty();
+        }
+        KVCacheBufferRegion key = source.keyRegion(layer);
+        KVCacheBufferRegion value = source.valueRegion(layer);
+        if (key.memoryDomain() != KVCacheMemoryDomain.HOST_NATIVE
+                || value.memoryDomain() != KVCacheMemoryDomain.HOST_NATIVE) {
+            return Optional.empty();
+        }
+
+        // Throughput and setup latency are intentionally unknown until measured
+        // on the selected Metal device; zero means "not estimated" to the planner.
+        return Optional.of(new KVCacheBufferTransferCapabilities(
+                source.backendId(), KVCacheMemoryDomain.HOST_NATIVE,
+                target.backendId(), target.memoryDomain(), target.deviceId(),
+                KVCacheElementType.FLOAT32,
+                Float.BYTES, Float.BYTES,
+                1, 0L, 0L));
     }
 
     @Override

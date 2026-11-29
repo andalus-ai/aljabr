@@ -89,3 +89,12 @@ The concurrency limit is descriptive metadata for future schedulers. The
 current multi-layer coordinator remains sequential and does not infer that it
 may safely increase concurrency merely because a provider advertises a limit.
 No route is selected implicitly by compatibility validation.
+
+The current Metal adapter publishes a concrete profile for CPU
+`HOST_NATIVE` FLOAT32 regions to the exact active Metal device's
+`DEVICE` memory. It requires element-width alignment and reports a
+conservative single-transfer concurrency hint. Setup latency and throughput
+remain unknown (zero estimate) until measured on actual hardware; the planner
+must not interpret these values as benchmark results. The adapter returns no
+profile when its runtime, allocation support, source layout, or destination
+route is unsupported.

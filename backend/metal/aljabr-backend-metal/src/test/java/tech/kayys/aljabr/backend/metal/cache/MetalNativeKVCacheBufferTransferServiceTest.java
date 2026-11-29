@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.lang.foreign.ValueLayout;
+import java.util.List;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.cache.KVCacheBufferReadView;
 import tech.kayys.aljabr.cache.KVCacheBufferTransfer;
+import tech.kayys.aljabr.cache.KVCacheBufferTransferPlanner;
 import tech.kayys.aljabr.cache.KVCacheBufferTransferKind;
 import tech.kayys.aljabr.cache.KVCacheBufferTransferTarget;
 import tech.kayys.aljabr.cache.KVCacheElementType;
@@ -48,6 +50,19 @@ class MetalNativeKVCacheBufferTransferServiceTest {
                         KVCacheElementType.FLOAT32);
 
                 org.junit.jupiter.api.Assertions.assertTrue(service.supports(source, 0, target));
+                var capabilities = service.capabilities(source, 0, target).orElseThrow();
+                assertEquals("cpu", capabilities.sourceBackendId());
+                assertEquals(KVCacheMemoryDomain.HOST_NATIVE, capabilities.sourceMemoryDomain());
+                assertEquals("metal", capabilities.destinationBackendId());
+                assertEquals(binding.deviceName(), capabilities.destinationDeviceId());
+                assertEquals(Float.BYTES, capabilities.minimumAlignmentBytes());
+                assertEquals(0L, capabilities.estimatedBytesPerSecond(),
+                        "Unmeasured device throughput must remain unknown");
+                var plan = KVCacheBufferTransferPlanner.plan(source, 0, target,
+                        List.of(service)).orElseThrow();
+                assertEquals(service, plan.service());
+                assertEquals(0L, plan.estimatedDurationNanos(),
+                        "Unknown transfer costs must not be presented as measured latency");
                 try (KVCacheBufferTransfer transfer =
                              service.transfer(source, 0, target).toCompletableFuture().join()) {
                     KVCacheBufferReadView destination = transfer.destinationView();

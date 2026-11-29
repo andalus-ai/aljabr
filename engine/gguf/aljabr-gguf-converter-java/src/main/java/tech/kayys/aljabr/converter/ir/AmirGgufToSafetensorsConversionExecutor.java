@@ -1,7 +1,5 @@
 package tech.kayys.aljabr.converter.ir;
 
-import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter;
-import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter.TensorSpec;
 import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ConversionExecutionResult;
 import tech.kayys.aljabr.spi.model.ir.ConversionPlan;
@@ -13,6 +11,9 @@ import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
 
 import java.io.IOException;
 import java.net.URI;
+import java.nio.file.Path;
+import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter.TensorSpec;
+
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -101,6 +102,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         }
 
         Map<String, String> metadata = SafetensorsMetadataEncoder.encode(model, transformations);
+        SafetensorsFileWriter.writeAtomically(target, specs, metadata);
         Path parent = target.getParent();
         Files.createDirectories(parent);
         Path temporary = Files.createTempFile(parent, "aljabr-gguf-conversion-", ".partial");

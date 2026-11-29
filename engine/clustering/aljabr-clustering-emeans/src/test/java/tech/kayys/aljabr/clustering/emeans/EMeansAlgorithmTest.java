@@ -30,8 +30,10 @@ class EMeansAlgorithmTest {
             assertThat(result.clusterOf(0)).isNotEqualTo(result.clusterOf(2));
             assertThat(result.metrics().objectiveName()).isEqualTo("sum_squared_euclidean");
             assertThat(result.metrics().objectiveValue()).isLessThan(0.02);
+            assertObjectiveMatchesFinalAssignments(result, vectors);
             assertThat(result.metadata().algorithmId()).isEqualTo("emeans");
             assertThat(result.metadata().iterations()).isEqualTo(8);
+            assertThat(result.metadata().converged()).isFalse();
             assertThat(result.centroids().shape().dims()).containsExactly(2, 2);
         } finally {
             vectors.close();
@@ -129,6 +131,24 @@ class EMeansAlgorithmTest {
         } finally {
             vectors.close();
         }
+    }
+
+    private static void assertObjectiveMatchesFinalAssignments(
+            ClusteringResult result, Tensor vectors) {
+        float[] samples = vectors.toFloatArray();
+        float[] centers = result.centroids().toFloatArray();
+        int dimensions = Math.toIntExact(vectors.shape().dim(1));
+        double objective = 0.0;
+        for (int sample = 0; sample < result.sampleCount(); sample++) {
+            int sampleOffset = sample * dimensions;
+            int centerOffset = result.clusterOf(sample) * dimensions;
+            for (int d = 0; d < dimensions; d++) {
+                double difference = samples[sampleOffset + d] - centers[centerOffset + d];
+                objective += difference * difference;
+            }
+        }
+        assertThat(result.metrics().objectiveValue()).isCloseTo(objective,
+                org.assertj.core.data.Offset.offset(1.0e-5));
     }
 
     private Tensor tensor(float[] values, long... shape) {
