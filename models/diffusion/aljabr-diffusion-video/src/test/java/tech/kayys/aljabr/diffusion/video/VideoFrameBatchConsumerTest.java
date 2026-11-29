@@ -226,6 +226,83 @@ class VideoFrameBatchConsumerTest {
     }
 
     @Test
+    void returnsCompletedSummaryForSuccessfulConsumption() {
+        VideoBatchProcessingResult result = VideoFrameBatchConsumer.consumeWithResult(
+                List.of(new TestBatch(0), new TestBatch(1)), ignored -> { },
+                VideoBatchProcessingContext.defaults());
+
+        assertEquals(VideoBatchProcessingResult.Outcome.COMPLETED, result.outcome());
+        assertEquals(2, result.completedBatches());
+        assertTrue(result.failure().isEmpty());
+        assertTrue(result.completedNormally());
+    }
+
+    @Test
+    void returnsCancelledSummaryWithCompletedCount() {
+        AtomicBoolean cancelled = new AtomicBoolean();
+        VideoBatchProcessingContext context = VideoBatchProcessingContext.create(
+                cancelled::get, OptionalLong.of(2), ignored -> cancelled.set(true));
+
+        VideoBatchProcessingResult result = VideoFrameBatchConsumer.consumeWithResult(
+                List.of(new TestBatch(0), new TestBatch(1)), ignored -> { }, context);
+
+        assertEquals(VideoBatchProcessingResult.Outcome.CANCELLED, result.outcome());
+        assertEquals(1, result.completedBatches());
+        assertTrue(result.wasCancelled());
+        assertInstanceOf(CancellationException.class, result.failure().orElseThrow());
+    }
+
+    @Test
+    void returnsFailedSummaryAndPreservesCompletedCount() {
+        IllegalStateException failure = new IllegalStateException("processor failed");
+        VideoBatchProcessingResult result = VideoFrameBatchConsumer.consumeWithResult(
+                List.of(new TestBatch(0), new TestBatch(1)),
+                batch -> {
+                    if (batch.start == 1) {
+                        throw failure;
+                    }
+                },
+                VideoBatchProcessingContext.defaults());
+
+        assertEquals(VideoBatchProcessingResult.Outcome.FAILED, result.outcome());
+        assertEquals(1, result.completedBatches());
+        assertSame(failure, result.failure().orElseThrow());
+        assertTrue(result.failed());
+    }
+
+    @Test
+    void capturesProgressListenerFailureAfterBatchWasReleased() {
+        TestBatch batch = new TestBatch(0);
+        IllegalArgumentException failure = new IllegalArgumentException("listener failed");
+        VideoBatchProcessingContext context = VideoBatchProcessingContext.create(
+                () -> false, OptionalLong.of(1), ignored -> { throw failure; });
+
+        VideoBatchProcessingResult result = VideoFrameBatchConsumer.consumeWithResult(
+                List.of(batch), ignored -> { }, context);
+
+        assertEquals(VideoBatchProcessingResult.Outcome.FAILED, result.outcome());
+        assertEquals(1, result.completedBatches());
+        assertSame(failure, result.failure().orElseThrow());
+        assertTrue(batch.closed);
+    }
+
+    @Test
+    void rejectsInconsistentProcessingResultStates() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new VideoBatchProcessingResult(
+                        VideoBatchProcessingResult.Outcome.COMPLETED, 0,
+                        java.util.Optional.of(new IllegalStateException())));
+        assertThrows(IllegalArgumentException.class,
+                () -> new VideoBatchProcessingResult(
+                        VideoBatchProcessingResult.Outcome.CANCELLED, 0,
+                        java.util.Optional.empty()));
+        assertThrows(IllegalArgumentException.class,
+                () -> new VideoBatchProcessingResult(
+                        VideoBatchProcessingResult.Outcome.FAILED, 0,
+                        java.util.Optional.of(new CancellationException())));
+    }
+
+    @Test
     void returnsZeroForAnEmptySource() throws Exception {
         assertEquals(0, VideoFrameBatchConsumer.consume(List.of(), ignored -> {
         }));

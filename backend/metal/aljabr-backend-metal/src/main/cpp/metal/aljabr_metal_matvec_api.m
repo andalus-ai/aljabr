@@ -3715,6 +3715,54 @@ static float g_token_embd_scale = 1.0f;
 static id<MTLBuffer> g_token_embd_output = nil;
 static size_t g_token_embd_output_capacity = 0;
 
+/* Clear model-specific decode registrations after inference has quiesced.
+   Device pipelines and reusable scratch allocations intentionally survive. */
+int aljabr_metal_reset_decode_model(void) {
+  if (!g_initialized)
+    return -1;
+
+  for (int i = 0; i < MAX_DECODE_LAYERS; i++) {
+    g_decode_layers[i] = (DecodeLayerConfig){0};
+    g_kv_k[i] = nil;
+    g_kv_v[i] = nil;
+    g_kv_stride[i] = 0;
+  }
+  g_num_decode_layers = 0;
+  g_kv_layers = 0;
+  g_kv_max_seq = 0;
+  g_decode_dimBytes = 0;
+  g_decode_maxAttnBytes = 0;
+  g_decode_maxFfnBytes = 0;
+  g_decode_maxQ = 0;
+  g_decode_maxK = 0;
+  g_decode_maxV = 0;
+  g_decode_maxHeadDim = 0;
+  g_decode_geometry_ready = NO;
+
+  for (int i = 0; i < 6; i++) {
+    g_norm_buffers[i] = nil;
+    g_norm_buffer_bytes[i] = 0;
+  }
+
+  g_output_norm_w = NULL;
+  g_output_w = NULL;
+  g_output_type_w = 0;
+  g_output_K = 0;
+  g_output_N = 0;
+  g_output_logit_cap = 0.0f;
+  g_buf_output_norm = nil;
+  g_off_output_norm = 0;
+  g_buf_output_w = nil;
+  g_off_output_w = 0;
+
+  g_token_embd_buffer = nil;
+  g_token_embd_offset = 0;
+  g_token_embd_dim = 0;
+  g_token_embd_vocab = 0;
+  g_token_embd_scale = 1.0f;
+  return 0;
+}
+
 static int aljabr_metal_decode_step_internal(int pos, int slidingWindow, float eps,
                              const float *x_in, float *logits_out, int tokenId, BOOL useTokenEmbedding) {
   if (!g_initialized || g_device == nil || g_queue == nil ||
