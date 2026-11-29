@@ -50,10 +50,7 @@ jobs:
 
       - name: Generate Hugging Face reference features
         if: ${{ inputs.run_parity }}
-        run: |
-          python tools/reference/embeddinggemma2/export_vision_reference.py \\
-            --output .cache/embeddinggemma2/vision-reference.json
-
+        run: python tools/reference/embeddinggemma2/export_vision_reference.py --output .cache/embeddinggemma2/vision-reference.json
       - name: Download, verify, and run official checkpoint validation
         shell: bash
         env:
