@@ -19,9 +19,8 @@ import tech.kayys.aljabr.safetensor.loader.SafetensorTensor;
  *
  * <p>This adapter owns shard lifecycle and dtype conversion. Audio checkpoint
  * names, shapes, and model-specific weight assembly remain in the model
- * module's {@link EmbeddingGemma2AudioCheckpointMapper}. Only tensors in the
- * {@code audio_tower.} namespace are materialized; text and vision weights
- * remain untouched.</p>
+ * module mappers. It materializes only the {@code audio_tower.} and
+ * {@code embed_audio.} namespaces; text and vision weights remain untouched.</p>
  *
  * <p>The current Java reference encoder consumes detached float32 arrays.
  * Therefore the mapped Safetensors session is closed after construction and
@@ -57,12 +56,25 @@ public final class EmbeddingGemma2AudioSafetensorLoader {
         Objects.requireNonNull(checkpoint, "checkpoint must not be null");
         Objects.requireNonNull(config, "config must not be null");
         try (SafetensorShardLoader.SafetensorShardSession session = shardLoader.open(checkpoint)) {
-            EmbeddingGemma2AudioEncoder encoder =
-                    new EmbeddingGemma2AudioEncoder(config, mapWeights(session, config));
-            EmbeddingGemma2MultimodalEmbedder embedder =
-                    mapAudioEmbedder(session, config, textHiddenSize, epsilon);
-            return new AudioComponents(encoder, embedder);
+            return mapComponents(session, config, textHiddenSize, epsilon);
         }
+    }
+
+    /**
+     * Maps the audio tower and audio-to-text bridge from an open session.
+     * The caller retains responsibility for closing the session.
+     */
+    public AudioComponents mapComponents(
+            SafetensorShardLoader.SafetensorShardSession session,
+            EmbeddingGemma2AudioConfig config,
+            int textHiddenSize,
+            float epsilon) {
+        Objects.requireNonNull(session, "session must not be null");
+        EmbeddingGemma2AudioEncoder encoder =
+                new EmbeddingGemma2AudioEncoder(config, mapWeights(session, config));
+        EmbeddingGemma2MultimodalEmbedder embedder =
+                mapAudioEmbedder(session, config, textHiddenSize, epsilon);
+        return new AudioComponents(encoder, embedder);
     }
 
     /** Maps the audio-to-text projection from an open session; the caller retains session ownership. */
