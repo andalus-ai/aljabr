@@ -68,7 +68,7 @@ class UNet2DConditionalBackendTest {
         UNet2DConditionalConfig config = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
                 new UNetStageConfig(32, 8, 1),
                 new UNetStageConfig(64, 8, 2),
-                new UNetStageConfig(128, null, 3)));
+                new UNetStageConfig(128, (Integer) null, 3)));
         CpuBackend backend = new CpuBackend();
         try (UNet2DConditional model = new UNet2DConditional(backend, config)) {
             assertThat(config.stages().stream().map(UNetStageConfig::residualBlocks))
@@ -114,6 +114,9 @@ class UNet2DConditionalBackendTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must not specify heads");
         assertThatThrownBy(() -> new UNetStageConfig(64,UNetAttentionConfig.afterLastResidual(7),2))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("divisible by attentionHeads");
+    }
+
+    @Test
     void bottleneckCanDisableAttentionAndDefaultsRemainCompatible() {
         UNet2DConditionalConfig custom = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
                 new UNetStageConfig(32, 8), new UNetStageConfig(64, 8)),
@@ -148,7 +151,7 @@ class UNet2DConditionalBackendTest {
         assertThatThrownBy(() -> new UNetStageConfig(24, 8))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("divisible by 32");
-        assertThatThrownBy(() -> new UNetStageConfig(64, null, 0))
+        assertThatThrownBy(() -> new UNetStageConfig(64, (Integer) null, 0))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("residualBlocks");
         assertThatThrownBy(() -> new UNetStageConfig(64, 7))
@@ -285,7 +288,7 @@ class UNet2DConditionalBackendTest {
     @Test
     void rejectsNullAttentionProviderInModelConfiguration() {
         assertThatThrownBy(() -> new UNet2DConditionalConfig(
-                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)), null))
+                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)), (UNetAttentionFactory) null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("attentionFactory");
     }
