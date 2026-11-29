@@ -36,6 +36,7 @@ import tech.kayys.aljabr.safetensor.embeddinggemma2.EmbeddingGemma2VisionSafeten
 class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
     private static final String CHECKPOINT_ENV = "ALJABR_EMBEDDING_GEMMA2_CHECKPOINT";
     private static final String FORWARD_ENV = "ALJABR_EMBEDDING_GEMMA2_RUN_FORWARD";
+    private static final String AUDIO_FORWARD_ENV = "ALJABR_EMBEDDING_GEMMA2_RUN_AUDIO_FORWARD";
     private static final String OFFICIAL_MODEL_REVISION = "914f7f89142e33e77833254d9c9b90c3cef7303b";
 
     @Test
@@ -58,6 +59,58 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
                 .load(checkpoint, audioConfig);
 
         assertNotNull(encoder, "published audio_tower tensors must map into a complete Java audio encoder");
+    }
+
+    @Test
+    void executesPublishedAudioCheckpointThroughWaveformToTowerForward() throws Exception {
+        Assumptions.assumeTrue("true".equalsIgnoreCase(System.getenv(AUDIO_FORWARD_ENV)),
+                () -> "Set " + AUDIO_FORWARD_ENV + "=true to run the official audio-tower forward pass");
+
+        Path checkpoint = configuredCheckpoint();
+        Path directory = checkpoint.getParent();
+        ObjectMapper json = new ObjectMapper();
+        JsonNode modelConfig = json.readTree(directory.resolve("config.json").toFile());
+        JsonNode processorConfig = json.readTree(directory.resolve("processor_config.json").toFile());
+        EmbeddingGemma2AudioConfig audioConfig =
+                EmbeddingGemma2AudioConfig.fromJson(modelConfig, processorConfig);
+
+        var audioEncoder = new EmbeddingGemma2AudioSafetensorLoader(testShardLoader(json))
+                .load(checkpoint, audioConfig);
+        var processor = new tech.kayys.aljabr.models.embeddinggemma2.audio.EmbeddingGemma2AudioProcessor(
+                audioConfig);
+
+        int sampleCount = audioConfig.samplingRate();
+        float[] waveform = new float[sampleCount];
+        for (int sample = 0; sample < sampleCount; sample++) {
+            waveform[sample] = (float) (0.2 * Math.sin(2.0 * Math.PI * 440.0 * sample
+                    / audioConfig.samplingRate()));
+        }
+
+        var processed = processor.process(waveform, 1, audioConfig.samplingRate());
+        var features = processed.features();
+        var output = audioEncoder.compute(
+                new float[][][] {features.inputFeatures()},
+                new boolean[][] {features.inputFeaturesMask()});
+
+        float[][][] hidden = output.lastHiddenState();
+        boolean[][] outputMask = output.attentionMask();
+        assertEquals(1, hidden.length, "one waveform must produce one audio batch");
+        assertEquals(1, outputMask.length, "one waveform must produce one audio mask");
+        assertEquals(hidden[0].length, outputMask[0].length,
+                "audio hidden states and downsampled mask must have equal time dimensions");
+        assertEquals(audioConfig.outputProjectionSize(), hidden[0][0].length,
+                "audio tower output width must match configured projection dimensions");
+        int validTokens = 0;
+        for (int token = 0; token < hidden[0].length; token++) {
+            if (outputMask[0][token]) validTokens++;
+            for (float value : hidden[0][token]) {
+                assertTrue(Float.isFinite(value),
+                        "official audio tower must produce finite values at token " + token);
+            }
+        }
+        assertEquals(processor.audioPlaceholderCount(processed), validTokens,
+                "audio tower mask count must agree with processor placeholder expansion");
+        assertTrue(validTokens > 0, "one second of audio must produce valid audio soft tokens");
     }
 
     @Test
