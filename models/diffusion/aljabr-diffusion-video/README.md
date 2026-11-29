@@ -30,6 +30,26 @@ VideoFrameSequence groups prepared frame results into a validated temporal view.
 - The sequence is non-owning. PreparedDiffusionConditioningSet remains the single owner and must stay open while the sequence is in use.
 - Mixed prepared conditioning data can be filtered to a video-only view; every VIDEO_FRAME entry must use VideoFrameConditioningData.
 
+## Packed frame batches
+
+VideoFrameBatchPacker materializes a sequence into contiguous, backend-neutral heap memory.
+
+- Output layouts are explicit: THWC or TCHW. Per-frame HWC/CHW source layouts are normalized during packing.
+- Frames must have identical width, height, and channel count. Geometry changes are rejected rather than silently resized or padded.
+- The batch retains each frame's original input ID, sequence index, and timestamp in matching temporal order.
+- The batch owns an independent packed buffer and remains valid after the source prepared conditioning set is closed.
+- Public array access is defensive; scalar access is available through logical time/height/width/channel coordinates.
+- Packing performs a data copy intentionally. It does not create Aljabr tensors, choose a compute backend, normalize pixel ranges, or assume a model-specific channel convention.
+## Temporal sampling
+
+Sampling is an independent policy capability applied after frame preparation.
+
+- `VideoFrameSamplingPolicy` allows applications to provide custom deterministic selection strategies.
+- `EvenlySpacedVideoFrameSamplingPolicy` selects a requested count across the sequence, including both endpoints when count is greater than one. A one-frame request selects the lower middle frame. Requests larger than the available sequence are rejected.
+- `TimestampIntervalVideoFrameSamplingPolicy` keeps the first frame and then selects the first available frame at or after each fixed interval target measured from the first timestamp. Targets missed by a large gap are skipped rather than causing dense catch-up selection.
+- `TimestampWindowVideoFrameSamplingPolicy` selects frames inside an inclusive timestamp window. A window containing no frames yields an empty sampling result.
+- `VideoFrameSampler` validates custom policy output: selected frames must be original instances from the source sequence, unique, and in source order.
+- Sampling returns a non-owning sequence view. It preserves original sequence indices and timestamps, does not copy pixel data, and does not change ownership.
 ## Sequence windowing
 
 VideoFrameSequenceWindowing creates immutable, non-owning windows for bounded-memory or chunked processing.
