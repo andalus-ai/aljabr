@@ -35,6 +35,13 @@ public final class CpuExecutionQueue {
     }
 
     /**
+     * Submits cooperative CPU work. Cancellation is observed through the
+     * supplied token; the queue never interrupts its executor's worker thread.
+     */
+    public <T> ExecutionHandle<T> submitCancellable(
+            Collection<? extends TensorStorage> resources,
+            ExecutionHandle.CancellableTask<T> task) {
+        return ExecutionHandle.submitCancellable(executor, resources, task);
      * Submits CPU work after all dependencies complete successfully.
      * Dependencies may belong to other queues or executors.
      */
