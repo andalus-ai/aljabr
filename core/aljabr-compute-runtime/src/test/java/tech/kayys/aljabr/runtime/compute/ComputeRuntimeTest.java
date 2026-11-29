@@ -36,6 +36,16 @@ class ComputeRuntimeTest {
     }
 
     @Test
+    void exposesProviderCapabilityInspectionAndGuardsClosedRuntime() {
+        ComputeRuntime runtime = ComputeRuntime.open("andalus/cpu");
+        assertEquals(tech.kayys.aljabr.spi.provider.OperationSupport.UNKNOWN,
+                runtime.operationSupport("tensor.matmul", Map.of("dtype", "F32")).support());
+        runtime.close();
+        assertThrows(IllegalStateException.class,
+                () -> runtime.operationSupport("tensor.matmul", Map.of("dtype", "F32")));
+    }
+
+    @Test
     void selectsTheOnlyBackendWhenNoBackendIdIsSpecified() {
         ComputeBackend backend = backendStub();
         assertSame(backend, ComputeRuntime.selectBackend(Map.of("provider-default", backend), null).backend());

@@ -241,6 +241,8 @@ int aljabr_metal_register_rope_freqs(int layer, const float *freqData, int freqL
 /**
  * Registers static weights and metadata for one decoder layer.
  */
+int aljabr_metal_reset_decode_model(void);
+
 int aljabr_metal_register_decode_layer(
     int layer, int kvLayerIndex,
     const void *wQ, const void *wK, const void *wV, const void *wO,
