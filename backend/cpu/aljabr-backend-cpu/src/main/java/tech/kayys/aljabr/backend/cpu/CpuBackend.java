@@ -38,6 +38,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     private final CpuSpatialExecution spatialExecution;
     private final CpuReductionExecution reductionExecution;
     private final CpuNormalizationExecution normalizationExecution;
+    private final CpuIndexAddExecution indexAddExecution;
 
     public CpuBackend() {
         this(null, PoolOwnership.BORROWED, null);
@@ -73,6 +74,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         this.spatialExecution = new CpuSpatialExecution(this::allocateOutput, this::out);
         this.reductionExecution = new CpuReductionExecution(this::allocateOutput, this::out);
         this.normalizationExecution = new CpuNormalizationExecution(this::allocateOutput, this::out);
+        this.indexAddExecution = new CpuIndexAddExecution(this);
     }
 
     @Override
@@ -90,7 +92,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
      * CPU kernels currently require host-accessible segments; device-local
      * storage belongs to a different backend implementation.
      */
-    private HostAccessibleStorage allocateOutput(long byteSize) {
+    HostAccessibleStorage allocateOutput(long byteSize) {
         if (closed.get()) {
             throw new IllegalStateException("CPU backend is closed");
         }
@@ -139,7 +141,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         return out(shape, DType.F32, buf);
     }
 
-    private DefaultTensor out(Shape shape, DType dtype, HostAccessibleStorage buf) {
+    DefaultTensor out(Shape shape, DType dtype, HostAccessibleStorage buf) {
         return new DefaultTensor(shape, dtype, DeviceType.CPU, buf, this);
     }
     // ── Arithmetic ────────────────────────────────────────────────────────────
@@ -388,6 +390,42 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         }
     }
 
+    /**
+     * Returns output strides when a reshape only inserts or removes singleton
+     * dimensions, or {@code null} when the non-singleton dimension sequence
+     * changes. Singleton strides are set to one because their coordinate is
+     * always zero and therefore cannot affect the addressed storage elements.
+     */
+    private long[] singletonDimensionReshapeStrides(
+            Shape inputShape, long[] inputStrides, Shape outputShape) {
+        long[] inputDims = inputShape.dims();
+        long[] outputDims = outputShape.dims();
+        int inputIndex = 0;
+        int outputIndex = 0;
+        long[] outputStrides = new long[outputDims.length];
+
+        while (outputIndex < outputDims.length) {
+            if (outputDims[outputIndex] == 1) {
+                outputStrides[outputIndex++] = 1;
+                continue;
+            }
+            while (inputIndex < inputDims.length && inputDims[inputIndex] == 1) {
+                inputIndex++;
+            }
+            if (inputIndex >= inputDims.length
+                    || inputDims[inputIndex] != outputDims[outputIndex]) {
+                return null;
+            }
+            outputStrides[outputIndex++] = inputStrides[inputIndex++];
+        }
+        while (inputIndex < inputDims.length) {
+            if (inputDims[inputIndex++] != 1) {
+                return null;
+            }
+        }
+        return outputStrides;
+    }
+
     // ── Shape ops ────────────────────────────────────────────────────────────
 
     @Override
@@ -400,6 +438,21 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         }
 
         TensorLayout inputLayout = a.layout();
+        // Reshaping to the identical logical shape cannot change element
+        // order, so preserve even a non-contiguous view and its storage offset.
+        if (a.shape().equals(outputShape)) {
+            return shapeView(a, outputShape, inputLayout.strides());
+        }
+        // Inserting or removing singleton dimensions does not change the
+        // logical coordinate sequence. Preserve the existing non-singleton
+        // strides instead of materializing an otherwise valid strided view.
+        if (!a.dtype().isQuantized()) {
+            long[] singletonReshapeStrides = singletonDimensionReshapeStrides(
+                    a.shape(), inputLayout.strides(), outputShape);
+            if (singletonReshapeStrides != null) {
+                return shapeView(a, outputShape, singletonReshapeStrides);
+            }
+        }
         if (!inputLayout.isContiguous()) {
             // Reshape preserves logical row-major order. Materialize only when
             // the source layout cannot be represented by canonical output strides.
@@ -464,9 +517,14 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         // A slice is a logical sub-view of the input: preserve its physical
         // strides and advance the storage offset by the requested coordinates.
         // This works for contiguous, offset, and already-strided input tensors.
+        HostAccessibleStorage storage = hostStorage(a); // Reject device-only storage at the CPU boundary.
+        if (outShape.numel() == 0) {
+            // Empty views address no elements. Clamp their otherwise-unused
+            // offset when multiple dimensions are sliced at their upper bound.
+            long storageElements = storage.sizeBytes() / a.dtype().blockByteSize();
+            outputOffset = Math.min(outputOffset, storageElements);
+        }
         TensorLayout outputLayout = new TensorLayout(outShape, inputStrides, outputOffset);
-        hostStorage(a); // Reject device-only storage at the CPU boundary.
-        TensorStorage storage = a.storage();
         storage.retain();
         try {
             return new DefaultTensor(
@@ -549,21 +607,14 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             MemorySegment destination = output.segment();
             long[] sourceDimensions = input.shape().dims();
             TensorLayout sourceLayout = input.layout();
-            long destinationIndex = 0;
-            for (long outerIndex = 0; outerIndex < outer; outerIndex++) {
-                for (int selectedIndex : selected) {
-                    long sourceBase = Math.multiplyExact(
-                            Math.addExact(Math.multiplyExact(outerIndex, axisSize), selectedIndex), inner);
-                    for (long innerIndex = 0; innerIndex < inner; innerIndex++) {
-                        long logicalIndex = Math.addExact(sourceBase, innerIndex);
+            CpuIndexedAxisTraversal.forEach(outer, axisSize, inner, selected,
+                    (outerIndex, selectionPosition, selectedIndex, innerIndex, logicalIndex, outputLogicalIndex) -> {
                         long sourceElementOffset = CpuTensorLayoutAccess.logicalElementOffset(
                                 sourceDimensions, sourceLayout, logicalIndex);
                         long sourceByteOffset = Math.multiplyExact(sourceElementOffset, elementBytes);
-                        long destinationByteOffset = Math.multiplyExact(destinationIndex++, elementBytes);
+                        long destinationByteOffset = Math.multiplyExact(outputLogicalIndex, elementBytes);
                         MemorySegment.copy(source, sourceByteOffset, destination, destinationByteOffset, elementBytes);
-                    }
-                }
-            }
+                    });
             return out(plan.outputShape(), input.dtype(), output);
         } catch (RuntimeException | Error failure) {
             output.release();
@@ -573,140 +624,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
 
     @Override
     public Tensor indexAdd(Tensor input, int axis, Tensor indices, Tensor source) {
-        Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(indices, "indices");
-        Objects.requireNonNull(source, "source");
-        TensorOperationValidator.IndexAddPlan plan = TensorOperationValidator.validateIndexAdd(
-                input.shape(), indices.shape(), source.shape(), axis);
-        if (input.backend() != this || indices.backend() != this || source.backend() != this) {
-            throw new IllegalArgumentException("CPU indexAdd requires all tensors to use this backend");
-        }
-        if (input.dtype() != source.dtype()) {
-            throw new IllegalArgumentException(
-                    "CPU indexAdd source dtype " + source.dtype()
-                            + " must match destination dtype " + input.dtype());
-        }
-        if (input.dtype() != DType.F32 && input.dtype() != DType.F16 && input.dtype() != DType.BF16
-                && input.dtype() != DType.I32) {
-            throw new UnsupportedOperationException(
-                    "CPU indexAdd currently supports F32, F16, BF16, and I32 destination and source tensors; actual dtype="
-                            + input.dtype());
-        }
-        if (indices.dtype() != DType.I32) {
-            throw new IllegalArgumentException("CPU indexAdd indices must use I32; actual dtype=" + indices.dtype());
-        }
-
-        int[] selected = indices.toIntArray();
-        long destinationAxisSize = input.shape().dim(plan.axis());
-        for (int i = 0; i < selected.length; i++) {
-            if (selected[i] < 0 || selected[i] >= destinationAxisSize) {
-                throw new IndexOutOfBoundsException(
-                        "index-add index " + selected[i] + " at position " + i
-                                + " is outside axis " + plan.axis() + " with size " + destinationAxisSize);
-            }
-        }
-
-        long[] destinationDimensions = input.shape().dims();
-        long[] sourceDimensions = source.shape().dims();
-        int selectedAxis = plan.axis();
-        long outer = 1;
-        long inner = 1;
-        for (int i = 0; i < selectedAxis; i++) {
-            outer = Math.multiplyExact(outer, destinationDimensions[i]);
-        }
-        for (int i = selectedAxis + 1; i < destinationDimensions.length; i++) {
-            inner = Math.multiplyExact(inner, destinationDimensions[i]);
-        }
-
-        long outputElements = plan.outputShape().numel();
-        DType dtype = input.dtype();
-        HostAccessibleStorage output = allocateOutput(dtype.memoryFootprintBytes(outputElements));
-        try {
-            MemorySegment destination = seg(input);
-            MemorySegment updates = seg(source);
-            MemorySegment result = output.segment();
-            TensorLayout destinationLayout = input.layout();
-            TensorLayout sourceLayout = source.layout();
-            TensorLayout resultLayout = TensorLayout.contiguous(plan.outputShape());
-            long[] destinationDims = input.shape().dims();
-            for (long logical = 0; logical < outputElements; logical++) {
-                if (dtype == DType.I32) {
-                    writeIndexAddInt(result, logical,
-                            readIndexAddInt(destination, destinationDims, destinationLayout, logical));
-                } else {
-                    float value = readIndexAddValue(destination, destinationDims, destinationLayout, logical, dtype);
-                    writeIndexAddValue(result, logical, dtype, value);
-                }
-            }
-
-            long sourceAxisSize = sourceDimensions[selectedAxis];
-            for (long outerIndex = 0; outerIndex < outer; outerIndex++) {
-                for (int indexPosition = 0; indexPosition < selected.length; indexPosition++) {
-                    long sourceBase = Math.multiplyExact(
-                            Math.addExact(Math.multiplyExact(outerIndex, sourceAxisSize), indexPosition), inner);
-                    long destinationBase = Math.multiplyExact(
-                            Math.addExact(Math.multiplyExact(outerIndex, destinationAxisSize), selected[indexPosition]), inner);
-                    for (long innerIndex = 0; innerIndex < inner; innerIndex++) {
-                        long sourceLogical = Math.addExact(sourceBase, innerIndex);
-                        long destinationLogical = Math.addExact(destinationBase, innerIndex);
-                        if (dtype == DType.I32) {
-                            int update = readIndexAddInt(
-                                    updates, sourceDimensions, sourceLayout, sourceLogical);
-                            int current = readIndexAddInt(
-                                    result, destinationDimensions, resultLayout, destinationLogical);
-                            writeIndexAddInt(result, destinationLogical, current + update);
-                        } else {
-                            float update = readIndexAddValue(
-                                    updates, sourceDimensions, sourceLayout, sourceLogical, dtype);
-                            float current = readIndexAddValue(result, destinationDimensions,
-                                    resultLayout, destinationLogical, dtype);
-                            writeIndexAddValue(result, destinationLogical, dtype, current + update);
-                        }
-                    }
-                }
-            }
-            return out(plan.outputShape(), dtype, output);
-        } catch (RuntimeException | Error failure) {
-            output.release();
-            throw failure;
-        }
-    }
-
-    private static int readIndexAddInt(
-            MemorySegment segment, long[] dimensions, TensorLayout layout, long logicalIndex) {
-        long elementOffset = CpuTensorLayoutAccess.logicalElementOffset(dimensions, layout, logicalIndex);
-        return segment.get(ValueLayout.JAVA_INT, Math.multiplyExact(elementOffset, Integer.BYTES));
-    }
-
-    private static void writeIndexAddInt(MemorySegment segment, long logicalIndex, int value) {
-        segment.set(ValueLayout.JAVA_INT, Math.multiplyExact(logicalIndex, Integer.BYTES), value);
-    }
-
-    private static float readIndexAddValue(
-            MemorySegment segment, long[] dimensions, TensorLayout layout, long logicalIndex, DType dtype) {
-        long elementOffset = CpuTensorLayoutAccess.logicalElementOffset(dimensions, layout, logicalIndex);
-        return switch (dtype) {
-            case F32 -> segment.get(ValueLayout.JAVA_FLOAT,
-                    Math.multiplyExact(elementOffset, Float.BYTES));
-            case F16 -> CpuFloatingPointConversions.halfToFloat(segment.get(ValueLayout.JAVA_SHORT,
-                    Math.multiplyExact(elementOffset, Short.BYTES)));
-            case BF16 -> CpuFloatingPointConversions.bfloat16ToFloat(segment.get(ValueLayout.JAVA_SHORT,
-                    Math.multiplyExact(elementOffset, Short.BYTES)));
-            default -> throw new UnsupportedOperationException("Unsupported CPU indexAdd dtype: " + dtype);
-        };
-    }
-
-    private static void writeIndexAddValue(
-            MemorySegment segment, long logicalIndex, DType dtype, float value) {
-        switch (dtype) {
-            case F32 -> segment.set(ValueLayout.JAVA_FLOAT,
-                    Math.multiplyExact(logicalIndex, Float.BYTES), value);
-            case F16 -> segment.set(ValueLayout.JAVA_SHORT,
-                    Math.multiplyExact(logicalIndex, Short.BYTES), CpuFloatingPointConversions.floatToHalf(value));
-            case BF16 -> segment.set(ValueLayout.JAVA_SHORT,
-                    Math.multiplyExact(logicalIndex, Short.BYTES), CpuFloatingPointConversions.floatToBfloat16(value));
-            default -> throw new UnsupportedOperationException("Unsupported CPU indexAdd dtype: " + dtype);
-        }
+        return indexAddExecution.indexAdd(input, axis, indices, source);
     }
 
     @Override
@@ -714,24 +632,31 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         Objects.requireNonNull(a, "input");
         Shape outputShape = TensorOperationValidator.validateFlatten(a.shape());
 
-        // A single non-singleton dimension is already a one-dimensional
-        // logical sequence, even when its physical stride is not one.
-        // Preserve that view instead of copying it through reshape().
+        // Flattening is a view when all non-singleton dimensions form one
+        // constant-stride logical sequence. This includes gapped storage
+        // (for example [2, 3] with strides [6, 2]) but excludes transposes
+        // and layouts whose row boundaries introduce a different stride.
         if (!a.dtype().isQuantized() && a.numel() > 1) {
             long[] dimensions = a.shape().dims();
             long[] strides = a.layout().strides();
-            int nonSingletonAxis = -1;
-            for (int axis = 0; axis < dimensions.length; axis++) {
-                if (dimensions[axis] > 1) {
-                    if (nonSingletonAxis >= 0) {
-                        nonSingletonAxis = -2;
-                        break;
-                    }
-                    nonSingletonAxis = axis;
+            long flattenedStride = -1L;
+            long innerElements = 1L;
+            boolean viewCompatible = true;
+            for (int axis = dimensions.length - 1; axis >= 0; axis--) {
+                if (dimensions[axis] <= 1) {
+                    continue;
                 }
+                if (flattenedStride < 0) {
+                    flattenedStride = strides[axis];
+                } else if (strides[axis]
+                        != Math.multiplyExact(flattenedStride, innerElements)) {
+                    viewCompatible = false;
+                    break;
+                }
+                innerElements = Math.multiplyExact(innerElements, dimensions[axis]);
             }
-            if (nonSingletonAxis >= 0) {
-                return shapeView(a, outputShape, new long[] {strides[nonSingletonAxis]});
+            if (viewCompatible && flattenedStride >= 0) {
+                return shapeView(a, outputShape, new long[] {flattenedStride});
             }
         }
         return reshape(a, outputShape.dims());
