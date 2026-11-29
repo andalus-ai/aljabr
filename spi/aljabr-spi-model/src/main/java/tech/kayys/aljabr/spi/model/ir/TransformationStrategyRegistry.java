@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.spi.model.ir;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -10,9 +11,10 @@ import java.util.Set;
  * Immutable dispatcher for format-specific AMIR transformation strategies.
  *
  * <p>Every step in a non-legacy plan must resolve to exactly one strategy.
- * Missing or ambiguous handlers fail before conversion can silently skip a
- * planned operation. The registry does not own payloads, writers, or I/O
- * resources; those remain in the adapter-provided context.
+ * The complete plan is resolved before the first strategy is invoked, so a
+ * missing or ambiguous handler cannot leave a partially executed plan.
+ * The registry does not own payloads, writers, or I/O resources; those remain
+ * in the adapter-provided context.
  *
  * @param <C> format-adapter execution context
  */
@@ -47,9 +49,12 @@ public final class TransformationStrategyRegistry<C> {
             throw new IOException("Cannot execute an UNSUPPORTED conversion plan");
         }
 
+        List<TransformationStrategy<C>> resolved = new ArrayList<>(plan.transformations().size());
         for (TransformationStep step : plan.transformations()) {
-            TransformationStrategy<C> selected = resolve(plan, step);
-            selected.execute(step, context);
+            resolved.add(resolve(plan, step));
+        }
+        for (int i = 0; i < resolved.size(); i++) {
+            resolved.get(i).execute(plan.transformations().get(i), context);
         }
     }
 
