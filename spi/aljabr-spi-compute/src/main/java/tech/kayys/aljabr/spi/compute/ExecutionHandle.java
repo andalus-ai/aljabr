@@ -20,9 +20,9 @@ import tech.kayys.aljabr.core.memory.TensorStorage;
  * before completion is published. Dependency-aware submissions retain their
  * resources while waiting for prerequisites as well as while executing.</p>
  *
- * <p>The handle exposes a read-only completion stage; callers cannot cancel
- * the underlying operation by mutating its future. Cancellation is not yet
- * supported.</p>
+ * <p>The handle exposes a read-only completion stage; callers cannot mutate
+ * its future. Cancellation requests are cooperative and never interrupt the
+ * executor thread or release resources while a task is running.</p>
  */
 public final class ExecutionHandle<T> {
 
@@ -77,12 +77,12 @@ public final class ExecutionHandle<T> {
         Objects.requireNonNull(executor, "executor");
         Objects.requireNonNull(dependencies, "dependencies");
         Objects.requireNonNull(task, "task");
-        OperationResourceLease lease = OperationResourceLease.acquire(resources);
-        ExecutionHandle<T> handle = new ExecutionHandle<>();
         List<CompletableFuture<?>> prerequisites = dependencies.stream()
                 .map(dependency -> Objects.requireNonNull(dependency, "dependency").completion)
                 .map(completion -> (CompletableFuture<?>) completion)
                 .toList();
+        OperationResourceLease lease = OperationResourceLease.acquire(resources);
+        ExecutionHandle<T> handle = new ExecutionHandle<>();
         CompletableFuture.allOf(prerequisites.toArray(CompletableFuture<?>[]::new))
                 .whenComplete((ignored, dependencyFailure) -> {
                     if (dependencyFailure != null) {
