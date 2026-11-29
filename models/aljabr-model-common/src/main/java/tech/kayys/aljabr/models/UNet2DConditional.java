@@ -84,7 +84,7 @@ public class UNet2DConditional extends NNModule {
         this.mid = register("mid", new UNetMidBlock2D(
                 backend, lastChannels, timeDim, midConfig.attentionHeads(),
                 midConfig.hasAttention() ? midConfig.attentionHeadDim(lastChannels) : 1,
-                config.contextDim(), midConfig.residualBlocks()));
+                config.contextDim(), midConfig.residualBlocks(), config.attentionFactory()));
 
         List<UNetDecoderBlock2D> decoders = new ArrayList<>();
         for (int index = config.stages().size() - 1; index >= 0; index--) {

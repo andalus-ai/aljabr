@@ -1535,6 +1535,27 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void splitPreservesEmptyChunksWhenAnotherDimensionIsEmpty() {
+        HostStorage storage = new HostStorage();
+        DefaultTensor input = tensor(storage, 2, 0);
+        List<Tensor> chunks = List.of();
+        try {
+            chunks = backend.split(input, 0, 2);
+            assertEquals(2, chunks.size());
+            for (Tensor chunk : chunks) {
+                assertArrayEquals(new long[] {1, 0}, chunk.shape().dims());
+                assertEquals(0, chunk.numel());
+                assertArrayEquals(new float[0], chunk.toFloatArray(), 0f);
+            }
+            assertEquals(3, storage.references());
+        } finally {
+            for (Tensor chunk : chunks) chunk.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
     void splitNormalizesNegativeAxisAndPreservesNonContiguousLogicalOrder() {
         HostStorage storage = new HostStorage(1f, 5f, 2f, 6f, 3f, 7f, 4f, 8f);
         DefaultTensor input = new DefaultTensor(

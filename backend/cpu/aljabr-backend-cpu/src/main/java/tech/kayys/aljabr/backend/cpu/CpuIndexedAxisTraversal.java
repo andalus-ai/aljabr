@@ -13,7 +13,10 @@ final class CpuIndexedAxisTraversal {
     private CpuIndexedAxisTraversal() {
     }
 
-    /** Gather traversal: source coordinates use the selected input index. */
+    /**
+     * Traverses a gather operation: source coordinates use the selected tensor
+     * index (the indexSelect contract).
+     */
     static void forEach(
             long outerSize,
             long sourceAxisSize,
