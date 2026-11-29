@@ -28,4 +28,9 @@ publishing {
     repositories { mavenLocal() }
 }
 
-tasks.withType<Test>().configureEach { useJUnitPlatform() }
+tasks.withType<Test>().configureEach {
+    useJUnitPlatform()
+    // The CPU backend uses the JDK Vector API in Qwen's tensor-backed
+    // subsampler tests. Gradle test workers need the incubator module resolved.
+    jvmArgs("--add-modules=jdk.incubator.vector")
+}
