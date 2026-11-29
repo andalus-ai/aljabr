@@ -21,6 +21,6 @@ public interface UNetAttentionFactory {
 
     /** Default implementation backed by the existing spatial transformer. */
     static UNetAttentionFactory spatialTransformer() {
-        return SpatialTransformerAttentionBlock::new;
+        return SpatialTransformer::new;
     }
 }
