@@ -12,6 +12,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 #import <os/lock.h>
 #include <stdint.h>
+#include <stdlib.h>
 
 static id<MTLBuffer> g_swiglu_gate_scratch = nil;
 static id<MTLBuffer> g_swiglu_up_scratch = nil;
@@ -182,6 +183,48 @@ int aljabr_metal_register_model_buffer(const void *base_ptr, size_t total_bytes)
 
   ALJABR_METAL_LOG("[Metal Master Buffer] Registered and pre-faulted 0-copy MTLBuffer for model: %zu MB (aligned=%p, len=%zu MB) in %.2f ms\n",
                    total_bytes / (1024 * 1024), aligned_ptr, aligned_bytes / (1024 * 1024), (t1 - t0) * 1e-6);
+  return 0;
+}
+
+/* Retire cached no-copy wrappers before the model's mapped storage is released.
+   Callers must stop submissions using this model before invoking this function. */
+int aljabr_metal_release_model_buffer(const void *base_ptr, size_t total_bytes) {
+  if (base_ptr == NULL || total_bytes == 0)
+    return -1;
+  uintptr_t start = (uintptr_t)base_ptr;
+  if (total_bytes > UINTPTR_MAX - start)
+    return -1;
+  uintptr_t end = start + total_bytes;
+
+  _ensure_cache();
+  os_unfair_lock_lock(&g_cache_lock);
+  if (g_weight_cache != NULL) {
+    CFIndex count = CFDictionaryGetCount(g_weight_cache);
+    const void **keys = count > 0 ? calloc((size_t)count, sizeof(void *)) : NULL;
+    if (count > 0 && keys == NULL) {
+      os_unfair_lock_unlock(&g_cache_lock);
+      return -2;
+    }
+    if (count > 0) {
+      CFDictionaryGetKeysAndValues(g_weight_cache, keys, NULL);
+      for (CFIndex i = 0; i < count; i++) {
+        uintptr_t key = (uintptr_t)keys[i];
+        if (key >= start && key < end)
+          CFDictionaryRemoveValue(g_weight_cache, keys[i]);
+      }
+    }
+    free(keys);
+  }
+  if (g_master_model_buffer != nil && g_master_base == start &&
+      g_master_size == total_bytes) {
+    if (g_master_base_aligned != 0 && g_master_model_buffer.length != 0)
+      munlock((void *)g_master_base_aligned, g_master_model_buffer.length);
+    g_master_model_buffer = nil;
+    g_master_base = 0;
+    g_master_base_aligned = 0;
+    g_master_size = 0;
+  }
+  os_unfair_lock_unlock(&g_cache_lock);
   return 0;
 }
 

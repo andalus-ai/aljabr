@@ -30,6 +30,8 @@ sourceSets {
             include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheStorage.java")
             include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheBufferHandle.java")
             include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheBufferAccess.java")
+            include("tech/kayys/aljabr/backend/metal/cache/MetalNativeKVCacheBufferTransferService.java")
+            include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheAttentionConsumer.java")
         }
         resources {
             // src/main/resources is already part of Gradle's default source set.
@@ -49,6 +51,7 @@ dependencies {
     implementation("org.jboss.logging:jboss-logging:3.6.1.Final")
     implementation("jakarta.enterprise:jakarta.enterprise.cdi-api:4.1.0")
     testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation(testFixtures(project(":core:aljabr-core")))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
