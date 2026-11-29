@@ -161,4 +161,29 @@ class EmbeddingGemma2AudioProcessorTest {
                 () -> processor.expandAudioPlaceholders(new int[]{1, 1, 12}, processed));
     }
 
+    @Test
+    void matchesTransformersMelFramingAndConvolutionLengthArithmeticAcrossBoundaries() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+        int[] sampleCounts = {
+                321, 322, 479, 480, 481, 639, 640, 641, 799, 800, 801,
+                959, 960, 961, 1_119, 1_120, 1_121, 1_279, 1_280, 1_281,
+                1_599, 1_600, 1_601, 3_199, 3_200, 3_201, 6_399, 6_400,
+                6_401, 11_199, 11_200, 11_201
+        };
+
+        for (int samples : sampleCounts) {
+            int melFrames = (samples + 160 - (320 + 1)) / 160 + 1;
+            int expectedTokens = Math.max(0, melFrames);
+            for (int layer = 0; layer < 2 && expectedTokens > 0; layer++) {
+                // Conv2d: kernel=3, stride=2, padding=1, dilation=1.
+                expectedTokens = (expectedTokens + 2 - 3) / 2 + 1;
+            }
+            expectedTokens = Math.min(config().audioSequenceLength(), expectedTokens);
+
+            var processed = processor.process(new float[samples], 1, 16_000);
+            assertEquals(expectedTokens, processor.audioPlaceholderCount(processed),
+                    "soft-token count for " + samples + " input samples");
+        }
+    }
+
 }
