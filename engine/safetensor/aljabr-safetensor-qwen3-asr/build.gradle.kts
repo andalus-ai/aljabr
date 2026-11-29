@@ -11,6 +11,8 @@ java { toolchain { languageVersion.set(JavaLanguageVersion.of(25)) } }
 dependencies {
     api(project(":models:aljabr-model-qwen3-asr"))
     api(project(":engine:safetensor:aljabr-safetensor-loader"))
+    // Reuse the generic, lease-aware Safetensors-to-Aljabr tensor binding.
+    api(project(":engine:safetensor:aljabr-safetensor-tensor-storage"))
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
