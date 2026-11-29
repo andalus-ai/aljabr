@@ -31,7 +31,7 @@ public final class UNetMidBlock2D extends NNModule {
         }
         this.attention = attentionHeads == null ? null : register(
                 "attention", Objects.requireNonNull(attentionFactory, "attentionFactory must not be null")
-                        .create(backend, channels, attentionHeads, attentionHeadDim, contextDim));
+                        .create(backend, channels, attentionHeads, attentionHeadDim, contextDim),\n                        "attentionFactory returned null"));
     }
 
     @Override
