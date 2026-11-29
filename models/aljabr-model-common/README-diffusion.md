@@ -52,3 +52,17 @@ Attention implementations borrow feature and context tensors and return
 newly owned output tensors. The abstraction does not itself guarantee
 Stable Diffusion, Flux, or other checkpoint compatibility: each family still
 needs its own attention semantics, parameter layout, and weight mapping.
+
+
+## Model-level attention provider selection
+
+`UNet2DConditionalConfig` accepts an `UNetAttentionFactory` alongside the
+stage topology. The same provider is used by each attention-enabled encoder,
+decoder, and bottleneck stage; stages with attention disabled do not invoke
+it. Existing constructors continue to select the default `SpatialTransformer`.
+Use `withAttentionFactory(...)` to derive a configuration with a different
+runtime provider without mutating the original configuration.
+
+The factory is runtime construction policy, not checkpoint metadata. Family
+adapters should select the provider when constructing the model, while
+checkpoint-specific parameter mapping remains a separate responsibility.
