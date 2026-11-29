@@ -74,3 +74,27 @@ No FFmpeg, ImageIO, Python, PyTorch, ComfyUI, tensor backend, or device-selectio
 - The mapper is injected, so this layer does not require a specific packed-batch class, tensor backend, device, codec, or scheduler.
 
 This is synchronous pull-based flow control. It does not create worker threads, prefetch, or provide asynchronous backpressure.
+
+
+## Lazy packed batch stream
+
+`VideoFrameBatchPacker.stream` connects the generic lazy chunk stream to Aljabr's concrete backend-neutral `VideoFrameBatch` representation.
+
+```java
+Iterable<VideoFrameBatch> batches = VideoFrameBatchPacker.stream(
+        sequence,
+        8,
+        VideoFrameSequenceChunker.TailPolicy.INCLUDE_PARTIAL,
+        VideoFrameBatchLayout.TCHW);
+
+for (VideoFrameBatch batch : batches) {
+    processPackedBatch(batch);
+}
+```
+
+- Packing happens only when `next()` is requested; `hasNext()` does not allocate or pack.
+- Each batch owns an independent heap buffer and preserves per-frame input IDs, sequence indices, and timestamps.
+- `THWC` and `TCHW` are explicit output layouts; source HWC/CHW frames are converted during packing.
+- Iterators are repeatable and independent. Every pass packs new batch instances.
+- The source conditioning owner must remain open until all desired batches have been packed. Already packed batches remain independent afterward.
+- This stream produces ordinary heap-owned values, not resource-owning `AutoCloseable` batches. Do not force no-op close semantics onto `VideoFrameBatch`; use ordinary iteration or an appropriate value consumer.
