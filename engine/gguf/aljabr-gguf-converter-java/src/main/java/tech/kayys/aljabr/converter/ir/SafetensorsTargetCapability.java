@@ -4,6 +4,7 @@ import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ModelDescriptor;
 import tech.kayys.aljabr.spi.model.ir.TargetFormatCapability;
 import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
+import tech.kayys.aljabr.spi.model.ir.TransformationStep;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,6 +59,60 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
         }
 
         return report(diagnostics);
+    }
+
+
+    @Override
+    public List<TransformationStep> planTransformations(ModelDescriptor source) {
+        List<TransformationStep> steps = new ArrayList<>();
+        boolean fromGguf = "gguf".equalsIgnoreCase(source.sourceFormat());
+        for (TensorDescriptor tensor : source.tensors()) {
+            String tensorPath = "/tensors/" + pointerSegment(tensor.name());
+            String type = tensor.dataType().toUpperCase(Locale.ROOT);
+            if (fromGguf && DEQUANTIZABLE_GGML.contains(type)) {
+                steps.add(new TransformationStep(
+                        tensorPath + "/dataType",
+                        TransformationStep.Action.DEQUANTIZE,
+                        type,
+                        "F32",
+                        "Safetensors stores scalar values; the GGML block representation is expanded to F32"));
+            } else if (SUPPORTED.contains(type)) {
+                steps.add(new TransformationStep(
+                        tensorPath + "/payload",
+                        TransformationStep.Action.PRESERVE,
+                        type,
+                        type,
+                        "Tensor payload representation is copied without dtype conversion"));
+            }
+            if (fromGguf && tensor.shape().size() > 1) {
+                List<Long> targetShape = new ArrayList<>(tensor.shape());
+                java.util.Collections.reverse(targetShape);
+                steps.add(new TransformationStep(
+                        tensorPath + "/shape",
+                        TransformationStep.Action.REWRITE,
+                        tensor.shape().toString(),
+                        targetShape.toString(),
+                        "GGML dimension order is reversed for Safetensors shape order"));
+            }
+        }
+        appendOmissions(source, steps);
+        return List.copyOf(steps);
+    }
+
+    private static void appendOmissions(ModelDescriptor source, List<TransformationStep> steps) {
+        boolean ggufEnvelope = "gguf".equalsIgnoreCase(source.sourceFormat());
+        new AmirFidelityEvaluator().evaluate(source, AmirFormatCapabilities.safetensors())
+                .diagnostics().stream()
+                .filter(diagnostic -> diagnostic.code().startsWith("UNTRANSFERRED_"))
+                .filter(diagnostic -> diagnostic.path().isPresent())
+                .forEach(diagnostic -> steps.add(new TransformationStep(
+                        diagnostic.path().orElseThrow(),
+                        ggufEnvelope ? TransformationStep.Action.REWRITE : TransformationStep.Action.OMIT,
+                        diagnostic.code().substring("UNTRANSFERRED_".length()),
+                        ggufEnvelope ? "Safetensors namespaced metadata envelope" : "not represented",
+                        ggufEnvelope
+                                ? "Opaque source extension is retained as namespaced Safetensors metadata"
+                                : diagnostic.message())));
     }
 
     private static String pointerSegment(String value) {
