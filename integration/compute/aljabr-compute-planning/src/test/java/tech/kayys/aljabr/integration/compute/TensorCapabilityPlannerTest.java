@@ -16,6 +16,8 @@ import tech.kayys.aljabr.core.tensor.DeviceType;
 import tech.kayys.aljabr.core.tensor.Shape;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorLayout;
+import tech.kayys.aljabr.core.tensor.TensorFactory;
+import tech.kayys.aljabr.runtime.compute.ComputeRuntime;
 import tech.kayys.aljabr.spi.compute.ProviderSession;
 import tech.kayys.aljabr.spi.provider.OperationSupport;
 import tech.kayys.aljabr.spi.provider.OperationSupportDescriptor;
@@ -46,6 +48,20 @@ class TensorCapabilityPlannerTest {
         assertEquals("2", constraints.get("rhs_rank"));
         assertEquals("F16", constraints.get("input.1.dtype"));
         assertEquals("false", constraints.get("transpose_rhs"));
+    }
+
+    @Test
+    void queriesCapabilitiesThroughAnOpenComputeRuntime() {
+        try (ComputeRuntime runtime = ComputeRuntime.open("andalus/cpu")) {
+            Tensor input = TensorFactory.zeros(runtime.backend(), 2, 3);
+            try {
+                OperationSupportDescriptor result = TensorCapabilityPlanner.query(
+                        runtime, "tensor.matmul", List.of(input, input), Map.of());
+                assertEquals(OperationSupport.UNKNOWN, result.support());
+            } finally {
+                input.close();
+            }
+        }
     }
 
     @Test

@@ -17,6 +17,7 @@ import tech.kayys.aljabr.spi.provider.ProviderContext;
 import tech.kayys.aljabr.spi.provider.ProviderDiscovery;
 import tech.kayys.aljabr.spi.provider.ProviderDiscoveryResult;
 import tech.kayys.aljabr.spi.provider.ProviderException;
+import tech.kayys.aljabr.spi.provider.OperationSupportDescriptor;
 
 /**
  * Owns provider initialization and the device session backing a selected compute backend.
@@ -202,6 +203,32 @@ public final class ComputeRuntime implements AutoCloseable {
     public String backendId() {
         ensureOpen();
         return backendId;
+    }
+
+    /**
+     * Queries the selected provider session for support of an operation under
+     * caller-supplied constraints.
+     *
+     * <p>This is an inspection API only. It does not select a different
+     * backend, execute the operation, or apply fallback policy. Callers that
+     * need tensor-derived constraints should use the compute-planning
+     * integration module.</p>
+     *
+     * @param operationId stable provider-neutral operation identifier
+     * @param constraints immutable-by-convention operation constraints
+     * @return the provider's support description, or UNKNOWN when it cannot
+     *         make a reliable claim
+     * @throws IllegalStateException if this runtime has been closed
+     */
+    public OperationSupportDescriptor operationSupport(
+            String operationId,
+            Map<String, String> constraints) {
+        ensureOpen();
+        if (operationId == null || operationId.isBlank()) {
+            throw new IllegalArgumentException("operationId must not be blank");
+        }
+        Objects.requireNonNull(constraints, "constraints");
+        return session.operationSupport(operationId, Map.copyOf(constraints));
     }
 
     @Override
