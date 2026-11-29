@@ -92,8 +92,14 @@ public final class KVCacheBufferTransferOperation {
                 return;
             }
             if (cancellationRequested) {
-                closeOne(transfer);
-                finishCancelled();
+                CancellationException cancelled =
+                        new CancellationException("KV cache transfer batch was cancelled");
+                try {
+                    transfer.close();
+                } catch (RuntimeException closeFailure) {
+                    cancelled.addSuppressed(closeFailure);
+                }
+                finishFailure(cancelled);
                 return;
             }
             acquired.put(layer, transfer);
@@ -126,15 +132,6 @@ public final class KVCacheBufferTransferOperation {
             }
         }
         return failure;
-    }
-
-    private static void closeOne(KVCacheBufferTransfer transfer) {
-        try {
-            transfer.close();
-        } catch (RuntimeException ignored) {
-            // Cancellation remains the primary outcome; all acquired
-            // transfers are still closed by finishFailure.
-        }
     }
 
     private static Throwable unwrap(Throwable failure) {
