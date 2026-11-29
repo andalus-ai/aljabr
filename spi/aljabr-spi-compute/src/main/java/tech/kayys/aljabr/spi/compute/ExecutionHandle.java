@@ -163,7 +163,7 @@ public final class ExecutionHandle<T> {
                 state.set(ExecutionState.SUCCEEDED);
                 completion.complete(result);
             }
-        publish(result, failure);
+        }
     }
 
     private void failBeforeExecution(OperationResourceLease lease, Throwable failure) {
