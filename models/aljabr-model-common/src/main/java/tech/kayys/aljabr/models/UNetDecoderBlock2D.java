@@ -9,11 +9,11 @@ import tech.kayys.aljabr.core.nn.Upsample2d;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorOps;
 
-/** Decoder stage that fuses a skip then applies configurable residual depth. */
+/** Decoder stage that fuses a skip then applies configurable residual and attention modules. */
 public final class UNetDecoderBlock2D extends NNModule {
     private final Upsample2d upsample;
     private final List<ResnetBlock2D> residualBlocks;
-    private final List<SpatialTransformer> attentions;
+    private final List<UNetAttentionBlock> attentions;
 
     public UNetDecoderBlock2D(ComputeBackend backend, int hiddenChannels, int skipChannels,
             int outChannels, int timeEmbeddingDim, Integer attentionHeads,
@@ -26,19 +26,31 @@ public final class UNetDecoderBlock2D extends NNModule {
     public UNetDecoderBlock2D(ComputeBackend backend, int hiddenChannels, int skipChannels,
             int outChannels, int timeEmbeddingDim, Integer attentionHeads,
             int attentionHeadDim, int contextDim, int residualBlockCount) {
+        this(backend, hiddenChannels, skipChannels, outChannels, timeEmbeddingDim,
+                attentionHeads, attentionHeadDim, contextDim, residualBlockCount,
+                UNetAttentionFactory.spatialTransformer());
+    }
+
+    public UNetDecoderBlock2D(ComputeBackend backend, int hiddenChannels, int skipChannels,
+            int outChannels, int timeEmbeddingDim, Integer attentionHeads,
+            int attentionHeadDim, int contextDim, int residualBlockCount,
+            UNetAttentionFactory attentionFactory) {
         super(backend);
         if (residualBlockCount <= 0) throw new IllegalArgumentException("residualBlockCount must be positive");
         if (attentionHeads != null && attentionHeads <= 0) throw new IllegalArgumentException("attentionHeads must be positive");
+        if (attentionHeads != null) Objects.requireNonNull(attentionFactory, "attentionFactory must not be null");
         upsample = register("upsample", new Upsample2d(backend, 2.0f));
         List<ResnetBlock2D> blocks = new ArrayList<>(residualBlockCount);
-        List<SpatialTransformer> attentionBlocks = new ArrayList<>(residualBlockCount);
+        List<UNetAttentionBlock> attentionBlocks = new ArrayList<>(residualBlockCount);
         for (int i = 0; i < residualBlockCount; i++) {
             int inputChannels = i == 0 ? Math.addExact(hiddenChannels, skipChannels) : outChannels;
             blocks.add(register(i == 0 ? "resnet_in" : "resnet_" + i,
                     new ResnetBlock2D(backend, inputChannels, outChannels, timeEmbeddingDim)));
             if (attentionHeads != null) {
                 attentionBlocks.add(register(i == 0 ? "attention" : "attention_" + i,
-                        new SpatialTransformer(backend, outChannels, attentionHeads, attentionHeadDim, contextDim)));
+                        Objects.requireNonNull(attentionFactory.create(
+                                backend, outChannels, attentionHeads, attentionHeadDim, contextDim),
+                                "attentionFactory returned null")));
             }
         }
         residualBlocks = List.copyOf(blocks);

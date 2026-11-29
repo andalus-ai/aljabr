@@ -34,8 +34,8 @@ import java.util.Objects;
 /**
  * Converts GGUF tensor payloads into Safetensors using bounded-memory streaming.
  *
- * <p>F32/F16/BF16/F64 and integer scalar payloads are copied without changing
- * their representation. MXFP4, NVFP4, TQ1_0, TQ2_0, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_S, IQ3_XXS, IQ4_NL, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q4_0, Q4_1, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0 are dequantized to F32. Other quantized
+ * <p>F8_E4M3/F8_E5M2, F32/F16/BF16/F64 and integer scalar payloads are copied without changing
+ * their representation. Q1_0, MXFP4, NVFP4, TQ1_0, TQ2_0, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_S, IQ3_XXS, IQ4_NL, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q4_0, Q4_1, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0 are dequantized to F32. Other quantized
  * GGML encodings are rejected until a verified decoder is available.
  *
  * <p>GGUF scalar and array metadata is retained in a versioned, type-tagged
@@ -138,19 +138,21 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                 || !plan.sourceIdentity().equals(model.identity())) {
             throw new IOException("Conversion plan does not match this GGUF model and Safetensors target");
         }
-        CompatibilityReport.ConversionFidelity fidelity = plan.compatibility().fidelity();
-        if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
-            throw new IOException("Conversion plan is UNSUPPORTED: " + plan.compatibility().diagnostics());
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        if (!plan.transformations().isEmpty()
+                && !plan.transformations().equals(capability.planTransformations(model))) {
+            throw new IOException("Conversion plan transformations do not match the target capability strategy");
         }
-        boolean hasLossyQuantization = model.tensors().stream().anyMatch(tensor ->
-                isDequantizedType(tensor.dataType()));
-        boolean hasFlattenedLegacyMetadata = model.extensions().keySet().stream()
-                .anyMatch(key -> key.startsWith("gguf.metadata."));
-        boolean partial = hasUnrepresentableLayers(model)
-                || model.architecture().equalsIgnoreCase("unknown")
-                || hasLossyQuantization || hasFlattenedLegacyMetadata;
-        if (partial && fidelity != CompatibilityReport.ConversionFidelity.PARTIAL) {
-            throw new IOException("Dequantization, legacy flattened metadata, or unrepresented AMIR layers require a PARTIAL plan");
+        CompatibilityReport assessed = capability.assess(model);
+        CompatibilityReport.ConversionFidelity fidelity = plan.compatibility().fidelity();
+        if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.UNSUPPORTED
+                || fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
+            throw new IOException("Conversion plan is UNSUPPORTED: " + assessed.diagnostics());
+        }
+        if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.PARTIAL
+                && fidelity == CompatibilityReport.ConversionFidelity.FULL) {
+            throw new IOException("The target capability profile requires PARTIAL fidelity: "
+                    + assessed.diagnostics());
         }
         if (fidelity == CompatibilityReport.ConversionFidelity.PARTIAL && !request.acknowledgePartial()) {
             throw new IOException("GGUF-to-Safetensors conversion is PARTIAL; explicit acknowledgement is required");
@@ -160,8 +162,9 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
     private static TensorEncoding encoding(TensorDescriptor tensor) throws IOException {
         String dtype = tensor.dataType().toUpperCase(Locale.ROOT);
         return switch (dtype) {
-            case "F32", "F16", "BF16", "F64", "I8", "I16", "I32", "I64" ->
+            case "F8_E4M3", "F8_E5M2", "F32", "F16", "BF16", "F64", "I8", "I16", "I32", "I64" ->
                     TensorEncoding.raw(dtype, bytesPerElement(dtype));
+            case "Q1_0" -> TensorEncoding.dequantized("Q1_0", 18, 128);
             case "MXFP4" -> TensorEncoding.dequantized("MXFP4", 17, 32);
             case "NVFP4" -> TensorEncoding.dequantized("NVFP4", 68, 64);
             case "TQ1_0" -> TensorEncoding.dequantized("TQ1_0", 54, 256);
@@ -193,14 +196,14 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
 
     private static boolean isDequantizedType(String dtype) {
         return switch (dtype.toUpperCase(Locale.ROOT)) {
-            case "MXFP4", "NVFP4", "TQ1_0", "TQ2_0", "IQ1_M", "IQ1_S", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_S", "IQ3_XXS", "IQ4_NL", "IQ4_XS", "Q2_0", "Q2_K", "Q3_K", "Q4_K", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q5_K", "Q6_K", "Q8_0" -> true;
+            case "Q1_0", "MXFP4", "NVFP4", "TQ1_0", "TQ2_0", "IQ1_M", "IQ1_S", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_S", "IQ3_XXS", "IQ4_NL", "IQ4_XS", "Q2_0", "Q2_K", "Q3_K", "Q4_K", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q5_K", "Q6_K", "Q8_0" -> true;
             default -> false;
         };
     }
 
     private static int bytesPerElement(String dtype) {
         return switch (dtype) {
-            case "I8" -> 1;
+            case "I8", "F8_E4M3", "F8_E5M2" -> 1;
             case "F16", "BF16", "I16" -> 2;
             case "F32", "I32" -> 4;
             case "F64", "I64" -> 8;
@@ -294,6 +297,10 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             values.clear();
             for (int i = 0; i < count; i++) {
                 int base = i * blockBytes;
+                if (type.equals("Q1_0")) {
+                    dequantizeQ1Block(source, base, values);
+                    continue;
+                }
                 if (type.equals("MXFP4")) {
                     dequantizeMXFP4Block(source, base, values);
                     continue;
@@ -476,6 +483,20 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                     output.putFloat(vectorScale * Iq2XSGrid.value(gridIndex, lane) * sign);
                 }
             }
+        }
+    }
+
+    /**
+     * Decodes one 128-value GGML Q1_0 block. Each bit is one signed unit
+     * multiplied by the FP16 scale: zero bits map to -d and one bits to +d.
+     * Bits are consumed least-significant first, matching GGML reference order.
+     */
+    private static void dequantizeQ1Block(byte[] source, int base, ByteBuffer output) {
+        float scale = halfToFloat(source[base] & 0xff, source[base + 1] & 0xff);
+        for (int value = 0; value < 128; value++) {
+            int packed = source[base + 2 + (value >>> 3)] & 0xff;
+            int bit = (packed >>> (value & 7)) & 1;
+            output.putFloat(bit == 1 ? scale : -scale);
         }
     }
 
@@ -1078,24 +1099,12 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static boolean hasUnrepresentableLayers(ModelDescriptor model) {
-        return model.graphCollection().isPresent()
-                || model.componentCollection().filter(collection ->
-                        !AmirModelLayerCodec.hasNoGraphBindings(collection)).isPresent();
-    }
-
     private static List<String> untransferredKeys(ModelDescriptor model) {
-        List<String> keys = new ArrayList<>();
-        model.graphCollection().ifPresent(ignored -> keys.add("model:graphCollection"));
-        model.componentCollection().filter(collection ->
-                !AmirModelLayerCodec.hasNoGraphBindings(collection))
-                .ifPresent(ignored -> keys.add("model:componentCollection"));
-        model.extensions().keySet().stream()
+        return model.extensions().keySet().stream()
                 .filter(key -> key.startsWith("gguf.metadata."))
                 .sorted()
-                .forEach(key -> keys.add("model:legacy-typed-metadata:"
-                        + key.substring("gguf.metadata.".length())));
-        return List.copyOf(keys);
+                .map(key -> "model:legacy-typed-metadata:" + key.substring("gguf.metadata.".length()))
+                .toList();
     }
 
     private static Path filePath(URI source) throws IOException {

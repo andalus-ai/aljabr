@@ -1,24 +1,39 @@
 package tech.kayys.aljabr.spi.model.ir;
 
+import java.util.List;
 import java.util.Objects;
 
 /**
- * Immutable result of format compatibility preflight.
+ * Immutable, inspectable result of format compatibility preflight.
  *
  * <p>A plan is descriptive only; it does not execute conversion or imply that
- * a writer has been invoked.
+ * a writer has been invoked. Transformation steps are supplied by the target
+ * capability provider that owns the representation rules.
  */
 public record ConversionPlan(
         ModelIdentity sourceIdentity,
         String sourceFormat,
         String targetFormat,
-        CompatibilityReport compatibility) {
+        CompatibilityReport compatibility,
+        List<TransformationStep> transformations) {
+
+    /** Source-compatible constructor for callers that only provide fidelity. */
+    public ConversionPlan(
+            ModelIdentity sourceIdentity,
+            String sourceFormat,
+            String targetFormat,
+            CompatibilityReport compatibility) {
+        this(sourceIdentity, sourceFormat, targetFormat, compatibility, List.of());
+    }
 
     public ConversionPlan {
         Objects.requireNonNull(sourceIdentity, "sourceIdentity must not be null");
         sourceFormat = requireText(sourceFormat, "sourceFormat");
         targetFormat = requireText(targetFormat, "targetFormat");
         Objects.requireNonNull(compatibility, "compatibility must not be null");
+        transformations = List.copyOf(Objects.requireNonNull(
+                transformations, "transformations must not be null"));
+        transformations.forEach(step -> Objects.requireNonNull(step, "transformation must not be null"));
     }
 
     /** True when the target can accept the model, possibly with explicit losses. */
@@ -26,7 +41,7 @@ public record ConversionPlan(
         return compatibility.fidelity() != CompatibilityReport.ConversionFidelity.UNSUPPORTED;
     }
 
-    /** True when callers must explicitly acknowledge a partial-fidelity plan. */
+    /** True when callers must explicitly acknowledge a PARTIAL-fidelity plan. */
     public boolean requiresAcknowledgement() {
         return compatibility.fidelity() == CompatibilityReport.ConversionFidelity.PARTIAL;
     }
