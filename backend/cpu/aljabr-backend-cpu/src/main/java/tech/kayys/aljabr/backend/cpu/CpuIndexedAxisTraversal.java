@@ -1,5 +1,7 @@
 package tech.kayys.aljabr.backend.cpu;
 
+import java.util.Objects;
+
 /**
  * Visits the elements selected along one tensor axis in logical row-major order.
  *
