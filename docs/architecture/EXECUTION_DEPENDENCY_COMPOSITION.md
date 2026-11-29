@@ -2,10 +2,10 @@
 
 ## Scope
 
-This document defines the first dependency-composition increment for the
-provider-neutral ExecutionHandle lifecycle. It builds on the single-operation
-ownership contract and does not introduce cancellation, native event handles,
-or implicit ordering between unrelated queues.
+This document defines dependency composition for the provider-neutral
+ExecutionHandle lifecycle. It builds on single-operation ownership and
+cooperative cancellation without exposing native event handles or inferring
+ordering between unrelated queues.
 
 ## API contract
 
@@ -25,7 +25,8 @@ CpuExecutionQueue.submitAfter(resources, dependencies, task).
 1. Validate the executor, dependency collection, and task before retaining operation resources.
 2. Retain the dependent operation's declared storage immediately. The lease remains held while prerequisites are pending and while the task executes.
 3. Do not block an executor thread waiting for a prerequisite.
-4. Schedule dependent work only after every prerequisite completes successfully. The dependent task executes on the dependent operation's executor, not on an upstream completion thread.
+4. Schedule dependent work only after every prerequisite completes successfully. The task is submitted to the dependent operation's executor. The executor
+controls its execution thread and may legally execute inline.
 5. If any prerequisite fails, skip the dependent task, propagate the original failure cause, and release the dependent lease before publishing failure.
 6. If the dependent executor rejects scheduling after prerequisites complete, complete the returned handle exceptionally and release its lease.
 7. Completion is published only after the dependent operation's lease is released.
@@ -58,7 +59,7 @@ completions.
 
 ## Deliberate exclusions
 
-- Cancellation and cancellation propagation.
+- Cancellation propagation from a cancelled prerequisite to its dependent.
 - Dependency cycles and graph validation beyond explicit handle references.
 - Priority scheduling, queue affinity, and work stealing.
 - Native event/fence interop.
@@ -70,8 +71,24 @@ completions.
 The CPU reference tests must prove:
 
 - a dependent remains submitted until all prerequisites complete;
-- the dependent runs on its own executor, not inline on an upstream completion thread;
+- the dependent is submitted to its own executor after every prerequisite succeeds;
 - one successful prerequisite does not release a multi-dependency operation;
 - upstream failure skips dependent work and releases dependent storage;
 - rejection by the dependent executor becomes an observable failure and releases dependent storage;
 - already-completed dependencies are handled without blocking.
+
+
+## Cancellation interaction
+
+A dependent handle may be cancelled while it is waiting for prerequisites.
+The request is cooperative and does not release its retained storage early.
+When the prerequisites resolve, the dependent runnable observes the request,
+skips its task, releases its lease, and completes as cancelled. If a
+prerequisite itself is cancelled, the dependent task is skipped and the
+dependent handle completes as cancelled after its lease is released.
+
+A prerequisite failure remains a failure. Cancellation of a prerequisite
+propagates as cancellation to the dependent. Cleanup failure takes precedence
+over cancellation and is reported as a failure, with the cancellation cause
+preserved as a suppressed exception where possible. Cancellation never
+interrupts a worker or claims that native work has stopped.
