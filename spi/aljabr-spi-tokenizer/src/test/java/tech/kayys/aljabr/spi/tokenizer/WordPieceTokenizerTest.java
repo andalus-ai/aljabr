@@ -2,6 +2,7 @@ package tech.kayys.aljabr.spi.tokenizer;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import java.util.Map;
 import java.nio.file.Files;
@@ -85,6 +86,42 @@ class WordPieceTokenizerTest {
                     "BertNormalizer strip_accents=null follows lowercase=true");
             assertEquals(7, loaded.vocabSize());
             assertEquals(3, loaded.padTokenId());
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
+    void supportsReturnsFalseForUnsupportedNormalizerPipeline() throws Exception {
+        String json = """
+                {
+                  "normalizer": {"type":"Sequence","normalizers":[]},
+                  "model": {"type":"WordPiece","unk_token":"[UNK]",
+                    "vocab":{"[UNK]":0,"hello":1}}
+                }
+                """;
+        Path path = Files.createTempFile("bert-tokenizer-capability-normalizer", ".json");
+        try {
+            Files.writeString(path, json);
+            assertFalse(new HuggingFaceWordPieceLoader().supports(path));
+        } finally {
+            Files.deleteIfExists(path);
+        }
+    }
+
+    @Test
+    void supportsReturnsFalseForUnsupportedPreTokenizerPipeline() throws Exception {
+        String json = """
+                {
+                  "pre_tokenizer": {"type":"Whitespace"},
+                  "model": {"type":"WordPiece","unk_token":"[UNK]",
+                    "vocab":{"[UNK]":0,"hello":1}}
+                }
+                """;
+        Path path = Files.createTempFile("bert-tokenizer-capability-pretokenizer", ".json");
+        try {
+            Files.writeString(path, json);
+            assertFalse(new HuggingFaceWordPieceLoader().supports(path));
         } finally {
             Files.deleteIfExists(path);
         }
