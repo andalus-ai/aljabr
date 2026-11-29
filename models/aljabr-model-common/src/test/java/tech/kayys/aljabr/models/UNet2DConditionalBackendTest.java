@@ -184,6 +184,52 @@ class UNet2DConditionalBackendTest {
         }
     }
 
+    @Test
+    void selectsAttentionProviderFromModelConfigurationForEveryStage() {
+        CpuBackend backend = new CpuBackend();
+        UNetAttentionFactory factory = (b, channels, heads, headDim, contextDim) ->
+                new TestAttentionBlock((CpuBackend) b);
+        UNet2DConditionalConfig config = new UNet2DConditionalConfig(
+                4, 4, 8, 12, List.of(
+                        new UNetStageConfig(32, 4),
+                        new UNetStageConfig(64, 4)), factory);
+
+        try (UNet2DConditional model = new UNet2DConditional(backend, config)) {
+            assertThat(model.config().attentionFactory()).isSameAs(factory);
+            assertThat(model.children().get("encoder_stage_0").children().get("attention"))
+                    .isInstanceOf(TestAttentionBlock.class);
+            assertThat(model.children().get("encoder_stage_1").children().get("attention"))
+                    .isInstanceOf(TestAttentionBlock.class);
+            assertThat(model.children().get("mid").children().get("attention"))
+                    .isInstanceOf(TestAttentionBlock.class);
+            assertThat(model.children().get("decoder_stage_1").children().get("attention"))
+                    .isInstanceOf(TestAttentionBlock.class);
+            assertThat(model.children().get("decoder_stage_0").children().get("attention"))
+                    .isInstanceOf(TestAttentionBlock.class);
+        }
+    }
+
+    @Test
+    void allowsAttentionProviderReplacementWithoutMutatingOriginalConfig() {
+        UNet2DConditionalConfig original = new UNet2DConditionalConfig(
+                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)));
+        UNetAttentionFactory replacement = (backend, channels, heads, headDim, contextDim) ->
+                new TestAttentionBlock((CpuBackend) backend);
+        UNet2DConditionalConfig customized = original.withAttentionFactory(replacement);
+
+        assertThat(original.attentionFactory()).isNotSameAs(replacement);
+        assertThat(customized.attentionFactory()).isSameAs(replacement);
+        assertThat(customized.stages()).isEqualTo(original.stages());
+    }
+
+    @Test
+    void rejectsNullAttentionProviderInModelConfiguration() {
+        assertThatThrownBy(() -> new UNet2DConditionalConfig(
+                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)), null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("attentionFactory");
+    }
+
     private static final class TestAttentionBlock extends UNetAttentionBlock {
         private TestAttentionBlock(CpuBackend backend) { super(backend); }
         @Override public Tensor forward(Tensor input, Tensor context) {
