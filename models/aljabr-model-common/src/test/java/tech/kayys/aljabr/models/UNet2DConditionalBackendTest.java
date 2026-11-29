@@ -285,7 +285,7 @@ class UNet2DConditionalBackendTest {
     @Test
     void rejectsNullAttentionProviderInModelConfiguration() {
         assertThatThrownBy(() -> new UNet2DConditionalConfig(
-                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)), null))
+                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)), (UNetAttentionFactory) null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("attentionFactory");
     }
