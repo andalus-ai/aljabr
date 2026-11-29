@@ -43,23 +43,14 @@ public final class UNet2DConditionalConfig {
                 UNetAttentionFactory.spatialTransformer(), null);
     }
 
-    /**
-     * Creates a topology with an explicit attention implementation provider.
-     *
-     * <p>The provider is a runtime construction strategy, not serialized
-     * checkpoint metadata. It is invoked only for stages where attention is
-     * enabled and its returned modules become owned children of those stages.</p>
-     */
+    /** Creates a topology with an explicit attention implementation provider. */
     public UNet2DConditionalConfig(
             int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages, UNetAttentionFactory attentionFactory) {
         this(inChannels, outChannels, tembDim, contextDim, stages, attentionFactory, null);
     }
 
-    /**
-     * Creates a topology with an independently configurable bottleneck.
-     * A null midBlock retains one residual block and inherits final-stage attention.
-     */
+    /** Creates a topology with an independently configurable bottleneck. */
     public UNet2DConditionalConfig(
             int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages, UNetMidBlockConfig midBlock) {
@@ -76,13 +67,12 @@ public final class UNet2DConditionalConfig {
         if (inChannels <= 0 || outChannels <= 0 || tembDim <= 0 || contextDim <= 0) {
             throw new IllegalArgumentException("UNet dimensions must be positive");
         }
-        if (Math.multiplyExact(tembDim, 4) <= 0) {
-            throw new IllegalArgumentException("timestep embedding dimension is invalid");
-        }
+        Math.multiplyExact(tembDim, 4);
         Objects.requireNonNull(stages, "stages must not be null");
         if (stages.size() < 2) {
             throw new IllegalArgumentException("UNet topology requires at least two resolution stages");
         }
+
         this.inChannels = inChannels;
         this.outChannels = outChannels;
         this.tembDim = tembDim;
@@ -99,16 +89,10 @@ public final class UNet2DConditionalConfig {
         this.midBlock.validateChannels(this.stages.getLast().channels());
     }
 
-    /** Returns a copy of this topology using the supplied attention provider. */
+    /** Returns a copy using the supplied provider without changing bottleneck policy. */
     public UNet2DConditionalConfig withAttentionFactory(UNetAttentionFactory factory) {
         return new UNet2DConditionalConfig(
                 inChannels, outChannels, tembDim, contextDim, stages, factory, midBlock);
-    }
-
-    /** Returns a copy of this topology with an independently configured bottleneck. */
-    public UNet2DConditionalConfig withMidBlock(UNetMidBlockConfig midBlock) {
-        return new UNet2DConditionalConfig(
-                inChannels, outChannels, tembDim, contextDim, stages, attentionFactory, midBlock);
     }
 
     /** Standard two-resolution scaffold dimensions retained for compatibility. */
