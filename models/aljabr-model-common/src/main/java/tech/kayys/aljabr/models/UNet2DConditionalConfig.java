@@ -58,9 +58,11 @@ public final class UNet2DConditionalConfig {
                 UNetAttentionFactory.spatialTransformer(), midBlock);
     }
 
-    private UNet2DConditionalConfig(
+    /** Creates a topology with explicit attention construction and bottleneck policies. */
+    public UNet2DConditionalConfig(
             int inChannels, int outChannels, int tembDim, int contextDim,
-            List<UNetStageConfig> stages, UNetAttentionFactory attentionFactory,
+            List<UNetStageConfig> stages,
+            UNetAttentionFactory attentionFactory,
             UNetMidBlockConfig midBlock) {
         if (inChannels <= 0 || outChannels <= 0 || tembDim <= 0 || contextDim <= 0) {
             throw new IllegalArgumentException("UNet dimensions must be positive");
