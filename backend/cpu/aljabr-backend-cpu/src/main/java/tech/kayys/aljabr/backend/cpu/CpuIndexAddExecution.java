@@ -64,8 +64,6 @@ final class CpuIndexAddExecution {
             inner = Math.multiplyExact(inner, destinationDimensions[i]);
         }
 
-        final long outerSize = outer;
-        final long innerSize = inner;
         long outputElements = plan.outputShape().numel();
         HostAccessibleStorage output = backend.allocateOutput(dtype.memoryFootprintBytes(outputElements));
         try {
@@ -86,8 +84,10 @@ final class CpuIndexAddExecution {
                     (outerIndex, selectionPosition, selectedIndex, innerIndex, sourceLogical, outputLogical) -> {
                         long destinationLogical = Math.addExact(
                                 Math.multiplyExact(
-                                        Math.addExact(Math.multiplyExact(outerIndex, destinationAxisSize), selectedIndex),
-                                        innerSize),
+                                        Math.addExact(
+                                                Math.multiplyExact(outerIndex, destinationAxisSize),
+                                                selectedIndex),
+                                        inner),
                                 innerIndex);
                         arithmetic.add(updates, sourceDimensions, sourceLayout,
                                 result, destinationDimensions, resultLayout,
@@ -99,6 +99,4 @@ final class CpuIndexAddExecution {
             throw failure;
         }
     }
-
-
 }
