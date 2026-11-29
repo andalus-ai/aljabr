@@ -114,6 +114,7 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
                                 : diagnostic.message())));
     }
 
+
     private static String pointerSegment(String value) {
         return value.replace("~", "~0").replace("/", "~1");
     }
