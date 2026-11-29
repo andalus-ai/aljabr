@@ -14,6 +14,16 @@ import java.util.function.Function;
 public final class NativeKVCacheBufferAccess {
     private NativeKVCacheBufferAccess() { }
 
+    /** Returns whether a region is backed by this provider's native FLOAT32 allocations. */
+    public static boolean supports(KVCacheBufferRegion region) {
+        Objects.requireNonNull(region, "region");
+        return region.memoryDomain() == KVCacheMemoryDomain.HOST_NATIVE
+                && "cpu".equals(region.backendId())
+                && region.deviceId().isEmpty()
+                && region.elementType() == KVCacheElementType.FLOAT32
+                && region.handle() instanceof NativeKVCacheBufferHandle;
+    }
+
     public static <T> T withReadOnlySegment(KVCacheBufferReadView lease,
             KVCacheBufferRegion region, Function<MemorySegment, T> consumer) {
         Objects.requireNonNull(lease, "lease");
