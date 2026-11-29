@@ -7,24 +7,33 @@ import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.nn.NNModule;
 import tech.kayys.aljabr.core.tensor.Tensor;
 
-/** Encoder stage with configurable residual depth and optional per-block attention. */
+/** Encoder stage with configurable residual depth and pluggable attention. */
 public final class UNetEncoderBlock2D extends NNModule {
     private final List<ResnetBlock2D> residualBlocks;
-    private final List<SpatialTransformer> attentions;
+    private final List<UNetAttentionBlock> attentions;
 
     public UNetEncoderBlock2D(ComputeBackend backend, int inChannels, int outChannels,
             int timeEmbeddingDim, Integer attentionHeads, int attentionHeadDim, int contextDim) {
-        this(backend, inChannels, outChannels, timeEmbeddingDim, attentionHeads, attentionHeadDim, contextDim, 1);
+        this(backend, inChannels, outChannels, timeEmbeddingDim, attentionHeads,
+                attentionHeadDim, contextDim, 1);
     }
 
     public UNetEncoderBlock2D(ComputeBackend backend, int inChannels, int outChannels,
             int timeEmbeddingDim, Integer attentionHeads, int attentionHeadDim,
             int contextDim, int residualBlockCount) {
+        this(backend, inChannels, outChannels, timeEmbeddingDim, attentionHeads,
+                attentionHeadDim, contextDim, residualBlockCount, UNetAttentionFactory.spatialTransformer());
+    }
+
+    public UNetEncoderBlock2D(ComputeBackend backend, int inChannels, int outChannels,
+            int timeEmbeddingDim, Integer attentionHeads, int attentionHeadDim,
+            int contextDim, int residualBlockCount, UNetAttentionFactory attentionFactory) {
         super(backend);
         if (residualBlockCount <= 0) throw new IllegalArgumentException("residualBlockCount must be positive");
         if (attentionHeads != null && attentionHeads <= 0) throw new IllegalArgumentException("attentionHeads must be positive");
+        if (attentionHeads != null) Objects.requireNonNull(attentionFactory, "attentionFactory must not be null");
         List<ResnetBlock2D> blocks = new ArrayList<>(residualBlockCount);
-        List<SpatialTransformer> attentionBlocks = new ArrayList<>(residualBlockCount);
+        List<UNetAttentionBlock> attentionBlocks = new ArrayList<>(residualBlockCount);
         int currentChannels = inChannels;
         for (int i = 0; i < residualBlockCount; i++) {
             blocks.add(register(i == 0 ? "resnet" : "resnet_" + i,
@@ -32,7 +41,9 @@ public final class UNetEncoderBlock2D extends NNModule {
             currentChannels = outChannels;
             if (attentionHeads != null) {
                 attentionBlocks.add(register(i == 0 ? "attention" : "attention_" + i,
-                        new SpatialTransformer(backend, outChannels, attentionHeads, attentionHeadDim, contextDim)));
+                        Objects.requireNonNull(attentionFactory.create(
+                                backend, outChannels, attentionHeads, attentionHeadDim, contextDim),
+                                "attentionFactory returned null")));
             }
         }
         residualBlocks = List.copyOf(blocks);
