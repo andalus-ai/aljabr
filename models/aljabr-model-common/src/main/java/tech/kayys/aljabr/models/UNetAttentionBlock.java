@@ -21,7 +21,7 @@ public abstract class UNetAttentionBlock extends NNModule {
     public abstract Tensor forward(Tensor input, Tensor context);
 
     @Override
-    public final Tensor forward(Tensor input) {
+    public Tensor forward(Tensor input) {
         return forward(input, null);
     }
 }
