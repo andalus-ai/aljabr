@@ -62,6 +62,56 @@ class UNet2DConditionalBackendTest {
         }
     }
 
+
+    @Test
+    void supportsDifferentResidualBlockCountsPerStage() {
+        UNet2DConditionalConfig config = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
+                new UNetStageConfig(32, 8, 1),
+                new UNetStageConfig(64, 8, 2),
+                new UNetStageConfig(128, null, 3)));
+        CpuBackend backend = new CpuBackend();
+        try (UNet2DConditional model = new UNet2DConditional(backend, config)) {
+            assertThat(config.stages().stream().map(UNetStageConfig::residualBlocks))
+                    .containsExactly(1, 2, 3);
+            assertThat(model.children()).containsKeys(
+                    "encoder_stage_0", "encoder_stage_1", "encoder_stage_2",
+                    "decoder_stage_2", "decoder_stage_1", "decoder_stage_0");
+        }
+    }
+
+    @Test
+    void supportsAttentionOnlyAfterTheFinalResidualBlock() {
+        UNetStageConfig stage = new UNetStageConfig(64, UNetAttentionConfig.afterLastResidual(8), 3);
+        CpuBackend backend = new CpuBackend();
+        try (UNetEncoderBlock2D encoder = new UNetEncoderBlock2D(backend,64,64,32,stage.attention(),stage.attentionHeadDim(),12,3);
+             UNetDecoderBlock2D decoder = new UNetDecoderBlock2D(backend,64,64,64,32,stage.attention(),stage.attentionHeadDim(),12,4)) {
+            assertThat(encoder.attentionBlockCount()).isEqualTo(1);
+            assertThat(encoder.children()).containsKeys("resnet","resnet_1","resnet_2","attention_2");
+            assertThat(decoder.attentionBlockCount()).isEqualTo(1);
+            assertThat(decoder.children()).containsKeys("resnet_in","resnet_1","resnet_2","resnet_3","attention_3");
+        }
+    }
+
+    @Test
+    void disabledAttentionDoesNotCreateAttentionModules() {
+        UNetStageConfig stage = new UNetStageConfig(64,UNetAttentionConfig.disabled(),2);
+        CpuBackend backend = new CpuBackend();
+        try (UNetEncoderBlock2D encoder = new UNetEncoderBlock2D(backend,64,64,32,stage.attention(),1,12,2)) {
+            assertThat(encoder.attentionBlockCount()).isZero();
+            assertThat(encoder.children()).doesNotContainKey("attention");
+        }
+    }
+
+    @Test
+    void rejectsInvalidAttentionPolicies() {
+        assertThatThrownBy(() -> new UNetAttentionConfig(null,UNetAttentionConfig.Placement.AFTER_LAST_RESIDUAL))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("positive head count");
+        assertThatThrownBy(() -> new UNetAttentionConfig(8,UNetAttentionConfig.Placement.DISABLED))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("must not specify heads");
+        assertThatThrownBy(() -> new UNetStageConfig(64,UNetAttentionConfig.afterLastResidual(7),2))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("divisible by attentionHeads");
+    }
+
     @Test
     void rejectsInvalidStageTopologyAndAttentionDimensions() {
         assertThatThrownBy(() -> new UNet2DConditionalConfig(
@@ -71,6 +121,9 @@ class UNet2DConditionalBackendTest {
         assertThatThrownBy(() -> new UNetStageConfig(24, 8))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("divisible by 32");
+        assertThatThrownBy(() -> new UNetStageConfig(64, null, 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("residualBlocks");
         assertThatThrownBy(() -> new UNetStageConfig(64, 7))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("divisible by attentionHeads");
@@ -142,5 +195,78 @@ class UNet2DConditionalBackendTest {
         assertThatThrownBy(() -> new UNet2DConditionalConfig(4, 4, 8, 12, 24, 64, 8))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("divisible by 32");
+    }
+
+    @Test
+    void registersCustomAttentionImplementationsAsOwnedModules() {
+        CpuBackend backend = new CpuBackend();
+        UNetAttentionFactory factory = (b, channels, heads, headDim, contextDim) ->
+                new TestAttentionBlock(b);
+        try (UNetEncoderBlock2D encoder = new UNetEncoderBlock2D(
+                     backend, 64, 64, 32, 8, 8, 12, 1, factory);
+             UNetDecoderBlock2D decoder = new UNetDecoderBlock2D(
+                     backend, 64, 64, 64, 32, 8, 8, 12, 1, factory);
+             UNetMidBlock2D mid = new UNetMidBlock2D(
+                     backend, 64, 32, 8, 8, 12, factory)) {
+            assertThat(encoder.children().get("attention")).isInstanceOf(TestAttentionBlock.class);
+            assertThat(decoder.children().get("attention")).isInstanceOf(TestAttentionBlock.class);
+            assertThat(mid.children().get("attention")).isInstanceOf(TestAttentionBlock.class);
+            assertThat(encoder.children().get("attention").computeBackend()).isSameAs(backend);
+            assertThat(decoder.children().get("attention").computeBackend()).isSameAs(backend);
+            assertThat(mid.children().get("attention").computeBackend()).isSameAs(backend);
+        }
+    }
+
+    @Test
+    void selectsAttentionProviderFromModelConfigurationForEveryStage() {
+        CpuBackend backend = new CpuBackend();
+        UNetAttentionFactory factory = (b, channels, heads, headDim, contextDim) ->
+                new TestAttentionBlock((CpuBackend) b);
+        UNet2DConditionalConfig config = new UNet2DConditionalConfig(
+                4, 4, 8, 12, List.of(
+                        new UNetStageConfig(32, 4),
+                        new UNetStageConfig(64, 4)), factory);
+
+        try (UNet2DConditional model = new UNet2DConditional(backend, config)) {
+            assertThat(model.config().attentionFactory()).isSameAs(factory);
+            assertThat(model.children().get("encoder_stage_0").children().get("attention"))
+                    .isInstanceOf(TestAttentionBlock.class);
+            assertThat(model.children().get("encoder_stage_1").children().get("attention"))
+                    .isInstanceOf(TestAttentionBlock.class);
+            assertThat(model.children().get("mid").children().get("attention"))
+                    .isInstanceOf(TestAttentionBlock.class);
+            assertThat(model.children().get("decoder_stage_1").children().get("attention"))
+                    .isInstanceOf(TestAttentionBlock.class);
+            assertThat(model.children().get("decoder_stage_0").children().get("attention"))
+                    .isInstanceOf(TestAttentionBlock.class);
+        }
+    }
+
+    @Test
+    void allowsAttentionProviderReplacementWithoutMutatingOriginalConfig() {
+        UNet2DConditionalConfig original = new UNet2DConditionalConfig(
+                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)));
+        UNetAttentionFactory replacement = (backend, channels, heads, headDim, contextDim) ->
+                new TestAttentionBlock((CpuBackend) backend);
+        UNet2DConditionalConfig customized = original.withAttentionFactory(replacement);
+
+        assertThat(original.attentionFactory()).isNotSameAs(replacement);
+        assertThat(customized.attentionFactory()).isSameAs(replacement);
+        assertThat(customized.stages()).isEqualTo(original.stages());
+    }
+
+    @Test
+    void rejectsNullAttentionProviderInModelConfiguration() {
+        assertThatThrownBy(() -> new UNet2DConditionalConfig(
+                4, 4, 8, 12, List.of(new UNetStageConfig(32, 4), new UNetStageConfig(64, 4)), null))
+                .isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("attentionFactory");
+    }
+
+    private static final class TestAttentionBlock extends UNetAttentionBlock {
+        private TestAttentionBlock(CpuBackend backend) { super(backend); }
+        @Override public Tensor forward(Tensor input, Tensor context) {
+            throw new UnsupportedOperationException("test module is used only to verify registration");
+        }
     }
 }
