@@ -5,7 +5,6 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -38,6 +37,19 @@ class TransformationStrategyRegistryTest {
 
         assertTrue(error.getMessage().contains("No transformation strategy"));
         assertTrue(error.getMessage().contains("/extensions/vendor"));
+    }
+
+    @Test
+    void resolvesEntirePlanBeforeExecutingAnyStrategy() {
+        List<String> executed = new ArrayList<>();
+        var registry = new TransformationStrategyRegistry<String>(List.of(
+                strategy("preserve", TransformationStep.Action.PRESERVE, executed)));
+        var plan = plan(List.of(
+                step("/tensors/a/payload", TransformationStep.Action.PRESERVE),
+                step("/extensions/vendor", TransformationStep.Action.OMIT)));
+
+        assertThrows(IOException.class, () -> registry.execute(plan, "context"));
+        assertTrue(executed.isEmpty(), "no strategy should execute when plan coverage is incomplete");
     }
 
     @Test
