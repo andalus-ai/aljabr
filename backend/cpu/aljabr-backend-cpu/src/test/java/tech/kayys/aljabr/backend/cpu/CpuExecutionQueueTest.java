@@ -207,7 +207,8 @@ class CpuExecutionQueueTest {
         storage.release();
         assertEquals(0, storage.references());
     }
-\n    private static final class ManualExecutor implements Executor {
+
+    private static final class ManualExecutor implements Executor {
         private final Queue<Runnable> tasks = new ArrayDeque<>();
 
         @Override

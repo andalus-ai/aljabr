@@ -23,29 +23,46 @@ public final class UNet2DConditionalConfig {
     private final int tembDim;
     private final int contextDim;
     private final List<UNetStageConfig> stages;
+    private final UNetAttentionFactory attentionFactory;
+    private final UNetMidBlockConfig midBlock;
 
-    /**
-     * Source-compatible constructor for the original two-resolution layout.
-     */
+    /** Source-compatible constructor for the original two-resolution layout. */
     public UNet2DConditionalConfig(
-            int inChannels,
-            int outChannels,
-            int tembDim,
-            int contextDim,
-            int baseChannels,
-            int expandedChannels,
-            int attentionHeads) {
+            int inChannels, int outChannels, int tembDim, int contextDim,
+            int baseChannels, int expandedChannels, int attentionHeads) {
         this(inChannels, outChannels, tembDim, contextDim, List.of(
                 new UNetStageConfig(baseChannels, attentionHeads),
                 new UNetStageConfig(expandedChannels, attentionHeads)));
     }
 
+    /** Creates a topology using the default SpatialTransformer implementation. */
     public UNet2DConditionalConfig(
-            int inChannels,
-            int outChannels,
-            int tembDim,
-            int contextDim,
+            int inChannels, int outChannels, int tembDim, int contextDim,
             List<UNetStageConfig> stages) {
+        this(inChannels, outChannels, tembDim, contextDim, stages,
+                UNetAttentionFactory.spatialTransformer());
+    }
+
+    /**
+     * Creates a topology with an explicit attention implementation provider.
+     *
+     * <p>The provider is a runtime construction strategy, not serialized
+     * checkpoint metadata. It is invoked only for stages where attention is
+     * enabled and its returned modules become owned children of those stages.</p>
+     */
+    public UNet2DConditionalConfig(
+            int inChannels, int outChannels, int tembDim, int contextDim,
+            List<UNetStageConfig> stages, UNetAttentionFactory attentionFactory) {
+        this(inChannels, outChannels, tembDim, contextDim, stages, null);
+    }
+
+    /**
+     * Creates a topology with an independently configurable bottleneck.
+     * A null midBlock retains one residual block and inherits final-stage attention.
+     */
+    public UNet2DConditionalConfig(
+            int inChannels, int outChannels, int tembDim, int contextDim,
+            List<UNetStageConfig> stages, UNetMidBlockConfig midBlock) {
         if (inChannels <= 0 || outChannels <= 0 || tembDim <= 0 || contextDim <= 0) {
             throw new IllegalArgumentException("UNet dimensions must be positive");
         }
@@ -64,6 +81,18 @@ public final class UNet2DConditionalConfig {
         if (this.stages.stream().anyMatch(Objects::isNull)) {
             throw new IllegalArgumentException("stages must not contain null entries");
         }
+        this.attentionFactory = Objects.requireNonNull(
+                attentionFactory, "attentionFactory must not be null");
+    }
+
+    /** Returns a copy of this topology using the supplied attention provider. */
+    public UNet2DConditionalConfig withAttentionFactory(UNetAttentionFactory factory) {
+        return new UNet2DConditionalConfig(
+                inChannels, outChannels, tembDim, contextDim, stages, factory);
+        this.midBlock = midBlock == null
+                ? UNetMidBlockConfig.fromBottleneckStage(this.stages.getLast())
+                : midBlock;
+        this.midBlock.validateChannels(this.stages.getLast().channels());
     }
 
     /** Standard two-resolution scaffold dimensions retained for compatibility. */
@@ -78,6 +107,8 @@ public final class UNet2DConditionalConfig {
     public int tembDim() { return tembDim; }
     public int contextDim() { return contextDim; }
     public List<UNetStageConfig> stages() { return stages; }
+    public UNetAttentionFactory attentionFactory() { return attentionFactory; }
+    public UNetMidBlockConfig midBlock() { return midBlock; }
 
     /** First-resolution width retained for existing callers. */
     public int baseChannels() { return stages.getFirst().channels(); }

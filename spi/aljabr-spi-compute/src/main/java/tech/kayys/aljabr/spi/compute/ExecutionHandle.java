@@ -1,9 +1,11 @@
 package tech.kayys.aljabr.spi.compute;
 
 import java.util.Collection;
+import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicReference;
@@ -13,10 +15,14 @@ import tech.kayys.aljabr.core.memory.TensorStorage;
 /**
  * Completion handle for one submitted operation.
  *
- * <p>Submission retains all declared storage before handing work to the
- * executor. Retained references are released after the task exits (or a
- * queued task is skipped) and before completion is published. Cancellation
- * is cooperative and never interrupts an executor thread.</p>
+ * <p>Submission retains all declared storage before handing work to an
+ * executor. The retained references are released after the task exits and
+ * before completion is published. Dependency-aware submissions retain their
+ * resources while waiting for prerequisites as well as while executing.</p>
+ *
+ * <p>The handle exposes a read-only completion stage; callers cannot cancel
+ * the underlying operation by mutating its future. Cancellation is not yet
+ * supported.</p>
  */
 public final class ExecutionHandle<T> {
 
@@ -30,7 +36,11 @@ public final class ExecutionHandle<T> {
     private ExecutionHandle() {
     }
 
-    /** Retains operation storage and submits a non-cancellable task. */
+    /**
+     * Retains the operation's storage and submits its task immediately.
+     *
+     * @throws RuntimeException or Error if resource acquisition or submission fails
+     */
     public static <T> ExecutionHandle<T> submit(
             Executor executor,
             Collection<? extends TensorStorage> resources,
@@ -62,12 +72,7 @@ public final class ExecutionHandle<T> {
         try {
             executor.execute(() -> handle.run(task, lease));
         } catch (RuntimeException | Error submissionFailure) {
-            try {
-                lease.close();
-            } catch (RuntimeException | Error cleanupFailure) {
-                submissionFailure.addSuppressed(cleanupFailure);
-            }
-            handle.state.set(ExecutionState.FAILED);
+            handle.releaseAfterFailure(lease, submissionFailure);
             throw submissionFailure;
         }
         return handle;
@@ -158,7 +163,40 @@ public final class ExecutionHandle<T> {
                 state.set(ExecutionState.SUCCEEDED);
                 completion.complete(result);
             }
+        publish(result, failure);
+    }
+
+    private void failBeforeExecution(OperationResourceLease lease, Throwable failure) {
+        releaseAfterFailure(lease, failure);
+        publish(null, failure);
+    }
+
+    private void releaseAfterFailure(OperationResourceLease lease, Throwable failure) {
+        try {
+            lease.close();
+        } catch (Throwable cleanupFailure) {
+            if (cleanupFailure != failure) {
+                failure.addSuppressed(cleanupFailure);
+            }
         }
+    }
+
+    private void publish(T result, Throwable failure) {
+        if (failure == null) {
+            state.set(ExecutionState.SUCCEEDED);
+            completion.complete(result);
+        } else {
+            state.set(ExecutionState.FAILED);
+            completion.completeExceptionally(failure);
+        }
+    }
+
+    private static Throwable unwrapCompletionFailure(Throwable failure) {
+        Throwable current = failure;
+        while (current instanceof CompletionException && current.getCause() != null) {
+            current = current.getCause();
+        }
+        return current;
     }
 
     @FunctionalInterface
