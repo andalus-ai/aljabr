@@ -10,6 +10,30 @@ public final class VideoFrameBatchPacker {
     }
 
     /**
+     * Creates a lazy stream of independently owned packed batches from bounded
+     * frame chunks. Packing occurs only when an iterator's next() is requested.
+     *
+     * <p>Each batch owns its packed heap buffer and does not depend on the source
+     * conditioning-set lifetime after packing. The source owner must remain open
+     * while the stream may still request and pack further chunks.</p>
+     *
+     * @param sequence source frames in validated temporal order
+     * @param chunkSize maximum frames per packed batch
+     * @param tailPolicy policy for a final incomplete chunk
+     * @param layout contiguous output layout for every batch
+     * @return repeatable, pull-based stream of packed batches
+     */
+    public static Iterable<VideoFrameBatch> stream(
+            VideoFrameSequence sequence,
+            int chunkSize,
+            VideoFrameSequenceChunker.TailPolicy tailPolicy,
+            VideoFrameBatchLayout layout) {
+        Objects.requireNonNull(layout, "layout");
+        return VideoFrameBatchStream.mapChunks(
+                sequence, chunkSize, tailPolicy, chunk -> pack(chunk, layout));
+    }
+
+    /**
      * Packs all frames into the requested layout, converting per-frame HWC/CHW
      * storage as necessary. All frames must have identical width, height, and
      * channel count.
