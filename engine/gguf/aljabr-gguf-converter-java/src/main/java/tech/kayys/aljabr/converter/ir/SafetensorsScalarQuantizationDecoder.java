@@ -2,11 +2,11 @@ package tech.kayys.aljabr.converter.ir;
 
 import java.nio.ByteBuffer;
 
-/** Focused SafetensorsScalarQuantizationDecoder GGML block decoders used by the Safetensors adapter. */
+/** Scalar and legacy GGML quantization block decoder. */
 final class SafetensorsScalarQuantizationDecoder {
     private SafetensorsScalarQuantizationDecoder() { }
 
-static void decode(String type, byte[] source, int base, ByteBuffer values) throws java.io.IOException {
+    static void decode(String type, byte[] source, int base, ByteBuffer values) throws java.io.IOException {
         if (type.equals("Q1_0")) { dequantizeQ1Block(source, base, values); return; }
         float scale = SafetensorsQuantizationSupport.halfToFloat(source[base] & 0xff, source[base + 1] & 0xff);
         if (type.equals("Q2_0")) {
