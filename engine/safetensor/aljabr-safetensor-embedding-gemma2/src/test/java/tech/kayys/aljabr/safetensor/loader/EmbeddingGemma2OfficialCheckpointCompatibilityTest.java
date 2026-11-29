@@ -14,9 +14,11 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
+import tech.kayys.aljabr.models.embeddinggemma2.config.EmbeddingGemma2AudioConfig;
 import tech.kayys.aljabr.models.embeddinggemma2.config.EmbeddingGemma2VisionConfig;
 import tech.kayys.aljabr.models.embeddinggemma2.vision.EmbeddingGemma2VisionImagePipeline;
 import tech.kayys.aljabr.models.embeddinggemma2.vision.EmbeddingGemma2VisionImageProcessor;
+import tech.kayys.aljabr.safetensor.embeddinggemma2.EmbeddingGemma2AudioSafetensorLoader;
 import tech.kayys.aljabr.safetensor.embeddinggemma2.EmbeddingGemma2VisionSafetensorLoader;
 
 /**
@@ -40,6 +42,22 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
     void mapsPublishedCheckpointAndBuildsImagePipeline() throws Exception {
         Path checkpoint = configuredCheckpoint();
         assertNotNull(loadPipeline(checkpoint));
+    }
+
+    @Test
+    void mapsPublishedAudioCheckpointAndBuildsAudioEncoder() throws Exception {
+        Path checkpoint = configuredCheckpoint();
+        Path directory = checkpoint.getParent();
+        ObjectMapper json = new ObjectMapper();
+        JsonNode modelConfig = json.readTree(directory.resolve("config.json").toFile());
+        JsonNode processorConfig = json.readTree(directory.resolve("processor_config.json").toFile());
+        EmbeddingGemma2AudioConfig audioConfig =
+                EmbeddingGemma2AudioConfig.fromJson(modelConfig, processorConfig);
+
+        var encoder = new EmbeddingGemma2AudioSafetensorLoader(testShardLoader(json))
+                .load(checkpoint, audioConfig);
+
+        assertNotNull(encoder, "published audio_tower tensors must map into a complete Java audio encoder");
     }
 
     @Test
