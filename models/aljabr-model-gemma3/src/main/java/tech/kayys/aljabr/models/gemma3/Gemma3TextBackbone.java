@@ -332,24 +332,24 @@ public final class Gemma3TextBackbone {
             // Incremental decode handles exactly one token. Keep its projections
             // as vectors instead of allocating one-row sequence tensors.
             float[] normalizedVector = rmsNormVector(input[0], layer.attentionNorm());
-            float[][][] query = { reshapeVector(
-                    linearVector(normalizedVector, layer.query()), queryHeads, headDim) };
-            float[][][] key = { reshapeVector(
-                    linearVector(normalizedVector, layer.key()), kvHeads, headDim) };
+            // Keep Q/K as flat projection vectors; head geometry is represented
+            // by offsets, avoiding per-head arrays and reshape copies.
+            float[] query = linearVector(normalizedVector, layer.query());
+            float[] key = linearVector(normalizedVector, layer.key());
             float[] valueVector = linearVector(normalizedVector, layer.value());
-            headRmsNormInPlace(key, layer.keyNorm());
-            headRmsNormInPlace(query, layer.queryNorm());
-            applyRopeAtPositionInPlace(query, absolutePosition,
+            headRmsNormFlatInPlace(key, kvHeads, layer.keyNorm());
+            headRmsNormFlatInPlace(query, queryHeads, layer.queryNorm());
+            applyRopeAtPositionFlatInPlace(query, queryHeads, headDim, absolutePosition,
                     config.ropeThetaForLayer(layerIndex),
                     config.partialRotaryFactorForLayer(layerIndex));
-            applyRopeAtPositionInPlace(key, absolutePosition,
+            applyRopeAtPositionFlatInPlace(key, kvHeads, headDim, absolutePosition,
                     config.ropeThetaForLayer(layerIndex),
                     config.partialRotaryFactorForLayer(layerIndex));
 
             float[] currentKey = currentKeys[layerIndex];
             float[] currentValue = currentValues[layerIndex];
             for (int head = 0; head < kvHeads; head++) {
-                System.arraycopy(key[0][head], 0, currentKey, head * headDim, headDim);
+                System.arraycopy(key, head * headDim, currentKey, head * headDim, headDim);
             }
             System.arraycopy(valueVector, 0, currentValue, 0, cacheWidth);
             cacheSession.write(layerIndex, absolutePosition,
@@ -378,7 +378,7 @@ public final class Gemma3TextBackbone {
                     int sourceOffset = (source - firstVisible) * cacheWidth + kvHead * headDim;
                     double dot = 0.0d;
                     for (int dimension = 0; dimension < headDim; dimension++) {
-                        dot += (double) query[0][head][dimension]
+                        dot += (double) query[head * headDim + dimension]
                                 * layerVisibleKeys[sourceOffset + dimension];
                     }
                     double score = dot * scoreScale;
@@ -567,47 +567,54 @@ public final class Gemma3TextBackbone {
     }
 
     /**
-     * Normalizes newly projected per-token query/key heads in place.
-     *
-     * <p>The incremental path owns these reshaped projection arrays, so it can
-     * safely avoid allocating a second three-dimensional tensor. The prefill
-     * path keeps the non-mutating reference helper.</p>
+     * Applies Gemma head RMSNorm directly to a flat, owned single-token projection.
      */
-    private void headRmsNormInPlace(float[][][] input, float[] scale) {
-        for (int token = 0; token < input.length; token++) {
-            for (int head = 0; head < input[token].length; head++) {
-                double squareSum = 0.0d;
-                for (float value : input[token][head]) squareSum += (double) value * value;
-                double inverse = 1.0d / Math.sqrt(squareSum / headDim + epsilon);
-                for (int dimension = 0; dimension < headDim; dimension++) {
-                    input[token][head][dimension] = (float) (
-                            input[token][head][dimension] * inverse * (scale[dimension] + 1.0f));
-                }
+    private void headRmsNormFlatInPlace(float[] input, int heads, float[] scale) {
+        int expected = Math.multiplyExact(heads, headDim);
+        if (input.length != expected || scale.length != headDim) {
+            throw new IllegalArgumentException("projection width does not match attention head geometry");
+        }
+        for (int head = 0; head < heads; head++) {
+            int offset = head * headDim;
+            double squareSum = 0.0d;
+            for (int dimension = 0; dimension < headDim; dimension++) {
+                double value = input[offset + dimension];
+                squareSum += value * value;
+            }
+            double inverse = 1.0d / Math.sqrt(squareSum / headDim + epsilon);
+            for (int dimension = 0; dimension < headDim; dimension++) {
+                int index = offset + dimension;
+                input[index] = (float) (input[index] * inverse * (scale[dimension] + 1.0f));
             }
         }
     }
 
-    /** Applies one decode position's rotary transform without allocating a position array or output tensor. */
-    private static void applyRopeAtPositionInPlace(
-            float[][][] input, int position, double theta, double factor) {
-        int rotaryDimension = ((int) Math.floor(input[0][0].length * factor)) & ~1;
+    /**
+     * Applies one decode position's RoPE directly to flat, owned Q/K projection vectors.
+     */
+    private static void applyRopeAtPositionFlatInPlace(
+            float[] input, int heads, int headDim, int position, double theta, double factor) {
+        int expected = Math.multiplyExact(heads, headDim);
+        if (input.length != expected) {
+            throw new IllegalArgumentException("projection width does not match attention head geometry");
+        }
+        int rotaryDimension = ((int) Math.floor(headDim * factor)) & ~1;
         if (rotaryDimension <= 0) {
             throw new IllegalArgumentException("Gemma 3 rotary dimension must be positive");
         }
         int half = rotaryDimension / 2;
-        for (float[][] token : input) {
-            for (float[] head : token) {
-                for (int dimension = 0; dimension < half; dimension++) {
-                    double inverseFrequency = 1.0d
-                            / Math.pow(theta, (2.0d * dimension) / rotaryDimension);
-                    double angle = position * inverseFrequency;
-                    double cosine = Math.cos(angle);
-                    double sine = Math.sin(angle);
-                    double first = head[dimension];
-                    double second = head[dimension + half];
-                    head[dimension] = (float) (first * cosine - second * sine);
-                    head[dimension + half] = (float) (second * cosine + first * sine);
-                }
+        for (int head = 0; head < heads; head++) {
+            int offset = head * headDim;
+            for (int dimension = 0; dimension < half; dimension++) {
+                double inverseFrequency = 1.0d
+                        / Math.pow(theta, (2.0d * dimension) / rotaryDimension);
+                double angle = position * inverseFrequency;
+                double cosine = Math.cos(angle);
+                double sine = Math.sin(angle);
+                double first = input[offset + dimension];
+                double second = input[offset + dimension + half];
+                input[offset + dimension] = (float) (first * cosine - second * sine);
+                input[offset + dimension + half] = (float) (second * cosine + first * sine);
             }
         }
     }
@@ -636,19 +643,6 @@ public final class Gemma3TextBackbone {
             }
         }
         return output;
-    }
-
-    /** Reshapes one projected token vector into owned attention-head vectors. */
-    private static float[][] reshapeVector(float[] flat, int heads, int dimension) {
-        int expected = Math.multiplyExact(heads, dimension);
-        if (flat.length != expected) {
-            throw new IllegalArgumentException("projection width does not match attention head geometry");
-        }
-        float[][] result = new float[heads][dimension];
-        for (int head = 0; head < heads; head++) {
-            System.arraycopy(flat, head * dimension, result[head], 0, dimension);
-        }
-        return result;
     }
 
     private static float[][][] reshape(float[][] flat, int heads, int dimension) {
