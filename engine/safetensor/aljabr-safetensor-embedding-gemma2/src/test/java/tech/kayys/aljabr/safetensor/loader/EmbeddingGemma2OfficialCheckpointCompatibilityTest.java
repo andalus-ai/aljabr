@@ -144,16 +144,19 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
                     2.0 * Math.PI * frequencyHz * sample / sampleRate));
         }
 
-        var audioEncoder = new EmbeddingGemma2AudioSafetensorLoader(testShardLoader(json))
-                .load(checkpoint, audioConfig);
+        EmbeddingGemma2Config textConfig = EmbeddingGemma2Config.fromJson(modelConfig);
+        var components = new EmbeddingGemma2AudioSafetensorLoader(testShardLoader(json))
+                .loadComponents(checkpoint, audioConfig, textConfig.hiddenSize(), (float) textConfig.rmsNormEps());
         var processor = new tech.kayys.aljabr.models.embeddinggemma2.audio.EmbeddingGemma2AudioProcessor(
                 audioConfig);
         var processed = processor.process(waveform, 1, sampleRate);
         var features = processed.features();
-        var output = audioEncoder.compute(
+        var output = components.encoder().compute(
                 new float[][][] {features.inputFeatures()},
                 new boolean[][] {features.inputFeaturesMask()});
-        float[][] actual = output.lastHiddenState()[0];
+        // HF get_audio_features returns pooler_output after embed_audio's
+        // scale-free RMSNorm + bias-free projection into text hidden space.
+        float[][] actual = components.embedder().project(output.lastHiddenState()[0]);
         boolean[] actualMask = output.attentionMask()[0];
 
         JsonNode reference = json.readTree(Path.of(referencePath).toFile());
@@ -179,6 +182,8 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
                 "reference features must be a non-empty token matrix");
         assertEquals(expectedFeatures.size(), actual.length, "audio soft-token count");
         assertEquals(actual.length, actualMask.length, "audio mask length");
+        assertEquals(textConfig.hiddenSize(), actual[0].length,
+                "audio bridge output width must match the shared text embedding space");
         JsonNode expectedMask = reference.path("attention_mask");
         assertTrue(expectedMask.isArray(), "reference must include the encoder's post-subsampling attention mask");
         assertEquals(actualMask.length, expectedMask.size(), "audio attention-mask length");
