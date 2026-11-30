@@ -13,28 +13,36 @@ class WhisperEncoderLayerCpuReferenceTest {
         float[][][] input = {{{1.0f, -2.0f}, {0.5f, 3.0f}}};
 
         float[][][] output = WhisperEncoderLayerCpuReference.forward(
-                input, null, weights(1, zeros(), zeros(), zeros(), zeros(),
-                        zeros(), zeros(), zeros(), zeros(), zeros(), zeros(),
-                        1e-5f));
+                input, null, zeroWeights(1, 2, 2));
 
         assertEquals(1.0f, output[0][0][0], 0.0f);
         assertEquals(-2.0f, output[0][0][1], 0.0f);
         assertEquals(0.5f, output[0][1][0], 0.0f);
         assertEquals(3.0f, output[0][1][1], 0.0f);
-        // The reference layer allocates a new result and leaves caller data intact.
         assertEquals(1.0f, input[0][0][0], 0.0f);
     }
 
     @Test
     void composesPreNormFeedForwardGeluAndResidual() {
         float[][] identity = {{1.0f, 0.0f}, {0.0f, 1.0f}};
+        float[] normWeight = {1.0f, 1.0f};
+        float[] normBias = {0.0f, 0.0f};
         float[][][] input = {{{1.0f, -1.0f}}};
 
-        float[][][] output = WhisperEncoderLayerCpuReference.forward(
-                input, null, weights(1,
-                        zeros(), zeros(), zeros(), zeros(),
-                        identity, zeros(), identity, zeros(), zeros(), zeros(),
-                        1e-6f));
+        WhisperEncoderLayerCpuReference.Weights weights =
+                new WhisperEncoderLayerCpuReference.Weights(
+                        1,
+                        zeros(2), new float[2],
+                        zeros(2), new float[2],
+                        zeros(2), new float[2],
+                        zeros(2), new float[2],
+                        normWeight, normBias,
+                        identity, new float[2],
+                        identity, new float[2],
+                        normWeight, normBias,
+                        1e-6f);
+
+        float[][][] output = WhisperEncoderLayerCpuReference.forward(input, null, weights);
 
         assertEquals(1.84134f, output[0][0][0], 2e-3f);
         assertEquals(-1.15866f, output[0][0][1], 2e-3f);
@@ -45,41 +53,53 @@ class WhisperEncoderLayerCpuReferenceTest {
         float[][][] input = {{{1.0f, 2.0f, 3.0f}}};
         assertThrows(IllegalArgumentException.class, () ->
                 WhisperEncoderLayerCpuReference.forward(
-                        input, null, weights(2, zeros3(), zeros3(), zeros3(),
-                                zeros3(), zeros3(), zeros3(), zeros3(), zeros3(),
-                                new float[3], new float[3], 1e-5f)));
+                        input, null, zeroWeights(2, 3, 3)));
     }
 
     @Test
     void snapshotsParameterArraysAtConstruction() {
-        float[][] query = {{0.0f, 0.0f}, {0.0f, 0.0f}};
-        WhisperEncoderLayerCpuReference.Weights weights = weights(
-                1, query, zeros(), zeros(), zeros(), zeros(), zeros(),
-                zeros(), zeros(), zeros(), zeros(), 1e-5f);
+        float[][] query = zeros(2);
+        WhisperEncoderLayerCpuReference.Weights weights =
+                new WhisperEncoderLayerCpuReference.Weights(
+                        1,
+                        query, new float[2],
+                        zeros(2), new float[2],
+                        zeros(2), new float[2],
+                        zeros(2), new float[2],
+                        new float[2], new float[2],
+                        zeros(2), new float[2],
+                        zeros(2), new float[2],
+                        new float[2], new float[2],
+                        1e-5f);
         query[0][0] = 1000.0f;
 
         float[][][] output = WhisperEncoderLayerCpuReference.forward(
                 new float[][][] {{{2.0f, 4.0f}}}, null, weights);
         assertTrue(Float.isFinite(output[0][0][0]));
         assertTrue(Float.isFinite(output[0][0][1]));
+        assertEquals(2.0f, output[0][0][0], 0.0f);
+        assertEquals(4.0f, output[0][0][1], 0.0f);
     }
 
-    private static WhisperEncoderLayerCpuReference.Weights weights(
-            int heads,
-            float[][] query, float[][] key, float[][] value, float[][] attentionOutput,
-            float[][] feedForwardInput, float[][] feedForwardOutput,
-            float[][] unused1, float[][] unused2,
-            float[] unused3, float[] unused4, float epsilon) {
-        // This overload is intentionally not used; keep constructor calls explicit below.
-        throw new UnsupportedOperationException();
+    private static WhisperEncoderLayerCpuReference.Weights zeroWeights(
+            int heads, int hidden, int intermediate) {
+        float[][] projection = zeros(hidden);
+        float[][] feedForwardIn = new float[intermediate][hidden];
+        float[][] feedForwardOut = new float[hidden][intermediate];
+        return new WhisperEncoderLayerCpuReference.Weights(
+                heads,
+                projection, new float[hidden],
+                projection, new float[hidden],
+                projection, new float[hidden],
+                projection, new float[hidden],
+                new float[hidden], new float[hidden],
+                feedForwardIn, new float[intermediate],
+                feedForwardOut, new float[hidden],
+                new float[hidden], new float[hidden],
+                1e-5f);
     }
 
-    private static float[][] zeros() {
-        return new float[][] {{0.0f, 0.0f}, {0.0f, 0.0f}};
-    }
-
-    private static float[][] zeros3() {
-        return new float[][] {{0.0f, 0.0f, 0.0f},
-                {0.0f, 0.0f, 0.0f}, {0.0f, 0.0f, 0.0f}};
+    private static float[][] zeros(int width) {
+        return new float[width][width];
     }
 }
