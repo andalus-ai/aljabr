@@ -46,6 +46,22 @@ class Qwen3DecoderLayerTest {
     }
 
     @Test
+    void selectsLayerWeightsFromFullTextCheckpointParameterMap() {
+        CpuBackend backend = new CpuBackend();
+        Map<String, Tensor> layerWeights = parameters(backend);
+        Map<String, Tensor> modelWeights = new LinkedHashMap<>();
+        layerWeights.forEach((name, tensor) -> modelWeights.put("text.layers.5." + name, tensor));
+        try (Qwen3DecoderLayer layer = new Qwen3DecoderLayer(CONFIG, modelWeights, 5);
+             Tensor input = TensorFactory.zeros(backend, 1, 1, 4);
+             Tensor output = layer.forward(input, new long[] {0})) {
+            assertEquals(4, output.shape().dim(2));
+        } finally {
+            layerWeights.values().forEach(Tensor::release);
+            backend.close();
+        }
+    }
+
+    @Test
     void rejectsMissingRequiredParameterBeforeConstructingLayer() {
         CpuBackend backend = new CpuBackend();
         Map<String, Tensor> source = parameters(backend);
