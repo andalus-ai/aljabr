@@ -96,7 +96,7 @@ hard-coded into the reusable decoder layer.
 ## Example
 
 \`\`\`java
-try (var layer = new Qwen3DecoderLayer(config, textParameterSet.asMap());
+try (var layer = new Qwen3DecoderLayer(config, textParameterSet.parameters());
      var hidden = layer.forward(inputEmbeddings, positionIds)) {
     // Continue with the next decoder layer.
 }
