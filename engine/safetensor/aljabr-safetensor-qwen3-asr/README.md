@@ -73,16 +73,16 @@ containers and codecs remain outside Aljabr.
 
 ## Text-backbone checkpoint binding
 
-\`Qwen3AsrTextSafetensorCheckpoint\` validates the \`thinker.model.*\` namespace
-against the storage-neutral \`Qwen3AsrTextCheckpointMapper\`. Audio-tower
+`Qwen3AsrTextSafetensorCheckpoint` validates the `thinker.model.*` namespace
+against the storage-neutral `Qwen3AsrTextCheckpointMapper`. Audio-tower
 entries may coexist in the same single-file or indexed sharded checkpoint;
 they are ignored by the text adapter and remain owned by the audio adapter.
 
 The text checkpoint exposes borrowed Safetensors views and can open ordinary
 Aljabr tensors without copying payload bytes. For a cohesive parameter
-lifecycle, use the shared \`Qwen3AsrSafetensorTensorSet\` overload:
+lifecycle, use the shared `Qwen3AsrSafetensorTensorSet` overload:
 
-\`\`\`java
+```java
 var textConfig = Qwen3AsrConfig.qwen3Asr17B().text();
 try (var checkpoint = Qwen3AsrTextSafetensorCheckpoint.open(
          loader, modelPath, textConfig, true);
@@ -90,7 +90,7 @@ try (var checkpoint = Qwen3AsrTextSafetensorCheckpoint.open(
     Tensor embeddings = parameters.tensor("text.embedding.weight");
     // Pass storage-neutral parameters to the shared Qwen3 decoder assembly.
 }
-\`\`\`
+```
 
 The parameter set owns the opened tensor handles and releases them together.
 Each tensor retains the mapped shard-session resources independently, so the
