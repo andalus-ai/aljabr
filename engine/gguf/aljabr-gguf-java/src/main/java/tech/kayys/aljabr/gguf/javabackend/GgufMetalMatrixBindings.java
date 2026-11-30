@@ -97,6 +97,6 @@ final class GgufMetalMatrixBindings {
             .bindTo(instance);
         } catch (NoSuchMethodException ignored) {
         }
-        return new MatrixOperations(q4kHandle, q4kSoftcapHandle, q6kHandle, q6kSoftcapHandle, q8_0Handle, pairHandle, tripleHandle, batchHandle, tripleBatchHandle);
+        return new GgufMetalBindingDiscovery.MatrixOperations(q4kHandle, q4kSoftcapHandle, q6kHandle, q6kSoftcapHandle, q8_0Handle, pairHandle, tripleHandle, batchHandle, tripleBatchHandle);
     }
     }
