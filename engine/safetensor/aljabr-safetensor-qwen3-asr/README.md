@@ -83,9 +83,9 @@ Aljabr tensors without copying payload bytes. For a cohesive parameter
 lifecycle, use the shared `Qwen3AsrSafetensorTensorSet` overload:
 
 ```java
-var textConfig = Qwen3AsrConfig.qwen3Asr17B().text();
+var config = Qwen3AsrConfig.qwen3Asr17B();
 try (var checkpoint = Qwen3AsrTextSafetensorCheckpoint.open(
-         loader, modelPath, textConfig, true);
+         loader, modelPath, config);
      var parameters = Qwen3AsrSafetensorTensorSet.open(checkpoint, backend)) {
     Tensor embeddings = parameters.tensor("text.embedding.weight");
     // Pass storage-neutral parameters to the shared Qwen3 decoder assembly.
