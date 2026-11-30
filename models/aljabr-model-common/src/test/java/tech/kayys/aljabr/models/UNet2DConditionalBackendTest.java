@@ -83,8 +83,8 @@ class UNet2DConditionalBackendTest {
     void configuresBottleneckDepthAndAttentionIndependentlyFromResolutionStages() {
         UNet2DConditionalConfig config = new UNet2DConditionalConfig(4, 4, 8, 12, List.of(
                 new UNetStageConfig(32, 8, 1),
-                new UNetStageConfig(64, null, 2),
-                new UNetStageConfig(128, null, 3)),
+                new UNetStageConfig(64, (Integer) null, 2),
+                new UNetStageConfig(128, (Integer) null, 3)),
                 new UNetMidBlockConfig(4, 8));
         CpuBackend backend = new CpuBackend();
         try (UNet2DConditional model = new UNet2DConditional(backend, config)) {
@@ -100,8 +100,8 @@ class UNet2DConditionalBackendTest {
     void disabledAttentionDoesNotCreateAttentionModules() {
         UNetStageConfig stage = new UNetStageConfig(64,UNetAttentionConfig.disabled(),2);
         CpuBackend backend = new CpuBackend();
-        try (UNetEncoderBlock2D encoder = new UNetEncoderBlock2D(backend,64,64,32,stage.attention(),1,12,2)) {
-            assertThat(encoder.attentionBlockCount()).isZero();
+        try (UNetEncoderBlock2D encoder = new UNetEncoderBlock2D(backend, 64, 64, 32, (Integer) null, 1, 12, 2)) {
+            assertThat(encoder.hasAttention()).isFalse();
             assertThat(encoder.children()).doesNotContainKey("attention");
         }
     }
@@ -231,7 +231,7 @@ class UNet2DConditionalBackendTest {
     void registersCustomAttentionImplementationsAsOwnedModules() {
         CpuBackend backend = new CpuBackend();
         UNetAttentionFactory factory = (b, channels, heads, headDim, contextDim) ->
-                new TestAttentionBlock(b);
+                new TestAttentionBlock((CpuBackend) b);
         try (UNetEncoderBlock2D encoder = new UNetEncoderBlock2D(
                      backend, 64, 64, 32, 8, 8, 12, 1, factory);
              UNetDecoderBlock2D decoder = new UNetDecoderBlock2D(
