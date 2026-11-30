@@ -135,7 +135,8 @@ class AmirModelConversionFacadeRoundTripTest {
 
     @Test
     void unsupportedTargetIsReportedBeforeAnyOutputIsCreated() throws Exception {
-        byte[] payload = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putFloat(3.0f).array();
+        byte[] payload = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
+                .putFloat(3.0f).putFloat(4.0f).array();
         Path source = writeSafetensors("unsupported.safetensors", payload);
         Path output = temporaryDirectory.resolve("must-not-exist.bin");
         ModelConversionFacade facade = facade();
