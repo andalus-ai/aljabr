@@ -55,7 +55,7 @@ public record AmirFormatCapabilities(
 
     /**
      * Capabilities of the GGUF-to-Safetensors adapter. GGUF source and tensor
-     * extensions are explicitly copied into namespaced Safetensors metadata.
+     * extensions are explicitly persisted as namespaced Safetensors metadata.
      */
     public static AmirFormatCapabilities safetensorsFromGguf() {
         return new AmirFormatCapabilities("safetensors", EnumSet.allOf(Feature.class), true);
