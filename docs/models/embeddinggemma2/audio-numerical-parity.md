@@ -78,3 +78,19 @@ The existing `encodePooled(...)` remains a general sequence-pooling API: its
 mask controls which expanded sequence positions contribute, and can include
 text and boundary tokens when requested. The two APIs intentionally have
 different pooling semantics.
+
+
+### Shared text/audio vector contract
+
+Both text-only and audio-only pooled outputs are vectors in the configured
+text embedding space. Apply the same shared
+`tech.kayys.aljabr.models.embedding.common.L2Normalizer` post-processing
+operation to either vector when a normalized retrieval vector is required.
+Matryoshka truncation and model-supported output dimensions remain governed by
+`EmbeddingGemma2VectorPostProcessor`; do not normalize before truncation.
+
+The synthetic multimodal integration test verifies matching output dimensions,
+finite values, and unit-norm results when the shared normalizer is applied to
+both modalities. It does **not** verify semantic alignment or a meaningful
+audio/text cosine similarity. That requires paired natural audio/text examples
+through the pinned official checkpoint and remains a separate validation gate.
