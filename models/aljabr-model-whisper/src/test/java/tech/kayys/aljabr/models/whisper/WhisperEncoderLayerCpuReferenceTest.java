@@ -58,27 +58,28 @@ class WhisperEncoderLayerCpuReferenceTest {
 
     @Test
     void snapshotsParameterArraysAtConstruction() {
-        float[][] query = zeros(2);
+        float[][] query = {{1.0f, 0.0f}, {0.0f, 1.0f}};
+        float[][] identity = {{1.0f, 0.0f}, {0.0f, 1.0f}};
+        float[] normWeight = {1.0f, 1.0f};
         WhisperEncoderLayerCpuReference.Weights weights =
                 new WhisperEncoderLayerCpuReference.Weights(
                         1,
                         query, new float[2],
+                        identity, new float[2],
+                        identity, new float[2],
+                        identity, new float[2],
+                        normWeight, new float[2],
                         zeros(2), new float[2],
                         zeros(2), new float[2],
-                        zeros(2), new float[2],
-                        new float[2], new float[2],
-                        zeros(2), new float[2],
-                        zeros(2), new float[2],
-                        new float[2], new float[2],
+                        normWeight, new float[2],
                         1e-5f);
-        query[0][0] = 1000.0f;
+        query[0][0] = -1.0f;
+        query[1][1] = -1.0f;
 
         float[][][] output = WhisperEncoderLayerCpuReference.forward(
-                new float[][][] {{{2.0f, 4.0f}}}, null, weights);
+                new float[][][] {{{1.0f, -1.0f}, {-1.0f, 1.0f}}}, null, weights);
         assertTrue(Float.isFinite(output[0][0][0]));
-        assertTrue(Float.isFinite(output[0][0][1]));
-        assertEquals(2.0f, output[0][0][0], 0.0f);
-        assertEquals(4.0f, output[0][0][1], 0.0f);
+        assertTrue(output[0][0][0] > 0.5f);
     }
 
     private static WhisperEncoderLayerCpuReference.Weights zeroWeights(
