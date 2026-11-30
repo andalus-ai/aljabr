@@ -6,20 +6,20 @@ implementation under the ASR model package.
 
 ## Scope
 
-\`Qwen3DecoderLayer\` implements one pre-normalized causal decoder block:
+`Qwen3DecoderLayer` implements one pre-normalized causal decoder block:
 
 1. Input RMSNorm.
-2. Q, K and V projections, with GQA geometry (\`queryHeads\` versus
-   \`keyValueHeads\`).
+2. Q, K and V projections, with GQA geometry (`queryHeads` versus
+   `keyValueHeads`).
 3. Per-head Q/K RMSNorm, followed by split-half (NeoX) RoPE.
 4. Causal grouped-query attention through the shared backend attention
    capability.
 5. Output projection and residual connection.
-6. Post-attention RMSNorm and SwiGLU (\`SiLU(gate) * up\`) feed-forward.
+6. Post-attention RMSNorm and SwiGLU (`SiLU(gate) * up`) feed-forward.
 7. Feed-forward down projection and residual connection.
 
-The layer deliberately reuses Aljabr's \`GroupedQueryAttention\`,
-\`RotaryEmbedding\`, and tensor RMSNorm operation. It does not implement an
+The layer deliberately reuses Aljabr's `GroupedQueryAttention`,
+`RotaryEmbedding`, and tensor RMSNorm operation. It does not implement an
 attention kernel, RoPE kernel, tokenizer, embeddings table, final model norm,
 logits head, generation loop, or serving policy.
 
@@ -29,20 +29,20 @@ The layer accepts either a layer-local map using the names below, or the complet
 
 | Parameter | Shape |
 |---|---|
-| \`attention_norm.scale\` | [hidden] |
-| \`attention.query.weight\` | [query_heads * head_dim, hidden] |
-| \`attention.key.weight\` | [kv_heads * head_dim, hidden] |
-| \`attention.value.weight\` | [kv_heads * head_dim, hidden] |
-| \`attention.output.weight\` | [hidden, query_heads * head_dim] |
-| \`attention.query_norm.scale\` | [head_dim] |
-| \`attention.key_norm.scale\` | [head_dim] |
-| \`feed_forward_norm.scale\` | [hidden] |
-| \`feed_forward.gate.weight\` | [intermediate, hidden] |
-| \`feed_forward.up.weight\` | [intermediate, hidden] |
-| \`feed_forward.down.weight\` | [hidden, intermediate] |
+| `attention_norm.scale` | [hidden] |
+| `attention.query.weight` | [query_heads * head_dim, hidden] |
+| `attention.key.weight` | [kv_heads * head_dim, hidden] |
+| `attention.value.weight` | [kv_heads * head_dim, hidden] |
+| `attention.output.weight` | [hidden, query_heads * head_dim] |
+| `attention.query_norm.scale` | [head_dim] |
+| `attention.key_norm.scale` | [head_dim] |
+| `feed_forward_norm.scale` | [hidden] |
+| `feed_forward.gate.weight` | [intermediate, hidden] |
+| `feed_forward.up.weight` | [intermediate, hidden] |
+| `feed_forward.down.weight` | [hidden, intermediate] |
 
 This aligns with the text parameter names produced by
-\`Qwen3AsrTextCheckpointMapper\`. Checkpoint adapters map their source names to
+`Qwen3AsrTextCheckpointMapper`. Checkpoint adapters map their source names to
 this contract; the decoder has no Safetensors or GGUF dependency.
 
 The layer retains each supplied tensor's storage without copying. The caller
@@ -51,8 +51,8 @@ after construction. The layer owns and releases its retained handles on close.
 
 ## Execution contract
 
-Input and output hidden states have shape \`[batch, sequence, hidden]\`.
-Position IDs are a batch-major array of length \`batch * sequence\`. The
+Input and output hidden states have shape `[batch, sequence, hidden]`.
+Position IDs are a batch-major array of length `batch * sequence`. The
 backend applies causal attention. The current layer evaluates the visible
 sequence prefix passed to it; request-scoped cache admission, commit,
 speculative truncation and streaming decode are separate model-execution
@@ -60,7 +60,7 @@ responsibilities and are not claimed by this block.
 
 ## Flow
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
   X[Hidden states] --> N1[Input RMSNorm]
   N1 --> Q[Q projection]
@@ -84,7 +84,7 @@ flowchart TD
   A --> B[Residual add]
   Down --> B
   B --> Y[Output hidden states]
-\`\`\`
+```
 
 ## Qwen3-ASR 1.7B configuration
 
@@ -95,12 +95,12 @@ hard-coded into the reusable decoder layer.
 
 ## Example
 
-\`\`\`java
+```java
 try (var layer = new Qwen3DecoderLayer(config, textParameterSet.parameters(), layerIndex);
      var hidden = layer.forward(inputEmbeddings, positionIds)) {
     // Continue with the next decoder layer.
 }
-\`\`\`
+```
 
 The decoder block is a reusable model primitive, not an inference-serving
 endpoint. AQLI remains responsible for request scheduling and serving
