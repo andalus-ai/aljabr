@@ -53,6 +53,14 @@ public record AmirFormatCapabilities(
                 Feature.COMPONENT_COLLECTION), true);
     }
 
+    /**
+     * Capabilities of the GGUF-to-Safetensors adapter. GGUF source and tensor
+     * extensions are explicitly persisted as namespaced Safetensors metadata.
+     */
+    public static AmirFormatCapabilities safetensorsFromGguf() {
+        return new AmirFormatCapabilities("safetensors", EnumSet.allOf(Feature.class), true);
+    }
+
     /** Capabilities of the AMIR GGUF metadata-envelope writer. */
     public static AmirFormatCapabilities gguf() {
         return new AmirFormatCapabilities("gguf", EnumSet.allOf(Feature.class), true);
