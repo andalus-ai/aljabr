@@ -1102,7 +1102,7 @@ class AmirGgufToSafetensorsConversionExecutorTest {
         ModelDescriptor restored = new AmirModelDescriptorReader().read(output);
         assertEquals(typed, restored.typedMetadata());
         assertEquals("llama", restored.architecture());
-        assertEquals("llama", restored.metadata().get("aljabr.source.metadata.general.architecture"));
+        assertEquals("llama", restored.metadata().get("general.architecture"));
 
         Path ggufOutput = temporaryDirectory.resolve("typed-metadata-roundtrip.gguf");
         var ggufPlan = new ConversionPlan(restored.identity(), "safetensors", "gguf",
