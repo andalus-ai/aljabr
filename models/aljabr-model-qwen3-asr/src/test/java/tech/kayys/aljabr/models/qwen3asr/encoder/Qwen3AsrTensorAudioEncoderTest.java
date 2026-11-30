@@ -29,7 +29,8 @@ class Qwen3AsrTensorAudioEncoderTest {
         float[][] logMel = new float[8][64];
         for (int mel = 0; mel < logMel.length; mel++) {
             for (int frame = 0; frame < logMel[mel].length; frame++) {
-                logMel[mel][frame] = (float) Math.sin((mel * 64 + frame) * 0.07);
+                logMel[mel][frame] = frame < 50
+                        ? (float) Math.sin((mel * 64 + frame) * 0.07) : 0f;
             }
         }
 
