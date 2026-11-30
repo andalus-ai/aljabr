@@ -132,8 +132,8 @@ final class AmirGraphCodec {
         List<ControlFlowRegion> regions = new ArrayList<>();
         array(item, "controlFlowRegions").forEach(element -> {
             JsonObject region = element.getAsJsonObject();
-            requireKeys(region, Set.of("id", "kind", "parentRegionId", "nodeIds",
-                    "inputValueIds", "outputValueIds", "extensions"));
+            requireKeysWithOptional(region, Set.of("id", "kind", "nodeIds",
+                    "inputValueIds", "outputValueIds", "extensions"), Set.of("parentRegionId"));
             JsonElement parent = region.get("parentRegionId");
             Optional<String> parentId = parent == null || parent.isJsonNull()
                     ? Optional.empty() : Optional.of(parent.getAsString());
@@ -156,6 +156,17 @@ final class AmirGraphCodec {
         if (version == null || !version.isJsonPrimitive() || !version.getAsJsonPrimitive().isNumber()
                 || !"1".equals(version.getAsString())) throw invalid("Unsupported AMIR graph envelope version");
     }
+    private static void requireKeysWithOptional(
+            JsonObject object, Set<String> required, Set<String> optional) {
+        if (!object.keySet().containsAll(required)
+                || !required.containsAll(object.keySet().stream()
+                        .filter(key -> !optional.contains(key)).toList())
+                || !optional.containsAll(object.keySet().stream()
+                        .filter(key -> !required.contains(key)).toList())) {
+            throw invalid("Unexpected or missing AMIR graph envelope field");
+        }
+    }
+
     private static void requireKeys(JsonObject object, Set<String> keys) {
         if (!object.keySet().equals(keys)) throw invalid("Unexpected or missing AMIR graph envelope field");
     }
