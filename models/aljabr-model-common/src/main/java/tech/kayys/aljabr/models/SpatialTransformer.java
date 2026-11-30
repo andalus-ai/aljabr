@@ -1,23 +1,21 @@
 package tech.kayys.aljabr.models;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 
 import tech.kayys.aljabr.core.backend.ComputeBackend;
-import tech.kayys.aljabr.core.tensor.Tensor;
-import tech.kayys.aljabr.core.nn.GroupNorm;
-import tech.kayys.aljabr.core.nn.LayerNorm;
 import tech.kayys.aljabr.core.nn.Conv2d;
-import tech.kayys.aljabr.core.nn.MultiheadAttention;
-import tech.kayys.aljabr.core.nn.CrossAttention;
-import tech.kayys.aljabr.core.nn.Linear;
-import tech.kayys.aljabr.core.nn.GEGLU;
+import tech.kayys.aljabr.core.nn.GroupNorm;
+import tech.kayys.aljabr.core.nn.NNModule;
+import tech.kayys.aljabr.core.tensor.Tensor;
 
 /**
- * Spatial transformer block for diffusion models.
+ * Spatial transformer for diffusion feature maps.
  *
- * <p>This class owns its parameters and child modules on one explicit compute
- * backend. Cross-attention projects query and context features independently
- * into a shared attention width.</p>
+ * <p>Spatial normalization and channel projections are composed here; the
+ * sequence-level self-attention, optional cross-attention and GEGLU residual
+ * blocks are delegated to reusable {@link BasicTransformerBlock} modules.</p>
  */
 public class SpatialTransformer extends UNetAttentionBlock {
 
@@ -26,22 +24,16 @@ public class SpatialTransformer extends UNetAttentionBlock {
     private final int inChannels;
     private final int innerDim;
     private final int contextDim;
+    private final List<BasicTransformerBlock> transformerBlocks;
 
     private final GroupNorm norm;
     private final Conv2d projIn;
-    private final LayerNorm norm1;
-    private final MultiheadAttention selfAttn;
-    private final LayerNorm norm2;
-    private final CrossAttention crossAttn;
-    private final LayerNorm norm3;
-    private final GEGLU ff1;
-    private final Linear ff2;
     private final Conv2d projOut;
 
     /** @deprecated Use the constructor that accepts an explicit compute backend. */
     @Deprecated(since = "0.2.0", forRemoval = true)
     public SpatialTransformer(int inChannels, int numHeads, int headDim, int contextDim) {
-        this(null, inChannels, numHeads, headDim, contextDim);
+        this(null, inChannels, numHeads, headDim, contextDim, 1);
     }
 
     public SpatialTransformer(
@@ -50,9 +42,25 @@ public class SpatialTransformer extends UNetAttentionBlock {
             int numHeads,
             int headDim,
             int contextDim) {
+        this(backend, inChannels, numHeads, headDim, contextDim, 1);
+    }
+
+    /**
+     * Creates a spatial transformer with an explicit number of sequence blocks.
+     *
+     * @param transformerDepth number of sequential transformer blocks
+     */
+    public SpatialTransformer(
+            ComputeBackend backend,
+            int inChannels,
+            int numHeads,
+            int headDim,
+            int contextDim,
+            int transformerDepth) {
         super(backend);
-        if (inChannels <= 0 || numHeads <= 0 || headDim <= 0 || contextDim <= 0) {
-            throw new IllegalArgumentException("channel and attention dimensions must be positive");
+        if (inChannels <= 0 || numHeads <= 0 || headDim <= 0 || contextDim <= 0
+                || transformerDepth <= 0) {
+            throw new IllegalArgumentException("channel, attention and transformer-depth dimensions must be positive");
         }
         if (inChannels % NORM_GROUPS != 0) {
             throw new IllegalArgumentException(
@@ -62,21 +70,17 @@ public class SpatialTransformer extends UNetAttentionBlock {
         this.inChannels = inChannels;
         this.innerDim = Math.multiplyExact(numHeads, headDim);
         this.contextDim = contextDim;
-
         this.norm = register("norm", new GroupNorm(backend, NORM_GROUPS, inChannels));
         this.projIn = register("proj_in", new Conv2d(backend, inChannels, innerDim, 1, 1, 0));
 
-        this.norm1 = register("norm1", new LayerNorm(backend, innerDim));
-        this.selfAttn = register("attn1", new MultiheadAttention(backend, innerDim, numHeads));
-
-        this.norm2 = register("norm2", new LayerNorm(backend, innerDim));
-        this.crossAttn = register("attn2", new CrossAttention(
-                backend, innerDim, contextDim, innerDim, innerDim, numHeads));
-
-        this.norm3 = register("norm3", new LayerNorm(backend, innerDim));
-        this.ff1 = register("ff_net_primary", new GEGLU(backend, innerDim, innerDim * 4L));
-        this.ff2 = register("ff_net_secondary", new Linear(backend, innerDim * 4L, innerDim));
-
+        List<BasicTransformerBlock> blocks = new ArrayList<>(transformerDepth);
+        for (int index = 0; index < transformerDepth; index++) {
+            BasicTransformerBlock block = register(
+                    "transformer_blocks." + index,
+                    new BasicTransformerBlock(backend, innerDim, numHeads, contextDim));
+            blocks.add(block);
+        }
+        this.transformerBlocks = List.copyOf(blocks);
         this.projOut = register("proj_out", new Conv2d(backend, innerDim, inChannels, 1, 1, 0));
     }
 
@@ -113,34 +117,44 @@ public class SpatialTransformer extends UNetAttentionBlock {
         int batch = Math.toIntExact(shape[0]);
         int height = Math.toIntExact(shape[2]);
         int width = Math.toIntExact(shape[3]);
+        int sequenceLength = Math.multiplyExact(height, width);
 
-        Tensor x = norm.forward(input);
-        x = projIn.forward(x);
+        Tensor normalized = null;
+        Tensor projectedInput = null;
+        Tensor sequence = null;
+        Tensor spatial = null;
+        Tensor projectedOutput = null;
+        try {
+            normalized = norm.forward(input);
+            projectedInput = projIn.forward(normalized);
+            Tensor flattened = projectedInput.reshape(batch, innerDim, sequenceLength);
+            try {
+                sequence = flattened.transpose();
+            } finally {
+                flattened.release();
+            }
 
-        // [N, innerDim, H, W] -> [N, H*W, innerDim]
-        x = x.reshape(batch, innerDim, height * width).transpose();
+            for (BasicTransformerBlock block : transformerBlocks) {
+                Tensor next = block.forward(sequence, context);
+                sequence.release();
+                sequence = next;
+            }
 
-        Tensor residual = x;
-        x = norm1.forward(x.reshape(batch * height * width, innerDim))
-                .reshape(batch, height * width, innerDim);
-        x = selfAttn.forward(x).add(residual);
-
-        if (context != null) {
-            residual = x;
-            x = norm2.forward(x.reshape(batch * height * width, innerDim))
-                    .reshape(batch, height * width, innerDim);
-            x = crossAttn.forward(x, context).add(residual);
+            Tensor channelsFirst = sequence.transpose();
+            try {
+                spatial = channelsFirst.reshape(batch, innerDim, height, width);
+            } finally {
+                channelsFirst.release();
+            }
+            projectedOutput = projOut.forward(spatial);
+            return projectedOutput.add(input);
+        } finally {
+            if (projectedOutput != null) projectedOutput.release();
+            if (spatial != null) spatial.release();
+            if (sequence != null) sequence.release();
+            if (projectedInput != null) projectedInput.release();
+            if (normalized != null) normalized.release();
         }
-
-        residual = x;
-        x = norm3.forward(x.reshape(batch * height * width, innerDim))
-                .reshape(batch, height * width, innerDim);
-        x = ff1.forward(x);
-        x = ff2.forward(x).add(residual);
-
-        x = x.transpose().reshape(batch, innerDim, height, width);
-        x = projOut.forward(x);
-        return x.add(input);
     }
 
     public int inChannels() {
@@ -153,5 +167,13 @@ public class SpatialTransformer extends UNetAttentionBlock {
 
     public int contextDim() {
         return contextDim;
+    }
+
+    public int transformerDepth() {
+        return transformerBlocks.size();
+    }
+
+    public List<BasicTransformerBlock> transformerBlocks() {
+        return transformerBlocks;
     }
 }
