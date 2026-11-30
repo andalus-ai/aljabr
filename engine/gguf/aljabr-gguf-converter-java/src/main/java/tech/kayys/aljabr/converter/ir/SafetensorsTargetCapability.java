@@ -68,7 +68,7 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
         for (TensorDescriptor tensor : source.tensors()) {
             String tensorPath = "/tensors/" + pointerSegment(tensor.name());
             String type = tensor.dataType().toUpperCase(Locale.ROOT);
-            if (fromGguf && DEQUANTIZABLE_GGML.contains(type)) {
+            if (fromGguf && GGML_QUANTIZED.contains(type)) {
                 steps.add(new TransformationStep(
                         tensorPath + "/dataType",
                         TransformationStep.Action.DEQUANTIZE,
