@@ -76,6 +76,31 @@ class SafetensorsTargetCapabilityTest {
     }
 
     @Test
+    void plansAndPreservesGgufModelAndTensorExtensionsInSafetensorsEnvelope() {
+        var tensor = new TensorDescriptor("weight", "F32", List.of(2L),
+                "contiguous", null, null, Map.of("vendor.tensor", "tensor-value"));
+        var model = new ModelDescriptor(
+                ModelIdentity.of("gguf-opaque-extensions"),
+                "llama",
+                "gguf",
+                Map.of("general.architecture", "llama"),
+                Map.of("vendor.model", "model-value"),
+                List.of(tensor));
+
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        CompatibilityReport report = capability.assess(model);
+        var steps = capability.planTransformations(model);
+
+        assertEquals(CompatibilityReport.ConversionFidelity.FULL, report.fidelity());
+        assertTrue(steps.stream().anyMatch(step ->
+                step.path().equals("/extensions/vendor.model")
+                        && step.action() == tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE));
+        assertTrue(steps.stream().anyMatch(step ->
+                step.path().equals("/tensors/weight/extensions/vendor.tensor")
+                        && step.action() == tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE));
+    }
+
+    @Test
     void reportsModelAndTensorStringExtensionsAsUntransferred() {
         var tensor = new TensorDescriptor("weight", "F32", List.of(2L),
                 "contiguous", null, null, Map.of("vendor.attribute", "value"));

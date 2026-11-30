@@ -84,7 +84,7 @@ final class CpuIndexAddExecution {
 
             long sourceAxisSize = sourceDimensions[selectedAxis];
             CpuIndexedAxisTraversal.forEachBySelectionPosition(
-                    outerSize, sourceAxisSize, innerSize, selected,
+                    outer, sourceAxisSize, inner, selected,
                     (outerIndex, selectionPosition, selectedIndex, innerIndex, sourceLogical, outputLogical) -> {
                         long destinationLogical = Math.addExact(
                                 Math.multiplyExact(
