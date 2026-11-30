@@ -81,6 +81,7 @@ runtime provider can execute the model.
 | CPU reference conv1d / linear / layer norm / GELU | Implemented |
 | CPU reference scaled dot-product attention with key masking | Implemented |
 | Single pre-norm encoder-layer reference composition | Implemented |
+| Convolutional frontend + positional embeddings + stacked encoder reference | Implemented as dense Java reference |
 | Safetensors checkpoint presence validation | Implemented |
 | Whisper tokenizer execution / task-token decoding | Not implemented |
 | Whisper encoder / decoder execution | Not implemented |
@@ -88,7 +89,7 @@ runtime provider can execute the model.
 | Timestamp alignment / segment decoding | Not implemented |
 | CPU / accelerator provider conformance | Not implemented |
 
-`WhisperEncoderCpuKernels` and `WhisperAttentionCpuKernels` provide deterministic, dense-array CPU reference operations for validating individual encoder building blocks. Attention uses `[batch, heads, sequence, headWidth]` tensors and an optional `[batch, keySequence]` visibility mask; fully masked query rows return zero vectors. `WhisperEncoderLayerCpuReference` composes Q/K/V projections, head split/merge, masked self-attention, attention output projection, residual connections, pre-normalization, feed-forward projections, and GELU into one inference-mode encoder layer. Its parameter snapshot defensively copies supplied arrays. Dropout is omitted (as in evaluation mode), and the class is a reference implementation rather than an optimized provider kernel. It does not yet provide the complete 32-layer encoder, positional embeddings, convolutional feature projection integration, or checkpoint-to-parameter materialization.
+`WhisperEncoderCpuKernels` and `WhisperAttentionCpuKernels` provide deterministic, dense-array CPU reference operations for validating individual encoder building blocks. Attention uses `[batch, heads, sequence, headWidth]` tensors and an optional `[batch, keySequence]` visibility mask; fully masked query rows return zero vectors. `WhisperEncoderLayerCpuReference` composes Q/K/V projections, head split/merge, masked self-attention, attention output projection, residual connections, pre-normalization, feed-forward projections, and GELU into one inference-mode encoder layer. Its parameter snapshot defensively copies supplied arrays. Dropout is omitted (as in evaluation mode), and the class is a reference implementation rather than an optimized provider kernel. `WhisperEncoderCpuReference` composes the two convolutional frontend layers (stride 1 then stride 2), GELU activations, sequence-major conversion, learned positional embeddings, and an ordered list of encoder layers. Supply 32 layer parameter sets for the large-v3 encoder. The implementation remains a dense Java correctness oracle; it does not yet load parameters directly from Safetensors or provide optimized tensor/provider kernels.
 
 The plugin therefore does **not** advertise `DIRECT_SAFETENSOR_INFERENCE`.
 Do not interpret model-family recognition, frontend output, or a complete
@@ -96,8 +97,7 @@ checkpoint report as validated speech inference.
 
 ## Next implementation gate
 
-Implement the Whisper encoder-decoder execution path against Aljabr's existing
-tensor and provider contracts. Integrate the tokenizer's special task tokens,
+Add checkpoint-to-parameter materialization for the convolutional frontend, positional embeddings, and all encoder layers, then compare the full reference output against trusted Hugging Face numerical fixtures. After encoder conformance, implement the decoder execution path against Aljabr's existing tensor and provider contracts. Integrate the tokenizer's special task tokens,
 language selection, timestamp tokens, and long-form decoding state. Add
 reference numerical fixtures and transcription/translation conformance tests
 before changing the family descriptor to claim executable inference support.
