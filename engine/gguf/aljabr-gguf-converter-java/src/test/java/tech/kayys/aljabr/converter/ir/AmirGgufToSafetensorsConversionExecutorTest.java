@@ -340,8 +340,8 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     void dequantizesIQ1MUsingSharedGridAndPackedMixedScales() throws Exception {
         byte[] block = new byte[56];
         block[48] = 0x08; // second scale of first sub-block is 3x
-        block[52] = (byte) 0xc0; // packed fp16 scale high nibble -> 0xC
-        block[54] = 0x30; // packed fp16 scale high nibble -> 0x3, giving fp16 1
+        block[53] = (byte) 0xc0; // packed fp16 scale high nibble -> 0xC
+        block[55] = 0x30; // packed fp16 scale high nibble -> 0x3, giving fp16 1
         block[32] = 0x09; // vector 0 grid index 256 and negative delta
         Path source = writeContainer(block);
         var tensor = tensor("weight", "IQ1_M", List.of(256L), source, 8L, block.length);
@@ -552,6 +552,7 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     void dequantizesQ2KBlockUsingFourBitPlanesAndPerGroupScaleAndMinimum() throws Exception {
         byte[] block = new byte[84];
         for (int i = 0; i < 16; i++) block[i] = (byte) ((i + 1) * 0x11);
+        block[15] = 0x48; // final subgroup uses scale 8 and minimum 4 (both four-bit fields)
         java.util.Arrays.fill(block, 16, 80, (byte) 0xe4); // packed 2-bit values: 0, 1, 2, 3
         block[81] = 0x3c; // fp16 d = 1
         block[83] = 0x40; // fp16 dmin = 2
@@ -619,17 +620,20 @@ class AmirGgufToSafetensorsConversionExecutorTest {
                 .slice().order(ByteOrder.LITTLE_ENDIAN);
 
         assertEquals(-4.0f, values.getFloat(0 * Float.BYTES), 0.0f);
-        assertEquals(1.0f, values.getFloat(1 * Float.BYTES), 0.0f);
-        assertEquals(2.0f, values.getFloat(2 * Float.BYTES), 0.0f);
-        assertEquals(3.0f, values.getFloat(3 * Float.BYTES), 0.0f);
-        assertEquals(2.0f, values.getFloat(17 * Float.BYTES), 0.0f);
-        assertEquals(3.0f, values.getFloat(33 * Float.BYTES), 0.0f);
-        assertEquals(4.0f, values.getFloat(49 * Float.BYTES), 0.0f);
-        assertEquals(5.0f, values.getFloat(65 * Float.BYTES), 0.0f);
-        assertEquals(8.0f, values.getFloat(113 * Float.BYTES), 0.0f);
-        assertEquals(9.0f, values.getFloat(129 * Float.BYTES), 0.0f);
-        assertEquals(12.0f, values.getFloat(177 * Float.BYTES), 0.0f);
-        assertEquals(16.0f, values.getFloat(241 * Float.BYTES), 0.0f);
+        assertEquals(0.0f, values.getFloat(1 * Float.BYTES), 0.0f);
+        assertEquals(3.0f, values.getFloat(32 * Float.BYTES), 0.0f);
+        assertEquals(4.0f, values.getFloat(48 * Float.BYTES), 0.0f);
+        assertEquals(10.0f, values.getFloat(64 * Float.BYTES), 0.0f);
+        assertEquals(12.0f, values.getFloat(80 * Float.BYTES), 0.0f);
+        assertEquals(21.0f, values.getFloat(96 * Float.BYTES), 0.0f);
+        assertEquals(24.0f, values.getFloat(112 * Float.BYTES), 0.0f);
+        assertEquals(0.0f, values.getFloat(128 * Float.BYTES), 0.0f);
+        assertEquals(11.0f, values.getFloat(160 * Float.BYTES), 0.0f);
+        assertEquals(12.0f, values.getFloat(176 * Float.BYTES), 0.0f);
+        assertEquals(26.0f, values.getFloat(192 * Float.BYTES), 0.0f);
+        assertEquals(28.0f, values.getFloat(208 * Float.BYTES), 0.0f);
+        assertEquals(45.0f, values.getFloat(224 * Float.BYTES), 0.0f);
+        assertEquals(0.0f, values.getFloat(240 * Float.BYTES), 0.0f);
     }
 
     @Test
@@ -1054,9 +1058,10 @@ class AmirGgufToSafetensorsConversionExecutorTest {
         ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
                 .slice().order(ByteOrder.LITTLE_ENDIAN);
         assertEquals(1.0f, values.getFloat(0), 0.0001f);
-        assertEquals(5.375f, values.getFloat(Float.BYTES), 0.0001f);
-        for (int i = 8; i < 256; i++) {
-            assertEquals(1.0f, values.getFloat(i * Float.BYTES), 0.0001f);
+        assertEquals(1.0f, values.getFloat(Float.BYTES), 0.0001f);
+        assertEquals(5.375f, values.getFloat(8 * Float.BYTES), 0.0001f);
+        for (int i = 1; i < 256; i++) {
+            if (i != 8) assertEquals(1.0f, values.getFloat(i * Float.BYTES), 0.0001f);
         }
     }
 
@@ -1102,7 +1107,7 @@ class AmirGgufToSafetensorsConversionExecutorTest {
         ModelDescriptor restored = new AmirModelDescriptorReader().read(output);
         assertEquals(typed, restored.typedMetadata());
         assertEquals("llama", restored.architecture());
-        assertEquals("llama", restored.metadata().get("aljabr.source.metadata.general.architecture"));
+        assertEquals("llama", restored.metadata().get("general.architecture"));
 
         Path ggufOutput = temporaryDirectory.resolve("typed-metadata-roundtrip.gguf");
         var ggufPlan = new ConversionPlan(restored.identity(), "safetensors", "gguf",

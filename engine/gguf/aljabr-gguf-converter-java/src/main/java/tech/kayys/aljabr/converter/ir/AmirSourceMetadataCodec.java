@@ -30,7 +30,7 @@ final class AmirSourceMetadataCodec {
                     || AmirModelLayerCodec.isEncodedKey(key)) {
                 return;
             } else if (key.startsWith(METADATA_PREFIX)) {
-                putUnique(metadata, key.substring(METADATA_PREFIX.length()), value, "source metadata");
+                putConsistent(metadata, key.substring(METADATA_PREFIX.length()), value, "source metadata");
             } else if (key.startsWith(EXTENSION_PREFIX)) {
                 putUnique(extensions, key.substring(EXTENSION_PREFIX.length()), value, "source extension");
             } else if (key.startsWith(TENSOR_PREFIX)) {
@@ -44,7 +44,7 @@ final class AmirSourceMetadataCodec {
                 putUnique(tensorExtensions.computeIfAbsent(tensorName, ignored -> new LinkedHashMap<>()),
                         extensionName, value, "tensor extension for " + tensorName);
             } else {
-                putUnique(metadata, key, value, "metadata");
+                putConsistent(metadata, key, value, "metadata");
             }
         });
 
@@ -70,10 +70,19 @@ final class AmirSourceMetadataCodec {
         }
     }
 
+    private static void putConsistent(Map<String, String> target, String key, String value, String kind) {
+        if (key.isBlank()) throw new IllegalArgumentException(kind + " key must not be blank");
+        String previous = target.putIfAbsent(key, value);
+        if (previous != null && !previous.equals(value)) {
+            throw new IllegalArgumentException("Conflicting " + kind + " key: " + key);
+        }
+    }
+
     static void putUnique(Map<String, String> target, String key, String value, String kind) {
         if (key.isBlank()) throw new IllegalArgumentException(kind + " key must not be blank");
-        if (target.putIfAbsent(key, value) != null) {
-            throw new IllegalArgumentException("Duplicate " + kind + " key: " + key);
+        String existing = target.putIfAbsent(key, value);
+        if (existing != null && !existing.equals(value)) {
+            throw new IllegalArgumentException("Conflicting duplicate " + kind + " key: " + key);
         }
     }
 
