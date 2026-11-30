@@ -13,6 +13,16 @@ on:
         required: false
         type: boolean
         default: false
+      run_audio_forward:
+        description: "Run the published audio tower on a deterministic waveform"
+        required: false
+        type: boolean
+        default: false
+      run_audio_parity:
+        description: "Generate Hugging Face audio reference and compare every Java audio feature"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,7 +49,7 @@ jobs:
           cache: gradle
 
       - name: Set up Python for optional Hugging Face reference
-        if: ${{ inputs.run_parity }}
+        if: ${{ inputs.run_parity || inputs.run_audio_parity }}
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -51,14 +61,23 @@ jobs:
       - name: Generate Hugging Face reference features
         if: ${{ inputs.run_parity }}
         run: python tools/reference/embeddinggemma2/export_vision_reference.py --output .cache/embeddinggemma2/vision-reference.json
+      - name: Generate Hugging Face audio reference features
+        if: ${{ inputs.run_audio_parity }}
+        run: python tools/reference/embeddinggemma2/export_audio_reference.py --output .cache/embeddinggemma2/audio-reference.json
+
       - name: Download, verify, and run official checkpoint validation
         shell: bash
         env:
           GRADLE_OPTS: -Xmx1G
           ALJABR_EMBEDDING_GEMMA2_REFERENCE: .cache/embeddinggemma2/vision-reference.json
+          ALJABR_EMBEDDING_GEMMA2_AUDIO_REFERENCE: .cache/embeddinggemma2/audio-reference.json
         run: |
           set -euo pipefail
-          if [[ "${{ inputs.run_parity }}" == "true" ]]; then
+          if [[ "${{ inputs.run_audio_parity }}" == "true" ]]; then
+            bash scripts/test-embeddinggemma2-official-checkpoint.sh --audio-parity
+          elif [[ "${{ inputs.run_audio_forward }}" == "true" ]]; then
+            bash scripts/test-embeddinggemma2-official-checkpoint.sh --audio-forward
+          elif [[ "${{ inputs.run_parity }}" == "true" ]]; then
             bash scripts/test-embeddinggemma2-official-checkpoint.sh --parity
           elif [[ "${{ inputs.run_forward }}" == "true" ]]; then
             bash scripts/test-embeddinggemma2-official-checkpoint.sh --forward
@@ -76,3 +95,4 @@ jobs:
             engine/safetensor/aljabr-safetensor-embedding-gemma2/build/test-results/test/**
             engine/safetensor/aljabr-safetensor-embedding-gemma2/build/reports/tests/test/**
             .cache/embeddinggemma2/vision-reference.json
+            .cache/embeddinggemma2/audio-reference.json
