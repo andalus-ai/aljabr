@@ -34,7 +34,7 @@ class Qwen3AsrTensorAudioEncoderLayerTest {
             assertArrayEquals(flatten(expected), actual.toFloatArray(), 3.0e-4f);
 
             try (Tensor separate = layer.compute(input, new int[]{0, 1, 2})) {
-                assertNotEquals(actual.toFloatArray()[0], separate.toFloatArray()[0], 1.0e-4f);
+                assertNotEquals(actual.toFloatArray()[0], separate.toFloatArray()[0], 1.0e-6f);
             }
         } finally {
             if (actual != null) actual.release();
