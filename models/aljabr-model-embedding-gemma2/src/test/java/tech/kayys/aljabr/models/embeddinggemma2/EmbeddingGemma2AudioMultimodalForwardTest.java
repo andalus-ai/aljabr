@@ -77,6 +77,8 @@ class EmbeddingGemma2AudioMultimodalForwardTest {
                 expanded, pcm, 1, 16_000, poolingMask, positions);
         float[] pooled = encoder.encodePooled(
                 expanded, pcm, 1, 16_000, poolingMask, positions);
+        float[] audioPooled = encoder.encodeAudioPooled(
+                expanded, pcm, 1, 16_000, poolingMask, positions);
 
         assertEquals(expanded.length, tokenStates.length);
         assertEquals(textBackbone.embeddingDimension(), tokenStates[0].length);
@@ -93,6 +95,21 @@ class EmbeddingGemma2AudioMultimodalForwardTest {
                 if (poolingMask[token]) sum += tokenStates[token][dimension];
             }
             assertEquals((float) (sum / included), pooled[dimension], 1e-6f);
+        }
+
+        int audioIncluded = 0;
+        for (int token = 0; token < expanded.length; token++) {
+            if (expanded[token] == AUDIO_MARKER_ID && poolingMask[token]) audioIncluded++;
+        }
+        assertEquals(audioTokens, audioIncluded);
+        for (int dimension = 0; dimension < audioPooled.length; dimension++) {
+            double sum = 0.0;
+            for (int token = 0; token < tokenStates.length; token++) {
+                if (expanded[token] == AUDIO_MARKER_ID && poolingMask[token]) {
+                    sum += tokenStates[token][dimension];
+                }
+            }
+            assertEquals((float) (sum / audioIncluded), audioPooled[dimension], 1e-6f);
         }
     }
 
