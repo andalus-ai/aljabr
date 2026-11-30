@@ -50,9 +50,15 @@ public record AmirFormatCapabilities(
                 Feature.ARCHITECTURE_DESCRIPTOR,
                 Feature.GRAPH_COLLECTION,
                 Feature.ASSET_COLLECTION,
-                Feature.COMPONENT_COLLECTION,
-                Feature.OPAQUE_MODEL_EXTENSIONS,
-                Feature.OPAQUE_TENSOR_EXTENSIONS), true);
+                Feature.COMPONENT_COLLECTION), true);
+    }
+
+    /**
+     * Capabilities of the GGUF-to-Safetensors adapter. GGUF source and tensor
+     * extensions are explicitly copied into namespaced Safetensors metadata.
+     */
+    public static AmirFormatCapabilities safetensorsFromGguf() {
+        return new AmirFormatCapabilities("safetensors", EnumSet.allOf(Feature.class), true);
     }
 
     /** Capabilities of the AMIR GGUF metadata-envelope writer. */
