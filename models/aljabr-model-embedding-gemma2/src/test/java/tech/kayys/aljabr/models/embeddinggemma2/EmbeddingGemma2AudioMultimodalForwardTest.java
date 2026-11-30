@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import tech.kayys.aljabr.models.embedding.common.L2Normalizer;
 import tech.kayys.aljabr.models.embeddinggemma2.attention.EmbeddingGemma2AttentionBlock;
 import tech.kayys.aljabr.models.embeddinggemma2.attention.EmbeddingGemma2EncoderLayer;
 import tech.kayys.aljabr.models.embeddinggemma2.attention.EmbeddingGemma2Mlp;
@@ -111,6 +112,16 @@ class EmbeddingGemma2AudioMultimodalForwardTest {
             }
             assertEquals((float) (sum / audioIncluded), audioPooled[dimension], 1e-6f);
         }
+
+        // Text-only and audio-only retrieval vectors use the same text-space
+        // width and the same reusable post-pooling L2 normalization contract.
+        float[] textPooled = textBackbone.encodePooled(new int[]{4, 5});
+        float[] normalizedText = L2Normalizer.normalize(textPooled);
+        float[] normalizedAudio = L2Normalizer.normalize(audioPooled);
+        assertEquals(textBackbone.embeddingDimension(), textPooled.length);
+        assertEquals(textPooled.length, audioPooled.length);
+        assertUnitNorm(normalizedText);
+        assertUnitNorm(normalizedAudio);
     }
 
     @Test
@@ -132,6 +143,15 @@ class EmbeddingGemma2AudioMultimodalForwardTest {
                         incompatibleBridge,
                         AUDIO_MARKER_ID,
                         PAD_TOKEN_ID));
+    }
+
+    private static void assertUnitNorm(float[] vector) {
+        double squaredNorm = 0.0d;
+        for (float value : vector) {
+            assertTrue(Float.isFinite(value));
+            squaredNorm += (double) value * value;
+        }
+        assertEquals(1.0d, Math.sqrt(squaredNorm), 1e-6d);
     }
 
     private static EmbeddingGemma2AudioConfig audioConfig() {
