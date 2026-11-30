@@ -136,7 +136,9 @@ final class AmirTensorTypeCodec {
         for (JsonElement element : root.getAsJsonArray("dimensions")) {
             JsonObject item = element.getAsJsonObject();
             OptionalLong fixed = readOptionalLong(item.get("fixed"));
-            String symbol = item.get("symbol").isJsonNull() ? null : item.get("symbol").getAsString();
+            JsonElement symbolElement = item.get("symbol");
+            String symbol = symbolElement == null || symbolElement.isJsonNull()
+                    ? null : symbolElement.getAsString();
             dimensions.add(new Dimension(fixed, symbol, readOptionalLong(item.get("minimum")),
                     readOptionalLong(item.get("maximum"))));
         }
@@ -148,11 +150,14 @@ final class AmirTensorTypeCodec {
         JsonElement qElement = root.get("quantization");
         if (qElement != null && !qElement.isJsonNull()) {
             JsonObject q = qElement.getAsJsonObject();
-            OptionalInt axis = q.get("axis").isJsonNull()
-                    ? OptionalInt.empty() : OptionalInt.of(q.get("axis").getAsInt());
-            Optional<BigDecimal> scale = q.get("scale").isJsonNull()
-                    ? Optional.empty() : Optional.of(new BigDecimal(q.get("scale").getAsString()));
-            JsonObject extensionsJson = q.getAsJsonObject("extensions");
+            JsonElement axisElement = q.get("axis");
+            OptionalInt axis = axisElement == null || axisElement.isJsonNull()
+                    ? OptionalInt.empty() : OptionalInt.of(axisElement.getAsInt());
+            JsonElement scaleElement = q.get("scale");
+            Optional<BigDecimal> scale = scaleElement == null || scaleElement.isJsonNull()
+                    ? Optional.empty() : Optional.of(new BigDecimal(scaleElement.getAsString()));
+            JsonObject extensionsJson = q.has("extensions") && q.get("extensions").isJsonObject()
+                    ? q.getAsJsonObject("extensions") : new JsonObject();
             Map<String, String> extensions = new LinkedHashMap<>();
             extensionsJson.entrySet().forEach(entry -> extensions.put(entry.getKey(), entry.getValue().getAsString()));
             quantization = Optional.of(new QuantizationDescriptor(q.get("scheme").getAsString(),
