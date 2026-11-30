@@ -55,7 +55,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install optional Hugging Face reference dependencies
-        if: ${{ inputs.run_parity }}
+        if: ${{ inputs.run_parity || inputs.run_audio_parity }}
         run: python -m pip install --upgrade torch transformers pillow numpy
 
       - name: Generate Hugging Face reference features
