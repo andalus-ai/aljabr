@@ -64,3 +64,17 @@ CPU-intensive and downloads the full checkpoint; use it when a suitable
 runner has enough memory and time. The generated reference and Gradle test
 reports are uploaded as workflow artifacts. A successful component CI run
 does not substitute for either official-checkpoint mode.
+
+## Audio-only retrieval pooling
+
+For retrieval-oriented use, prefer
+`EmbeddingGemma2AudioMultimodalEncoder.encodeAudioPooled(...)`. It runs the
+audio soft tokens through the text backbone with the surrounding prompt context,
+then mean-pools only positions whose expanded token ID is the configured audio
+placeholder. Text context and audio boundary tokens can influence contextual
+states, but are excluded from the pooled vector.
+
+The existing `encodePooled(...)` remains a general sequence-pooling API: its
+mask controls which expanded sequence positions contribute, and can include
+text and boundary tokens when requested. The two APIs intentionally have
+different pooling semantics.
