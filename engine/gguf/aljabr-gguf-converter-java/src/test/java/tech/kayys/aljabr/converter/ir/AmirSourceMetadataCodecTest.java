@@ -33,8 +33,12 @@ class AmirSourceMetadataCodecTest {
     }
 
     @Test
-    void rejectsCollisionBetweenRestoredAndNativeMetadataKeys() {
+    void acceptsIdempotentNativeAndNamespacedMetadataButRejectsConflicts() {
         String prefix = "aljabr.source.metadata.";
+        var decoded = AmirSourceMetadataCodec.decode(
+                Map.of("vendor.key", "same", prefix + "vendor.key", "same"), List.of());
+        assertEquals(Map.of("vendor.key", "same"), decoded.metadata());
+
         assertThrows(IllegalArgumentException.class, () -> AmirSourceMetadataCodec.decode(
                 Map.of("vendor.key", "native", prefix + "vendor.key", "restored"), List.of()));
     }
