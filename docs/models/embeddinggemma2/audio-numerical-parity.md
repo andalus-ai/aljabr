@@ -22,8 +22,9 @@ revision used by the official-checkpoint test. It creates the same deterministic
 one-second, 440 Hz, amplitude-0.2 sine waveform at the processor's sample rate,
 runs the official audio processor, and invokes
 `AutoModel.get_audio_features(input_features, input_features_mask)`. It exports
-the complete float32 projected audio-token matrix and the encoder's
-post-subsampling attention mask.
+the complete float32 projected audio-token matrix, the encoder's
+post-subsampling attention mask, and the Python, PyTorch, NumPy, and
+Transformers versions used to generate the reference.
 
 ## Compare with Aljabr
 
