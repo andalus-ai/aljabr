@@ -131,6 +131,13 @@ public final class WhisperAttentionCpuKernels {
         return output;
     }
 
+    private static int requireNonEmpty(float[][][] values, String name) {
+        if (values == null || values.length == 0 || values[0] == null) {
+            throw new IllegalArgumentException(name + " must not be empty");
+        }
+        return values.length;
+    }
+
     private static int requireNonEmpty(float[][] values, String name) {
         if (values == null || values.length == 0 || values[0] == null) {
             throw new IllegalArgumentException(name + " must not be empty");
