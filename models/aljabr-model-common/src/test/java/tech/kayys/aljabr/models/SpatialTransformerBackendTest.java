@@ -79,9 +79,11 @@ class SpatialTransformerBackendTest {
             Tensor context = TensorFactory.of(new float[36], backend, 1, 3, 12);
             Tensor output = null;
             try {
-                assertThat(transformer.children()).containsKey("attn2");
-                assertThat(transformer.children().get("ff_net_primary")).isInstanceOf(GEGLU.class);
-                assertThat(transformer.children()).doesNotContainKey("context_projection");
+                assertThat(transformer.children()).containsKey("transformer_blocks.0");
+                BasicTransformerBlock block = transformer.transformerBlocks().get(0);
+                assertThat(block.children()).containsKey("attn2");
+                assertThat(block.children().get("ff_net_primary")).isInstanceOf(GEGLU.class);
+                assertThat(block.children()).doesNotContainKey("context_projection");
                 output = transformer.forward(input, context);
                 assertThat(output.shape().dims()).containsExactly(1L, 32L, 1L, 1L);
                 assertThat(output.backend()).isSameAs(backend);
@@ -90,6 +92,17 @@ class SpatialTransformerBackendTest {
                 context.release();
                 input.release();
             }
+        }
+    }
+
+    @Test
+    void supportsConfigurableTransformerDepth() {
+        CpuBackend backend = new CpuBackend();
+        try (SpatialTransformer transformer = new SpatialTransformer(backend, 32, 2, 8, 12, 3)) {
+            assertThat(transformer.transformerDepth()).isEqualTo(3);
+            assertThat(transformer.transformerBlocks()).hasSize(3);
+            assertThat(transformer.children().keySet())
+                    .contains("transformer_blocks.0", "transformer_blocks.1", "transformer_blocks.2");
         }
     }
 

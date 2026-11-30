@@ -120,6 +120,6 @@ final class GgufMetalFusedBindings {
             .bindTo(instance);
         } catch (NoSuchMethodException ignored) {
         }
-        return new FusedOperations(ffnFusedHandle, ffnFusedBatchHandle, woFfnFusedHandle, woFfnFusedLayerBatchHandle, woFfnNextQkvFusedHandle, woFfnLogitsFusedHandle, softcapHandle);
+        return new GgufMetalBindingDiscovery.FusedOperations(ffnFusedHandle, ffnFusedBatchHandle, woFfnFusedHandle, woFfnFusedLayerBatchHandle, woFfnNextQkvFusedHandle, woFfnLogitsFusedHandle, softcapHandle);
     }
 }

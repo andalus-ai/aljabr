@@ -55,6 +55,16 @@ public final class CrossAttention extends NNModule {
         this.outputProjection = registerModule("output", new Linear(backend, innerDim, outputDim));
     }
 
+    /**
+     * Cross-attention requires both a query and a context tensor; the unary
+     * {@link NNModule} entry point is intentionally unsupported.
+     */
+    @Override
+    public Tensor forward(Tensor input) {
+        throw new UnsupportedOperationException(
+                "CrossAttention requires query and context; use forward(query, context)");
+    }
+
     /** Computes cross-attention without an attention mask or causal restriction. */
     public Tensor forward(Tensor query, Tensor context) {
         return forward(query, context, null, false);

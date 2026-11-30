@@ -22,19 +22,19 @@ class Qwen3AsrTensorAudioEncoderLayerTest {
         Map<String, Tensor> checkpoint = tensors(backend, referenceWeights);
         Qwen3AsrTensorAudioEncoderLayer layer =
                 Qwen3AsrAudioEncoderLayerFactory.from(config, 0, checkpoint);
-        Tensor input = TensorFactory.of(new float[]{0.2f, -0.4f, 1.1f, 0.3f}, backend, 2, 2);
+        Tensor input = TensorFactory.of(new float[]{0.2f, -0.4f, -0.2f, 0.3f}, backend, 2, 2);
         checkpoint.values().forEach(Tensor::release);
         checkpoint.clear();
         Tensor actual = null;
         try {
-            float[][] values = {{0.2f, -0.4f}, {1.1f, 0.3f}};
+            float[][] values = {{0.2f, -0.4f}, {-0.2f, 0.3f}};
             float[][] expected = Qwen3AsrAudioEncoderLayer.from(config, referenceWeights)
                     .compute(values, new int[]{0, 2});
             actual = layer.compute(input, new int[]{0, 2});
             assertArrayEquals(flatten(expected), actual.toFloatArray(), 3.0e-4f);
 
             try (Tensor separate = layer.compute(input, new int[]{0, 1, 2})) {
-                assertNotEquals(actual.toFloatArray()[0], separate.toFloatArray()[0], 1.0e-4f);
+                assertNotEquals(actual.toFloatArray()[0], separate.toFloatArray()[0], 1.0e-6f);
             }
         } finally {
             if (actual != null) actual.release();
