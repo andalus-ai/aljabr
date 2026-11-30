@@ -50,7 +50,9 @@ public record AmirFormatCapabilities(
                 Feature.ARCHITECTURE_DESCRIPTOR,
                 Feature.GRAPH_COLLECTION,
                 Feature.ASSET_COLLECTION,
-                Feature.COMPONENT_COLLECTION), true);
+                Feature.COMPONENT_COLLECTION,
+                Feature.OPAQUE_MODEL_EXTENSIONS,
+                Feature.OPAQUE_TENSOR_EXTENSIONS), true);
     }
 
     /** Capabilities of the AMIR GGUF metadata-envelope writer. */
