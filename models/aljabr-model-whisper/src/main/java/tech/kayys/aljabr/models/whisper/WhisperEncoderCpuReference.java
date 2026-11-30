@@ -34,7 +34,7 @@ public final class WhisperEncoderCpuReference {
             this.positionalEmbedding = copy(positionalEmbedding, "positionalEmbedding");
             validateConvolution(this.conv1Weight, this.conv1Bias, "conv1");
             validateConvolution(this.conv2Weight, this.conv2Bias, "conv2");
-            if (this.conv2Weight.length != this.conv1Bias.length) {
+            if (this.conv2Weight[0].length != this.conv1Weight.length) {
                 throw new IllegalArgumentException("conv2 input channels must match conv1 output channels");
             }
             if (this.positionalEmbedding.length == 0 || this.positionalEmbedding[0].length == 0) {
