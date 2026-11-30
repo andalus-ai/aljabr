@@ -65,7 +65,7 @@ final class SafetensorsKQuantizationDecoder {
 
         for (int half = 0; half < 2; half++) {
             int qBase = quantizedOffset + half * 32;
-            int hBase = hmaskOffset + half * 16;
+            int hBase = hmaskOffset;
             for (int plane = 0; plane < 4; plane++) {
                 int shift = plane * 2;
                 int mask = 1 << plane;
@@ -208,10 +208,10 @@ final class SafetensorsKQuantizationDecoder {
                 int q2 = (low1 & 0x0f) | (((packedHigh >>> 2) & 0x03) << 4);
                 int q3 = (low0 >>> 4) | (((packedHigh >>> 4) & 0x03) << 4);
                 int q4 = (low1 >>> 4) | (((packedHigh >>> 6) & 0x03) << 4);
-                putQ6Value(output, outputBase + lane, d, source[scaleBase + scaleGroup], q1);
-                putQ6Value(output, outputBase + lane + 32, d, source[scaleBase + scaleGroup + 2], q2);
-                putQ6Value(output, outputBase + lane + 64, d, source[scaleBase + scaleGroup + 4], q3);
-                putQ6Value(output, outputBase + lane + 96, d, source[scaleBase + scaleGroup + 6], q4);
+                putQ6Value(output, outputBase + half * 128 + lane, d, source[scaleBase + scaleGroup], q1);
+                putQ6Value(output, outputBase + half * 128 + lane + 32, d, source[scaleBase + scaleGroup + 2], q2);
+                putQ6Value(output, outputBase + half * 128 + lane + 64, d, source[scaleBase + scaleGroup + 4], q3);
+                putQ6Value(output, outputBase + half * 128 + lane + 96, d, source[scaleBase + scaleGroup + 6], q4);
             }
         }
     }

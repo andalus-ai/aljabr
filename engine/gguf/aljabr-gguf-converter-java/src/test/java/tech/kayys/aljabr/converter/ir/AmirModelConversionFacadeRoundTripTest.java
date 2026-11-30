@@ -86,7 +86,7 @@ class AmirModelConversionFacadeRoundTripTest {
     void safetensorsToSafetensorsPreservesTypedTensorInformation() throws Exception {
         byte[] payload = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
                 .putFloat(4.0f).putFloat(5.0f).array();
-        Path source = writeSafetensors("typed-source.safetensors", payload);
+        Path source = writeSafetensors("typed-source.safetensors", payload, null, false);
         Path output = temporaryDirectory.resolve("typed-copy.safetensors");
         ModelConversionFacade facade = facade();
 
@@ -167,11 +167,17 @@ class AmirModelConversionFacadeRoundTripTest {
     }
 
     private Path writeSafetensors(String name, byte[] payload) throws Exception {
-        return writeSafetensors(name, payload, null);
+        return writeSafetensors(name, payload, null, true);
     }
 
     private Path writeSafetensors(
             String name, byte[] payload, ArchitectureDescriptor architecture) throws Exception {
+        return writeSafetensors(name, payload, architecture, true);
+    }
+
+    private Path writeSafetensors(
+            String name, byte[] payload, ArchitectureDescriptor architecture,
+            boolean includeOpaqueExtensions) throws Exception {
         JsonObject tensor = new JsonObject();
         tensor.addProperty("dtype", "F32");
         var shape = new com.google.gson.JsonArray();
@@ -189,12 +195,14 @@ class AmirModelConversionFacadeRoundTripTest {
             metadata.addProperty(AmirArchitectureDescriptorCodec.KEY,
                     AmirArchitectureDescriptorCodec.encode(architecture));
         }
-        metadata.addProperty("aljabr.source.metadata.vendor.metadata/key", "original-value");
-        String tensorName = java.util.Base64.getUrlEncoder().withoutPadding()
-                .encodeToString("weight".getBytes(StandardCharsets.UTF_8));
-        String extensionName = java.util.Base64.getUrlEncoder().withoutPadding()
-                .encodeToString("vendor.key/雪".getBytes(StandardCharsets.UTF_8));
-        metadata.addProperty("aljabr.source.tensor." + tensorName + "." + extensionName, "extension-value");
+        if (includeOpaqueExtensions) {
+            metadata.addProperty("aljabr.source.metadata.vendor.metadata/key", "original-value");
+            String tensorName = java.util.Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString("weight".getBytes(StandardCharsets.UTF_8));
+            String extensionName = java.util.Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString("vendor.key/雪".getBytes(StandardCharsets.UTF_8));
+            metadata.addProperty("aljabr.source.tensor." + tensorName + "." + extensionName, "extension-value");
+        }
         AmirTensorTypeCodec.encode(List.of(TensorDescriptor.typed(
                 "weight", expectedTensorType(), null, Map.of())))
                 .forEach(metadata::addProperty);
