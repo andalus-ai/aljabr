@@ -45,7 +45,7 @@ final class SafetensorsFp4QuantizationDecoder {
      * is doubled, so the unsigned E4M3 scale is converted to its half-value.
      */
     private static void dequantizeNVFP4Block(byte[] source, int base, ByteBuffer output)
-            throws IOException {
+ {
         for (int subBlock = 0; subBlock < 4; subBlock++) {
             int scaleByte = source[base + subBlock] & 0xff;
             float scale = ue4m3ToFloatHalf(scaleByte);

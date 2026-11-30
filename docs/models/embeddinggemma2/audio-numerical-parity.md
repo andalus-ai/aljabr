@@ -46,3 +46,21 @@ This fixture generator is an optional reference tool only. It does not add
 Python, PyTorch, Transformers, codecs, or Suling to Aljabr's runtime/build
 dependency graph. It does not duplicate Suling's encoded-media or codec
 responsibilities; it starts from a generated PCM waveform.
+
+## Run through GitHub Actions
+
+The `EmbeddingGemma 2 Official Checkpoint` workflow exposes two audio-specific
+manual inputs:
+
+- `run_audio_forward`: download and verify the pinned official checkpoint,
+  then run the Java waveform-to-audio-tower smoke test without installing
+  Python or PyTorch.
+- `run_audio_parity`: install the optional Python reference dependencies,
+  export the Hugging Face audio fixture, and compare the Java output against
+  the complete reference tensor and mask.
+
+Run only one validation mode per dispatch. The audio parity mode is
+CPU-intensive and downloads the full checkpoint; use it when a suitable
+runner has enough memory and time. The generated reference and Gradle test
+reports are uploaded as workflow artifacts. A successful component CI run
+does not substitute for either official-checkpoint mode.
