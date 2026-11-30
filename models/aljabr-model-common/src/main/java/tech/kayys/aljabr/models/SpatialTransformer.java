@@ -7,7 +7,6 @@ import java.util.Objects;
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.nn.Conv2d;
 import tech.kayys.aljabr.core.nn.GroupNorm;
-import tech.kayys.aljabr.core.nn.NNModule;
 import tech.kayys.aljabr.core.tensor.Tensor;
 
 /**
