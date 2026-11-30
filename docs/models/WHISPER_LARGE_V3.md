@@ -78,12 +78,16 @@ runtime provider can execute the model.
 | 16 kHz windowed-sinc resampling | Implemented |
 | 128-bin log-Mel extraction | Implemented as pure-Java reference |
 | 30-second chunking | Implemented |
+| CPU reference conv1d / linear / layer norm / GELU | Implemented |
+| CPU reference scaled dot-product attention with key masking | Implemented |
 | Safetensors checkpoint presence validation | Implemented |
 | Whisper tokenizer execution / task-token decoding | Not implemented |
 | Whisper encoder / decoder execution | Not implemented |
 | Transcription / translation generation | Not implemented |
 | Timestamp alignment / segment decoding | Not implemented |
 | CPU / accelerator provider conformance | Not implemented |
+
+`WhisperEncoderCpuKernels` and `WhisperAttentionCpuKernels` provide deterministic, dense-array CPU reference operations for validating individual encoder building blocks. Attention uses `[batch, heads, sequence, headWidth]` tensors and an optional `[batch, keySequence]` visibility mask; fully masked query rows return zero vectors. These kernels are not yet assembled into complete encoder layers and are not optimized provider kernels.
 
 The plugin therefore does **not** advertise `DIRECT_SAFETENSOR_INFERENCE`.
 Do not interpret model-family recognition, frontend output, or a complete
