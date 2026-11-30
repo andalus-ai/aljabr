@@ -48,6 +48,9 @@ public final class EmbeddingGemma2AudioMultimodalEncoder {
         if (audioEmbedder.multimodalHiddenSize() != config.outputProjectionSize()) {
             throw new IllegalArgumentException("audio bridge input size must match audio output projection size");
         }
+        if (audioEmbedder.textHiddenSize() != textBackbone.hiddenSize()) {
+            throw new IllegalArgumentException("audio bridge output size must match text backbone hidden size");
+        }
         this.audioTokenId = audioTokenId;
         this.padTokenId = padTokenId;
     }
