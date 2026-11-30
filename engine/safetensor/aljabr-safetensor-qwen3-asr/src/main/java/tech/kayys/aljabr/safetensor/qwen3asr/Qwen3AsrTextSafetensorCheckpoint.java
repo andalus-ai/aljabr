@@ -50,14 +50,14 @@ public final class Qwen3AsrTextSafetensorCheckpoint implements AutoCloseable {
         }
     }
 
-    /** Opens a single-file or indexed sharded checkpoint and validates its text backbone. */
+    /** Opens and validates the text backbone using the canonical model configuration. */
     public static Qwen3AsrTextSafetensorCheckpoint open(
-            SafetensorShardLoader loader, Path checkpoint,
-            Qwen3AsrConfig.TextDecoderConfig config, boolean tiedEmbeddings) {
+            SafetensorShardLoader loader, Path checkpoint, Qwen3AsrConfig config) {
         Objects.requireNonNull(loader, "loader");
         Objects.requireNonNull(checkpoint, "checkpoint");
         Objects.requireNonNull(config, "config");
-        return new Qwen3AsrTextSafetensorCheckpoint(loader.open(checkpoint), config, tiedEmbeddings);
+        return new Qwen3AsrTextSafetensorCheckpoint(
+                loader.open(checkpoint), config.text(), config.tieWordEmbeddings());
     }
 
     /** Returns a borrowed zero-copy view, valid only until this checkpoint is closed. */
