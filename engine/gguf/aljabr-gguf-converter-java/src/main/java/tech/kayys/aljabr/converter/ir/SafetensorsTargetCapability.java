@@ -34,8 +34,10 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
 
     @Override
     public CompatibilityReport assess(ModelDescriptor source) {
+        AmirFormatCapabilities profile = "gguf".equalsIgnoreCase(source.sourceFormat())
+                ? AmirFormatCapabilities.safetensorsFromGguf() : AmirFormatCapabilities.safetensors();
         List<CompatibilityReport.Diagnostic> diagnostics = new ArrayList<>(
-                new AmirFidelityEvaluator().evaluate(source, AmirFormatCapabilities.safetensors()).diagnostics());
+                new AmirFidelityEvaluator().evaluate(source, profile).diagnostics());
 
         for (TensorDescriptor tensor : source.tensors()) {
             String type = tensor.dataType().toUpperCase(Locale.ROOT);
@@ -116,9 +118,21 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
                 "/assets", "AMIR asset collection", "versioned Safetensors asset envelope")));
         source.componentCollection().ifPresent(collection -> steps.add(rewrite(
                 "/components", "AMIR component collection", "versioned Safetensors component envelope")));
-        source.tensors().forEach(tensor -> tensor.tensorType().ifPresent(type -> steps.add(rewrite(
-                "/tensors/" + pointerSegment(tensor.name()) + "/type",
-                "typed AMIR tensor metadata", "versioned Safetensors tensor-type envelope"))));
+        source.tensors().forEach(tensor -> {
+            tensor.tensorType().ifPresent(type -> steps.add(rewrite(
+                    "/tensors/" + pointerSegment(tensor.name()) + "/type",
+                    "typed AMIR tensor metadata", "versioned Safetensors tensor-type envelope")));
+            if ("gguf".equalsIgnoreCase(source.sourceFormat())) {
+                tensor.extensions().keySet().forEach(key -> steps.add(rewrite(
+                        "/tensors/" + pointerSegment(tensor.name()) + "/extensions/" + pointerSegment(key),
+                        "GGUF tensor extension", "namespaced Safetensors metadata envelope")));
+            }
+        });
+        if ("gguf".equalsIgnoreCase(source.sourceFormat())) {
+            source.extensions().keySet().forEach(key -> steps.add(rewrite(
+                    "/extensions/" + pointerSegment(key),
+                    "GGUF model extension", "namespaced Safetensors metadata envelope")));
+        }
     }
 
     private static TransformationStep rewrite(String path, String source, String target) {
@@ -128,7 +142,9 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
 
     private static void appendOmissions(ModelDescriptor source, List<TransformationStep> steps) {
         boolean ggufEnvelope = "gguf".equalsIgnoreCase(source.sourceFormat());
-        new AmirFidelityEvaluator().evaluate(source, AmirFormatCapabilities.safetensors())
+        AmirFormatCapabilities profile = "gguf".equalsIgnoreCase(source.sourceFormat())
+                ? AmirFormatCapabilities.safetensorsFromGguf() : AmirFormatCapabilities.safetensors();
+        new AmirFidelityEvaluator().evaluate(source, profile)
                 .diagnostics().stream()
                 .filter(diagnostic -> diagnostic.code().startsWith("UNTRANSFERRED_"))
                 .filter(diagnostic -> diagnostic.path().isPresent())
