@@ -33,9 +33,6 @@ class AmirTensorTypeCodecTest {
         var source = TensorDescriptor.typed("weight/主", type, null, Map.of("source", "extension"));
 
         Map<String, String> encoded = AmirTensorTypeCodec.encode(List.of(source));
-        // Tensor extensions are carried by AmirSourceMetadataCodec. This codec
-        // restores only the typed TensorType and must preserve extensions already
-        // present on the descriptor supplied by its caller.
         List<TensorDescriptor> restored = AmirTensorTypeCodec.restore(encoded,
                 List.of(new TensorDescriptor("weight/主", "F16", List.of(128L, 32L),
                         "unknown", null, null, Map.of("source", "extension"))));
@@ -43,6 +40,30 @@ class AmirTensorTypeCodecTest {
         assertEquals(Optional.of(type), restored.get(0).tensorType());
         assertEquals("extension", restored.get(0).extensions().get("source"));
         assertTrue(AmirTensorTypeCodec.isEncodedKey(encoded.keySet().iterator().next()));
+    }
+
+    @Test
+    void decodesOlderEnvelopeWithOmittedOptionalFields() {
+        var quantization = new QuantizationDescriptor("vendor.per-axis-int8", TensorDataType.I8,
+                OptionalInt.empty(), Optional.empty(), OptionalLong.empty(), Map.of());
+        var expected = new TensorType(TensorDataType.F16,
+                new TensorShape(List.of(new Dimension(OptionalLong.of(128), null,
+                        OptionalLong.empty(), OptionalLong.empty()))),
+                new tech.kayys.aljabr.spi.model.ir.TensorLayout("contiguous", List.of(1L)),
+                Optional.of(quantization));
+        var current = new TensorType(TensorDataType.F16,
+                new TensorShape(List.of(new Dimension(OptionalLong.of(128), null,
+                        OptionalLong.empty(), OptionalLong.empty()))),
+                new tech.kayys.aljabr.spi.model.ir.TensorLayout("contiguous", List.of(1L)),
+                Optional.of(new QuantizationDescriptor("vendor.per-axis-int8", TensorDataType.I8,
+                        OptionalInt.of(0), Optional.of(new BigDecimal("0.5")), OptionalLong.empty(), Map.of())));
+
+        String legacyEnvelope = AmirTensorTypeCodec.encodeType(current)
+                .replace("\"symbol\":null,", "")
+                .replace("\"axis\":0,", "")
+                .replace("\"scale\":\"0.5\",", "");
+
+        assertEquals(expected, AmirTensorTypeCodec.decodeType(legacyEnvelope));
     }
 
     @Test
