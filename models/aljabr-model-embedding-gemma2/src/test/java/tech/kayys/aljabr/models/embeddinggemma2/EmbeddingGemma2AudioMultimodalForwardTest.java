@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.models.embeddinggemma2;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -93,6 +94,27 @@ class EmbeddingGemma2AudioMultimodalForwardTest {
             }
             assertEquals((float) (sum / included), pooled[dimension], 1e-6f);
         }
+    }
+
+    @Test
+    void rejectsAudioBridgeOutputDimensionThatDoesNotMatchTextBackbone() throws Exception {
+        EmbeddingGemma2AudioConfig audioConfig = audioConfig();
+        EmbeddingGemma2TextBackbone textBackbone =
+                new EmbeddingGemma2TextBackbone(textConfig(), textWeights());
+        EmbeddingGemma2MultimodalEmbedder incompatibleBridge =
+                new EmbeddingGemma2MultimodalEmbedder(
+                        audioConfig.outputProjectionSize(), textBackbone.hiddenSize() + 1, 1e-6f,
+                        new EmbeddingGemma2MultimodalEmbedder.Weights(
+                                new float[ textBackbone.hiddenSize() + 1 ][audioConfig.outputProjectionSize()]));
+
+        assertThrows(IllegalArgumentException.class, () ->
+                new EmbeddingGemma2AudioMultimodalEncoder(
+                        textBackbone,
+                        new EmbeddingGemma2AudioProcessor(audioConfig),
+                        audioEncoder(audioConfig),
+                        incompatibleBridge,
+                        AUDIO_MARKER_ID,
+                        PAD_TOKEN_ID));
     }
 
     private static EmbeddingGemma2AudioConfig audioConfig() {

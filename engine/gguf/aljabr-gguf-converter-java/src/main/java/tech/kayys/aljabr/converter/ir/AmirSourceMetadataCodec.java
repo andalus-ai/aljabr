@@ -80,8 +80,9 @@ final class AmirSourceMetadataCodec {
 
     static void putUnique(Map<String, String> target, String key, String value, String kind) {
         if (key.isBlank()) throw new IllegalArgumentException(kind + " key must not be blank");
-        if (target.putIfAbsent(key, value) != null) {
-            throw new IllegalArgumentException("Duplicate " + kind + " key: " + key);
+        String existing = target.putIfAbsent(key, value);
+        if (existing != null && !existing.equals(value)) {
+            throw new IllegalArgumentException("Conflicting duplicate " + kind + " key: " + key);
         }
     }
 

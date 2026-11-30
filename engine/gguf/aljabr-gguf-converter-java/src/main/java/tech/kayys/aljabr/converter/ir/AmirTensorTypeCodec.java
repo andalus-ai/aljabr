@@ -137,8 +137,7 @@ final class AmirTensorTypeCodec {
             JsonObject item = element.getAsJsonObject();
             OptionalLong fixed = readOptionalLong(item.get("fixed"));
             JsonElement symbolElement = item.get("symbol");
-            String symbol = symbolElement == null || symbolElement.isJsonNull()
-                    ? null : symbolElement.getAsString();
+            String symbol = isMissingOrNull(symbolElement) ? null : symbolElement.getAsString();
             dimensions.add(new Dimension(fixed, symbol, readOptionalLong(item.get("minimum")),
                     readOptionalLong(item.get("maximum"))));
         }
@@ -151,20 +150,25 @@ final class AmirTensorTypeCodec {
         if (qElement != null && !qElement.isJsonNull()) {
             JsonObject q = qElement.getAsJsonObject();
             JsonElement axisElement = q.get("axis");
-            OptionalInt axis = axisElement == null || axisElement.isJsonNull()
-                    ? OptionalInt.empty() : OptionalInt.of(axisElement.getAsInt());
             JsonElement scaleElement = q.get("scale");
-            Optional<BigDecimal> scale = scaleElement == null || scaleElement.isJsonNull()
+            OptionalInt axis = isMissingOrNull(axisElement)
+                    ? OptionalInt.empty() : OptionalInt.of(axisElement.getAsInt());
+            Optional<BigDecimal> scale = isMissingOrNull(scaleElement)
                     ? Optional.empty() : Optional.of(new BigDecimal(scaleElement.getAsString()));
-            JsonObject extensionsJson = q.has("extensions") && q.get("extensions").isJsonObject()
-                    ? q.getAsJsonObject("extensions") : new JsonObject();
+            JsonObject extensionsJson = q.getAsJsonObject("extensions");
             Map<String, String> extensions = new LinkedHashMap<>();
-            extensionsJson.entrySet().forEach(entry -> extensions.put(entry.getKey(), entry.getValue().getAsString()));
+            if (extensionsJson != null) {
+                extensionsJson.entrySet().forEach(entry -> extensions.put(entry.getKey(), entry.getValue().getAsString()));
+            }
             quantization = Optional.of(new QuantizationDescriptor(q.get("scheme").getAsString(),
                     decodeDataType(q.getAsJsonObject("storageType")), axis, scale,
                     readOptionalLong(q.get("zeroPoint")), extensions));
         }
         return new TensorType(dataType, new TensorShape(dimensions), layout, quantization);
+    }
+
+    private static boolean isMissingOrNull(JsonElement value) {
+        return value == null || value.isJsonNull();
     }
 
     private static JsonObject encodeDataType(TensorDataType type) {
