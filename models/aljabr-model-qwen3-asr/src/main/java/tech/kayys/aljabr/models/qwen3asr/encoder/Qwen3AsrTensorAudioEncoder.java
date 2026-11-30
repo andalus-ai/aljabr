@@ -80,23 +80,27 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
         try (melChunks;
              Tensor subsampled = subsampler.compute(melChunks);
              Tensor positioned = addChunkPositions(subsampled, chunkCount);
-             Tensor packed = packValidTokens(positioned, logMel, validMelFrames, chunkCount)) {
-            int[] boundaries = attentionBoundaries(logMel, validMelFrames, chunkCount);
+             Tensor packed = packValidTokens(positioned, validMelFrames, chunkCount)) {
+            int[] boundaries = attentionBoundaries(validMelFrames, chunkCount);
             Tensor hidden = packed;
-            for (Qwen3AsrTensorAudioEncoderLayer layer : layers) {
-                Tensor next = layer.compute(hidden, boundaries);
-                if (hidden != packed) hidden.release();
-                hidden = next;
-            }
-            try (Tensor encoded = hidden) {
-                Tensor projected = outputHead.compute(encoded);
+            boolean ownsHidden = false;
+            try {
+                for (Qwen3AsrTensorAudioEncoderLayer layer : layers) {
+                    Tensor next = layer.compute(hidden, boundaries);
+                    if (ownsHidden) hidden.release();
+                    hidden = next;
+                    ownsHidden = true;
+                }
+                Tensor projected = outputHead.compute(hidden);
                 if (projected.shape().rank() != 2
-                        || projected.shape().dim(0) != encoded.shape().dim(0)
+                        || projected.shape().dim(0) != hidden.shape().dim(0)
                         || projected.shape().dim(1) != config.outputDimension()) {
                     projected.release();
                     throw new IllegalStateException("Qwen3-ASR output head returned an invalid tensor shape");
                 }
                 return new EncoderOutput(projected, boundaries, validChunkTokenCounts(validMelFrames, chunkCount));
+            } finally {
+                if (ownsHidden) hidden.release();
             }
         }
     }
@@ -130,8 +134,7 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
         }
     }
 
-    private Tensor packValidTokens(Tensor positioned, float[][] logMel,
-            int validMelFrames, int chunkCount) {
+    private Tensor packValidTokens(Tensor positioned, int validMelFrames, int chunkCount) {
         long totalTokens = 0;
         int[] tokenCounts = validChunkTokenCounts(validMelFrames, chunkCount);
         for (int count : tokenCounts) totalTokens = Math.addExact(totalTokens, count);
@@ -160,7 +163,7 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
         }
     }
 
-    private int[] attentionBoundaries(float[][] logMel, int validMelFrames, int chunkCount) {
+    private int[] attentionBoundaries(int validMelFrames, int chunkCount) {
         int[] counts = validChunkTokenCounts(validMelFrames, chunkCount);
         List<Integer> boundaries = new ArrayList<>();
         boundaries.add(0);
