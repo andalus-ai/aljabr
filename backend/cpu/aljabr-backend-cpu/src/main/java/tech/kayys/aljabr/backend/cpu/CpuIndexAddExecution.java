@@ -64,6 +64,10 @@ final class CpuIndexAddExecution {
             inner = Math.multiplyExact(inner, destinationDimensions[i]);
         }
 
+        // Capture the computed dimensions as effectively-final values for traversal callbacks.
+        final long outerSize = outer;
+        final long innerSize = inner;
+
         long outputElements = plan.outputShape().numel();
         HostAccessibleStorage output = backend.allocateOutput(dtype.memoryFootprintBytes(outputElements));
         try {
@@ -87,7 +91,7 @@ final class CpuIndexAddExecution {
                                         Math.addExact(
                                                 Math.multiplyExact(outerIndex, destinationAxisSize),
                                                 selectedIndex),
-                                        inner),
+                                        innerSize),
                                 innerIndex);
                         arithmetic.add(updates, sourceDimensions, sourceLayout,
                                 result, destinationDimensions, resultLayout,
