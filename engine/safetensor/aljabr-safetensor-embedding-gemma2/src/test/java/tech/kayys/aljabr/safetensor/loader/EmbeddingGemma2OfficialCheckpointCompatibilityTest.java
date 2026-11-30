@@ -168,6 +168,12 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
                 "reference must come from the documented HF audio feature API");
         assertEquals("float32", reference.path("dtype").asText(),
                 "reference must be exported in float32 for stable cross-runtime comparison");
+        JsonNode software = reference.path("software");
+        assertTrue(software.isObject(), "reference must record its exporter software versions");
+        for (String component : List.of("python", "torch", "numpy", "transformers")) {
+            assertTrue(software.path(component).isTextual() && !software.path(component).asText().isBlank(),
+                    "reference must record the " + component + " version");
+        }
 
         JsonNode audio = reference.path("input");
         assertEquals(sampleRate, audio.path("sample_rate").asInt(), "reference sample rate");
