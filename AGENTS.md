@@ -689,6 +689,17 @@ The diagnostics foundation now includes explicit execution lifecycle contracts i
 - Keep FFT, Mel filter bank, framing, masks, model token-budget truncation and model-specific normalization in the model frontend unless shared numerical semantics are demonstrated.
 
 
+## Qwen3 shared decoder implementation boundaries
+
+- Keep the Qwen3 text decoder implementation in the shared Qwen model capability, not duplicated in Qwen3-ASR, Qwen-VL, or other task-specific model modules.
+- Reuse the existing GroupedQueryAttention, RotaryEmbedding, tensor rmsNorm, backend attention kernels and format-neutral KV-cache contracts. Do not introduce model-local copies of these primitives.
+- Keep checkpoint mapping storage-neutral in model modules; Safetensors/GGUF adapters translate source tensor names to the shared decoder parameter contract.
+- Qwen3 decoder layers must preserve GQA geometry: Q uses query_heads * head_dim; K/V use key_value_heads * head_dim; require query-head divisibility by KV-head count.
+- Apply Q/K per-head RMSNorm before split-half (NeoX) RoPE. Values are not rotary-transformed. Apply causal attention, output projection, residual, post-attention RMSNorm and SwiGLU in the model-defined order.
+- Document position-ID layout, cache visibility, tensor ownership and cleanup. A decoder block must not silently own request scheduling, KV-cache commit/eviction, tokenization, prompt formatting, generation stopping or serving lifecycle.
+- Retain checkpoint tensor storage explicitly when a model layer outlives its source checkpoint/parameter set. Borrowed source handles remain caller-owned; the model releases only its retained handles.
+- Keep model-family metadata adapters separate from executable model layers. A descriptor or checkpoint mapper is not evidence of executable inference.
+- Test GQA with unequal Q/KV head counts, RoPE positions, numerical residual behavior, parameter shape validation, backend compatibility and retained-storage lifetime. Use an independent reference for numerical parity before claiming model-level correctness.
 ## External audio codec boundary
 
 - Keep Aljabr's audio SPI and audio core focused on model-facing PCM representation and computational transforms. Do not implement container parsing, media encoding/decoding, codec registries, or general-purpose PCM sample-format codecs when an independent provider owns those responsibilities.
