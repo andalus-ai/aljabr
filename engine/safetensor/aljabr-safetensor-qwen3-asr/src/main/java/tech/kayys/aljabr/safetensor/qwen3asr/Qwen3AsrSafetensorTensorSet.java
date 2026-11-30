@@ -66,7 +66,7 @@ public final class Qwen3AsrSafetensorTensorSet implements AutoCloseable {
         ensureOpen();
         Tensor tensor = parameters.get(Objects.requireNonNull(parameterName, "parameterName"));
         if (tensor == null) {
-            throw new IllegalArgumentException("unknown Qwen3-ASR audio parameter: " + parameterName);
+            throw new IllegalArgumentException("unknown Qwen3-ASR parameter: " + parameterName);
         }
         return tensor;
     }
