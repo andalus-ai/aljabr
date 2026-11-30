@@ -26,3 +26,46 @@ backend operations without this conversion.
 
 The adapter does not implement another Safetensors parser and introduces no
 Python, codec, or Suling dependency.
+
+## Tensor-backed acoustic encoder
+
+The model module provides a complete tensor execution path assembled from
+ordinary Aljabr tensor parameters:
+
+- `Qwen3AsrConvSubsampler` performs the three Conv2D/GELU stages and projection.
+- `Qwen3AsrTensorAudioEncoder` adds chunk-reset sinusoidal positions, packs
+  valid chunk outputs, preserves inference-window attention boundaries, runs
+  every tensor-backed transformer layer, and applies the post-normalization
+  output projector.
+- `Qwen3AsrTensorAudioEncoderFactory` assembles those components from the
+  storage-neutral parameter names produced by
+  `Qwen3AsrAudioCheckpointMapper`.
+
+The encoder factory retains each tensor's backing storage. Consequently the
+parameter set may be closed after factory construction; the encoder owns its
+retained handles until `close()`. The encoder's output record owns its output
+tensor until the record is closed.
+
+Example, assuming the application has selected a backend and prepared a
+padded model-facing log-Mel matrix:
+
+```java
+var config = Qwen3AsrConfig.qwen3Asr17B().audio();
+try (var checkpoint = Qwen3AsrSafetensorCheckpoint.open(loader, modelPath, config);
+     var tensorSet = Qwen3AsrSafetensorTensorSet.open(checkpoint, backend)) {
+    var encoder = Qwen3AsrTensorAudioEncoderFactory.from(config, tensorSet.parameters());
+    tensorSet.close(); // encoder retained its own parameter storage
+    try (encoder;
+         var output = encoder.compute(logMel, validMelFrames)) {
+        Tensor audioStates = output.hiddenStates();
+        int[] attentionBoundaries = output.cumulativeSequenceLengths();
+        // Feed audioStates and the boundaries to the model's audio/text bridge.
+    }
+}
+```
+
+This path is independent of the Safetensors adapter at the model layer: only
+this adapter opens checkpoint storage. It does not materialize model weights
+as Java float arrays and does not introduce Python, codecs, or a Suling
+dependency. The input log-Mel matrix is a model-facing feature contract; audio
+containers and codecs remain outside Aljabr.
