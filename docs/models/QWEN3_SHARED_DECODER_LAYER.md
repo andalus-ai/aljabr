@@ -25,7 +25,7 @@ logits head, generation loop, or serving policy.
 
 ## Storage-neutral parameter contract
 
-The constructor accepts a map of borrowed Aljabr tensors using these names:
+The layer accepts either a layer-local map using the names below, or the complete model parameter map from `Qwen3AsrTextCheckpointMapper` plus a zero-based layer index. The latter selects `text.layers.{index}.` automatically. In both cases the supplied Aljabr tensors are borrowed:
 
 | Parameter | Shape |
 |---|---|
@@ -96,7 +96,7 @@ hard-coded into the reusable decoder layer.
 ## Example
 
 \`\`\`java
-try (var layer = new Qwen3DecoderLayer(config, textParameterSet.parameters());
+try (var layer = new Qwen3DecoderLayer(config, textParameterSet.parameters(), layerIndex);
      var hidden = layer.forward(inputEmbeddings, positionIds)) {
     // Continue with the next decoder layer.
 }
