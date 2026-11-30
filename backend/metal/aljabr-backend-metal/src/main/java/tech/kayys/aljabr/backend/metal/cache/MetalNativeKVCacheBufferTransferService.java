@@ -121,12 +121,14 @@ public final class MetalNativeKVCacheBufferTransferService
         MetalKVCacheStorage destination = new MetalKVCacheStorage(destinationLayout, binding);
         boolean success = false;
         try {
-            NativeKVCacheBufferAccess.withReadOnlySegment(source, key, segment ->
-                    destination.copyFromHostRegion(layer, true, segment,
-                            0, key.byteLength()));
-            NativeKVCacheBufferAccess.withReadOnlySegment(source, value, segment ->
-                    destination.copyFromHostRegion(layer, false, segment,
-                            0, value.byteLength()));
+            NativeKVCacheBufferAccess.withReadOnlySegment(source, key, segment -> {
+                destination.copyFromHostRegion(layer, true, segment, 0, key.byteLength());
+                return null;
+            });
+            NativeKVCacheBufferAccess.withReadOnlySegment(source, value, segment -> {
+                destination.copyFromHostRegion(layer, false, segment, 0, value.byteLength());
+                return null;
+            });
 
             long bytes = Math.addExact(key.byteLength(), value.byteLength());
             KVCacheBufferTransferMetadata metadata = new KVCacheBufferTransferMetadata(
