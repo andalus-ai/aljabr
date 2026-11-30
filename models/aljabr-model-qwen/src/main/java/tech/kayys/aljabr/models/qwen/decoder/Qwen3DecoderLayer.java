@@ -50,10 +50,22 @@ public final class Qwen3DecoderLayer implements AutoCloseable {
     private final AtomicBoolean closed = new AtomicBoolean();
 
     /**
-     * Retains the required storage-neutral parameters from a borrowed parameter
-     * map. The caller may close the source checkpoint/parameter set afterwards.
+     * Accepts a layer-local parameter map using the names in this class's
+     * storage-neutral parameter contract.
      */
     public Qwen3DecoderLayer(Config config, Map<String, Tensor> parameters) {
+        this(config, parameters, false);
+    }
+
+    /**
+     * Accepts the full model parameter map produced by the Qwen3 text
+     * checkpoint mapper and selects one layer by zero-based index.
+     */
+    public Qwen3DecoderLayer(Config config, Map<String, Tensor> modelParameters, int layerIndex) {
+        this(config, parametersForLayer(config, modelParameters, layerIndex), false);
+    }
+
+    private Qwen3DecoderLayer(Config config, Map<String, Tensor> parameters, boolean ignored) {
         this.config = Objects.requireNonNull(config, "config");
         Objects.requireNonNull(parameters, "parameters");
         this.backend = requireBackend(parameters);
@@ -174,6 +186,19 @@ public final class Qwen3DecoderLayer implements AutoCloseable {
                         + java.util.Arrays.toString(expected));
             }
         }
+    }
+
+    private static Map<String, Tensor> parametersForLayer(
+            Config config, Map<String, Tensor> modelParameters, int layerIndex) {
+        Objects.requireNonNull(modelParameters, "modelParameters");
+        if (layerIndex < 0) throw new IllegalArgumentException("layerIndex must be non-negative");
+        String prefix = "text.layers." + layerIndex + ".";
+        Map<String, Tensor> selected = new LinkedHashMap<>();
+        for (String name : expectedShapes(config).keySet()) {
+            Tensor tensor = modelParameters.get(prefix + name);
+            if (tensor != null) selected.put(name, tensor);
+        }
+        return selected;
     }
 
     private static Map<String, int[]> expectedShapes(Config config) {
