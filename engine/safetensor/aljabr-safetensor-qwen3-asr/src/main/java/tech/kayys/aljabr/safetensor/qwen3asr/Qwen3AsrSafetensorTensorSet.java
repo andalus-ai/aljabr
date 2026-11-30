@@ -5,13 +5,14 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Function;
 
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 
 /**
- * Owned set of zero-copy Aljabr tensor handles for every validated Qwen3-ASR
- * audio parameter in a Safetensors checkpoint.
+ * Owned set of zero-copy Aljabr tensor handles for validated Qwen3-ASR
+ * audio or text parameters in a Safetensors checkpoint.
  *
  * <p>Each tensor retains the mapped shard session independently. The set can
  * therefore remain usable after the originating checkpoint is closed. The
@@ -30,21 +31,28 @@ public final class Qwen3AsrSafetensorTensorSet implements AutoCloseable {
         this.parameters = Collections.unmodifiableMap(new LinkedHashMap<>(parameters));
     }
 
-    /**
-     * Opens all validated audio parameters on the caller-selected backend.
-     * If any binding fails, already-opened tensors are released before the
-     * original failure is propagated.
-     */
+    /** Opens every validated audio parameter as an owned zero-copy tensor set. */
     public static Qwen3AsrSafetensorTensorSet open(
             Qwen3AsrSafetensorCheckpoint checkpoint, ComputeBackend backend) {
         Objects.requireNonNull(checkpoint, "checkpoint");
         Objects.requireNonNull(backend, "backend");
+        return open(checkpoint.parameterBindings(), name -> checkpoint.openTensor(name, backend));
+    }
+
+    /** Opens every validated text parameter as an owned zero-copy tensor set. */
+    public static Qwen3AsrSafetensorTensorSet open(
+            Qwen3AsrTextSafetensorCheckpoint checkpoint, ComputeBackend backend) {
+        Objects.requireNonNull(checkpoint, "checkpoint");
+        Objects.requireNonNull(backend, "backend");
+        return open(checkpoint.parameterBindings(), name -> checkpoint.openTensor(name, backend));
+    }
+
+    private static Qwen3AsrSafetensorTensorSet open(
+            Map<String, String> bindings, Function<String, Tensor> opener) {
         Map<String, Tensor> opened = new LinkedHashMap<>();
         try {
-            for (String parameterName : checkpoint.parameterBindings().values()) {
-                if (!opened.containsKey(parameterName)) {
-                    opened.put(parameterName, checkpoint.openTensor(parameterName, backend));
-                }
+            for (String parameterName : bindings.values()) {
+                if (!opened.containsKey(parameterName)) opened.put(parameterName, opener.apply(parameterName));
             }
             return new Qwen3AsrSafetensorTensorSet(opened);
         } catch (RuntimeException | Error failure) {
