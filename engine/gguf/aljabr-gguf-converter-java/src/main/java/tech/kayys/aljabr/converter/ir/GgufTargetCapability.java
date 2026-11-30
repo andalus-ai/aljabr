@@ -43,6 +43,17 @@ public final class GgufTargetCapability implements TargetFormatCapability {
                 continue;
             }
 
+            if (tensor.shape().size() > 4
+                    || tensor.shape().stream().anyMatch(dimension -> dimension <= 0L)) {
+                diagnostics.add(new CompatibilityReport.Diagnostic(
+                        CompatibilityReport.Severity.ERROR,
+                        "GGUF_SHAPE_INVALID",
+                        "Tensor '" + tensor.name()
+                                + "' must have at most four dimensions and every dimension must be positive.",
+                        path + "/shape"));
+                continue;
+            }
+
             try {
                 GgmlType ggmlType = GgmlType.fromLabel(type);
                 long elements = elementCount(tensor);
@@ -54,6 +65,15 @@ public final class GgufTargetCapability implements TargetFormatCapability {
                                     + " elements, not divisible by GGML block size "
                                     + ggmlType.blockSize + " for " + ggmlType.label + ".",
                             path + "/shape"));
+                } else if (tensor.payload() != null
+                        && tensor.payload().length() != ggmlType.bytesFor(elements)) {
+                    diagnostics.add(new CompatibilityReport.Diagnostic(
+                            CompatibilityReport.Severity.ERROR,
+                            "GGUF_PAYLOAD_LENGTH_MISMATCH",
+                            "Tensor '" + tensor.name() + "' declares " + tensor.payload().length()
+                                    + " payload bytes but GGML type " + ggmlType.label + " and shape require "
+                                    + ggmlType.bytesFor(elements) + ".",
+                            path + "/payload"));
                 }
             } catch (IllegalArgumentException | ArithmeticException exception) {
                 diagnostics.add(new CompatibilityReport.Diagnostic(
