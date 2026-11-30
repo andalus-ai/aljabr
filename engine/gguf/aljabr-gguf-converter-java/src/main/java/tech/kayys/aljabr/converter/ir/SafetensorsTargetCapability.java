@@ -39,6 +39,16 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
         List<CompatibilityReport.Diagnostic> diagnostics = new ArrayList<>(
                 new AmirFidelityEvaluator().evaluate(source, profile).diagnostics());
 
+        if ("gguf".equalsIgnoreCase(source.sourceFormat())) {
+            source.extensions().keySet().stream()
+                    .filter(key -> key.startsWith("gguf.metadata."))
+                    .forEach(key -> diagnostics.add(new CompatibilityReport.Diagnostic(
+                            CompatibilityReport.Severity.WARNING,
+                            "LEGACY_FLATTENED_GGUF_METADATA",
+                            "Legacy flattened GGUF metadata is retained as an opaque string; its original typed value is unavailable.",
+                            "/extensions/" + pointerSegment(key))));
+        }
+
         for (TensorDescriptor tensor : source.tensors()) {
             String type = tensor.dataType().toUpperCase(Locale.ROOT);
             String path = "/tensors/" + pointerSegment(tensor.name()) + "/dataType";
@@ -125,13 +135,13 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
             if ("gguf".equalsIgnoreCase(source.sourceFormat())) {
                 tensor.extensions().keySet().forEach(key -> steps.add(rewrite(
                         "/tensors/" + pointerSegment(tensor.name()) + "/extensions/" + pointerSegment(key),
-                        "GGUF tensor extension", "namespaced Safetensors metadata envelope")));
+                        "GGUF tensor extension", "Safetensors namespaced metadata envelope")));
             }
         });
         if ("gguf".equalsIgnoreCase(source.sourceFormat())) {
             source.extensions().keySet().forEach(key -> steps.add(rewrite(
                     "/extensions/" + pointerSegment(key),
-                    "GGUF model extension", "namespaced Safetensors metadata envelope")));
+                    "GGUF model extension", "Safetensors namespaced metadata envelope")));
         }
     }
 
