@@ -29,6 +29,7 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    jvmArgs("--add-modules=jdk.incubator.vector")
 }
 
 publishing {
