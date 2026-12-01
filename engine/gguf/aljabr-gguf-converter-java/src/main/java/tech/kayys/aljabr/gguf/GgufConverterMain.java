@@ -94,38 +94,50 @@ public final class GgufConverterMain {
             System.err.println("File not found: " + p);
             System.exit(1);
         }
-        try (GgufReader reader = new GgufReader(p)) {
-            GgufModel model = reader.read();
+        try (tech.kayys.aljabr.gguf.loader.GGUFReader reader =
+                     new tech.kayys.aljabr.gguf.loader.GGUFReader(p)) {
+            tech.kayys.aljabr.gguf.loader.GGUFModel model =
+                    new tech.kayys.aljabr.gguf.loader.GGUFParser()
+                            .parse(reader.segment(), reader.arena());
+            var metadata = model.metadata();
+            String architecture = String.valueOf(metadata.getOrDefault("general.architecture", "unknown"));
+            String modelName = String.valueOf(metadata.getOrDefault("general.name", "unnamed"));
+            Object rawAlignment = metadata.getOrDefault("general.alignment", 32);
+            long alignment = rawAlignment instanceof Number number ? number.longValue() : 32;
 
             System.out.println("══════════════════════════════════════════════");
             System.out.println("GGUF File: " + p.getFileName());
-            System.out.println("Architecture : " + model.architecture());
-            System.out.println("Model name   : " + model.modelName());
-            System.out.println("Alignment    : " + model.alignment());
+            System.out.println("Architecture : " + architecture);
+            System.out.println("Model name   : " + modelName);
+            System.out.println("Alignment    : " + alignment);
             System.out.println("Tensors      : " + model.tensors().size());
-            System.out.println("Metadata KVs : " + model.metadata().size());
+            System.out.println("Metadata KVs : " + metadata.size());
             System.out.println("══════════════════════════════════════════════");
 
             System.out.println("\n── Metadata ──");
-            model.metadata().forEach((k, v) -> {
-                String display = switch (v) {
-                    case GgufMetaValue.ArrayVal av ->
-                        "[" + av.elementType() + " × " + av.elements().size() + "]";
-                    case GgufMetaValue.StringVal sv ->
-                        '"' + truncate(sv.value(), 80) + '"';
-                    default -> v.toString();
-                };
-                System.out.printf("  %-50s = %s%n", k, display);
-            });
+            metadata.entrySet().stream()
+                    .sorted(java.util.Map.Entry.comparingByKey())
+                    .forEach(entry -> {
+                        Object value = entry.getValue();
+                        String display;
+                        if (value instanceof java.util.List<?> values) {
+                            display = "[" + values.size() + " values]";
+                        } else if (value instanceof String string) {
+                            display = '"' + truncate(string, 80) + '"';
+                        } else {
+                            display = String.valueOf(value);
+                        }
+                        System.out.printf("  %-50s = %s%n", entry.getKey(), display);
+                    });
 
             System.out.println("\n── Tensors ──");
             long totalBytes = 0;
-            for (GGUFTensorInfo t : model.tensors()) {
-                long bytes = t.dataSize();
-                totalBytes += bytes;
+            for (var tensor : model.tensors()) {
+                long bytes = tensor.sizeInBytes();
+                totalBytes = Math.addExact(totalBytes, bytes);
                 System.out.printf("  %-50s  %-8s  %-20s  %,d bytes%n",
-                        t.name(), t.type().label,
-                        java.util.Arrays.toString(t.shape()), bytes);
+                        tensor.name(), GgmlType.fromId(tensor.typeId()).label,
+                        java.util.Arrays.toString(tensor.shape()), bytes);
             }
             System.out.printf("%nTotal tensor data: %,.1f MB%n", totalBytes / 1e6);
         }
