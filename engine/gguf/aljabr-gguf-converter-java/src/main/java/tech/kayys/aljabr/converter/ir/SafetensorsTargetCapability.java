@@ -9,7 +9,6 @@ import tech.kayys.aljabr.spi.model.ir.TransformationStep;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 
 /**
  * Metadata-only compatibility assessment for writing AMIR tensors as
