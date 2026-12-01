@@ -9,6 +9,7 @@ import tech.kayys.aljabr.backend.cpu.CpuBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
 import tech.kayys.aljabr.core.nn.GEGLU;
+import tech.kayys.aljabr.models.diffusion.stable.StableDiffusionTransformerConfig;
 
 class SpatialTransformerBackendTest {
 
@@ -103,6 +104,18 @@ class SpatialTransformerBackendTest {
             assertThat(transformer.transformerBlocks()).hasSize(3);
             assertThat(transformer.children().keySet())
                     .contains("transformer_blocks.0", "transformer_blocks.1", "transformer_blocks.2");
+        }
+    }
+
+    @Test
+    void acceptsStableDiffusionTransformerConfiguration() {
+        CpuBackend backend = new CpuBackend();
+        StableDiffusionTransformerConfig config =
+                new StableDiffusionTransformerConfig(2, 8, 12, 3);
+        try (SpatialTransformer transformer = new SpatialTransformer(backend, 32, config)) {
+            assertThat(transformer.innerDim()).isEqualTo(16);
+            assertThat(transformer.contextDim()).isEqualTo(12);
+            assertThat(transformer.transformerDepth()).isEqualTo(3);
         }
     }
 
