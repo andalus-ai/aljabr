@@ -209,7 +209,7 @@ class AmirGgufToSafetensorsConversionExecutorTest {
 
     @Test
     void dequantizesNVFP4UsingFourUE4M3SubBlockScales() throws Exception {
-        byte[] block = new byte[68];
+        byte[] block = new byte[36];
         block[0] = 0x40; // UE4M3 2.0; GGML's half-scale convention gives 1.0
         block[1] = 0x38; // UE4M3 1.0; GGML's half-scale convention gives 0.5
         block[2] = 0x00; // zero scale
