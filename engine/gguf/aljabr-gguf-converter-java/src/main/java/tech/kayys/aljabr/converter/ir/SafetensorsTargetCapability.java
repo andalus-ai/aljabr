@@ -52,14 +52,14 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
         for (TensorDescriptor tensor : source.tensors()) {
             String type = tensor.dataType().toUpperCase(Locale.ROOT);
             String path = "/tensors/" + pointerSegment(tensor.name()) + "/dataType";
-            if (GGML_QUANTIZED.contains(type)) {
+            if (SafetensorsTensorEncodingRegistry.isDequantized(type)) {
                 diagnostics.add(new CompatibilityReport.Diagnostic(
                         CompatibilityReport.Severity.WARNING,
                         "GGML_QUANTIZATION_DEQUANTIZED",
                         "Tensor '" + tensor.name() + "' will be dequantized to F32; quantized storage "
                                 + "and exact quantized values are not preserved.",
                         path));
-            } else if (!SUPPORTED.contains(type)) {
+            } else if (!SafetensorsTensorEncodingRegistry.supports(type)) {
                 diagnostics.add(new CompatibilityReport.Diagnostic(
                         CompatibilityReport.Severity.ERROR,
                         "SAFETENSORS_DTYPE_UNSUPPORTED",
@@ -80,14 +80,14 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
         for (TensorDescriptor tensor : source.tensors()) {
             String tensorPath = "/tensors/" + pointerSegment(tensor.name());
             String type = tensor.dataType().toUpperCase(Locale.ROOT);
-            if (fromGguf && GGML_QUANTIZED.contains(type)) {
+            if (fromGguf && SafetensorsTensorEncodingRegistry.isDequantized(type)) {
                 steps.add(new TransformationStep(
                         tensorPath + "/dataType",
                         TransformationStep.Action.DEQUANTIZE,
                         type,
                         "F32",
                         "Safetensors stores scalar values; the GGML block representation is expanded to F32"));
-            } else if (SUPPORTED.contains(type)) {
+            } else if (SafetensorsTensorEncodingRegistry.supports(type)) {
                 steps.add(new TransformationStep(
                         tensorPath + "/payload",
                         TransformationStep.Action.PRESERVE,
