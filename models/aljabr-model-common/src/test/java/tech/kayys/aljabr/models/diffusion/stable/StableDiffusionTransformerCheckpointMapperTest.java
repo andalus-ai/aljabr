@@ -58,7 +58,7 @@ class StableDiffusionTransformerCheckpointMapperTest {
                 "norm3.weight",
                 "ff_net_primary.projection.weight",
                 "ff_net_secondary.weight");
-        assertThat(mapped).hasSameSizeAs(mapper.parameterBindings());
+        assertThat(mapped.size()).isEqualTo(mapper.parameterBindings().size());
     }
 
     @Test
