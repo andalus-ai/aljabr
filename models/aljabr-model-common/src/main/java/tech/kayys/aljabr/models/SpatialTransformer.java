@@ -8,6 +8,7 @@ import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.nn.Conv2d;
 import tech.kayys.aljabr.core.nn.GroupNorm;
 import tech.kayys.aljabr.core.tensor.Tensor;
+import tech.kayys.aljabr.models.diffusion.stable.StableDiffusionTransformerConfig;
 
 /**
  * Spatial transformer for diffusion feature maps.
@@ -42,6 +43,22 @@ public class SpatialTransformer extends UNetAttentionBlock {
             int headDim,
             int contextDim) {
         this(backend, inChannels, numHeads, headDim, contextDim, 1);
+    }
+
+    /**
+     * Creates a spatial transformer from a family-level sequential transformer configuration.
+     */
+    public SpatialTransformer(
+            ComputeBackend backend,
+            int inChannels,
+            StableDiffusionTransformerConfig config) {
+        this(
+                backend,
+                inChannels,
+                Objects.requireNonNull(config, "config must not be null").attentionHeads(),
+                config.attentionHeadDim(),
+                config.contextDim(),
+                config.transformerDepth());
     }
 
     /**
