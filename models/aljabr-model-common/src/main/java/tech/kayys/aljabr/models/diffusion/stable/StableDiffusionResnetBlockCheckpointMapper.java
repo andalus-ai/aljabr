@@ -153,6 +153,9 @@ public final class StableDiffusionResnetBlockCheckpointMapper {
             if (inChannels <= 0 || outChannels <= 0 || timeEmbeddingChannels <= 0) {
                 throw new IllegalArgumentException("ResNet dimensions must be positive");
             }
+            if (inChannels % 32 != 0 || outChannels % 32 != 0) {
+                throw new IllegalArgumentException("ResNet channels must be divisible by 32 for Aljabr GroupNorm");
+            }
         }
 
         /** Standard Aljabr ResnetBlock2D layout, including shortcut iff widths differ. */
