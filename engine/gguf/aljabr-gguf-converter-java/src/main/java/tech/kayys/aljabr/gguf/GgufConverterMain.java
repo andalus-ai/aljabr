@@ -1,6 +1,9 @@
 package tech.kayys.aljabr.converter.java.gguf;
 
-import tech.kayys.aljabr.gguf.core.*;
+import tech.kayys.aljabr.gguf.core.GgmlType;
+import tech.kayys.aljabr.gguf.loader.GGUFModel;
+import tech.kayys.aljabr.gguf.loader.GGUFParser;
+import tech.kayys.aljabr.gguf.loader.GGUFReader;
 
 
 import java.io.IOException;
@@ -94,10 +97,8 @@ public final class GgufConverterMain {
             System.err.println("File not found: " + p);
             System.exit(1);
         }
-        try (tech.kayys.aljabr.gguf.loader.GGUFReader reader =
-                     new tech.kayys.aljabr.gguf.loader.GGUFReader(p)) {
-            tech.kayys.aljabr.gguf.loader.GGUFModel model =
-                    new tech.kayys.aljabr.gguf.loader.GGUFParser()
+        try (GGUFReader reader = new GGUFReader(p)) {
+            GGUFModel model = new GGUFParser()
                             .parse(reader.segment(), reader.arena());
             var metadata = model.metadata();
             String architecture = String.valueOf(metadata.getOrDefault("general.architecture", "unknown"));
