@@ -31,7 +31,7 @@ final class SafetensorsTensorPayloadWriter {
                     TensorEncoding.raw(dtype, bytesPerElement(dtype));
             case "Q1_0" -> TensorEncoding.dequantized("Q1_0", 18, 128);
             case "MXFP4" -> TensorEncoding.dequantized("MXFP4", 17, 32);
-            case "NVFP4" -> TensorEncoding.dequantized("NVFP4", 68, 64);
+            case "NVFP4" -> TensorEncoding.dequantized("NVFP4", 36, 64);
             case "TQ1_0" -> TensorEncoding.dequantized("TQ1_0", 54, 256);
             case "TQ2_0" -> TensorEncoding.dequantized("TQ2_0", 66, 256);
             case "IQ1_M" -> TensorEncoding.dequantized("IQ1_M", 56, 256);
