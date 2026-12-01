@@ -1,109 +1,136 @@
 package tech.kayys.aljabr.converter.java.gguf;
 
-import tech.kayys.aljabr.gguf.core.*;
-
+import tech.kayys.aljabr.gguf.core.GgmlType;
 
 import java.io.IOException;
 import java.nio.file.Path;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /**
- * GGUF file validator - checks spec compliance.
- * @author bhangun
+ * Validates GGUF structure and selected model metadata invariants.
+ *
+ * <p>Uses the canonical structural parser. Validation does not materialize
+ * the tensor-data section into a heap byte array.
  */
 public final class GgufValidator {
 
-    public static record ValidationResult(boolean valid, List<String> errors, List<String> warnings) {
+    private GgufValidator() {
+    }
+
+    public record ValidationResult(boolean valid, List<String> errors, List<String> warnings) {
+        public ValidationResult {
+            errors = List.copyOf(errors);
+            warnings = List.copyOf(warnings);
+        }
     }
 
     public static ValidationResult validate(Path path) throws IOException {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
 
-        try (GgufReader reader = new GgufReader(path)) {
-            GgufModel model = reader.read(); // Use in-memory for validation
+        try (tech.kayys.aljabr.gguf.loader.GGUFReader reader =
+                     new tech.kayys.aljabr.gguf.loader.GGUFReader(path)) {
+            var model = new tech.kayys.aljabr.gguf.loader.GGUFParser()
+                    .parse(reader.segment(), reader.arena());
+            var metadata = model.metadata();
 
-            // Check magic
-            // Already handled in reader
-
-            // Check required metadata
-            if (!model.getMeta("general.architecture").isPresent()) {
+            if (!metadata.containsKey("general.architecture")) {
                 errors.add("Missing required metadata: general.architecture");
             }
+            String architecture = String.valueOf(metadata.getOrDefault("general.architecture", "unknown"));
 
-            String arch = model.architecture();
-
-            // Check architecture-specific required keys
-            if ("llama".equals(arch)) {
-                checkRequiredKey(model, "llama.block_count", errors);
-                checkRequiredKey(model, "llama.embedding_length", errors);
-                checkRequiredKey(model, "llama.feed_forward_length", errors);
-                checkRequiredKey(model, "llama.attention.head_count", errors);
-                checkRequiredKey(model, "llama.context_length", errors);
+            if ("llama".equals(architecture)) {
+                checkRequiredKey(metadata, "llama.block_count", errors);
+                checkRequiredKey(metadata, "llama.embedding_length", errors);
+                checkRequiredKey(metadata, "llama.feed_forward_length", errors);
+                checkRequiredKey(metadata, "llama.attention.head_count", errors);
+                checkRequiredKey(metadata, "llama.context_length", errors);
             }
 
-            // Check tensor offsets
-            long dataStart = -1;
+            long alignment = numberValue(metadata.get("general.alignment"), 32);
+            long tensorDataBytes = reader.segment().byteSize() - model.dataStart();
             Set<String> tensorNames = new HashSet<>();
-            Map<Long, GGUFTensorInfo> offsetMap = new HashMap<>();
+            List<tech.kayys.aljabr.gguf.loader.GGUFTensorInfo> tensors = model.tensors();
 
-            for (GGUFTensorInfo ti : model.tensors()) {
-                // Check duplicate names
-                if (!tensorNames.add(ti.name())) {
-                    errors.add("Duplicate tensor name: " + ti.name());
+            for (var tensor : tensors) {
+                if (!tensorNames.add(tensor.name())) {
+                    errors.add("Duplicate tensor name: " + tensor.name());
                 }
-
-                // Check offset alignment
-                if (ti.dataOffset() % model.alignment() != 0) {
-                    errors.add("Tensor " + ti.name() + " offset " + ti.dataOffset() +
-                            " not aligned to " + model.alignment());
+                if (tensor.offset() % alignment != 0) {
+                    errors.add("Tensor " + tensor.name() + " offset " + tensor.offset()
+                            + " not aligned to " + alignment);
                 }
-
-                // Check overlapping tensors
-                GGUFTensorInfo overlapping = offsetMap.get(ti.dataOffset());
-                if (overlapping != null) {
-                    errors.add("Tensor " + ti.name() + " overlaps with " +
-                            overlapping.name() + " at offset " + ti.dataOffset());
+                if (tensor.offset() > tensorDataBytes
+                        || tensor.sizeInBytes() > tensorDataBytes - tensor.offset()) {
+                    errors.add("Tensor " + tensor.name() + " payload range exceeds the GGUF tensor-data section");
                 }
-                offsetMap.put(ti.dataOffset(), ti);
-
-                // Track data start
-                if (dataStart < 0 || ti.dataOffset() < dataStart) {
-                    dataStart = ti.dataOffset();
+                try {
+                    GgmlType.fromId(tensor.typeId());
+                } catch (IllegalArgumentException exception) {
+                    errors.add("Tensor " + tensor.name() + " has unknown GGML type id " + tensor.typeId());
                 }
             }
 
-            // Check tokenizer presence
-            if (!model.getMeta("tokenizer.ggml.model").isPresent()) {
+            var orderedTensors = tensors.stream()
+                    .sorted(Comparator.comparingLong(tech.kayys.aljabr.gguf.loader.GGUFTensorInfo::offset))
+                    .toList();
+            long previousEnd = -1;
+            String previousName = null;
+            for (var tensor : orderedTensors) {
+                if (previousEnd > tensor.offset()) {
+                    errors.add("Tensor " + tensor.name() + " overlaps with " + previousName
+                            + " at offset " + tensor.offset());
+                }
+                try {
+                    previousEnd = Math.max(previousEnd,
+                            Math.addExact(tensor.offset(), tensor.sizeInBytes()));
+                    previousName = tensor.name();
+                } catch (ArithmeticException exception) {
+                    errors.add("Tensor " + tensor.name() + " payload range overflows");
+                    previousEnd = Long.MAX_VALUE;
+                    previousName = tensor.name();
+                }
+            }
+
+            Object tokenizerModel = metadata.get("tokenizer.ggml.model");
+            if (tokenizerModel == null) {
                 warnings.add("No tokenizer metadata found");
-            } else {
-                String tokenizerModel = model.getMeta("tokenizer.ggml.model")
-                        .map(GgufMetaValue::asString)
-                        .orElse("");
-                if ("gpt2".equalsIgnoreCase(tokenizerModel)
-                        && !model.getMeta("tokenizer.ggml.merges").isPresent()) {
-                    errors.add("Missing required metadata for gpt2 tokenizer: tokenizer.ggml.merges");
-                }
+            } else if ("gpt2".equalsIgnoreCase(String.valueOf(tokenizerModel))
+                    && !metadata.containsKey("tokenizer.ggml.merges")) {
+                errors.add("Missing required metadata for gpt2 tokenizer: tokenizer.ggml.merges");
             }
 
-            // Check shape consistency
-            model.getMeta(arch + ".embedding_length").ifPresent(embLen -> {
-                long expected = embLen.asUInt32();
-                model.findTensor("token_embd.weight").ifPresent(tensor -> {
-                    if (tensor.shape().length > 0 && tensor.shape()[0] != expected) {
-                        warnings.add("token_embd.weight dim " + tensor.shape()[0] +
-                                " doesn't match embedding_length " + expected);
-                    }
-                });
-            });
+            Object embeddingLength = metadata.get(architecture + ".embedding_length");
+            if (embeddingLength instanceof Number expected) {
+                model.tensors().stream()
+                        .filter(tensor -> "token_embd.weight".equals(tensor.name()))
+                        .findFirst()
+                        .ifPresent(tensor -> {
+                            if (tensor.shape().length > 0 && tensor.shape()[0] != expected.longValue()) {
+                                warnings.add("token_embd.weight dim " + tensor.shape()[0]
+                                        + " doesn't match embedding_length " + expected.longValue());
+                            }
+                        });
+            }
         }
 
         return new ValidationResult(errors.isEmpty(), errors, warnings);
     }
 
-    private static void checkRequiredKey(GgufModel model, String key, List<String> errors) {
-        if (!model.getMeta(key).isPresent()) {
+    private static void checkRequiredKey(
+            java.util.Map<String, Object> metadata,
+            String key,
+            List<String> errors) {
+        if (!metadata.containsKey(key)) {
             errors.add("Missing required metadata: " + key);
         }
+    }
+
+    private static long numberValue(Object value, long fallback) {
+        return value instanceof Number number ? number.longValue() : fallback;
     }
 }
