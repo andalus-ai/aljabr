@@ -68,7 +68,7 @@ final class SafetensorsKQuantizationDecoder {
             int hBase = hmaskOffset;
             for (int plane = 0; plane < 4; plane++) {
                 int shift = plane * 2;
-                int mask = 1 << plane;
+                int mask = 1 << (half * 4 + plane);
                 for (int lane = 0; lane < 2; lane++) {
                     int scaleIndex = half * 8 + plane * 2 + lane;
                     float scale = d * (scales[scaleIndex] - 32);
