@@ -5,6 +5,16 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
 
+import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
+
+import tech.kayys.aljabr.core.memory.CpuBuffer;
+import tech.kayys.aljabr.core.tensor.DType;
+import tech.kayys.aljabr.core.tensor.DefaultTensor;
+import tech.kayys.aljabr.core.tensor.DeviceType;
+import tech.kayys.aljabr.core.tensor.Shape;
+import tech.kayys.aljabr.core.tensor.TensorLayout;
+
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
 
@@ -31,6 +41,28 @@ class CpuIndexAddTest {
                 Tensor source = sourceBase.transpose(0, 1);
                 Tensor result = destination.indexAdd(0, indices, source)) {
             assertArrayEquals(new float[] {31, 44, 2, 5, 13, 26}, result.toFloatArray());
+        }
+    }
+
+
+    @Test
+    void readsNonContiguousOffsetIndexVectorInLogicalOrder() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor destination = TensorFactory.of(new float[] {1, 2, 3, 4, 5, 6}, backend, 2, 3);
+                Tensor source = TensorFactory.of(new float[] {10, 20, 30, 40}, backend, 2, 2)) {
+            CpuBuffer indexStorage = new CpuBuffer(4L * Integer.BYTES);
+            MemorySegment indexSegment = indexStorage.segment();
+            indexSegment.set(ValueLayout.JAVA_INT, 0L, 99);
+            indexSegment.set(ValueLayout.JAVA_INT, (long) Integer.BYTES, 2);
+            indexSegment.set(ValueLayout.JAVA_INT, 2L * Integer.BYTES, 99);
+            indexSegment.set(ValueLayout.JAVA_INT, 3L * Integer.BYTES, 0);
+            try (Tensor indices = new DefaultTensor(
+                    new Shape(2), DType.I32, DeviceType.CPU, indexStorage, backend,
+                    new TensorLayout(new Shape(2), new long[] {2}, 1));
+                    Tensor result = destination.indexAdd(1, indices, source)) {
+                assertArrayEquals(new int[] {2}, indices.layout().strides());
+                assertArrayEquals(new float[] {21, 2, 13, 44, 5, 36}, result.toFloatArray());
+            }
         }
     }
 
