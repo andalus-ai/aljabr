@@ -37,8 +37,7 @@ public final class MetalNativeKVCacheBufferTransferService
     }
 
     public MetalNativeKVCacheBufferTransferService(MetalBinding binding) {
-        this(binding, MetalKVCacheTransferCostProfile.unknown(
-                Objects.requireNonNull(binding, "binding").deviceName()));
+        this(binding, unknownProfile(binding));
     }
 
     /**
@@ -49,6 +48,13 @@ public final class MetalNativeKVCacheBufferTransferService
             MetalBinding binding, MetalKVCacheTransferCostProfile costProfile) {
         this.binding = Objects.requireNonNull(binding, "binding");
         this.costProfile = Objects.requireNonNull(costProfile, "costProfile");
+    }
+
+    private static MetalKVCacheTransferCostProfile unknownProfile(MetalBinding binding) {
+        Objects.requireNonNull(binding, "binding");
+        String deviceId = binding.deviceName();
+        return MetalKVCacheTransferCostProfile.unknown(
+                deviceId == null || deviceId.isBlank() ? "uninitialized" : deviceId);
     }
 
     @Override
