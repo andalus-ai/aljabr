@@ -132,26 +132,36 @@ final class GgufMetalBindingDiscovery {
     }
 
     private static AttentionOperations bindAttentionOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
+        try {
+            Class<?> faClass = Class.forName("tech.kayys.aljabr.metal.binding.MetalFlashAttentionBinding");
+            return bindAttentionOperations(faClass, lookup, log);
+        } catch (Throwable t) {
+            log.fine("MetalFlashAttentionBinding lookup failed: " + t.getMessage());
+            return new AttentionOperations(null);
+        }
+    }
+
+    static AttentionOperations bindAttentionOperations(Class<?> faClass, MethodHandles.Lookup lookup, Logger log) throws Throwable {
         MethodHandle fa4Handle = null;
-// FlashAttention-4 GPU SDPA lookup
-                            try {
-                                Class<?> faClass = Class.forName("tech.kayys.aljabr.metal.binding.MetalFlashAttentionBinding");
-                                MethodHandle faInit = lookup.findStatic(faClass, "initialize", MethodType.methodType(boolean.class));
-                                faInit.invoke();
-                                MethodHandle faGetInstance = lookup.findStatic(faClass, "getInstance", MethodType.methodType(faClass));
-                                Object faInstance = faGetInstance.invoke();
-                                fa4Handle = lookup.findVirtual(faClass, "fa4Attention",
-                                        MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class, MemorySegment.class,
-                                                int.class, int.class, int.class, int.class, int.class, int.class, float.class, boolean.class, boolean.class))
-                                        .bindTo(faInstance);
-                                log.fine("[GgufMetalBridge] MetalFlashAttentionBinding bound successfully.");
-                            } catch (Throwable t) {
-                                log.fine("MetalFlashAttentionBinding lookup failed: " + t.getMessage());
-                            }
+        try {
+            MethodHandle initialize = lookup.findStatic(faClass, "initialize", MethodType.methodType(boolean.class));
+            boolean initialized = (boolean) initialize.invokeExact();
+            if (initialized) {
+                MethodHandle getInstance = lookup.findStatic(faClass, "getInstance", MethodType.methodType(faClass));
+                Object faInstance = getInstance.invoke();
+                fa4Handle = lookup.findVirtual(faClass, "fa4Attention",
+                        MethodType.methodType(int.class, MemorySegment.class, MemorySegment.class, MemorySegment.class, MemorySegment.class,
+                                int.class, int.class, int.class, int.class, int.class, int.class, float.class, boolean.class, boolean.class))
+                        .bindTo(faInstance);
+                log.fine("MetalFlashAttentionBinding bound successfully.");
+            }
+        } catch (Throwable t) {
+            log.fine("MetalFlashAttentionBinding binding unavailable: " + t.getMessage());
+        }
         return new AttentionOperations(fa4Handle);
     }
 
-    private static DecodeOperations bindDecodeOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
+    static DecodeOperations bindDecodeOperations(Class<?> mbClass, Object instance, MethodHandles.Lookup lookup, Logger log) throws Throwable {
         MethodHandle registerModelBufferHandle = null;
         MethodHandle initKvCacheHandle = null;
         MethodHandle syncKvCacheHandle = null;
