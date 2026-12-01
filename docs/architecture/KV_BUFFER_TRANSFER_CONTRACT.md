@@ -98,3 +98,38 @@ remain unknown (zero estimate) until measured on actual hardware; the planner
 must not interpret these values as benchmark results. The adapter returns no
 profile when its runtime, allocation support, source layout, or destination
 route is unsupported.
+
+## Metal transfer calibration
+
+The Metal backend provides an opt-in hardware benchmark. Run it on the Apple
+host whose device will execute the transfer:
+
+```bash
+ALJABR_METAL_BENCH=1 ./gradlew :backend:metal:aljabr-backend-metal:test \
+  --tests '*MetalNativeKVCacheBufferTransferBenchmarkTest'
+```
+
+The benchmark warms up each size, measures repeated end-to-end transfer
+completion for several K+V payload sizes, and reports median and p95 latency
+plus effective MiB/s. It fits a simple setup-intercept/throughput model to the
+median measurements and prints a
+`MetalKVCacheTransferCostProfile` constructor. The setup value is a fitted
+intercept, not an independently isolated allocation measurement; rerun the
+benchmark and compare results before treating it as stable. Tune iteration
+counts with `ALJABR_METAL_BENCH_WARMUP` and
+`ALJABR_METAL_BENCH_ITERATIONS` (defaults: 3 and 9).
+
+Pass the generated profile explicitly when constructing the transfer adapter:
+
+```java
+var costs = new MetalKVCacheTransferCostProfile(
+    deviceId, measuredSetupNanos, measuredBytesPerSecond, sampleCount);
+var transferService = new MetalNativeKVCacheBufferTransferService(binding, costs);
+```
+
+A profile applies only to the exact device identity it records. A mismatched
+profile contributes unknown costs; it does not affect route compatibility.
+The default adapter remains uncalibrated. Calibration is deliberately not
+persisted globally or guessed from theoretical bandwidth, because device,
+OS, power, and runtime changes can invalidate measurements. Normal test runs
+skip the benchmark unless `ALJABR_METAL_BENCH=1` is set.
