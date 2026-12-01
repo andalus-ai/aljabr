@@ -81,21 +81,23 @@ public final class GgufValidator {
             var orderedTensors = tensors.stream()
                     .sorted(Comparator.comparingLong(GGUFTensorInfo::offset))
                     .toList();
-            long previousEnd = -1;
-            String previousName = null;
+            long furthestEnd = -1;
+            String furthestEndTensor = null;
             for (var tensor : orderedTensors) {
-                if (previousEnd > tensor.offset()) {
-                    errors.add("Tensor " + tensor.name() + " overlaps with " + previousName
+                if (furthestEnd > tensor.offset()) {
+                    errors.add("Tensor " + tensor.name() + " overlaps with " + furthestEndTensor
                             + " at offset " + tensor.offset());
                 }
                 try {
-                    previousEnd = Math.max(previousEnd,
-                            Math.addExact(tensor.offset(), tensor.sizeInBytes()));
-                    previousName = tensor.name();
+                    long tensorEnd = Math.addExact(tensor.offset(), tensor.sizeInBytes());
+                    if (tensorEnd > furthestEnd) {
+                        furthestEnd = tensorEnd;
+                        furthestEndTensor = tensor.name();
+                    }
                 } catch (ArithmeticException exception) {
                     errors.add("Tensor " + tensor.name() + " payload range overflows");
-                    previousEnd = Long.MAX_VALUE;
-                    previousName = tensor.name();
+                    furthestEnd = Long.MAX_VALUE;
+                    furthestEndTensor = tensor.name();
                 }
             }
 
