@@ -1,0 +1,38 @@
+# Stable Diffusion UNet family topology
+
+`StableDiffusionUNetConfig` is the explicit model-family contract for the
+conventional Diffusers `UNet2DConditionModel` topology used by Stable
+Diffusion 1.x/2.x. It is intentionally separate from the general-purpose
+`UNet2DConditionalConfig`.
+
+## Included profiles
+
+| Profile | Latent channels | Block channels | Cross-attention dimension |
+| --- | ---: | --- | ---: |
+| Stable Diffusion 1.x baseline | 4 | 320, 640, 1280, 1280 | 768 |
+| Stable Diffusion 2.x baseline | 4 | 320, 640, 1280, 1280 | 1024 |
+
+Both profiles describe four down stages (three cross-attention stages and a
+final ResNet-only stage), two ResNet blocks per down stage, a two-ResNet
+cross-attention mid block, and a reversed four-stage up path with three
+ResNet blocks per up stage. Each down stage except the final one owns a
+downsampler; each up stage except the final one owns an upsampler.
+
+The config records transformer depth, attention head count, normalization
+groups, and timestep embedding width explicitly. Stage arrays must have the
+same length, channels must satisfy GroupNorm and attention divisibility, and
+conditional profiles must contain cross-attention.
+
+## Compatibility boundary
+
+This increment defines the canonical family topology and immutable stage
+plans. It does not yet instantiate a checkpoint-compatible UNet or imply
+that the generic `UNet2DConditional` can consume these plans. The next
+architecture increment must implement Diffusers-compatible block ownership,
+skip capture/consumption, down/up sampling parameterization, and exact module
+registration paths before a whole-UNet checkpoint mapper can be considered
+valid.
+
+Only additive ResNet timestep injection is accepted in this profile because
+that is the variant covered by the current ResNet mapper. Other model variants
+must use explicit family configurations rather than silently falling back.
