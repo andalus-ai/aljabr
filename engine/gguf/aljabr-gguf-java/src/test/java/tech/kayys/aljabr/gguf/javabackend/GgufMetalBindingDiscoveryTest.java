@@ -74,4 +74,38 @@ class GgufMetalBindingDiscoveryTest {
         assertNull(operations.softcapHandle());
     }
 
+    @Test
+    void partialAttentionBindingKeepsAvailableFlashAttentionOperation() throws Throwable {
+        GgufMetalBindingDiscovery.AttentionOperations operations =
+                GgufMetalBindingDiscovery.bindAttentionOperations(
+                        PartialMetalAttentionBindingFixture.class,
+                        MethodHandles.publicLookup(),
+                        Logger.getLogger("test"));
+
+        assertNotNull(operations.fa4Handle());
+    }
+
+    @Test
+    void partialDecodeBindingKeepsAvailableRegistrationOperationAndLeavesMissingOperationsAbsent() throws Throwable {
+        PartialMetalDecodeBindingFixture fixture = new PartialMetalDecodeBindingFixture();
+
+        GgufMetalBindingDiscovery.DecodeOperations operations =
+                GgufMetalBindingDiscovery.bindDecodeOperations(
+                        PartialMetalDecodeBindingFixture.class,
+                        fixture,
+                        MethodHandles.publicLookup(),
+                        Logger.getLogger("test"));
+
+        assertNotNull(operations.registerModelBufferHandle());
+        assertNull(operations.initKvCacheHandle());
+        assertNull(operations.syncKvCacheHandle());
+        assertNull(operations.registerNormBufferHandle());
+        assertNull(operations.registerRopeFreqsHandle());
+        assertNull(operations.registerDecodeLayerHandle());
+        assertNull(operations.registerOutputHandle());
+        assertNull(operations.registerTokenEmbdHandle());
+        assertNull(operations.decodeStepHandle());
+        assertNull(operations.decodeStepTokenHandle());
+    }
+
 }
