@@ -1,6 +1,10 @@
 package tech.kayys.aljabr.converter.java.gguf;
 
 import tech.kayys.aljabr.gguf.core.GgmlType;
+import tech.kayys.aljabr.gguf.loader.GGUFModel;
+import tech.kayys.aljabr.gguf.loader.GGUFParser;
+import tech.kayys.aljabr.gguf.loader.GGUFReader;
+import tech.kayys.aljabr.gguf.loader.GGUFTensorInfo;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -32,9 +36,8 @@ public final class GgufValidator {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
 
-        try (tech.kayys.aljabr.gguf.loader.GGUFReader reader =
-                     new tech.kayys.aljabr.gguf.loader.GGUFReader(path)) {
-            var model = new tech.kayys.aljabr.gguf.loader.GGUFParser()
+        try (GGUFReader reader = new GGUFReader(path)) {
+            GGUFModel model = new GGUFParser()
                     .parse(reader.segment(), reader.arena());
             var metadata = model.metadata();
 
@@ -54,7 +57,7 @@ public final class GgufValidator {
             long alignment = numberValue(metadata.get("general.alignment"), 32);
             long tensorDataBytes = reader.segment().byteSize() - model.dataStart();
             Set<String> tensorNames = new HashSet<>();
-            List<tech.kayys.aljabr.gguf.loader.GGUFTensorInfo> tensors = model.tensors();
+            List<GGUFTensorInfo> tensors = model.tensors();
 
             for (var tensor : tensors) {
                 if (!tensorNames.add(tensor.name())) {
@@ -76,7 +79,7 @@ public final class GgufValidator {
             }
 
             var orderedTensors = tensors.stream()
-                    .sorted(Comparator.comparingLong(tech.kayys.aljabr.gguf.loader.GGUFTensorInfo::offset))
+                    .sorted(Comparator.comparingLong(GGUFTensorInfo::offset))
                     .toList();
             long previousEnd = -1;
             String previousName = null;
