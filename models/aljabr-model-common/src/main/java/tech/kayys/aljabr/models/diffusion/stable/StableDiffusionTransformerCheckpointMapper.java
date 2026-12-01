@@ -42,7 +42,8 @@ public final class StableDiffusionTransformerCheckpointMapper {
         Map<String, CheckpointTensor> mapped = new LinkedHashMap<>();
         for (Map.Entry<String, String> binding : bindings.entrySet()) {
             String sourceName = prefix + binding.getKey();
-            CheckpointTensor tensor = checkpointTensors.get(sourceName);
+            CheckpointTensor tensor = Objects.requireNonNull(
+                    checkpointTensors.get(sourceName), "checkpoint tensor must not be null: " + sourceName);
             int[] expected = expectedShapes.get(binding.getKey());
             if (!java.util.Arrays.equals(expected, tensor.shape())) {
                 throw new IllegalArgumentException(sourceName + " expected shape "
