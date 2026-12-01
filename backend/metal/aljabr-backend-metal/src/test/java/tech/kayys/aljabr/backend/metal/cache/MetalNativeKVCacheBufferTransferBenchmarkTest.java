@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import java.util.concurrent.CompletionException;
 
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
@@ -55,7 +54,7 @@ class MetalNativeKVCacheBufferTransferBenchmarkTest {
         System.out.println("device,sequence_length,bytes,median_ns,p95_ns,median_mib_per_second");
 
         for (int sequenceLength : SEQUENCE_LENGTHS) {
-            Measurement measurement = measure(binding, service, target,
+            Measurement measurement = measure(service, target,
                     sequenceLength, warmups, iterations);
             measurements.add(measurement);
             System.out.printf(java.util.Locale.ROOT,
@@ -80,7 +79,7 @@ class MetalNativeKVCacheBufferTransferBenchmarkTest {
         System.out.println("NOTE: fitted setup is an intercept estimate; validate across repeated runs.");
     }
 
-    private static Measurement measure(MetalBinding binding,
+    private static Measurement measure(
             MetalNativeKVCacheBufferTransferService service,
             KVCacheBufferTransferTarget target, int sequenceLength,
             int warmups, int iterations) {
@@ -107,9 +106,7 @@ class MetalNativeKVCacheBufferTransferBenchmarkTest {
                 }
                 long[] samples = new long[iterations];
                 for (int i = 0; i < iterations; i++) {
-                    long started = System.nanoTime();
-                    transferOnce(service, source, target);
-                    samples[i] = System.nanoTime() - started;
+                    samples[i] = transferOnce(service, source, target);
                 }
                 Arrays.sort(samples);
                 long median = percentile(samples, 0.50);
@@ -121,15 +118,16 @@ class MetalNativeKVCacheBufferTransferBenchmarkTest {
         }
     }
 
-    private static void transferOnce(MetalNativeKVCacheBufferTransferService service,
+    private static long transferOnce(MetalNativeKVCacheBufferTransferService service,
             KVCacheBufferReadView source, KVCacheBufferTransferTarget target) {
+        long started = System.nanoTime();
         try (KVCacheBufferTransfer transfer = service.transfer(source, 0, target)
                 .toCompletableFuture().join()) {
-            // Completion means the destination is visible; close is deliberately
-            // outside the timed interval in the measured loop.
-            transfer.destinationView().readiness().toCompletableFuture().join();
-        } catch (CompletionException failure) {
-            throw failure;
+            // The transfer stage completes only after destination writes are
+            // visible. Stop the clock before releasing the destination allocation.
+            long elapsed = System.nanoTime() - started;
+            transfer.destinationView();
+            return elapsed;
         }
     }
 
