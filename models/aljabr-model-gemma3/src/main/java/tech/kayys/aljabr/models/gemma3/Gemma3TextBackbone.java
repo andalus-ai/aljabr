@@ -352,9 +352,7 @@ public final class Gemma3TextBackbone {
 
             float[] currentKey = currentKeys[layerIndex];
             float[] currentValue = currentValues[layerIndex];
-            for (int head = 0; head < kvHeads; head++) {
-                System.arraycopy(key, head * headDim, currentKey, head * headDim, headDim);
-            }
+            System.arraycopy(key, 0, currentKey, 0, cacheWidth);
             System.arraycopy(valueVector, 0, currentValue, 0, cacheWidth);
             cacheSession.write(layerIndex, absolutePosition,
                     currentKey, 0, currentValue, 0);
