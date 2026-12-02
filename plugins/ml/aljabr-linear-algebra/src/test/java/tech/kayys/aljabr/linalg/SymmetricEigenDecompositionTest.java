@@ -44,4 +44,22 @@ class SymmetricEigenDecompositionTest {
                 eigen.eigenvectors().transpose().multiply(eigen.eigenvectors()), 1e-10);
     }
 
+    @Test void seededSymmetricMatricesReconstructWithOrthonormalEigenvectors() {
+        java.util.Random random = new java.util.Random(0x454947L);
+        int size = 6;
+        double[][] values = new double[size][size];
+        for (int row = 0; row < size; row++) {
+            for (int column = row; column < size; column++) {
+                double value = random.nextDouble() - 0.5;
+                values[row][column] = value;
+                values[column][row] = value;
+            }
+        }
+        Matrix a = Matrix.of(values);
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(a);
+        assertMatrixClose(a, eigen.reconstruct(), 1e-9);
+        assertMatrixClose(Matrix.identity(size),
+                eigen.eigenvectors().transpose().multiply(eigen.eigenvectors()), 1e-9);
+    }
+
 }
