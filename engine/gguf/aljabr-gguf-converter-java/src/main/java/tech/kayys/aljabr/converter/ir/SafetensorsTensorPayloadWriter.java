@@ -26,54 +26,12 @@ final class SafetensorsTensorPayloadWriter {
 
     static TensorEncoding encoding(TensorDescriptor tensor) throws IOException {
         String dtype = tensor.dataType().toUpperCase(Locale.ROOT);
-        return switch (dtype) {
-            case "F8_E4M3", "F8_E5M2", "F32", "F16", "BF16", "F64", "I8", "I16", "I32", "I64" ->
-                    TensorEncoding.raw(dtype, bytesPerElement(dtype));
-            case "Q1_0" -> TensorEncoding.dequantized("Q1_0", 18, 128);
-            case "MXFP4" -> TensorEncoding.dequantized("MXFP4", 17, 32);
-            case "NVFP4" -> TensorEncoding.dequantized("NVFP4", 36, 64);
-            case "TQ1_0" -> TensorEncoding.dequantized("TQ1_0", 54, 256);
-            case "TQ2_0" -> TensorEncoding.dequantized("TQ2_0", 66, 256);
-            case "IQ1_M" -> TensorEncoding.dequantized("IQ1_M", 56, 256);
-            case "IQ1_S" -> TensorEncoding.dequantized("IQ1_S", 50, 256);
-            case "IQ2_XXS" -> TensorEncoding.dequantized("IQ2_XXS", 66, 256);
-            case "IQ2_XS" -> TensorEncoding.dequantized("IQ2_XS", 74, 256);
-            case "IQ2_S" -> TensorEncoding.dequantized("IQ2_S", 82, 256);
-            case "IQ3_S" -> TensorEncoding.dequantized("IQ3_S", 110, 256);
-            case "IQ3_XXS" -> TensorEncoding.dequantized("IQ3_XXS", 98, 256);
-            case "IQ4_NL" -> TensorEncoding.dequantized("IQ4_NL", 18, 32);
-            case "IQ4_XS" -> TensorEncoding.dequantized("IQ4_XS", 136, 256);
-            case "Q2_0" -> TensorEncoding.dequantized("Q2_0", 18, 64);
-            case "Q2_K" -> TensorEncoding.dequantized("Q2_K", 84, 256);
-            case "Q3_K" -> TensorEncoding.dequantized("Q3_K", 110, 256);
-            case "Q4_K" -> TensorEncoding.dequantized("Q4_K", 144, 256);
-            case "Q5_K" -> TensorEncoding.dequantized("Q5_K", 176, 256);
-            case "Q4_0" -> TensorEncoding.dequantized("Q4_0", 18, 32);
-            case "Q4_1" -> TensorEncoding.dequantized("Q4_1", 20, 32);
-            case "Q5_0" -> TensorEncoding.dequantized("Q5_0", 22, 32);
-            case "Q5_1" -> TensorEncoding.dequantized("Q5_1", 24, 32);
-            case "Q8_0" -> TensorEncoding.dequantized("Q8_0", 34, 32);
-            case "Q6_K" -> TensorEncoding.dequantized("Q6_K", 210, 256);
-            default -> throw new IOException("No verified GGUF-to-Safetensors decoder for dtype '"
-                    + tensor.dataType() + "' (tensor " + tensor.name() + ")");
-        };
-    }
-
-    static boolean isDequantizedType(String dtype) {
-        return switch (dtype.toUpperCase(Locale.ROOT)) {
-            case "Q1_0", "MXFP4", "NVFP4", "TQ1_0", "TQ2_0", "IQ1_M", "IQ1_S", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_S", "IQ3_XXS", "IQ4_NL", "IQ4_XS", "Q2_0", "Q2_K", "Q3_K", "Q4_K", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q5_K", "Q6_K", "Q8_0" -> true;
-            default -> false;
-        };
-    }
-
-    private static int bytesPerElement(String dtype) {
-        return switch (dtype) {
-            case "I8", "F8_E4M3", "F8_E5M2" -> 1;
-            case "F16", "BF16", "I16" -> 2;
-            case "F32", "I32" -> 4;
-            case "F64", "I64" -> 8;
-            default -> throw new IllegalArgumentException("Unsupported scalar dtype " + dtype);
-        };
+        SafetensorsTensorEncodingRegistry.Layout layout = SafetensorsTensorEncodingRegistry.find(dtype)
+                .orElseThrow(() -> new IOException("No verified GGUF-to-Safetensors decoder for dtype '"
+                        + tensor.dataType() + "' (tensor " + tensor.name() + ")"));
+        return layout.dequantized()
+                ? TensorEncoding.dequantized(layout.sourceType(), layout.bytesPerBlock(), layout.elementsPerBlock())
+                : TensorEncoding.raw(layout.targetType(), layout.bytesPerBlock());
     }
 
     static void validatePayload(

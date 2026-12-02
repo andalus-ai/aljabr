@@ -20,7 +20,7 @@ public final class LUDecomposition {
     }
 
     public static LUDecomposition factor(Matrix matrix) {
-        return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
+        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
     }
 
     public static LUDecomposition factor(Matrix matrix, Tolerance tolerance) {

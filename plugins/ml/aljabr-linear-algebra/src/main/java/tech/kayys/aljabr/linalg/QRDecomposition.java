@@ -24,7 +24,7 @@ public final class QRDecomposition {
     }
 
     public static QRDecomposition factor(Matrix matrix) {
-        return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
+        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
     }
 
     public static QRDecomposition factor(Matrix matrix, Tolerance tolerance) {

@@ -145,8 +145,10 @@ class SafetensorLoadCacheLeaseTest {
         MemorySegment file = arena.allocate(Long.BYTES + headerBytes.length + Float.BYTES);
         MemorySegment.copy(prefix.array(), 0, file, ValueLayout.JAVA_BYTE, 0, Long.BYTES);
         MemorySegment.copy(headerBytes, 0, file, ValueLayout.JAVA_BYTE, Long.BYTES, headerBytes.length);
-        file.set(ValueLayout.JAVA_FLOAT.withOrder(ByteOrder.LITTLE_ENDIAN),
-                Long.BYTES + headerBytes.length, value);
+        ByteBuffer payload = ByteBuffer.allocate(Float.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+        payload.putFloat(value);
+        MemorySegment.copy(payload.array(), 0, file, ValueLayout.JAVA_BYTE,
+                Long.BYTES + headerBytes.length, Float.BYTES);
         SafetensorHeader header = SafetensorHeaderParser.create(new ObjectMapper()).parse(file, path);
         return new SafetensorLoadResult(path, header, file, arena, SafetensorLoadResult.LoadMode.COPY);
     }
