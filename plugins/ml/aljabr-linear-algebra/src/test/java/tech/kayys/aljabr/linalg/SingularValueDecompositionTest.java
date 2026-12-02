@@ -48,4 +48,13 @@ class SingularValueDecompositionTest {
                 assertEquals(expected.get(i, j), actual.get(i, j), tolerance,
                         "mismatch at (" + i + ", " + j + ")");
     }
+    @Test void retainsRankForWellConditionedSmallScaleMatrix() {
+        Matrix a = Matrix.of(new double[][]{{3e-15, 1e-15}, {1e-15, 3e-15}, {1e-15, 1e-15}});
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        assertEquals(2, svd.rank());
+        Matrix diagonal = Matrix.of(new double[][]{{svd.singularValues()[0], 0},
+                {0, svd.singularValues()[1]}});
+        assertMatrixClose(a, svd.u().multiply(diagonal).multiply(svd.v().transpose()), 1e-24);
+    }
+
 }
