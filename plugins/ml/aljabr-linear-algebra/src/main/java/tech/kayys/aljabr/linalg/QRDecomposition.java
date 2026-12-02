@@ -42,11 +42,16 @@ public final class QRDecomposition {
             if (!Double.isFinite(norm) || norm <= threshold)
                 throw new SingularMatrixException("matrix is rank-deficient at QR column " + k);
 
-            double alpha = qr[k][k] >= 0.0 ? -norm : norm;
-            double v0 = qr[k][k] - alpha;
+            double x0 = qr[k][k];
+            double alpha = x0 >= 0.0 ? -norm : norm;
+
+            // Normalize before forming x0 - alpha: the unscaled subtraction
+            // can overflow even when every input and the column norm are finite.
+            double normalizedV0 = x0 / norm - alpha / norm;
             qr[k][k] = alpha;
-            for (int i = k + 1; i < m; i++) qr[i][k] /= v0;
-            tau[k] = (alpha - (alpha + v0)) / alpha;
+            for (int i = k + 1; i < m; i++)
+                qr[i][k] = (qr[i][k] / norm) / normalizedV0;
+            tau[k] = 1.0 - x0 / alpha;
 
             for (int j = k + 1; j < n; j++) {
                 double dot = qr[k][j];
