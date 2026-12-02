@@ -30,23 +30,32 @@ public final class LUDecomposition {
         int n = matrix.rows();
         double[][] lu = matrix.toArray();
         int[] pivot = new int[n];
-        for (int i = 0; i < n; i++) pivot[i] = i;
+        double[] rowScales = new double[n];
+        for (int i = 0; i < n; i++) {
+            pivot[i] = i;
+            for (int j = 0; j < n; j++)
+                rowScales[i] = Math.max(rowScales[i], Math.abs(lu[i][j]));
+        }
         double threshold = tolerance.absolute() + tolerance.relative() * matrix.normInfinity();
         int sign = 1;
 
         for (int column = 0; column < n; column++) {
             int best = column;
-            double largest = Math.abs(lu[column][column]);
+            double bestRatio = rowScales[column] == 0.0
+                    ? 0.0 : Math.abs(lu[column][column]) / rowScales[column];
             for (int row = column + 1; row < n; row++) {
-                double candidate = Math.abs(lu[row][column]);
-                if (candidate > largest) { largest = candidate; best = row; }
+                double ratio = rowScales[row] == 0.0
+                        ? 0.0 : Math.abs(lu[row][column]) / rowScales[row];
+                if (ratio > bestRatio) { bestRatio = ratio; best = row; }
             }
+            double largest = Math.abs(lu[best][column]);
             if (!Double.isFinite(largest) || largest <= threshold)
                 throw new SingularMatrixException("matrix is singular or numerically rank-deficient at column " + column);
 
             if (best != column) {
                 double[] row = lu[best]; lu[best] = lu[column]; lu[column] = row;
                 int p = pivot[best]; pivot[best] = pivot[column]; pivot[column] = p;
+                double scale = rowScales[best]; rowScales[best] = rowScales[column]; rowScales[column] = scale;
                 sign = -sign;
             }
 
