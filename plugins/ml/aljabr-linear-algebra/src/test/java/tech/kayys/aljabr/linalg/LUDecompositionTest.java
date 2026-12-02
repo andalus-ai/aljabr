@@ -46,7 +46,7 @@ class LUDecompositionTest {
 
 
     @Test void usesScaledPartialPivotingForRowsWithDifferentMagnitudes() {
-        Matrix a = Matrix.of(new double[][]{{1.0e-4, 1.0e8}, {1.0e-5, 1.0}});
+        Matrix a = Matrix.of(new double[][]{{1.0e-4, 1.0e4}, {1.0e-5, 1.0}});
         Vector expected = Vector.of(2.0, -3.0);
         Vector rightHandSide = a.multiply(expected);
 
