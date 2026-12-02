@@ -36,3 +36,21 @@ valid.
 Only additive ResNet timestep injection is accepted in this profile because
 that is the variant covered by the current ResNet mapper. Other model variants
 must use explicit family configurations rather than silently falling back.
+
+
+## Executable up block
+
+`StableDiffusionUpBlock2D` mirrors the down-block registration hierarchy with
+`resnets.<index>.*`, optional `attentions.<index>.*`, and
+`upsamplers.0.conv.*`. Each ResNet consumes exactly one residual sample in
+skip-stack pop order. It concatenates hidden and skip channels, applies the
+additive-time ResNet and optional cross-attention, then performs nearest
+neighbor upsampling followed by the learned 3x3 convolution at the end of the
+stage.
+
+The constructor accepts the skip-channel width for each ResNet explicitly;
+this avoids assuming that every stage has uniform skip widths. Forward
+validation checks skip count, batch/spatial compatibility, channels, backend,
+time embedding width, and cross-attention context width. As with the down
+block, this increment supports transformer depth 1 and rejects unsupported
+depths rather than silently degrading them.
