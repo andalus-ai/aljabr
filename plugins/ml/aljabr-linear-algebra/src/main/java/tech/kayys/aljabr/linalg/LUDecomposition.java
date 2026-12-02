@@ -5,7 +5,7 @@ import tech.kayys.aljabr.numerics.NumericalPrecision;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
- * Dense LU factorization with partial pivoting (P*A = L*U).
+ * Dense LU factorization with scaled partial pivoting (P*A = L*U).
  * This is a straightforward double-precision CPU reference implementation.
  */
 public final class LUDecomposition {
