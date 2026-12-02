@@ -36,4 +36,12 @@ class LUDecompositionTest {
         assertThrows(SingularMatrixException.class,
                 () -> LUDecomposition.factor(Matrix.of(new double[][]{{1, 0}, {0, 1e-9}}), new Tolerance(1e-8, 0)));
     }
+    @Test void solvesWellConditionedSmallScaleSystemWithDefaultTolerance() {
+        Matrix a = Matrix.of(new double[][]{{0, 2e-15}, {1e-15, 1e-15}});
+        Vector b = Vector.of(4e-15, 3e-15);
+        Vector x = LUDecomposition.factor(a).solve(b);
+        assertEquals(1.0, x.get(0), 1e-12);
+        assertEquals(2.0, x.get(1), 1e-12);
+    }
+
 }
