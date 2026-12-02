@@ -193,7 +193,7 @@ public class QuantizationEngine {
                 Files.createDirectories(outputPath);
 
                 // Get quantizer
-                Quantizer quantizer = getQuantizer(strategy);
+                Quantizer quantizer = getQuantizer(QuantizationStrategyCompatibility.fromLegacy(strategy));
                 if (quantizer == null) {
                     throw new IllegalStateException("No quantizer found for strategy: " + strategy);
                 }
@@ -282,7 +282,8 @@ public class QuantizationEngine {
      * @return quantization result
      */
     public QuantResult quantize(Path modelPath, Path outputPath, QuantStrategy strategy) {
-        return quantize(modelPath, outputPath, strategy, createDefaultConfig(strategy));
+        return quantize(modelPath, outputPath, strategy,
+                createDefaultConfig(QuantizationStrategyCompatibility.fromLegacy(strategy)));
     }
 
     /**
@@ -306,7 +307,7 @@ public class QuantizationEngine {
             Files.createDirectories(outputPath);
 
             // Get quantizer
-            Quantizer quantizer = getQuantizer(strategy);
+            Quantizer quantizer = getQuantizer(QuantizationStrategyCompatibility.fromLegacy(strategy));
             if (quantizer == null) {
                 throw new IllegalStateException("No quantizer found for strategy: " + strategy);
             }
@@ -388,7 +389,7 @@ public class QuantizationEngine {
 
         try {
             Map<String, AccelTensor> quantizedWeights = loadWeights(quantizedModelPath);
-            Quantizer quantizer = getQuantizer(strategy);
+            Quantizer quantizer = getQuantizer(QuantizationStrategyCompatibility.fromLegacy(strategy));
 
             if (quantizer == null) {
                 throw new IllegalStateException("No quantizer found for strategy: " + strategy);
@@ -397,7 +398,8 @@ public class QuantizationEngine {
             // Dequantize weights
             Map<String, AccelTensor> dequantizedWeights = new HashMap<>();
             for (Map.Entry<String, AccelTensor> entry : quantizedWeights.entrySet()) {
-                AccelTensor dequantized = quantizer.dequantizeTensor(entry.getValue(), createDefaultConfig(strategy));
+                AccelTensor dequantized = quantizer.dequantizeTensor(entry.getValue(),
+                        createDefaultConfig(QuantizationStrategyCompatibility.fromLegacy(strategy)));
                 dequantizedWeights.put(entry.getKey(), dequantized);
             }
 
@@ -429,7 +431,7 @@ public class QuantizationEngine {
 
     public Map<String, AccelTensor> quantizeWeightsForInferenceWithStrategy(Map<String, AccelTensor> weights,
             QuantizationStrategy strategy) {
-        return quantizeWeightsForInferenceDetailed(null, weights, strategy).weights();
+        return quantizeWeightsForInferenceDetailedWithStrategy(null, weights, strategy).weights();
     }
 
     public Map<String, AccelTensor> quantizeWeightsForInference(Path modelPath, Map<String, AccelTensor> weights,
@@ -439,7 +441,7 @@ public class QuantizationEngine {
 
     public Map<String, AccelTensor> quantizeWeightsForInferenceWithStrategy(Path modelPath, Map<String, AccelTensor> weights,
             QuantizationStrategy strategy) {
-        return quantizeWeightsForInferenceDetailed(modelPath, weights, strategy).weights();
+        return quantizeWeightsForInferenceDetailedWithStrategy(modelPath, weights, strategy).weights();
     }
 
     public InferenceQuantizationResult quantizeWeightsForInferenceDetailed(Path modelPath, Map<String, AccelTensor> weights, QuantStrategy strategy) {
