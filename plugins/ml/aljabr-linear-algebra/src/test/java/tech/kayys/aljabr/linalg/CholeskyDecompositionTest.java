@@ -52,4 +52,22 @@ class CholeskyDecompositionTest {
         assertTrue(a.multiply(decomposition.solve(rightHandSide)).subtract(rightHandSide).norm2() < 1e-10);
     }
 
+    @Test void acceptsPositiveDefiniteMatrixWithSmallPositivePivot() {
+        Matrix a = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 1e-12}});
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(a);
+        Matrix reconstructed = decomposition.lower().multiply(decomposition.lower().transpose());
+        assertEquals(1.0, reconstructed.get(0, 0), 1e-15);
+        assertEquals(1e-12, reconstructed.get(1, 1), 1e-27);
+
+        Vector solution = decomposition.solve(Vector.of(1.0, 1e-12));
+        assertEquals(1.0, solution.get(0), 1e-12);
+        assertEquals(1.0, solution.get(1), 1e-12);
+    }
+
+    @Test void rejectsZeroAndNegativeCholeskyPivots() {
+        assertThrows(SingularMatrixException.class,
+                () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 0.0}})));
+        assertThrows(SingularMatrixException.class,
+                () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1.0, 0.0}, {0.0, -1e-12}})));
+    }
 }

@@ -30,7 +30,7 @@ public final class CholeskyDecomposition {
                 double sum = matrix.get(i, j);
                 for (int k = 0; k < j; k++) sum = Math.fma(-l[i][k], l[j][k], sum);
                 if (i == j) {
-                    if (!Double.isFinite(sum) || sum <= symmetryThreshold)
+                    if (!Double.isFinite(sum) || sum <= 0.0)
                         throw new SingularMatrixException("matrix is not positive definite at diagonal " + i);
                     l[i][j] = Math.sqrt(sum);
                 } else {
