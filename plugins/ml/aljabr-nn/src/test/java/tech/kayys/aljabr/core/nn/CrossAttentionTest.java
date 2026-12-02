@@ -35,6 +35,24 @@ class CrossAttentionTest {
     }
 
     @Test
+    void unaryModuleEntryPointExplainsThatContextIsRequired() {
+        CpuBackend backend = new CpuBackend();
+        CrossAttention attention = new CrossAttention(backend, 8, 12, 16, 8, 2);
+        NNModule module = attention;
+        Tensor query = TensorFactory.of(new float[16], backend, 1, 2, 8);
+        try {
+            UnsupportedOperationException failure = assertThrows(
+                    UnsupportedOperationException.class, () -> module.forward(query));
+            assertEquals(
+                    "CrossAttention requires query and context; use forward(query, context)",
+                    failure.getMessage());
+        } finally {
+            query.release();
+            attention.close();
+        }
+    }
+
+    @Test
     void rejectsMismatchedBatchAndContextWidth() {
         CpuBackend backend = new CpuBackend();
         CrossAttention attention = new CrossAttention(backend, 8, 12, 16, 8, 2);

@@ -22,8 +22,9 @@ revision used by the official-checkpoint test. It creates the same deterministic
 one-second, 440 Hz, amplitude-0.2 sine waveform at the processor's sample rate,
 runs the official audio processor, and invokes
 `AutoModel.get_audio_features(input_features, input_features_mask)`. It exports
-the complete float32 projected audio-token matrix and the encoder's
-post-subsampling attention mask.
+the complete float32 projected audio-token matrix, the encoder's
+post-subsampling attention mask, and the Python, PyTorch, NumPy, and
+Transformers versions used to generate the reference.
 
 ## Compare with Aljabr
 
@@ -64,3 +65,33 @@ CPU-intensive and downloads the full checkpoint; use it when a suitable
 runner has enough memory and time. The generated reference and Gradle test
 reports are uploaded as workflow artifacts. A successful component CI run
 does not substitute for either official-checkpoint mode.
+
+## Audio-only retrieval pooling
+
+For retrieval-oriented use, prefer
+`EmbeddingGemma2AudioMultimodalEncoder.encodeAudioPooled(...)`. It runs the
+audio soft tokens through the text backbone with the surrounding prompt context,
+then mean-pools only positions whose expanded token ID is the configured audio
+placeholder. Text context and audio boundary tokens can influence contextual
+states, but are excluded from the pooled vector.
+
+The existing `encodePooled(...)` remains a general sequence-pooling API: its
+mask controls which expanded sequence positions contribute, and can include
+text and boundary tokens when requested. The two APIs intentionally have
+different pooling semantics.
+
+
+### Shared text/audio vector contract
+
+Both text-only and audio-only pooled outputs are vectors in the configured
+text embedding space. Apply the same shared
+`tech.kayys.aljabr.models.embedding.common.L2Normalizer` post-processing
+operation to either vector when a normalized retrieval vector is required.
+Matryoshka truncation and model-supported output dimensions remain governed by
+`EmbeddingGemma2VectorPostProcessor`; do not normalize before truncation.
+
+The synthetic multimodal integration test verifies matching output dimensions,
+finite values, and unit-norm results when the shared normalizer is applied to
+both modalities. It does **not** verify semantic alignment or a meaningful
+audio/text cosine similarity. That requires paired natural audio/text examples
+through the pinned official checkpoint and remains a separate validation gate.

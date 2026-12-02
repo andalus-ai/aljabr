@@ -30,4 +30,21 @@ class MatrixTest {
         assertThrows(IllegalArgumentException.class,
                 () -> Matrix.of(new double[][]{{1, 2}}).multiply(Matrix.of(new double[][]{{1, 2}})));
     }
+    @Test void vectorNormRemainsStableAtExtremeMagnitudes() {
+        double largeNorm = Vector.of(1.0e308, 1.0e308).norm2();
+        assertTrue(Double.isFinite(largeNorm));
+        assertEquals(Math.sqrt(2.0) * 1.0e308, largeNorm, 1.0e292);
+
+        double smallNorm = Vector.of(1.0e-308, 1.0e-308).norm2();
+        assertTrue(smallNorm > 0.0);
+        assertEquals(Math.sqrt(2.0) * 1.0e-308, smallNorm, 1.0e-323);
+    }
+
+    @Test void emptyVectorHasZeroNormAndDotProduct() {
+        Vector empty = Vector.of();
+        assertEquals(0, empty.size());
+        assertEquals(0.0, empty.norm2());
+        assertEquals(0.0, empty.dot(empty));
+    }
+
 }

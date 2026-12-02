@@ -3,6 +3,7 @@ package tech.kayys.aljabr.backend.metal.cache;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.foreign.ValueLayout;
 import java.util.List;
@@ -63,6 +64,26 @@ class MetalNativeKVCacheBufferTransferServiceTest {
                 assertEquals(service, plan.service());
                 assertEquals(0L, plan.estimatedDurationNanos(),
                         "Unknown transfer costs must not be presented as measured latency");
+
+                var calibratedProfile = new MetalKVCacheTransferCostProfile(
+                        binding.deviceName(), 2_000L, 8_000_000_000L, 36);
+                var calibratedService = new MetalNativeKVCacheBufferTransferService(
+                        binding, calibratedProfile);
+                var calibratedCapabilities = calibratedService.capabilities(
+                        source, 0, target).orElseThrow();
+                assertEquals(2_000L, calibratedCapabilities.estimatedSetupNanos());
+                assertEquals(8_000_000_000L, calibratedCapabilities.estimatedBytesPerSecond());
+                var calibratedPlan = KVCacheBufferTransferPlanner.plan(source, 0, target,
+                        List.of(calibratedService)).orElseThrow();
+                assertTrue(calibratedPlan.estimatedDurationNanos() > 2_000L);
+
+                var otherDeviceService = new MetalNativeKVCacheBufferTransferService(
+                        binding, new MetalKVCacheTransferCostProfile(
+                                "different-device", 99_000L, 1L, 36));
+                var otherDeviceCapabilities = otherDeviceService.capabilities(
+                        source, 0, target).orElseThrow();
+                assertEquals(0L, otherDeviceCapabilities.estimatedSetupNanos());
+                assertEquals(0L, otherDeviceCapabilities.estimatedBytesPerSecond());
                 try (KVCacheBufferTransfer transfer =
                              service.transfer(source, 0, target).toCompletableFuture().join()) {
                     KVCacheBufferReadView destination = transfer.destinationView();

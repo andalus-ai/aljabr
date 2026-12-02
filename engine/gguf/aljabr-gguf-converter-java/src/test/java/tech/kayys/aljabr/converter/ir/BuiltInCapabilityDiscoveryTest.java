@@ -25,11 +25,11 @@ class BuiltInCapabilityDiscoveryTest {
     }
 
     @Test
-    void centralPlannerUsesPathAwareSharedFidelityAssessment() {
+    void centralPlannerUsesPathAwareSharedFidelityAssessmentForGenericSource() {
         var planner = ModelConversionPlanners.discover();
         var tensor = new TensorDescriptor("weight", "F32", List.of(2L),
                 "contiguous", null, null, Map.of("vendor.scale", "0.5"));
-        var model = new ModelDescriptor(ModelIdentity.of("planner-fixture"), "llama", "gguf",
+        var model = new ModelDescriptor(ModelIdentity.of("planner-fixture"), "llama", "onnx",
                 Map.of(), Map.of("vendor.model", "opaque"), List.of(tensor));
 
         var safetensors = planner.plan(model, "safetensors");

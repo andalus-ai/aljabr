@@ -11,7 +11,7 @@ public final class CholeskyDecomposition {
     private CholeskyDecomposition(Matrix lower) { this.lower = lower; }
 
     public static CholeskyDecomposition factor(Matrix matrix) {
-        return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
+        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
     }
 
     public static CholeskyDecomposition factor(Matrix matrix, Tolerance tolerance) {

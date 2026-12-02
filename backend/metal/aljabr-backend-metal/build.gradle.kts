@@ -31,6 +31,7 @@ sourceSets {
             include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheBufferHandle.java")
             include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheBufferAccess.java")
             include("tech/kayys/aljabr/backend/metal/cache/MetalNativeKVCacheBufferTransferService.java")
+            include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheTransferCostProfile.java")
             include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheAttentionConsumer.java")
         }
         resources {

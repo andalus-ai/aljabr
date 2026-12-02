@@ -114,6 +114,8 @@ public final class Gemma3TextBackbone {
         // can be reused safely across token steps instead of allocated per token.
         private final float[][] currentKeys;
         private final float[][] currentValues;
+        private final float[][] attendedVectors;
+        private final float[][] afterAttentionVectors;
         private final float[][] visibleKeys;
         private final float[][] visibleValues;
         private final double[][] attentionScores;
@@ -137,6 +139,8 @@ public final class Gemma3TextBackbone {
             int layerCount = weights.layers().size();
             currentKeys = new float[layerCount][cacheWidth];
             currentValues = new float[layerCount][cacheWidth];
+            attendedVectors = new float[layerCount][hidden];
+            afterAttentionVectors = new float[layerCount][hidden];
             visibleKeys = new float[layerCount][];
             visibleValues = new float[layerCount][];
             attentionScores = new double[layerCount][];
@@ -208,9 +212,9 @@ public final class Gemma3TextBackbone {
 
             float scale = (float) Math.sqrt(hidden) * config.resolvedEmbeddingMultiplier();
             float[][] embeddingTable = weights.tokenEmbeddings();
-            float[][] state = new float[1][hidden];
+            float[] state = new float[hidden];
             for (int dimension = 0; dimension < hidden; dimension++) {
-                state[0][dimension] = embeddingTable[tokenId][dimension] * scale;
+                state[dimension] = embeddingTable[tokenId][dimension] * scale;
             }
 
             for (int layerIndex = 0; layerIndex < weights.layers().size(); layerIndex++) {
@@ -218,12 +222,12 @@ public final class Gemma3TextBackbone {
                         state, weights.layers().get(layerIndex), layerIndex, position());
             }
 
-            float[][] normalized = rmsNorm(state, weights.finalNorm());
-            float[][] logits = linear(normalized, weights.languageModelHead());
+            float[] normalized = rmsNormVector(state, weights.finalNorm());
+            float[] logits = linearVector(normalized, weights.languageModelHead());
             float softcap = config.finalLogitSoftcapping() == null
                     ? 0.0f : config.finalLogitSoftcapping().floatValue();
             float lmScale = config.resolvedLmHeadMultiplier();
-            float[] result = logits[0];
+            float[] result = logits;
             for (int vocab = 0; vocab < result.length; vocab++) {
                 float value = result[vocab] * lmScale;
                 result[vocab] = softcap > 0.0f
@@ -324,14 +328,14 @@ public final class Gemma3TextBackbone {
             return add(afterAttention, feedForward);
         }
 
-        private float[][] forwardIncrementalLayer(
-                float[][] input,
+        private float[] forwardIncrementalLayer(
+                float[] input,
                 Gemma3TextCheckpointMapper.LayerWeights layer,
                 int layerIndex,
                 int absolutePosition) {
             // Incremental decode handles exactly one token. Keep its projections
             // as vectors instead of allocating one-row sequence tensors.
-            float[] normalizedVector = rmsNormVector(input[0], layer.attentionNorm());
+            float[] normalizedVector = rmsNormVector(input, layer.attentionNorm());
             // Keep Q/K as flat projection vectors; head geometry is represented
             // by offsets, avoiding per-head arrays and reshape copies.
             float[] query = linearVector(normalizedVector, layer.query());
@@ -348,14 +352,13 @@ public final class Gemma3TextBackbone {
 
             float[] currentKey = currentKeys[layerIndex];
             float[] currentValue = currentValues[layerIndex];
-            for (int head = 0; head < kvHeads; head++) {
-                System.arraycopy(key, head * headDim, currentKey, head * headDim, headDim);
-            }
+            System.arraycopy(key, 0, currentKey, 0, cacheWidth);
             System.arraycopy(valueVector, 0, currentValue, 0, cacheWidth);
             cacheSession.write(layerIndex, absolutePosition,
                     currentKey, 0, currentValue, 0);
 
-            float[] attended = new float[hidden];
+            float[] attended = attendedVectors[layerIndex];
+            Arrays.fill(attended, 0.0f);
             int groups = queryHeads / kvHeads;
             int firstVisible = config.isSlidingAttentionLayer(layerIndex)
                     ? Math.max(0, absolutePosition - config.slidingWindowSize() + 1) : 0;
@@ -402,9 +405,9 @@ public final class Gemma3TextBackbone {
 
             float[] attentionOutput = linearVector(attended, layer.attentionOutput());
             rmsNormVectorInPlace(attentionOutput, layer.postAttentionNorm());
-            float[] afterAttention = new float[hidden];
+            float[] afterAttention = afterAttentionVectors[layerIndex];
             for (int dimension = 0; dimension < hidden; dimension++) {
-                afterAttention[dimension] = input[0][dimension] + attentionOutput[dimension];
+                afterAttention[dimension] = input[dimension] + attentionOutput[dimension];
             }
             float[] normalizedFeedForward = rmsNormVector(
                     afterAttention, layer.preFeedForwardNorm());
@@ -413,7 +416,7 @@ public final class Gemma3TextBackbone {
             float[] feedForward = linearVector(gated, layer.feedForwardDown());
             rmsNormVectorInPlace(feedForward, layer.postFeedForwardNorm());
             addVectorInPlace(feedForward, afterAttention);
-            return new float[][] { feedForward };
+            return feedForward;
         }
     }
 
