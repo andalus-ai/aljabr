@@ -57,4 +57,22 @@ class SingularValueDecompositionTest {
         assertMatrixClose(a, svd.u().multiply(diagonal).multiply(svd.v().transpose()), 1e-24);
     }
 
+    @Test void seededRectangularMatricesReconstructWithOrthonormalFactors() {
+        java.util.Random random = new java.util.Random(0x535644L);
+        int rows = 7, columns = 4;
+        double[][] values = new double[rows][columns];
+        for (int row = 0; row < rows; row++)
+            for (int column = 0; column < columns; column++)
+                values[row][column] = random.nextDouble() - 0.5;
+        Matrix a = Matrix.of(values);
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] singular = svd.singularValues();
+        double[][] diagonalValues = new double[columns][columns];
+        for (int i = 0; i < columns; i++) diagonalValues[i][i] = singular[i];
+        Matrix reconstructed = svd.u().multiply(Matrix.of(diagonalValues)).multiply(svd.v().transpose());
+        assertMatrixClose(a, reconstructed, 1e-9);
+        assertMatrixClose(Matrix.identity(columns), svd.u().transpose().multiply(svd.u()), 1e-9);
+        assertMatrixClose(Matrix.identity(columns), svd.v().transpose().multiply(svd.v()), 1e-9);
+    }
+
 }
