@@ -40,6 +40,40 @@ class SingularValueDecompositionTest {
         assertEquals(0.4, x.get(1), 1e-8);
     }
 
+
+    @Test void remainsStableAcrossVeryLargeAndSmallFiniteScales() {
+        Matrix base = Matrix.of(new double[][]{{3, 1}, {1, 3}, {1, 1}});
+        SingularValueDecomposition reference = SingularValueDecomposition.factor(base);
+        double[] expectedSingularValues = reference.singularValues();
+
+        for (double scale : new double[]{1.0e200, 1.0e-200}) {
+            double[][] scaledValues = base.toArray();
+            for (int row = 0; row < scaledValues.length; row++)
+                for (int column = 0; column < scaledValues[row].length; column++)
+                    scaledValues[row][column] *= scale;
+            Matrix scaled = Matrix.of(scaledValues);
+
+            SingularValueDecomposition decomposition = SingularValueDecomposition.factor(scaled);
+            double[] actualSingularValues = decomposition.singularValues();
+            assertEquals(2, decomposition.rank());
+            for (int i = 0; i < expectedSingularValues.length; i++)
+                assertEquals(expectedSingularValues[i], actualSingularValues[i] / scale, 1.0e-9);
+
+            Matrix diagonal = Matrix.of(new double[][]{
+                    {actualSingularValues[0], 0}, {0, actualSingularValues[1]}});
+            Matrix reconstructed = decomposition.u().multiply(diagonal)
+                    .multiply(decomposition.v().transpose());
+            for (int row = 0; row < base.rows(); row++)
+                for (int column = 0; column < base.columns(); column++)
+                    assertEquals(base.get(row, column), reconstructed.get(row, column) / scale, 1.0e-9);
+
+            assertMatrixClose(Matrix.identity(2),
+                    decomposition.u().transpose().multiply(decomposition.u()), 1.0e-9);
+            assertMatrixClose(Matrix.identity(2),
+                    decomposition.v().transpose().multiply(decomposition.v()), 1.0e-9);
+        }
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
