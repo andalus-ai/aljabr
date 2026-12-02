@@ -64,6 +64,11 @@ class CholeskyDecompositionTest {
         assertEquals(1.0, solution.get(1), 1e-12);
     }
 
+    @Test void rejectsAsymmetryWhenUnscaledRowSumWouldOverflow() {
+        Matrix a = Matrix.of(new double[][]{{1.0e308, 9.0e307}, {9.0e307 + 1.0e299, 1.0e308}});
+        assertThrows(IllegalArgumentException.class, () -> CholeskyDecomposition.factor(a));
+    }
+
     @Test void rejectsZeroAndNegativeCholeskyPivots() {
         assertThrows(SingularMatrixException.class,
                 () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 0.0}})));

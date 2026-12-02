@@ -113,6 +113,25 @@ public final class Matrix {
         return maximum;
     }
 
+    /**
+     * Computes {@code scale * normInfinity()} without first forming an
+     * unscaled row sum that may overflow. Package-private for factorization
+     * thresholds; the result can still be infinite when the scaled norm
+     * itself is not representable.
+     */
+    double scaledNormInfinity(double scale) {
+        NumericalChecks.requireFinite(scale, "scale");
+        if (scale < 0.0) throw new IllegalArgumentException("scale must be non-negative");
+        double maximum = 0.0;
+        for (int row = 0; row < rows; row++) {
+            double sum = 0.0;
+            for (int column = 0; column < columns; column++)
+                sum += Math.abs(values[row][column]) * scale;
+            maximum = Math.max(maximum, sum);
+        }
+        return maximum;
+    }
+
     private void requireSameShape(Matrix other) {
         Objects.requireNonNull(other, "other");
         if (rows != other.rows || columns != other.columns) throw new IllegalArgumentException("matrix shapes differ");
