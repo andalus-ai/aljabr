@@ -30,8 +30,9 @@ public final class SymmetricEigenDecomposition {
             throw new IllegalArgumentException("symmetric eigendecomposition requires a square matrix");
 
         int n = matrix.rows();
-        double scale = matrix.normInfinity();
-        double threshold = tolerance.absolute() + tolerance.relative() * scale;
+        // Scale each row contribution before summation. The unscaled infinity
+        // norm may overflow even when the relative threshold is representable.
+        double threshold = tolerance.absolute() + matrix.scaledNormInfinity(tolerance.relative());
         double[][] a = matrix.toArray();
         for (int i = 0; i < n; i++) {
             for (int j = i + 1; j < n; j++) {
