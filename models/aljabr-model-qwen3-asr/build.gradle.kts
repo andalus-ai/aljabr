@@ -12,6 +12,7 @@ repositories { mavenCentral(); mavenLocal() }
 
 dependencies {
     implementation(project(":spi:aljabr-spi-model"))
+    api(project(":models:aljabr-model-qwen"))
     implementation(project(":spi:aljabr-spi-tokenizer"))
     implementation(project(":plugins:ml:aljabr-nn"))
     // Reuse Whisper-compatible PCM and log-Mel DSP; no Qwen-specific DSP fork.
