@@ -42,6 +42,17 @@ public final class SingularValueDecomposition {
     private static SingularValueDecomposition factorTall(Matrix matrix, Tolerance tolerance) {
         int m = matrix.rows(), n = matrix.columns();
         double[][] b = matrix.toArray();
+        // Normalize the input before forming column dot products. The Jacobi
+        // rotations are scale invariant, while the unscaled squares can
+        // overflow or underflow for otherwise finite input matrices.
+        double inputScale = 0.0;
+        for (double[] row : b)
+            for (double value : row) inputScale = Math.max(inputScale, Math.abs(value));
+        if (inputScale > 0.0) {
+            for (int i = 0; i < m; i++)
+                for (int j = 0; j < n; j++) b[i][j] /= inputScale;
+        }
+
         double[][] v = new double[n][n];
         for (int i = 0; i < n; i++) v[i][i] = 1.0;
 
@@ -92,7 +103,10 @@ public final class SingularValueDecomposition {
         double[][] sortedV = new double[n][n];
         for (int j = 0; j < n; j++) {
             int source = order[j];
-            double sigma = norms[source];
+            double normalizedSigma = norms[source];
+            double sigma = normalizedSigma * inputScale;
+            if (!Double.isFinite(sigma))
+                throw new ArithmeticException("singular value is outside the finite double range");
             singularValues[j] = sigma;
             for (int i = 0; i < n; i++) sortedV[i][j] = v[i][source];
             if (sigma > 0.0) {
