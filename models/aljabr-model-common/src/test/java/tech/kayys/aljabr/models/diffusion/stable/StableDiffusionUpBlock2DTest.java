@@ -11,8 +11,8 @@ class StableDiffusionUpBlock2DTest {
     @Test
     void registersDiffusersCompatibleResnetAndUpsamplerPaths() {
         var block = new StableDiffusionUpBlock2D(
-                null, 0, 1280, 1280, List.of(1280, 1280, 1280),
-                1280, 0, 0, 1, false, true, null);
+                null, 0, 64, 64, List.of(32, 32, 32),
+                64, 0, 0, 1, false, true, null);
 
         assertThat(block.stateDict().keySet()).contains(
                 "resnets.0.norm1.weight",
@@ -26,8 +26,8 @@ class StableDiffusionUpBlock2DTest {
     @Test
     void registersAttentionForEachSkipFusionResnet() {
         var block = new StableDiffusionUpBlock2D(
-                null, 0, 1280, 1280, List.of(1280, 1280, 1280),
-                1280, 8, 768, 1, true, false,
+                null, 0, 64, 64, List.of(32, 32, 32),
+                64, 4, 64, 1, true, false,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer());
 
         assertThat(block.stateDict().keySet()).anyMatch(name -> name.startsWith("attentions.0."));
@@ -38,15 +38,15 @@ class StableDiffusionUpBlock2DTest {
     @Test
     void rejectsIncorrectSkipCountAndUnsupportedAttentionDepth() {
         assertThatThrownBy(() -> new StableDiffusionUpBlock2D(
-                null, 0, 1280, 1280, List.of(1280, 1280, 1280),
-                1280, 0, 0, 1, false, false, null)
+                null, 0, 64, 64, List.of(32, 32, 32),
+                64, 0, 0, 1, false, false, null)
                 .forward(null, List.of(), null, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("expected 3 residual samples");
 
         assertThatThrownBy(() -> new StableDiffusionUpBlock2D(
-                null, 0, 1280, 1280, List.of(1280, 1280, 1280),
-                1280, 8, 768, 2, true, false,
+                null, 0, 64, 64, List.of(32, 32, 32),
+                64, 4, 64, 2, true, false,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("transformerDepth=1");
