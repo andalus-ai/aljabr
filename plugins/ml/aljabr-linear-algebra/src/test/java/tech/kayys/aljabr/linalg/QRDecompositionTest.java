@@ -34,4 +34,12 @@ class QRDecompositionTest {
         assertThrows(SingularMatrixException.class,
                 () -> QRDecomposition.factor(Matrix.of(new double[][]{{1, 2}, {2, 4}, {3, 6}})));
     }
+    @Test void solvesWellConditionedSmallScaleLeastSquaresWithDefaultTolerance() {
+        Matrix a = Matrix.of(new double[][]{{1e-15, 1e-15}, {1e-15, 2e-15}, {1e-15, 3e-15}});
+        Vector b = Vector.of(1e-15, 2e-15, 2e-15);
+        Vector x = QRDecomposition.factor(a).solveLeastSquares(b);
+        assertEquals(2.0 / 3.0, x.get(0), 1e-10);
+        assertEquals(0.5, x.get(1), 1e-10);
+    }
+
 }
