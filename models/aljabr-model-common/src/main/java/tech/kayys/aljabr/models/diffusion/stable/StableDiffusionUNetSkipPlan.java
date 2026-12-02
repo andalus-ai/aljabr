@@ -1,7 +1,6 @@
 package tech.kayys.aljabr.models.diffusion.stable;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -52,6 +51,7 @@ public final class StableDiffusionUNetSkipPlan {
 
         List<SkipConsumption> consumed = new ArrayList<>();
         int cursor = produced.size() - 1;
+        int hiddenChannels = config.blockOutChannels().getLast();
         for (StableDiffusionUNetConfig.UpStage stage : config.upStages()) {
             for (int resnet = 0; resnet < stage.residualBlocks(); resnet++) {
                 if (cursor < 0) {
@@ -60,8 +60,9 @@ public final class StableDiffusionUNetSkipPlan {
                 SkipTensor skip = produced.get(cursor--);
                 consumed.add(new SkipConsumption(
                         "up_blocks." + stage.index() + ".resnets." + resnet,
-                        skip.sourcePath(), skip.channels(), stage.channels() + skip.channels(),
+                        skip.sourcePath(), skip.channels(), hiddenChannels + skip.channels(),
                         stage.index(), resnet));
+                hiddenChannels = stage.channels();
             }
         }
         if (cursor != -1) {
