@@ -57,4 +57,15 @@ class SingularValueDecompositionTest {
         assertMatrixClose(a, svd.u().multiply(diagonal).multiply(svd.v().transpose()), 1e-24);
     }
 
+    @Test void zeroMatrixStillProducesOrthonormalThinLeftSingularVectors() {
+        Matrix zero = Matrix.of(new double[][]{{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}});
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(zero);
+        assertEquals(0, svd.rank());
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1e-12);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1e-12);
+        assertMatrixClose(zero, svd.u().multiply(Matrix.of(new double[][]{
+                {0, 0, 0}, {0, 0, 0}, {0, 0, 0}})).multiply(svd.v().transpose()), 0.0);
+    }
+
+
 }
