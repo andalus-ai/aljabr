@@ -103,14 +103,14 @@ public final class SingularValueDecomposition {
         double[][] sortedV = new double[n][n];
         for (int j = 0; j < n; j++) {
             int source = order[j];
-            double sigma = norms[source];
-            sigma *= inputScale;
+            double normalizedSigma = norms[source];
+            double sigma = normalizedSigma * inputScale;
             if (!Double.isFinite(sigma))
                 throw new ArithmeticException("singular value is outside the finite double range");
             singularValues[j] = sigma;
             for (int i = 0; i < n; i++) sortedV[i][j] = v[i][source];
-            if (sigma > 0.0) {
-                for (int i = 0; i < m; i++) u[i][j] = b[i][source] / sigma;
+            if (normalizedSigma > 0.0) {
+                for (int i = 0; i < m; i++) u[i][j] = b[i][source] / normalizedSigma;
             }
         }
         double threshold = tolerance.absolute() + tolerance.relative()
