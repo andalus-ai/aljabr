@@ -29,6 +29,8 @@ public final class StableDiffusionUpBlock2D extends NNModule {
     private final Upsampler upsampler;
     private final int hiddenChannels;
     private final int outChannels;
+    private final int timeEmbeddingChannels;
+    private final int contextDim;
     private final List<Integer> skipChannels;
 
     public StableDiffusionUpBlock2D(
@@ -53,14 +55,15 @@ public final class StableDiffusionUpBlock2D extends NNModule {
         if (skipChannels.isEmpty() || skipChannels.stream().anyMatch(c -> c == null || c <= 0)) {
             throw new IllegalArgumentException("skipChannels must contain positive channel counts");
         }
-        if (outChannels % 32 != 0 || skipChannels.stream().anyMatch(c -> c % 32 != 0)) {
+        if (hiddenChannels % 32 != 0 || outChannels % 32 != 0
+                || skipChannels.stream().anyMatch(c -> c % 32 != 0)) {
             throw new IllegalArgumentException("ResNet input and output channels must be divisible by 32 for GroupNorm");
         }
         if (transformerDepth != 1) {
             throw new IllegalArgumentException("this block currently supports transformerDepth=1 only");
         }
         if (crossAttention) {
-            if (attentionHeads <= 0 || contextDim <= 0) {
+            if (attentionHeads <= 0 || contextDim <= 0 || outChannels % attentionHeads != 0) {
                 throw new IllegalArgumentException("cross-attention requires positive heads and context dimension");
             }
             Objects.requireNonNull(attentionFactory, "attentionFactory must not be null");
@@ -70,6 +73,8 @@ public final class StableDiffusionUpBlock2D extends NNModule {
 
         this.hiddenChannels = hiddenChannels;
         this.outChannels = outChannels;
+        this.timeEmbeddingChannels = timeEmbeddingChannels;
+        this.contextDim = contextDim;
         this.skipChannels = List.copyOf(skipChannels);
 
         List<ResnetBlock2D> resnetModules = new ArrayList<>(skipChannels.size());
@@ -105,25 +110,27 @@ public final class StableDiffusionUpBlock2D extends NNModule {
      */
     public Tensor forward(
             Tensor input, List<Tensor> residualSamples, Tensor timeEmbedding, Tensor context) {
-        Objects.requireNonNull(input, "input must not be null");
         Objects.requireNonNull(residualSamples, "residualSamples must not be null");
-        Objects.requireNonNull(timeEmbedding, "timeEmbedding must not be null");
         if (residualSamples.size() != resnets.size()) {
             throw new IllegalArgumentException("expected " + resnets.size()
                     + " residual samples but received " + residualSamples.size());
         }
+        Objects.requireNonNull(input, "input must not be null");
+        Objects.requireNonNull(timeEmbedding, "timeEmbedding must not be null");
         validateInputBackend(input);
         validateInputBackend(timeEmbedding);
         if (input.shape().rank() != 4 || input.shape().dim(1) != hiddenChannels) {
             throw new IllegalArgumentException("input must have NCHW shape with " + hiddenChannels + " channels");
         }
-        if (timeEmbedding.shape().rank() != 2 || timeEmbedding.shape().dim(0) != input.shape().dim(0)) {
+        if (timeEmbedding.shape().rank() != 2 || timeEmbedding.shape().dim(0) != input.shape().dim(0)
+                || timeEmbedding.shape().dim(1) != timeEmbeddingChannels) {
             throw new IllegalArgumentException("timeEmbedding must have shape [N, timeEmbeddingChannels]");
         }
         if (!attentions.isEmpty()) {
             Objects.requireNonNull(context, "context is required by this cross-attention block");
             validateInputBackend(context);
-            if (context.shape().rank() != 3 || context.shape().dim(0) != input.shape().dim(0)) {
+            if (context.shape().rank() != 3 || context.shape().dim(0) != input.shape().dim(0)
+                    || context.shape().dim(2) != contextDim) {
                 throw new IllegalArgumentException("context must have shape [N, sequenceLength, contextDim]");
             }
         } else if (context != null) {
