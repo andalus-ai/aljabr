@@ -36,3 +36,23 @@ valid.
 Only additive ResNet timestep injection is accepted in this profile because
 that is the variant covered by the current ResNet mapper. Other model variants
 must use explicit family configurations rather than silently falling back.
+
+
+## First executable family block
+
+`StableDiffusionDownBlock2D` now implements one Diffusers-style down stage
+with exact child registration names:
+
+- `resnets.<index>.*`
+- `attentions.<index>.*` when cross-attention is enabled
+- `downsamplers.0.conv.*` when downsampling is enabled
+
+The block returns each post-ResNet (and post-attention) activation plus the
+optional downsample activation as ordered residual samples. The caller keeps
+these graph tensors alive and routes them to the corresponding up path.
+
+Current execution boundary: additive-time ResNets, attention transformer depth
+1, optional learned 3x3 stride-2 downsampling. Higher transformer depths and
+scale/shift AdaGN are rejected rather than approximated. The full family
+executor still requires the matching mid block, up block, time embedding,
+input/output layers, and an end-to-end skip-stack integration.
