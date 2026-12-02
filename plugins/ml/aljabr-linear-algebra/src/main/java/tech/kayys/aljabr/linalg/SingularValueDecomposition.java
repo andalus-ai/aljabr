@@ -25,7 +25,7 @@ public final class SingularValueDecomposition {
     }
 
     public static SingularValueDecomposition factor(Matrix matrix) {
-        return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
+        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
     }
 
     public static SingularValueDecomposition factor(Matrix matrix, Tolerance tolerance) {
