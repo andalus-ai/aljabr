@@ -44,6 +44,21 @@ class LUDecompositionTest {
         assertEquals(2.0, x.get(1), 1e-12);
     }
 
+
+    @Test void usesScaledPartialPivotingForRowsWithDifferentMagnitudes() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-4, 1.0e4}, {1.0e-5, 1.0}});
+        Vector expected = Vector.of(2.0, -3.0);
+        Vector rightHandSide = a.multiply(expected);
+
+        Vector actual = LUDecomposition.factor(a).solve(rightHandSide);
+        Vector residual = a.multiply(actual).subtract(rightHandSide);
+
+        assertEquals(expected.get(0), actual.get(0), 1.0e-8);
+        assertEquals(expected.get(1), actual.get(1), 1.0e-8);
+        assertTrue(residual.norm2() / rightHandSide.norm2() < 1.0e-12,
+                "scaled-pivoted LU should retain a small relative residual");
+    }
+
     @Test void seededDiagonallyDominantSystemsHaveSmallSolveResiduals() {
         java.util.Random random = new java.util.Random(0x4c554cL);
         int size = 6;
