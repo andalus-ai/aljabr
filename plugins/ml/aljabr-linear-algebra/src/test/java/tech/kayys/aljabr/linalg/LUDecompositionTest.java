@@ -44,4 +44,25 @@ class LUDecompositionTest {
         assertEquals(2.0, x.get(1), 1e-12);
     }
 
+    @Test void seededDiagonallyDominantSystemsHaveSmallSolveResiduals() {
+        java.util.Random random = new java.util.Random(0x4c554cL);
+        int size = 6;
+        double[][] values = new double[size][size];
+        for (int row = 0; row < size; row++) {
+            double offDiagonalSum = 0.0;
+            for (int column = 0; column < size; column++) {
+                if (row == column) continue;
+                values[row][column] = random.nextDouble() - 0.5;
+                offDiagonalSum += Math.abs(values[row][column]);
+            }
+            values[row][row] = offDiagonalSum + 1.0;
+        }
+        Matrix a = Matrix.of(values);
+        double[] expected = new double[size];
+        for (int i = 0; i < size; i++) expected[i] = random.nextDouble() - 0.5;
+        Vector x = LUDecomposition.factor(a).solve(a.multiply(Vector.of(expected)));
+        Vector residual = a.multiply(x).subtract(a.multiply(Vector.of(expected)));
+        assertTrue(residual.norm2() < 1e-10, "LU solve residual should remain small");
+    }
+
 }

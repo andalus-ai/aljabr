@@ -42,4 +42,23 @@ class QRDecompositionTest {
         assertEquals(0.5, x.get(1), 1e-10);
     }
 
+    @Test void seededOverdeterminedSystemsRecoverKnownSolution() {
+        java.util.Random random = new java.util.Random(0x51524cL);
+        int rows = 9, columns = 4;
+        double[][] values = new double[rows][columns];
+        for (int row = 0; row < rows; row++)
+            for (int column = 0; column < columns; column++)
+                values[row][column] = random.nextDouble() - 0.5;
+        Matrix a = Matrix.of(values);
+        double[] expected = new double[columns];
+        for (int i = 0; i < columns; i++) expected[i] = random.nextDouble() - 0.5;
+        Vector expectedVector = Vector.of(expected);
+        Vector b = a.multiply(expectedVector);
+        Vector actual = QRDecomposition.factor(a).solveLeastSquares(b);
+        assertTrue(a.multiply(actual).subtract(b).norm2() < 1e-10,
+                "QR least-squares residual should remain small");
+        assertTrue(actual.subtract(expectedVector).norm2() < 1e-10,
+                "full-rank QR should recover the generating solution");
+    }
+
 }
