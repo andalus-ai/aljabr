@@ -28,6 +28,21 @@ class SymmetricEigenDecompositionTest {
                 () -> SymmetricEigenDecomposition.factor(Matrix.of(new double[][]{{1, 2}, {0, 1}})));
     }
 
+    @Test void handlesFiniteSpectrumWhenUnscaledInfinityNormOverflows() {
+        Matrix a = Matrix.of(new double[][]{
+                {0.0, 1.0e308, 1.0e308},
+                {1.0e308, 0.0, 0.0},
+                {1.0e308, 0.0, 0.0}
+        });
+        assertEquals(Double.POSITIVE_INFINITY, a.normInfinity());
+
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(a);
+        for (double value : eigen.eigenvalues()) assertTrue(Double.isFinite(value));
+        assertMatrixClose(a, eigen.reconstruct(), 1.0e293);
+        assertMatrixClose(Matrix.identity(3),
+                eigen.eigenvectors().transpose().multiply(eigen.eigenvectors()), 1.0e-12);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
