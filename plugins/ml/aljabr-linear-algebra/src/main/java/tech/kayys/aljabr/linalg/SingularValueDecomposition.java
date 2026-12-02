@@ -25,7 +25,7 @@ public final class SingularValueDecomposition {
     }
 
     public static SingularValueDecomposition factor(Matrix matrix) {
-        return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
+        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
     }
 
     public static SingularValueDecomposition factor(Matrix matrix, Tolerance tolerance) {
@@ -42,6 +42,17 @@ public final class SingularValueDecomposition {
     private static SingularValueDecomposition factorTall(Matrix matrix, Tolerance tolerance) {
         int m = matrix.rows(), n = matrix.columns();
         double[][] b = matrix.toArray();
+        // Normalize the input before forming column dot products. The Jacobi
+        // rotations are scale invariant, while the unscaled squares can
+        // overflow or underflow for otherwise finite input matrices.
+        double inputScale = 0.0;
+        for (double[] row : b)
+            for (double value : row) inputScale = Math.max(inputScale, Math.abs(value));
+        if (inputScale > 0.0) {
+            for (int i = 0; i < m; i++)
+                for (int j = 0; j < n; j++) b[i][j] /= inputScale;
+        }
+
         double[][] v = new double[n][n];
         for (int i = 0; i < n; i++) v[i][i] = 1.0;
 
@@ -92,16 +103,47 @@ public final class SingularValueDecomposition {
         double[][] sortedV = new double[n][n];
         for (int j = 0; j < n; j++) {
             int source = order[j];
-            double sigma = norms[source];
+            double normalizedSigma = norms[source];
+            double sigma = normalizedSigma * inputScale;
+            if (!Double.isFinite(sigma))
+                throw new ArithmeticException("singular value is outside the finite double range");
             singularValues[j] = sigma;
             for (int i = 0; i < n; i++) sortedV[i][j] = v[i][source];
             if (sigma > 0.0) {
                 for (int i = 0; i < m; i++) u[i][j] = b[i][source] / sigma;
+            } else {
+                completeOrthonormalColumn(u, j);
             }
         }
         double threshold = tolerance.absolute() + tolerance.relative()
                 * (singularValues.length == 0 ? 0.0 : singularValues[0]);
         return new SingularValueDecomposition(Matrix.of(u), singularValues, Matrix.of(sortedV), threshold);
+    }
+
+
+    /**
+     * Completes a zero-singular-value column so the thin left factor remains
+     * orthonormal even when the input matrix is rank deficient.
+     */
+    private static void completeOrthonormalColumn(double[][] u, int column) {
+        for (int basis = 0; basis < u.length; basis++) {
+            double[] candidate = new double[u.length];
+            candidate[basis] = 1.0;
+            for (int previous = 0; previous < column; previous++) {
+                double projection = 0.0;
+                for (int row = 0; row < u.length; row++)
+                    projection = Math.fma(u[row][previous], candidate[row], projection);
+                for (int row = 0; row < u.length; row++)
+                    candidate[row] = Math.fma(-projection, u[row][previous], candidate[row]);
+            }
+            double norm = 0.0;
+            for (double value : candidate) norm = Math.hypot(norm, value);
+            if (norm > 1.0e-12) {
+                for (int row = 0; row < u.length; row++) u[row][column] = candidate[row] / norm;
+                return;
+            }
+        }
+        throw new ArithmeticException("unable to complete orthonormal left singular vectors");
     }
 
     private static void rotateColumns(double[][] values, int p, int q, double c, double s) {

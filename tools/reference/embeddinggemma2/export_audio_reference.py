@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import platform
 from pathlib import Path
 
 import numpy as np
@@ -91,7 +92,12 @@ def main() -> None:
         "model": args.model,
         "revision": args.revision,
         "reference": "Hugging Face Transformers AutoModel.get_audio_features",
-        "transformers_version": transformers.__version__,
+        "software": {
+            "python": platform.python_version(),
+            "torch": torch.__version__,
+            "numpy": np.__version__,
+            "transformers": transformers.__version__,
+        },
         "dtype": "float32",
         "input": {
             "sample_rate": sample_rate,

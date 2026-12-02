@@ -16,6 +16,14 @@ public record Tolerance(double absolute, double relative) {
         }
     }
 
+    /**
+     * Creates a tolerance with no absolute floor. Useful for scale-invariant
+     * rank and convergence decisions in numerical algorithms.
+     */
+    public static Tolerance relativeOnly(double relative) {
+        return new Tolerance(0.0, relative);
+    }
+
     public boolean isClose(double a, double b) {
         if (Double.isNaN(a) || Double.isNaN(b)) {
             return false;

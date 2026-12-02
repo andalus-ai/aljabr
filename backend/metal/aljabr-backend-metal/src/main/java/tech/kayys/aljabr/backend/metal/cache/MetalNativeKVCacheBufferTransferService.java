@@ -30,13 +30,31 @@ public final class MetalNativeKVCacheBufferTransferService
         implements KVCacheBufferTransferService {
 
     private final MetalBinding binding;
+    private final MetalKVCacheTransferCostProfile costProfile;
 
     public MetalNativeKVCacheBufferTransferService() {
         this(MetalBinding.getInstance());
     }
 
-    MetalNativeKVCacheBufferTransferService(MetalBinding binding) {
+    public MetalNativeKVCacheBufferTransferService(MetalBinding binding) {
+        this(binding, unknownProfile(binding));
+    }
+
+    /**
+     * Creates an adapter with an optional hardware-calibrated cost profile.
+     * A profile for another device is ignored; route support is unchanged.
+     */
+    public MetalNativeKVCacheBufferTransferService(
+            MetalBinding binding, MetalKVCacheTransferCostProfile costProfile) {
         this.binding = Objects.requireNonNull(binding, "binding");
+        this.costProfile = Objects.requireNonNull(costProfile, "costProfile");
+    }
+
+    private static MetalKVCacheTransferCostProfile unknownProfile(MetalBinding binding) {
+        Objects.requireNonNull(binding, "binding");
+        String deviceId = binding.deviceName();
+        return MetalKVCacheTransferCostProfile.unknown(
+                deviceId == null || deviceId.isBlank() ? "uninitialized" : deviceId);
     }
 
     @Override
@@ -96,7 +114,11 @@ public final class MetalNativeKVCacheBufferTransferService
                 target.backendId(), target.memoryDomain(), target.deviceId(),
                 KVCacheElementType.FLOAT32,
                 Float.BYTES, Float.BYTES,
-                1, 0L, 0L));
+                1,
+                costProfile.appliesTo(target.deviceId())
+                        ? costProfile.estimatedSetupNanos() : 0L,
+                costProfile.appliesTo(target.deviceId())
+                        ? costProfile.estimatedBytesPerSecond() : 0L));
     }
 
     @Override

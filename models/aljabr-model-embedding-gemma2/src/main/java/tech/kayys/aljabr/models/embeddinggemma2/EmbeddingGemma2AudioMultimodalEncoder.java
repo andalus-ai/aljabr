@@ -154,6 +154,61 @@ public final class EmbeddingGemma2AudioMultimodalEncoder {
         return EmbeddingGemma2MeanPooler.meanPool(tokenStates, allValid(tokenStates.length));
     }
 
+    /**
+     * Encodes an already-expanded prompt and pools only contextualized audio
+     * placeholder states. Text context and audio boundary tokens participate
+     * in the text backbone, but do not contribute directly to the pooled vector.
+     */
+    public float[] encodeAudioPooled(
+            int[] expandedInputIds,
+            float[] interleavedPcm,
+            int channels,
+            int sourceSampleRate,
+            boolean[] validTokens,
+            int[] positionIds) {
+        Objects.requireNonNull(expandedInputIds, "expandedInputIds must not be null");
+        float[][] tokenStates = encode(
+                expandedInputIds, interleavedPcm, channels, sourceSampleRate, validTokens, positionIds);
+        return poolAudioPlaceholderStates(expandedInputIds, tokenStates, validTokens);
+    }
+
+    /**
+     * Convenience audio-only embedding path for a prompt containing one audio
+     * marker. It expands the marker and generates sequential text positions.
+     */
+    public float[] encodeAudioPooled(
+            int[] inputIds, float[] interleavedPcm, int channels, int sourceSampleRate) {
+        Objects.requireNonNull(inputIds, "inputIds must not be null");
+        EmbeddingGemma2AudioProcessor.ProcessedAudio processed =
+                audioProcessor.process(interleavedPcm, channels, sourceSampleRate);
+        int[] expandedIds = audioProcessor.expandAudioPlaceholders(inputIds, processed);
+        int[] positions = new int[expandedIds.length];
+        for (int i = 0; i < positions.length; i++) positions[i] = i;
+        float[][] tokenStates = encodeProcessed(expandedIds, processed, null, positions);
+        return poolAudioPlaceholderStates(expandedIds, tokenStates, null);
+    }
+
+    private float[] poolAudioPlaceholderStates(
+            int[] inputIds, float[][] tokenStates, boolean[] validTokens) {
+        if (inputIds.length != tokenStates.length) {
+            throw new IllegalArgumentException("inputIds and encoded token states must have equal lengths");
+        }
+        if (validTokens != null && validTokens.length != inputIds.length) {
+            throw new IllegalArgumentException("validTokens must match the expanded input length");
+        }
+        boolean[] audioMask = new boolean[inputIds.length];
+        int audioCount = 0;
+        for (int token = 0; token < inputIds.length; token++) {
+            boolean valid = validTokens == null || validTokens[token];
+            audioMask[token] = inputIds[token] == audioTokenId && valid;
+            if (audioMask[token]) audioCount++;
+        }
+        if (audioCount == 0) {
+            throw new IllegalArgumentException("expanded prompt must contain at least one valid audio placeholder");
+        }
+        return EmbeddingGemma2MeanPooler.meanPool(tokenStates, audioMask);
+    }
+
     private static boolean[] allValid(int length) {
         boolean[] mask = new boolean[length];
         java.util.Arrays.fill(mask, true);

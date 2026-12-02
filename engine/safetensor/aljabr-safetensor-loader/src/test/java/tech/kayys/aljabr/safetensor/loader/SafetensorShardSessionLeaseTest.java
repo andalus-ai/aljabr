@@ -27,8 +27,10 @@ class SafetensorShardSessionLeaseTest {
         MemorySegment file = arena.allocate(Long.BYTES + headerBytes.length + Float.BYTES);
         MemorySegment.copy(prefix.array(), 0, file, ValueLayout.JAVA_BYTE, 0, Long.BYTES);
         MemorySegment.copy(headerBytes, 0, file, ValueLayout.JAVA_BYTE, Long.BYTES, headerBytes.length);
-        file.set(ValueLayout.JAVA_FLOAT.withOrder(ByteOrder.LITTLE_ENDIAN),
-                Long.BYTES + headerBytes.length, 42.5f);
+        ByteBuffer payload = ByteBuffer.allocate(Float.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+        payload.putFloat(42.5f);
+        MemorySegment.copy(payload.array(), 0, file, ValueLayout.JAVA_BYTE,
+                Long.BYTES + headerBytes.length, Float.BYTES);
 
         SafetensorHeader header = SafetensorHeaderParser.create(new ObjectMapper())
                 .parse(file, Path.of("lease-test.safetensors"));

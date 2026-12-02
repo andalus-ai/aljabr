@@ -151,3 +151,14 @@ VideoBatchProcessingResult result = VideoFrameBatchPipeline.run(
 - The consumer does not close, retain, or claim ownership of values. Their lifecycle remains defined by their actual type and source.
 - Use `VideoFrameBatchConsumer` for resource-owning values that must be closed after processing; use this value consumer for ordinary heap-owned batches.
 - The source conditioning owner must remain open while lazy packing may still request additional chunks. Already packed `VideoFrameBatch` values own independent buffers.
+
+## Immutable batch transformations
+
+`VideoFrameBatchTransform` and `VideoFrameBatchTransforms` provide reusable, backend-neutral operations on already packed batches.
+
+- `toLayout(THWC|TCHW)` converts contiguous storage layout while preserving logical values and frame provenance. A no-op conversion returns the same immutable batch.
+- `affine(scale, offset)` applies an explicit scalar transform to every channel without assuming a pixel range.
+- `normalize(mean, standardDeviation)` applies per-channel normalization. The arrays are copied, must match the batch channel count, contain finite values, and use strictly positive standard deviations.
+- `compose(...)` applies transformations in declaration order and rejects null transforms or null intermediate results.
+- Every value-changing operation returns a new immutable batch with copied metadata. The input is never mutated; non-finite output values are rejected.
+- Transforms operate on packed batch values only. Temporal sampling/windowing remains in the sequence APIs, while decoding, resize/crop, color-space conversion, tensor conversion, backend selection, and device placement remain separate responsibilities.

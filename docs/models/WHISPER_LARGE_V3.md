@@ -80,6 +80,7 @@ runtime provider can execute the model.
 | 30-second chunking | Implemented |
 | CPU reference conv1d / linear / layer norm / GELU | Implemented |
 | CPU reference scaled dot-product attention with key masking | Implemented |
+| Single pre-norm encoder-layer reference composition | Implemented |
 | Safetensors checkpoint presence validation | Implemented |
 | Whisper tokenizer execution / task-token decoding | Not implemented |
 | Whisper encoder / decoder execution | Not implemented |
@@ -87,7 +88,7 @@ runtime provider can execute the model.
 | Timestamp alignment / segment decoding | Not implemented |
 | CPU / accelerator provider conformance | Not implemented |
 
-`WhisperEncoderCpuKernels` and `WhisperAttentionCpuKernels` provide deterministic, dense-array CPU reference operations for validating individual encoder building blocks. Attention uses `[batch, heads, sequence, headWidth]` tensors and an optional `[batch, keySequence]` visibility mask; fully masked query rows return zero vectors. These kernels are not yet assembled into complete encoder layers and are not optimized provider kernels.
+`WhisperEncoderCpuKernels` and `WhisperAttentionCpuKernels` provide deterministic, dense-array CPU reference operations for validating individual encoder building blocks. Attention uses `[batch, heads, sequence, headWidth]` tensors and an optional `[batch, keySequence]` visibility mask; fully masked query rows return zero vectors. `WhisperEncoderLayerCpuReference` composes Q/K/V projections, head split/merge, masked self-attention, attention output projection, residual connections, pre-normalization, feed-forward projections, and GELU into one inference-mode encoder layer. Its parameter snapshot defensively copies supplied arrays. Dropout is omitted (as in evaluation mode), and the class is a reference implementation rather than an optimized provider kernel. It does not yet provide the complete 32-layer encoder, positional embeddings, convolutional feature projection integration, or checkpoint-to-parameter materialization.
 
 The plugin therefore does **not** advertise `DIRECT_SAFETENSOR_INFERENCE`.
 Do not interpret model-family recognition, frontend output, or a complete
