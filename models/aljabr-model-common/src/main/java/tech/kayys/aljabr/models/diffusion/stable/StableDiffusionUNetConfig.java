@@ -4,111 +4,195 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * Immutable, execution-independent description of a Diffusers-style
- * Stable Diffusion conditional UNet family.
+ * Immutable family configuration for the conventional Diffusers
+ * {@code UNet2DConditionModel} topology used by Stable Diffusion 1.x/2.x.
  *
- * <p>This describes checkpoint topology, not an executable Aljabr module
- * graph. It is deliberately separate from tensor storage and backend APIs.</p>
+ * <p>This is a model-family contract, not a generic UNet configuration. It
+ * captures the ordered down/mid/up block layout, residual depth, attention
+ * policy, and dimensions needed to construct a checkpoint-aligned model.
+ * The current generic {@code UNet2DConditional} is not implicitly treated as
+ * compatible with this topology.</p>
  */
-public record StableDiffusionUNetConfig(
-        int inChannels,
-        int outChannels,
-        int contextDim,
-        int normGroups,
-        int layersPerBlock,
-        int transformerDepth,
-        List<Integer> blockOutChannels,
-        List<Integer> attentionHeads,
-        List<BlockKind> downBlockKinds,
-        List<BlockKind> upBlockKinds,
-        boolean midBlockHasAttention) {
+public final class StableDiffusionUNetConfig {
 
-    public StableDiffusionUNetConfig {
-        if (inChannels <= 0 || outChannels <= 0 || contextDim <= 0
-                || normGroups <= 0 || layersPerBlock <= 0 || transformerDepth <= 0) {
-            throw new IllegalArgumentException("UNet dimensions and block counts must be positive");
+    public enum DownBlockType { CROSS_ATTENTION, RESNET_ONLY }
+    public enum UpBlockType { CROSS_ATTENTION, RESNET_ONLY }
+
+    /** The currently supported ResNet timestep injection variant. */
+    public enum ResnetTimeScaleShift { ADDITIVE }
+
+    private final int inChannels;
+    private final int outChannels;
+    private final List<Integer> blockOutChannels;
+    private final List<DownBlockType> downBlockTypes;
+    private final List<Integer> layersPerBlock;
+    private final List<Integer> transformerLayersPerBlock;
+    private final List<Integer> attentionHeads;
+    private final int crossAttentionDim;
+    private final int normNumGroups;
+    private final int timeEmbeddingDim;
+    private final int midTransformerDepth;
+
+    public StableDiffusionUNetConfig(
+            int inChannels,
+            int outChannels,
+            List<Integer> blockOutChannels,
+            List<DownBlockType> downBlockTypes,
+            List<Integer> layersPerBlock,
+            List<Integer> transformerLayersPerBlock,
+            List<Integer> attentionHeads,
+            int crossAttentionDim,
+            int normNumGroups,
+            int timeEmbeddingDim,
+            int midTransformerDepth,
+            ResnetTimeScaleShift resnetTimeScaleShift) {
+        if (inChannels <= 0 || outChannels <= 0 || crossAttentionDim <= 0
+                || normNumGroups <= 0 || timeEmbeddingDim <= 0 || midTransformerDepth <= 0) {
+            throw new IllegalArgumentException("Stable Diffusion UNet dimensions must be positive");
         }
-        blockOutChannels = List.copyOf(Objects.requireNonNull(blockOutChannels, "blockOutChannels"));
-        attentionHeads = List.copyOf(Objects.requireNonNull(attentionHeads, "attentionHeads"));
-        downBlockKinds = List.copyOf(Objects.requireNonNull(downBlockKinds, "downBlockKinds"));
-        upBlockKinds = List.copyOf(Objects.requireNonNull(upBlockKinds, "upBlockKinds"));
-        int stages = blockOutChannels.size();
-        if (stages < 2 || attentionHeads.size() != stages
-                || downBlockKinds.size() != stages || upBlockKinds.size() != stages) {
+        this.blockOutChannels = positiveList(blockOutChannels, "blockOutChannels");
+        int stageCount = this.blockOutChannels.size();
+        if (stageCount < 2) {
+            throw new IllegalArgumentException("Stable Diffusion UNet requires at least two resolution stages");
+        }
+        this.downBlockTypes = immutableList(downBlockTypes, "downBlockTypes", stageCount);
+        this.layersPerBlock = positiveList(layersPerBlock, "layersPerBlock", stageCount);
+        this.transformerLayersPerBlock =
+                positiveList(transformerLayersPerBlock, "transformerLayersPerBlock", stageCount);
+        this.attentionHeads = positiveList(attentionHeads, "attentionHeads", stageCount);
+        this.inChannels = inChannels;
+        this.outChannels = outChannels;
+        this.crossAttentionDim = crossAttentionDim;
+        this.normNumGroups = normNumGroups;
+        this.timeEmbeddingDim = timeEmbeddingDim;
+        this.midTransformerDepth = midTransformerDepth;
+
+        if (resnetTimeScaleShift != ResnetTimeScaleShift.ADDITIVE) {
             throw new IllegalArgumentException(
-                    "blockOutChannels, attentionHeads, downBlockKinds and upBlockKinds "
-                            + "must have the same length (at least two)");
+                    "Only additive ResNet timestep injection is supported by this Stable Diffusion family adapter");
         }
-        for (int i = 0; i < stages; i++) {
-            int channels = blockOutChannels.get(i);
-            int heads = attentionHeads.get(i);
-            if (channels <= 0 || channels % normGroups != 0) {
-                throw new IllegalArgumentException(
-                        "blockOutChannels[" + i + "] must be positive and divisible by normGroups");
+        for (int i = 0; i < stageCount; i++) {
+            int channels = this.blockOutChannels.get(i);
+            if (channels % normNumGroups != 0) {
+                throw new IllegalArgumentException("blockOutChannels[" + i
+                        + "] must be divisible by normNumGroups");
             }
-            if (heads <= 0 || channels % heads != 0) {
-                throw new IllegalArgumentException(
-                        "attentionHeads[" + i + "] must be positive and divide blockOutChannels[" + i + "]");
+            if (channels % this.attentionHeads.get(i) != 0) {
+                throw new IllegalArgumentException("blockOutChannels[" + i
+                        + "] must be divisible by attentionHeads[" + i + "]");
             }
-            Objects.requireNonNull(downBlockKinds.get(i), "downBlockKinds contains null");
-            Objects.requireNonNull(upBlockKinds.get(i), "upBlockKinds contains null");
         }
-        if (downBlockKinds.get(0) != BlockKind.CROSS_ATTENTION_DOWN
-                && downBlockKinds.stream().noneMatch(BlockKind::isCrossAttention)) {
-            throw new IllegalArgumentException("Stable Diffusion conditional UNet requires cross-attention");
-        }
-        if (upBlockKinds.stream().noneMatch(BlockKind::isCrossAttention)) {
-            throw new IllegalArgumentException("Stable Diffusion conditional UNet requires cross-attention up block");
-        }
-        if (downBlockKinds.stream().anyMatch(kind -> !kind.isDown())
-                || upBlockKinds.stream().anyMatch(kind -> !kind.isUp())) {
-            throw new IllegalArgumentException("downBlockKinds and upBlockKinds contain incompatible block kinds");
+        if (this.downBlockTypes.stream().noneMatch(type -> type == DownBlockType.CROSS_ATTENTION)) {
+            throw new IllegalArgumentException("Stable Diffusion conditional UNet requires at least one cross-attention down block");
         }
     }
 
-    /** Canonical Stable Diffusion 1.x UNet topology (four resolution levels). */
+    /** Canonical four-stage Stable Diffusion 1.x UNet dimensions. */
     public static StableDiffusionUNetConfig stableDiffusionV1() {
+        return standard(768);
+    }
+
+    /** Canonical four-stage Stable Diffusion 2.x UNet dimensions. */
+    public static StableDiffusionUNetConfig stableDiffusionV2() {
+        return standard(1024);
+    }
+
+    private static StableDiffusionUNetConfig standard(int crossAttentionDim) {
         return new StableDiffusionUNetConfig(
-                4, 4, 768, 32, 2, 1,
+                4, 4,
                 List.of(320, 640, 1280, 1280),
+                List.of(DownBlockType.CROSS_ATTENTION, DownBlockType.CROSS_ATTENTION,
+                        DownBlockType.CROSS_ATTENTION, DownBlockType.RESNET_ONLY),
+                List.of(2, 2, 2, 2),
+                List.of(1, 1, 1, 1),
                 List.of(8, 8, 8, 8),
-                List.of(
-                        BlockKind.CROSS_ATTENTION_DOWN,
-                        BlockKind.CROSS_ATTENTION_DOWN,
-                        BlockKind.CROSS_ATTENTION_DOWN,
-                        BlockKind.DOWN),
-                List.of(
-                        BlockKind.UP,
-                        BlockKind.CROSS_ATTENTION_UP,
-                        BlockKind.CROSS_ATTENTION_UP,
-                        BlockKind.CROSS_ATTENTION_UP),
-                true);
+                crossAttentionDim, 32, 1280, 1, ResnetTimeScaleShift.ADDITIVE);
     }
 
-    public int stageCount() {
-        return blockOutChannels.size();
-    }
-
-    public int timeEmbeddingDim() {
-        return Math.multiplyExact(blockOutChannels.getFirst(), 4);
-    }
-
-    public enum BlockKind {
-        DOWN,
-        CROSS_ATTENTION_DOWN,
-        UP,
-        CROSS_ATTENTION_UP;
-
-        public boolean isDown() {
-            return this == DOWN || this == CROSS_ATTENTION_DOWN;
+    /**
+     * Produces the ordered down path. Each stage except the last owns one
+     * downsampler, matching the Diffusers down-block hierarchy.
+     */
+    public List<DownStage> downStages() {
+        List<DownStage> result = new ArrayList<>(blockOutChannels.size());
+        for (int i = 0; i < blockOutChannels.size(); i++) {
+            result.add(new DownStage(i, blockOutChannels.get(i), downBlockTypes.get(i),
+                    layersPerBlock.get(i), transformerLayersPerBlock.get(i),
+                    attentionHeads.get(i), i < blockOutChannels.size() - 1));
         }
-
-        public boolean isUp() {
-            return this == UP || this == CROSS_ATTENTION_UP;
-        }
-
-        public boolean isCrossAttention() {
-            return this == CROSS_ATTENTION_DOWN || this == CROSS_ATTENTION_UP;
-        }
+        return List.copyOf(result);
     }
+
+    /**
+     * Produces the up path in reverse resolution order. Diffusers uses one
+     * additional residual block per up stage to consume the accumulated skips.
+     */
+    public List<UpStage> upStages() {
+        List<UpStage> result = new ArrayList<>(blockOutChannels.size());
+        for (int upIndex = 0; upIndex < blockOutChannels.size(); upIndex++) {
+            int downIndex = blockOutChannels.size() - 1 - upIndex;
+            UpBlockType type = downBlockTypes.get(downIndex) == DownBlockType.CROSS_ATTENTION
+                    ? UpBlockType.CROSS_ATTENTION : UpBlockType.RESNET_ONLY;
+            result.add(new UpStage(upIndex, downIndex, blockOutChannels.get(downIndex), type,
+                    Math.addExact(layersPerBlock.get(downIndex), 1),
+                    transformerLayersPerBlock.get(downIndex), attentionHeads.get(downIndex),
+                    downIndex > 0));
+        }
+        return List.copyOf(result);
+    }
+
+    public MidBlock midBlock() {
+        return new MidBlock(blockOutChannels.getLast(), 2, true, midTransformerDepth,
+                attentionHeads.getLast());
+    }
+
+    private static List<Integer> positiveList(List<Integer> values, String name) {
+        Objects.requireNonNull(values, name + " must not be null");
+        if (values.isEmpty() || values.stream().anyMatch(value -> value == null || value <= 0)) {
+            throw new IllegalArgumentException(name + " must contain positive values");
+        }
+        return List.copyOf(values);
+    }
+
+    private static List<Integer> positiveList(List<Integer> values, String name, int expectedSize) {
+        List<Integer> copy = positiveList(values, name);
+        if (copy.size() != expectedSize) {
+            throw new IllegalArgumentException(name + " must contain exactly " + expectedSize + " entries");
+        }
+        return copy;
+    }
+
+    private static <T> List<T> immutableList(List<T> values, String name, int expectedSize) {
+        Objects.requireNonNull(values, name + " must not be null");
+        if (values.size() != expectedSize || values.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException(name + " must contain exactly " + expectedSize + " non-null entries");
+        }
+        return List.copyOf(values);
+    }
+
+    public int inChannels() { return inChannels; }
+    public int outChannels() { return outChannels; }
+    public List<Integer> blockOutChannels() { return blockOutChannels; }
+    public List<DownBlockType> downBlockTypes() { return downBlockTypes; }
+    public List<Integer> layersPerBlock() { return layersPerBlock; }
+    public List<Integer> transformerLayersPerBlock() { return transformerLayersPerBlock; }
+    public List<Integer> attentionHeads() { return attentionHeads; }
+    public int crossAttentionDim() { return crossAttentionDim; }
+    public int normNumGroups() { return normNumGroups; }
+    public int timeEmbeddingDim() { return timeEmbeddingDim; }
+    public int midTransformerDepth() { return midTransformerDepth; }
+    public int stageCount() { return blockOutChannels.size(); }
+
+    public record DownStage(
+            int index, int channels, DownBlockType type, int residualBlocks,
+            int transformerDepth, int attentionHeads, boolean hasDownsampler) { }
+
+    public record UpStage(
+            int index, int sourceDownStageIndex, int channels, UpBlockType type,
+            int residualBlocks, int transformerDepth, int attentionHeads,
+            boolean hasUpsampler) { }
+
+    public record MidBlock(
+            int channels, int residualBlocks, boolean hasCrossAttention,
+            int transformerDepth, int attentionHeads) { }
 }
