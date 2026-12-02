@@ -1,27 +1,38 @@
-# Stable Diffusion UNet topology manifest
+# Stable Diffusion UNet family topology
 
-`StableDiffusionUNetConfig` and `StableDiffusionUNetTopology` define a
-storage-independent, deterministic description of a Diffusers-style
-conditional UNet. The topology manifest lists expected module paths and
-channel dimensions for input/time embeddings, down blocks, middle block,
-up blocks, and output layers.
+`StableDiffusionUNetConfig` is the explicit model-family contract for the
+conventional Diffusers `UNet2DConditionModel` topology used by Stable
+Diffusion 1.x/2.x. It is intentionally separate from the general-purpose
+`UNet2DConditionalConfig`.
 
-## Canonical Stable Diffusion 1.x profile
+## Included profiles
 
-The built-in `stableDiffusionV1()` profile describes:
-- 4 latent input/output channels and 768-dimensional text context
-- block channels 320, 640, 1280, 1280
-- two ResNet layers per down block and three per up block
-- cross-attention in the first three down blocks and last three up blocks
-- a two-ResNet middle block with attention
-- one transformer block per spatial transformer
+| Profile | Latent channels | Block channels | Cross-attention dimension |
+| --- | ---: | --- | ---: |
+| Stable Diffusion 1.x baseline | 4 | 320, 640, 1280, 1280 | 768 |
+| Stable Diffusion 2.x baseline | 4 | 320, 640, 1280, 1280 | 1024 |
 
-The topology is an expected checkpoint manifest, not proof that
-`UNet2DConditional` currently instantiates those exact modules. The generic
-UNet execution scaffold has different stage composition and registration
-names. A subsequent architecture increment must either introduce a dedicated
-Stable Diffusion UNet implementation or refactor the generic graph to consume
-an explicit block topology while preserving its current API.
+Both profiles describe four down stages (three cross-attention stages and a
+final ResNet-only stage), two ResNet blocks per down stage, a two-ResNet
+cross-attention mid block, and a reversed four-stage up path with three
+ResNet blocks per up stage. Each down stage except the final one owns a
+downsampler; each up stage except the final one owns an upsampler.
 
-The manifest intentionally does not decode Safetensors, own tensor memory,
-select a compute backend, or introduce Flux joint attention.
+The config records transformer depth, attention head count, normalization
+groups, and timestep embedding width explicitly. Stage arrays must have the
+same length, channels must satisfy GroupNorm and attention divisibility, and
+conditional profiles must contain cross-attention.
+
+## Compatibility boundary
+
+This increment defines the canonical family topology and immutable stage
+plans. It does not yet instantiate a checkpoint-compatible UNet or imply
+that the generic `UNet2DConditional` can consume these plans. The next
+architecture increment must implement Diffusers-compatible block ownership,
+skip capture/consumption, down/up sampling parameterization, and exact module
+registration paths before a whole-UNet checkpoint mapper can be considered
+valid.
+
+Only additive ResNet timestep injection is accepted in this profile because
+that is the variant covered by the current ResNet mapper. Other model variants
+must use explicit family configurations rather than silently falling back.
