@@ -37,6 +37,8 @@ class StableDiffusionUNetSkipPlanTest {
                 });
         assertThat(plan.consumed().getFirst().skipChannels()).isEqualTo(1280);
         assertThat(plan.consumed().getFirst().concatenatedInputChannels()).isEqualTo(2560);
+        assertThat(plan.consumed().get(6).consumerPath()).isEqualTo("up_blocks.2.resnets.0");
+        assertThat(plan.consumed().get(6).concatenatedInputChannels()).isEqualTo(1920);
     }
 
     @Test
