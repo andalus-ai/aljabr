@@ -36,4 +36,12 @@ class SymmetricEigenDecompositionTest {
                 assertEquals(expected.get(i, j), actual.get(i, j), tolerance,
                         "mismatch at (" + i + ", " + j + ")");
     }
+    @Test void reconstructsSmallScaleSymmetricMatrixWithDefaultTolerance() {
+        Matrix a = Matrix.of(new double[][]{{4e-15, 1e-15}, {1e-15, 3e-15}});
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(a);
+        assertMatrixClose(a, eigen.reconstruct(), 1e-27);
+        assertMatrixClose(Matrix.identity(2),
+                eigen.eigenvectors().transpose().multiply(eigen.eigenvectors()), 1e-10);
+    }
+
 }

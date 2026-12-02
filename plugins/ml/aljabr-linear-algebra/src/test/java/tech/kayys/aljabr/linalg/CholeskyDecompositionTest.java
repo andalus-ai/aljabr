@@ -24,4 +24,13 @@ class CholeskyDecompositionTest {
         assertThrows(SingularMatrixException.class,
                 () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1, 2}, {2, 1}})));
     }
+    @Test void factorsWellConditionedSmallScalePositiveDefiniteMatrix() {
+        Matrix a = Matrix.of(new double[][]{{4e-30, 2e-30}, {2e-30, 3e-30}});
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(a);
+        Matrix reconstructed = decomposition.lower().multiply(decomposition.lower().transpose());
+        for (int row = 0; row < a.rows(); row++)
+            for (int column = 0; column < a.columns(); column++)
+                assertEquals(a.get(row, column), reconstructed.get(row, column), 1e-44);
+    }
+
 }
