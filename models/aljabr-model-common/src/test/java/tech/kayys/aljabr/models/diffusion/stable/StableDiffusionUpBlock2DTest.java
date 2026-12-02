@@ -41,7 +41,8 @@ class StableDiffusionUpBlock2DTest {
                 null, 0, 1280, 1280, List.of(1280, 1280, 1280),
                 1280, 0, 0, 1, false, false, null)
                 .forward(null, List.of(), null, null))
-                .isInstanceOf(NullPointerException.class);
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("expected 3 residual samples");
 
         assertThatThrownBy(() -> new StableDiffusionUpBlock2D(
                 null, 0, 1280, 1280, List.of(1280, 1280, 1280),
