@@ -10,10 +10,7 @@ import tech.kayys.aljabr.gguf.loader.GGUFModel;
 import tech.kayys.aljabr.gguf.loader.GGUFParser;
 import tech.kayys.aljabr.gguf.loader.GGUFReader;
 
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
 import java.nio.file.Path;
-import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -31,12 +28,8 @@ class GgufWriterCanonicalParserTest {
         source.addMeta("llama.block_count", GgufMetaValue.ofUInt32(2));
         source.addMeta("llama.embedding_length", GgufMetaValue.ofUInt32(8));
 
-        byte[] tensorData = ByteBuffer.allocate(8 * 4 * Float.BYTES)
-                .order(ByteOrder.LITTLE_ENDIAN)
-                .put(new byte[8 * 4 * Float.BYTES])
-                .array();
         source.addTensor(new GGUFTensorInfo("token_embd.weight", new long[]{8, 4}, GgmlType.F32, 0));
-        source.setTensorData(Arrays.copyOf(tensorData, 128));
+        source.setTensorData(new byte[128]);
 
         Path output = temporaryDirectory.resolve("writer-output.gguf");
         GgufWriter.write(source, output);
