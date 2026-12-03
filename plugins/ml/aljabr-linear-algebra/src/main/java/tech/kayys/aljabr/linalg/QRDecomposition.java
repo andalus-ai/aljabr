@@ -129,6 +129,51 @@ public final class QRDecomposition {
         return Vector.of(java.util.Arrays.copyOf(result, columns));
     }
 
+    /**
+     * Solves full-column-rank least-squares problems for every column of B:
+     * {@code min ||A*X-B||_F}. The stored Householder reflectors are applied
+     * directly to all right-hand sides; Q is never materialized.
+     *
+     * @param rightHandSides matrix B with one right-hand side per column
+     * @return the least-squares solution with {@code columns} rows
+     */
+    public Matrix solveLeastSquares(Matrix rightHandSides) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        if (rightHandSides.rows() != rows)
+            throw new IllegalArgumentException("right-hand side row count must equal matrix row count");
+
+        double[][] transformed = rightHandSides.toArray();
+        int rightHandSideCount = rightHandSides.columns();
+
+        // Apply Q^T = H(n-1)...H(1)H(0), in forward reflector order.
+        for (int k = 0; k < columns; k++) {
+            for (int column = 0; column < rightHandSideCount; column++) {
+                double dot = transformed[k][column];
+                for (int row = k + 1; row < rows; row++)
+                    dot = Math.fma(qr[row][k], transformed[row][column], dot);
+                dot *= tau[k];
+                transformed[k][column] -= dot;
+                for (int row = k + 1; row < rows; row++)
+                    transformed[row][column] = Math.fma(
+                            -qr[row][k], dot, transformed[row][column]);
+            }
+        }
+
+        // Solve R*X = (Q^T*B)[0:columns, :] for all RHS columns.
+        double[][] solution = new double[columns][rightHandSideCount];
+        for (int row = columns - 1; row >= 0; row--) {
+            if (Math.abs(qr[row][row]) <= threshold)
+                throw new SingularMatrixException("matrix is rank-deficient at QR diagonal " + row);
+            for (int column = 0; column < rightHandSideCount; column++) {
+                double value = transformed[row][column];
+                for (int k = row + 1; k < columns; k++)
+                    value = Math.fma(-qr[row][k], solution[k][column], value);
+                solution[row][column] = value / qr[row][row];
+            }
+        }
+        return Matrix.of(solution);
+    }
+
     /** Solves the full-column-rank least-squares problem min ||A*x-b||_2. */
     public Vector solveLeastSquares(Vector rightHandSide) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
