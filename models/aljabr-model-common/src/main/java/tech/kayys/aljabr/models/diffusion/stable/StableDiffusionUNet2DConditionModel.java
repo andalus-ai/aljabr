@@ -110,6 +110,9 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
                     ? config.blockOutChannels().getFirst()
                     : config.blockOutChannels().get(index - 1))
                     || block.outChannels() != stage.channels()
+                    || block.timeEmbeddingChannels() != config.timeEmbeddingDim()
+                    || (stage.type() == StableDiffusionUNetConfig.DownBlockType.CROSS_ATTENTION
+                            && block.contextDim() != config.crossAttentionDim())
                     || block.residualSampleCount() != stage.residualBlocks()
                             + (stage.hasDownsampler() ? 1 : 0)
                     || block.hasDownsampler() != stage.hasDownsampler()
@@ -143,6 +146,9 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
                     || !block.skipChannels().equals(expectedSkipChannels)
                     || block.residualSampleCount() != residualCount
                     || block.outChannels() != stage.channels()
+                    || block.timeEmbeddingChannels() != config.timeEmbeddingDim()
+                    || (stage.type() == StableDiffusionUNetConfig.UpBlockType.CROSS_ATTENTION
+                            && block.contextDim() != config.crossAttentionDim())
                     || block.hasUpsampler() != stage.hasUpsampler()
                     || block.hasCrossAttention()
                             != (stage.type() == StableDiffusionUNetConfig.UpBlockType.CROSS_ATTENTION)) {
