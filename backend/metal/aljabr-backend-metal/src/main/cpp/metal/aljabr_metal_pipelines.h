@@ -76,6 +76,8 @@ typedef struct {
   __strong id<MTLComputePipelineState> layernorm_rows;
   __strong id<MTLComputePipelineState> silu;
   __strong id<MTLComputePipelineState> gelu;
+  __strong id<MTLComputePipelineState> sin;
+  __strong id<MTLComputePipelineState> cos;
   __strong id<MTLComputePipelineState> softmax;
   __strong id<MTLComputePipelineState> softmax_rows;
   __strong id<MTLComputePipelineState> softcap; // Logit soft-capping: x[i] = cap * tanh(x[i] / cap)
