@@ -69,6 +69,16 @@ jobs:
             :backend:metal:aljabr-backend-metal:test \
             :engine:gguf:aljabr-gguf-java:test
 
+      - name: Run native sine and cosine parity test
+        env:
+          ALJABR_METAL_ENABLE_ELEMENTWISE_KERNELS: "1"
+          GRADLE_OPTS: -Xmx3G
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace \
+            :backend:metal:aljabr-backend-metal:test \
+            --tests tech.kayys.aljabr.backend.metal.MetalNativeProviderSmokeTest.nativeSineAndCosineMatchCpuReference
+
       - name: Run opt-in triple-matvec benchmark
         if: github.event_name == 'workflow_dispatch' && inputs.run_benchmark
         env:

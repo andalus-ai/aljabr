@@ -13,12 +13,15 @@ public final class LUDecomposition {
     private final int[] pivot;
     private final int pivotSign;
     private final double matrixNormOne;
+    private final Matrix originalMatrix;
 
-    private LUDecomposition(double[][] lu, int[] pivot, int pivotSign, double matrixNormOne) {
+    private LUDecomposition(double[][] lu, int[] pivot, int pivotSign,
+            double matrixNormOne, Matrix originalMatrix) {
         this.lu = lu;
         this.pivot = pivot;
         this.pivotSign = pivotSign;
         this.matrixNormOne = matrixNormOne;
+        this.originalMatrix = Objects.requireNonNull(originalMatrix, "originalMatrix");
     }
 
     public static LUDecomposition factor(Matrix matrix) {
@@ -72,7 +75,7 @@ public final class LUDecomposition {
                 }
             }
         }
-        return new LUDecomposition(lu, pivot, sign, matrixNormOne);
+        return new LUDecomposition(lu, pivot, sign, matrixNormOne, matrix);
     }
 
     private static double oneNorm(Matrix matrix) {
@@ -279,7 +282,12 @@ public final class LUDecomposition {
      * The final permutation is applied in reverse to recover the original
      * variable ordering.
      */
-    private Vector solveTranspose(Vector rightHandSide) {
+    /**
+     * Solves A-transpose*x=b using this factorization, without constructing
+     * a transposed matrix or refactoring A.
+     */
+    public Vector solveTranspose(Vector rightHandSide) {
+        Objects.requireNonNull(rightHandSide, "rightHandSide");
         if (rightHandSide.size() != size())
             throw new IllegalArgumentException("right-hand side size must equal matrix size");
         int n = size();
@@ -303,47 +311,6 @@ public final class LUDecomposition {
         double[] solution = new double[n];
         for (int row = 0; row < n; row++) solution[pivot[row]] = values[row];
         return Vector.of(solution);
-    }
-
-    /**
-     * Computes the matrix 1-norm condition number {@code ||A||_1 * ||A^-1||_1}.
-     *
-     * <p>The inverse is not materialized: each inverse column is obtained by
-     * solving against a unit vector. This direct calculation costs O(n^3)
-     * after factorization and is intended for explicit diagnostics, not the
-     * inner loop of a solver. Returns positive infinity if an inverse column
-     * or either norm is not representable as a finite {@code double}.</p>
-     */
-    public double conditionNumber1() {
-        double inverseNormOne = 0.0;
-        for (int column = 0; column < size(); column++) {
-            double[] unit = new double[size()];
-            unit[column] = 1.0;
-            final Vector inverseColumn;
-            try {
-                inverseColumn = solve(Vector.of(unit));
-            } catch (ArithmeticException unrepresentable) {
-                return Double.POSITIVE_INFINITY;
-            }
-
-            double columnSum = 0.0;
-            for (int row = 0; row < size(); row++) {
-                columnSum += Math.abs(inverseColumn.get(row));
-                if (!Double.isFinite(columnSum)) return Double.POSITIVE_INFINITY;
-            }
-            inverseNormOne = Math.max(inverseNormOne, columnSum);
-        }
-        double condition = matrixNormOne * inverseNormOne;
-        return Double.isFinite(condition) ? condition : Double.POSITIVE_INFINITY;
-    }
-
-    /**
-     * Returns the reciprocal matrix 1-norm condition number.
-     * A value near zero indicates an ill-conditioned system.
-     */
-    public double reciprocalConditionNumber1() {
-        double condition = conditionNumber1();
-        return condition == Double.POSITIVE_INFINITY ? 0.0 : 1.0 / condition;
     }
 
     /** Solves A*x=b using the stored pivoted factorization. */
@@ -496,6 +463,24 @@ public final class LUDecomposition {
                 logMatrixNorm + logSolutionNorm);
         if (logDenominator == Double.NEGATIVE_INFINITY) return Double.POSITIVE_INFINITY;
         return Math.exp(logResidualNorm - logDenominator);
+    }
+
+    /**
+     * Solves A-transpose*X=B for multiple right-hand sides using this
+     * factorization.
+     */
+    public Matrix solveTranspose(Matrix rightHandSides) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        if (rightHandSides.rows() != size())
+            throw new IllegalArgumentException("right-hand side row count must equal matrix size");
+        double[][] result = new double[size()][rightHandSides.columns()];
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            double[] values = new double[size()];
+            for (int row = 0; row < size(); row++) values[row] = rightHandSides.get(row, column);
+            Vector solution = solveTranspose(Vector.of(values));
+            for (int row = 0; row < size(); row++) result[row][column] = solution.get(row);
+        }
+        return Matrix.of(result);
     }
 
     public Matrix solve(Matrix rightHandSides) {
