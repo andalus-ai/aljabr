@@ -50,13 +50,16 @@ class StableDiffusionUNetTopologyTest {
     }
 
     @Test
-    void downAndUpSamplersPreserveTheirStageChannelWidths() {
+    void downAndUpSamplingPreserveTheChannelsOfTheirOwningStage() {
         var paths = topology.describe(StableDiffusionUNetConfig.stableDiffusionV1());
 
-        assertThat(find(paths, "down_blocks.0.downsamplers.0.conv").inputChannels()).isEqualTo(320);
-        assertThat(find(paths, "down_blocks.0.downsamplers.0.conv").outputChannels()).isEqualTo(320);
-        assertThat(find(paths, "up_blocks.1.upsamplers.0").inputChannels()).isEqualTo(1280);
-        assertThat(find(paths, "up_blocks.1.upsamplers.0").outputChannels()).isEqualTo(1280);
+        var downsample = find(paths, "down_blocks.0.downsamplers.0.conv");
+        assertThat(downsample.inputChannels()).isEqualTo(320);
+        assertThat(downsample.outputChannels()).isEqualTo(320);
+
+        var upsample = find(paths, "up_blocks.1.upsamplers.0");
+        assertThat(upsample.inputChannels()).isEqualTo(1280);
+        assertThat(upsample.outputChannels()).isEqualTo(1280);
     }
 
     @Test

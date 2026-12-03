@@ -40,7 +40,6 @@ public final class StableDiffusionUNetTopology {
                 }
             }
             if (stage.hasDownsampler()) {
-                // The downsampler changes spatial resolution, not channel width.
                 paths.add(path("down_blocks." + stage.index() + ".downsamplers.0.conv",
                         ModuleKind.DOWNSAMPLE, stage.index(), 0, stage.channels(), stage.channels(), 0));
             }
@@ -78,7 +77,8 @@ public final class StableDiffusionUNetTopology {
                 }
             }
             if (stage.hasUpsampler()) {
-                // The upsampler doubles spatial dimensions and retains stage width.
+                // The Diffusers upsampler changes spatial resolution, not channel width.
+                int outputChannels = stage.channels();
                 paths.add(path(prefix + ".upsamplers.0", ModuleKind.UPSAMPLE,
                         stage.index(), 0, hiddenChannels, hiddenChannels, 0));
             }

@@ -6,12 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
+
 class StableDiffusionUpBlock2DTest {
 
     @Test
     void registersDiffusersCompatibleResnetAndUpsamplerPaths() {
         var block = new StableDiffusionUpBlock2D(
-                null, 0, 64, 64, List.of(32, 32, 32),
+                new CpuBackend(), 0, 64, 64, List.of(32, 32, 32),
                 64, 0, 0, 1, false, true, null);
 
         assertThat(block.stateDict().keySet()).contains(
@@ -26,7 +28,7 @@ class StableDiffusionUpBlock2DTest {
     @Test
     void registersAttentionForEachSkipFusionResnet() {
         var block = new StableDiffusionUpBlock2D(
-                null, 0, 64, 64, List.of(32, 32, 32),
+                new CpuBackend(), 0, 64, 64, List.of(32, 32, 32),
                 64, 4, 64, 1, true, false,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer());
 
@@ -38,14 +40,14 @@ class StableDiffusionUpBlock2DTest {
     @Test
     void rejectsIncorrectSkipCountAndUnsupportedAttentionDepth() {
         assertThatThrownBy(() -> new StableDiffusionUpBlock2D(
-                null, 0, 64, 64, List.of(32, 32, 32),
+                new CpuBackend(), 0, 64, 64, List.of(32, 32, 32),
                 64, 0, 0, 1, false, false, null)
                 .forward(null, List.of(), null, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("expected 3 residual samples");
 
         assertThatThrownBy(() -> new StableDiffusionUpBlock2D(
-                null, 0, 64, 64, List.of(32, 32, 32),
+                new CpuBackend(), 0, 64, 64, List.of(32, 32, 32),
                 64, 4, 64, 2, true, false,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))
                 .isInstanceOf(IllegalArgumentException.class)
