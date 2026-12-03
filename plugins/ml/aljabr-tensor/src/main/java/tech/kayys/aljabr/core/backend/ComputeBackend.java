@@ -351,6 +351,16 @@ public interface ComputeBackend extends AutoCloseable {
 
     Tensor exp(Tensor a);
 
+    /** Element-wise sine. Backends must implement this before advertising trigonometric support. */
+    default Tensor sin(Tensor a) {
+        throw new UnsupportedOperationException("Sine is not supported by " + getClass().getName());
+    }
+
+    /** Element-wise cosine. Backends must implement this before advertising trigonometric support. */
+    default Tensor cos(Tensor a) {
+        throw new UnsupportedOperationException("Cosine is not supported by " + getClass().getName());
+    }
+
     Tensor log(Tensor a);
 
     Tensor pow(Tensor a, float exponent);
