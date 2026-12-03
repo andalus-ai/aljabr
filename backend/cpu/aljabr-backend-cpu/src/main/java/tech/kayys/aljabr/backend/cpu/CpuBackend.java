@@ -744,6 +744,24 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     }
 
     @Override
+    public Tensor sin(Tensor a) {
+        Shape s = a.shape();
+        long n = s.numel();
+        HostAccessibleStorage o = allocateOutput(n * 4);
+        CpuTensorLayoutAccess.unary(a, o.segment(), n, null, x -> (float) Math.sin(x));
+        return out(s, o);
+    }
+
+    @Override
+    public Tensor cos(Tensor a) {
+        Shape s = a.shape();
+        long n = s.numel();
+        HostAccessibleStorage o = allocateOutput(n * 4);
+        CpuTensorLayoutAccess.unary(a, o.segment(), n, null, x -> (float) Math.cos(x));
+        return out(s, o);
+    }
+
+    @Override
     public Tensor silu(Tensor a) {
         Shape s = a.shape();
         long n = s.numel();
