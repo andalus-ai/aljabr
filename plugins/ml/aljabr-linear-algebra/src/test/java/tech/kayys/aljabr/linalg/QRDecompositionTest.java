@@ -42,6 +42,33 @@ class QRDecompositionTest {
         assertEquals(0.5, x.get(1), 1e-10);
     }
 
+    @Test void reconstructsExtremeMagnitudeMatrixWithoutHouseholderOverflow() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0e308, 0.0},
+                {1.0e308, 1.0e308},
+                {0.0, 1.0e308}
+        });
+
+        QRDecomposition decomposition = QRDecomposition.factor(a);
+        Matrix q = decomposition.q();
+        Matrix r = decomposition.r();
+        Matrix reconstructed = q.multiply(r);
+        Matrix orthogonality = q.transpose().multiply(q);
+
+        for (int row = 0; row < a.rows(); row++) {
+            for (int column = 0; column < a.columns(); column++) {
+                double relativeError = Math.abs(reconstructed.get(row, column) / 1.0e308
+                        - a.get(row, column) / 1.0e308);
+                assertTrue(relativeError < 1.0e-14,
+                        "scaled reconstruction error at (" + row + ", " + column + ")");
+            }
+        }
+        for (int row = 0; row < orthogonality.rows(); row++)
+            for (int column = 0; column < orthogonality.columns(); column++)
+                assertEquals(row == column ? 1.0 : 0.0,
+                        orthogonality.get(row, column), 1.0e-12);
+    }
+
     @Test void seededOverdeterminedSystemsRecoverKnownSolution() {
         java.util.Random random = new java.util.Random(0x51524cL);
         int rows = 9, columns = 4;
