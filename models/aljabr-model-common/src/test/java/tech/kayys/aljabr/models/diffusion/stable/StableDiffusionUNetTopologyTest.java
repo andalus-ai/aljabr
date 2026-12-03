@@ -45,6 +45,7 @@ class StableDiffusionUNetTopologyTest {
         assertThat(find(paths, "up_blocks.0.resnets.0").inputChannels()).isEqualTo(2560);
         assertThat(find(paths, "up_blocks.0.resnets.1").inputChannels()).isEqualTo(2560);
         assertThat(find(paths, "up_blocks.0.resnets.2").inputChannels()).isEqualTo(2560);
+        assertThat(find(paths, "up_blocks.2.resnets.0").inputChannels()).isEqualTo(1920);
         assertThat(find(paths, "up_blocks.3.resnets.2").inputChannels()).isEqualTo(640);
     }
 
