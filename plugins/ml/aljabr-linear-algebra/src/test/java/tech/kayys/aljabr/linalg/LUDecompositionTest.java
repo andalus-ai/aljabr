@@ -48,6 +48,54 @@ class LUDecompositionTest {
 
         assertEquals(Double.POSITIVE_INFINITY, decomposition.conditionNumber1());
         assertEquals(0.0, decomposition.reciprocalConditionNumber1());
+    @Test void determinantAvoidsIntermediateOverflowAndUnderflow() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e308, 0.0, 0.0, 0.0},
+                {0.0, 1.0e308, 0.0, 0.0},
+                {0.0, 0.0, 1.0e-308, 0.0},
+                {0.0, 0.0, 0.0, 1.0e-308}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix, new Tolerance(0.0, 0.0));
+
+        assertEquals(1.0, decomposition.determinant(), 1.0e-12);
+        assertEquals(1, decomposition.determinantSign());
+        assertEquals(0.0, decomposition.logAbsDeterminant(), 1.0e-12);
+    }
+
+    @Test void determinantReportsFinalOverflowAndUnderflowWithoutLosingLogMagnitude() {
+        LUDecomposition overflowing = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e200, 0.0}, {0.0, 1.0e200}}));
+        LUDecomposition underflowing = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-200, 0.0}, {0.0, 1.0e-200}}));
+
+        assertEquals(Double.POSITIVE_INFINITY, overflowing.determinant());
+        assertTrue(Double.isFinite(overflowing.logAbsDeterminant()));
+        assertEquals(2.0 * Math.log(1.0e200), overflowing.logAbsDeterminant(), 1.0e-12);
+
+        assertEquals(0.0, underflowing.determinant());
+        assertTrue(Double.isFinite(underflowing.logAbsDeterminant()));
+        assertEquals(2.0 * Math.log(1.0e-200), underflowing.logAbsDeterminant(), 1.0e-12);
+    }
+
+    @Test void determinantSignIncludesRowSwapsAndNegativeDiagonalFactors() {
+        LUDecomposition pivoted = LUDecomposition.factor(
+                Matrix.of(new double[][]{{0.0, 2.0}, {1.0, 1.0}}));
+        LUDecomposition negativeDiagonal = LUDecomposition.factor(
+                Matrix.of(new double[][]{{-2.0, 0.0}, {0.0, 3.0}}));
+
+        assertEquals(-1, pivoted.determinantSign());
+        assertEquals(Math.log(2.0), pivoted.logAbsDeterminant(), 1.0e-12);
+        assertEquals(-1, negativeDiagonal.determinantSign());
+        assertEquals(Math.log(6.0), negativeDiagonal.logAbsDeterminant(), 1.0e-12);
+    }
+
+    @Test void determinantPreservesSubnormalRepresentableResult() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{Double.MIN_VALUE}}), new Tolerance(0.0, 0.0));
+
+        assertEquals(Double.MIN_VALUE, decomposition.determinant());
+        assertEquals(1, decomposition.determinantSign());
+        assertTrue(Double.isFinite(decomposition.logAbsDeterminant()));
     }
 
     @Test void conditionEstimatorIsExactForIdentityAndScaleInvariant() {
@@ -273,6 +321,58 @@ class LUDecompositionTest {
                     "estimate should remain useful for size " + size
                             + ": estimate=" + estimate + ", exact=" + exact);
         }
+    @Test void refinedSolveReportsConvergenceForAnExactSystem() {
+        Matrix a = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        Vector expected = Vector.of(2.0, -1.0);
+        Vector rhs = a.multiply(expected);
+
+        IterativeRefinementResult result = LUDecomposition.factor(a)
+                .solveRefined(rhs, 5, 1.0e-14);
+
+        assertTrue(result.converged());
+        assertEquals(0, result.iterations());
+        assertEquals(0.0, result.finalBackwardError());
+        assertEquals(expected.get(0), result.solution().get(0), 1.0e-12);
+        assertEquals(expected.get(1), result.solution().get(1), 1.0e-12);
+    }
+
+    @Test void refinedSolveValidatesItsControls() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveRefined(Vector.of(1.0, 2.0), -1, 1.0e-12));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveRefined(Vector.of(1.0, 2.0), 2, 0.0));
+    }
+
+
+    @Test void refinedSolveReportsComponentwiseBackwardErrorForIllScaledSystem() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-100, 0.0}, {0.0, 1.0e100}});
+        Vector expected = Vector.of(2.0, -3.0);
+        Vector rhs = a.multiply(expected);
+
+        IterativeRefinementResult result = LUDecomposition.factor(a,
+                new Tolerance(0.0, 0.0)).solveRefined(rhs, 5, 1.0e-14);
+
+        assertTrue(Double.isFinite(result.initialComponentwiseBackwardError()));
+        assertTrue(Double.isFinite(result.finalComponentwiseBackwardError()));
+        assertTrue(result.converged());
+        assertEquals(expected.get(0), result.solution().get(0), 1.0e-12);
+        assertEquals(expected.get(1), result.solution().get(1), 1.0e-12);
+    }
+
+    @Test void componentwiseBackwardErrorUsesPerEquationScaling() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 1.0e-12},
+                {1.0e12, 1.0}
+        });
+        Vector expected = Vector.of(1.0, -1.0);
+        Vector rhs = a.multiply(expected);
+
+        IterativeRefinementResult result = LUDecomposition.factor(a,
+                new Tolerance(0.0, 0.0)).solveRefined(rhs, 5, 1.0e-12);
+
+        assertTrue(result.finalComponentwiseBackwardError() <= 1.0e-12);
+        assertTrue(result.converged());
     }
 
 }
