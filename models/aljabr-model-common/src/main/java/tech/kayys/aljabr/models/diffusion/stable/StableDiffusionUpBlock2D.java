@@ -159,6 +159,10 @@ public final class StableDiffusionUpBlock2D extends NNModule {
         return upsampler == null ? hidden : upsampler.forward(hidden);
     }
 
+    public int hiddenChannels() { return hiddenChannels; }
+    public int timeEmbeddingChannels() { return timeEmbeddingChannels; }
+    public int contextDim() { return contextDim; }
+    public List<Integer> skipChannels() { return skipChannels; }
     public int residualSampleCount() { return resnets.size(); }
     public int outChannels() { return outChannels; }
     public boolean hasCrossAttention() { return !attentions.isEmpty(); }
