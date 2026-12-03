@@ -45,7 +45,7 @@ class StableDiffusionUNetExecutionPlanTest {
 
         var stageTwoFirst = plan.upStages().get(2).resnets().get(0);
         assertThat(stageTwoFirst.skipSourcePath())
-                .isEqualTo("down_blocks.1.downsamplers.0.conv");
+                .isEqualTo("down_blocks.1.resnets.1");
         assertThat(stageTwoFirst.skipChannels()).isEqualTo(640);
         assertThat(stageTwoFirst.inputChannels()).isEqualTo(1920);
 
