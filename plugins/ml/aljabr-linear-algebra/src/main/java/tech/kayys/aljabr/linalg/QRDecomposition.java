@@ -134,14 +134,7 @@ public final class QRDecomposition {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
         if (rightHandSide.size() != rows)
             throw new IllegalArgumentException("right-hand side size must equal matrix row count");
-        double[] y = rightHandSide.toArray();
-        for (int k = 0; k < columns; k++) {
-            double dot = y[k];
-            for (int i = k + 1; i < rows; i++) dot = Math.fma(qr[i][k], y[i], dot);
-            dot *= tau[k];
-            y[k] -= dot;
-            for (int i = k + 1; i < rows; i++) y[i] = Math.fma(-qr[i][k], dot, y[i]);
-        }
+        double[] y = applyQTranspose(rightHandSide).toArray();
         double[] x = new double[columns];
         for (int k = columns - 1; k >= 0; k--) {
             if (Math.abs(qr[k][k]) <= threshold)
