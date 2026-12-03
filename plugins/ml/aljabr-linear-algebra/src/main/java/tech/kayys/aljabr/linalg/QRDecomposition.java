@@ -87,19 +87,54 @@ public final class QRDecomposition {
         return Matrix.of(q);
     }
 
+    /**
+     * Applies the thin orthogonal factor Q without materializing its matrix.
+     * The input has length {@code columns}; the result has length {@code rows}.
+     */
+    public Vector applyQ(Vector vector) {
+        Objects.requireNonNull(vector, "vector");
+        if (vector.size() != columns)
+            throw new IllegalArgumentException("vector size must equal matrix column count");
+        double[] result = new double[rows];
+        double[] input = vector.toArray();
+        System.arraycopy(input, 0, result, 0, columns);
+        // Q = H(0) H(1) ... H(n-1), so apply reflectors in reverse order.
+        for (int k = columns - 1; k >= 0; k--) {
+            double dot = result[k];
+            for (int i = k + 1; i < rows; i++) dot = Math.fma(qr[i][k], result[i], dot);
+            dot *= tau[k];
+            result[k] -= dot;
+            for (int i = k + 1; i < rows; i++) result[i] = Math.fma(-qr[i][k], dot, result[i]);
+        }
+        return Vector.of(result);
+    }
+
+    /**
+     * Applies Q-transpose without materializing Q.
+     * The input has length {@code rows}; the result has length {@code columns}.
+     */
+    public Vector applyQTranspose(Vector vector) {
+        Objects.requireNonNull(vector, "vector");
+        if (vector.size() != rows)
+            throw new IllegalArgumentException("vector size must equal matrix row count");
+        double[] result = vector.toArray();
+        // Q^T = H(n-1) ... H(1) H(0), so apply reflectors in forward order.
+        for (int k = 0; k < columns; k++) {
+            double dot = result[k];
+            for (int i = k + 1; i < rows; i++) dot = Math.fma(qr[i][k], result[i], dot);
+            dot *= tau[k];
+            result[k] -= dot;
+            for (int i = k + 1; i < rows; i++) result[i] = Math.fma(-qr[i][k], dot, result[i]);
+        }
+        return Vector.of(java.util.Arrays.copyOf(result, columns));
+    }
+
     /** Solves the full-column-rank least-squares problem min ||A*x-b||_2. */
     public Vector solveLeastSquares(Vector rightHandSide) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
         if (rightHandSide.size() != rows)
             throw new IllegalArgumentException("right-hand side size must equal matrix row count");
-        double[] y = rightHandSide.toArray();
-        for (int k = 0; k < columns; k++) {
-            double dot = y[k];
-            for (int i = k + 1; i < rows; i++) dot = Math.fma(qr[i][k], y[i], dot);
-            dot *= tau[k];
-            y[k] -= dot;
-            for (int i = k + 1; i < rows; i++) y[i] = Math.fma(-qr[i][k], dot, y[i]);
-        }
+        double[] y = applyQTranspose(rightHandSide).toArray();
         double[] x = new double[columns];
         for (int k = columns - 1; k >= 0; k--) {
             if (Math.abs(qr[k][k]) <= threshold)

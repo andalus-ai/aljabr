@@ -18,9 +18,11 @@ For the standard four-stage SD 1.x/2.x profile, the plan contains 12 produced
 and 12 consumed skip tensors: one initial feature, eight down-block ResNet
 features, and three downsampler features.
 
-This plan does not claim that the current generic `UNet2DConditional`
-implements the Diffusers execution graph. In particular, its current
-encoder/decoder stages do not expose all intermediate ResNet outputs and
-its decoder sampling ownership is different. A dedicated family model must
-consume this plan and establish exact registration and forward semantics
-before whole-checkpoint compatibility is claimed.
+This plan does not claim that the generic `UNet2DConditional` implements the
+Diffusers execution graph. The dedicated
+`StableDiffusionUNet2DConditionModel` now consumes the plan to coordinate the
+family down/mid/up blocks, validate skip counts and widths, and require every
+produced residual to be consumed exactly once. It accepts the reusable input,
+time-embedding, and output modules from its caller; model construction,
+complete checkpoint parameter coverage, and numerical parity remain separate
+validation milestones.

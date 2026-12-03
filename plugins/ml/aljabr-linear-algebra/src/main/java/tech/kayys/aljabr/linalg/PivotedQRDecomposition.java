@@ -1,0 +1,238 @@
+package tech.kayys.aljabr.linalg;
+
+import java.util.Arrays;
+import java.util.Objects;
+import tech.kayys.aljabr.numerics.NumericalPrecision;
+import tech.kayys.aljabr.numerics.Tolerance;
+
+/**
+ * Rank-revealing Householder QR factorization with column pivoting.
+ *
+ * <p>The factorization is {@code A*P = Q*R}, where {@code P} reorders columns
+ * according to {@link #permutation()}. Unlike {@link QRDecomposition}, this
+ * factorization records an estimated numerical rank instead of rejecting a
+ * rank-deficient input during factorization.</p>
+ *
+ * <p>This is a dense double-precision reference implementation. It recomputes
+ * trailing column norms at each step for robustness; optimized norm downdates
+ * can be introduced behind this contract later.</p>
+ */
+public final class PivotedQRDecomposition {
+    private final double[][] qr;
+    private final double[] tau;
+    private final int[] permutation;
+    private final int rows;
+    private final int columns;
+    private final int rank;
+    private final double threshold;
+
+    private PivotedQRDecomposition(double[][] qr, double[] tau, int[] permutation,
+                                   int rows, int columns, int rank, double threshold) {
+        this.qr = qr;
+        this.tau = tau;
+        this.permutation = permutation;
+        this.rows = rows;
+        this.columns = columns;
+        this.rank = rank;
+        this.threshold = threshold;
+    }
+
+    public static PivotedQRDecomposition factor(Matrix matrix) {
+        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
+    }
+
+    public static PivotedQRDecomposition factor(Matrix matrix, Tolerance tolerance) {
+        Objects.requireNonNull(matrix, "matrix");
+        Objects.requireNonNull(tolerance, "tolerance");
+        int m = matrix.rows(), n = matrix.columns();
+        if (m < n) throw new IllegalArgumentException("pivoted QR factorization requires rows >= columns");
+
+        double[][] qr = matrix.toArray();
+        double[] tau = new double[n];
+        int[] permutation = new int[n];
+        for (int j = 0; j < n; j++) permutation[j] = j;
+        double threshold = tolerance.absolute() + matrix.scaledNormInfinity(tolerance.relative());
+        int rank = 0;
+
+        for (int k = 0; k < n; k++) {
+            int pivot = k;
+            double largestNorm = -1.0;
+            for (int j = k; j < n; j++) {
+                double norm = columnNorm(qr, k, m, j);
+                if (norm > largestNorm) {
+                    largestNorm = norm;
+                    pivot = j;
+                }
+            }
+            if (!Double.isFinite(largestNorm))
+                throw new ArithmeticException("non-finite trailing column norm during pivoted QR at column " + k);
+            if (largestNorm <= threshold) break;
+
+            if (pivot != k) {
+                for (int i = 0; i < m; i++) {
+                    double value = qr[i][k];
+                    qr[i][k] = qr[i][pivot];
+                    qr[i][pivot] = value;
+                }
+                int value = permutation[k];
+                permutation[k] = permutation[pivot];
+                permutation[pivot] = value;
+            }
+
+            double norm = columnNorm(qr, k, m, k);
+            double x0 = qr[k][k];
+            double alpha = x0 >= 0.0 ? -norm : norm;
+            double normalizedV0 = x0 / norm - alpha / norm;
+            qr[k][k] = alpha;
+            for (int i = k + 1; i < m; i++)
+                qr[i][k] = (qr[i][k] / norm) / normalizedV0;
+            tau[k] = 1.0 - x0 / alpha;
+
+            for (int j = k + 1; j < n; j++) {
+                double dot = qr[k][j];
+                for (int i = k + 1; i < m; i++) dot = Math.fma(qr[i][k], qr[i][j], dot);
+                dot *= tau[k];
+                qr[k][j] -= dot;
+                for (int i = k + 1; i < m; i++) qr[i][j] = Math.fma(-qr[i][k], dot, qr[i][j]);
+            }
+            rank++;
+        }
+        return new PivotedQRDecomposition(qr, tau, permutation, m, n, rank, threshold);
+    }
+
+    private static double columnNorm(double[][] values, int firstRow, int rows, int column) {
+        double norm = 0.0;
+        for (int i = firstRow; i < rows; i++) norm = Math.hypot(norm, values[i][column]);
+        return norm;
+    }
+
+    /** Estimated numerical rank under the tolerance supplied to {@link #factor}. */
+    public int rank() {
+        return rank;
+    }
+
+    public int rows() { return rows; }
+
+    public int columns() { return columns; }
+
+    /**
+     * Returns the column permutation. Entry {@code permutation[j]} is the
+     * original column now occupying factorization column {@code j}.
+     */
+    public int[] permutation() {
+        return Arrays.copyOf(permutation, permutation.length);
+    }
+
+    /** Returns the upper-triangular factor in {@code A*P = Q*R}. */
+    public Matrix r() {
+        double[][] result = new double[columns][columns];
+        for (int i = 0; i < columns; i++)
+            for (int j = i; j < columns; j++) result[i][j] = qr[i][j];
+        return Matrix.of(result);
+    }
+
+    /** Materializes a thin orthogonal factor using the stored reflectors. */
+    public Matrix q() {
+        double[][] q = new double[rows][columns];
+        for (int i = 0; i < columns; i++) q[i][i] = 1.0;
+        for (int k = rank - 1; k >= 0; k--) {
+            for (int j = 0; j < columns; j++) {
+                double dot = q[k][j];
+                for (int i = k + 1; i < rows; i++) dot = Math.fma(qr[i][k], q[i][j], dot);
+                dot *= tau[k];
+                q[k][j] -= dot;
+                for (int i = k + 1; i < rows; i++) q[i][j] = Math.fma(-qr[i][k], dot, q[i][j]);
+            }
+        }
+        return Matrix.of(q);
+    }
+
+    /** Applies thin Q to a vector of length {@code columns}, without materializing Q. */
+    public Vector applyQ(Vector vector) {
+        Objects.requireNonNull(vector, "vector");
+        if (vector.size() != columns)
+            throw new IllegalArgumentException("vector size must equal matrix column count");
+        double[] result = new double[rows];
+        double[] input = vector.toArray();
+        System.arraycopy(input, 0, result, 0, columns);
+        for (int k = rank - 1; k >= 0; k--) applyReflector(result, k);
+        return Vector.of(result);
+    }
+
+    /** Applies Q-transpose to a vector of length {@code rows}, without materializing Q. */
+    public Vector applyQTranspose(Vector vector) {
+        return Vector.of(Arrays.copyOf(applyQTransposeFull(vector), columns));
+    }
+
+    private double[] applyQTransposeFull(Vector vector) {
+        Objects.requireNonNull(vector, "vector");
+        if (vector.size() != rows)
+            throw new IllegalArgumentException("vector size must equal matrix row count");
+        double[] result = vector.toArray();
+        for (int k = 0; k < rank; k++) applyReflector(result, k);
+        return result;
+    }
+
+    private void applyReflector(double[] values, int k) {
+        double dot = values[k];
+        for (int i = k + 1; i < rows; i++) dot = Math.fma(qr[i][k], values[i], dot);
+        dot *= tau[k];
+        values[k] -= dot;
+        for (int i = k + 1; i < rows; i++) values[i] = Math.fma(-qr[i][k], dot, values[i]);
+    }
+
+    /**
+     * Solves a full-column-rank least-squares problem and restores the original
+     * variable order. Rank-deficient minimum-norm solutions are intentionally
+     * not implied by this method.
+     */
+    public Vector solveLeastSquares(Vector rightHandSide) {
+        return solveLeastSquaresWithDiagnostics(rightHandSide).solution();
+    }
+
+    /**
+     * Solves a full-column-rank least-squares problem and reports diagnostics.
+     * The residual is computed from the orthogonal complement of Q, without
+     * reconstructing A or materializing Q. Rank-deficient systems are rejected;
+     * this API does not claim to compute a minimum-norm solution.
+     */
+    public LeastSquaresResult solveLeastSquaresWithDiagnostics(Vector rightHandSide) {
+        Objects.requireNonNull(rightHandSide, "rightHandSide");
+        if (rightHandSide.size() != rows)
+            throw new IllegalArgumentException("right-hand side size must equal matrix row count");
+        if (rank != columns)
+            throw new SingularMatrixException("least-squares solve requires full column rank; estimated rank "
+                    + rank + " of " + columns);
+
+        double[] transformed = applyQTransposeFull(rightHandSide);
+        double[] pivoted = new double[columns];
+        for (int k = columns - 1; k >= 0; k--) {
+            double value = transformed[k];
+            for (int j = k + 1; j < columns; j++) value = Math.fma(-qr[k][j], pivoted[j], value);
+            pivoted[k] = value / qr[k][k];
+        }
+        double[] solution = new double[columns];
+        for (int j = 0; j < columns; j++) solution[permutation[j]] = pivoted[j];
+
+        double residualNorm = 0.0;
+        for (int i = columns; i < rows; i++) residualNorm = Math.hypot(residualNorm, transformed[i]);
+        return new LeastSquaresResult(Vector.of(solution), residualNorm, rank, diagonalConditionEstimate());
+    }
+
+    /**
+     * Returns max(|R(i,i)|)/min(|R(i,i)|) over the estimated leading rank.
+     * This inexpensive diagonal ratio is a conditioning indicator, not a
+     * rigorous condition-number estimate. Zero-rank factors return infinity.
+     */
+    public double diagonalConditionEstimate() {
+        if (rank == 0) return Double.POSITIVE_INFINITY;
+        double largest = 0.0;
+        double smallest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < rank; i++) {
+            double diagonal = Math.abs(qr[i][i]);
+            largest = Math.max(largest, diagonal);
+            smallest = Math.min(smallest, diagonal);
+        }
+        return largest / smallest;
+    }
+}
