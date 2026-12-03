@@ -192,6 +192,119 @@ public final class LUDecomposition {
         return condition == Double.POSITIVE_INFINITY ? 0.0 : 1.0 / condition;
     }
 
+    /**
+     * Estimates the matrix 1-norm condition number using a Hager-style
+     * inverse-norm estimator. Unlike {@link #conditionNumber1()}, this uses
+     * a bounded number of solves with A and A-transpose rather than solving
+     * against every coordinate vector.
+     *
+     * <p>The estimate is intended for inexpensive diagnostics and may
+     * underestimate the exact condition number. Its post-factorization cost
+     * is O(k*n^2), where k is bounded by eight estimator iterations.</p>
+     */
+    public double estimateConditionNumber1() {
+        if (!Double.isFinite(matrixNormOne)) return Double.POSITIVE_INFINITY;
+        double inverseNormEstimate;
+        try {
+            inverseNormEstimate = estimateInverseNormOne();
+        } catch (ArithmeticException unrepresentable) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double estimate = matrixNormOne * inverseNormEstimate;
+        return Double.isFinite(estimate) ? estimate : Double.POSITIVE_INFINITY;
+    }
+
+    /** Returns the reciprocal of {@link #estimateConditionNumber1()}. */
+    public double estimateReciprocalConditionNumber1() {
+        double estimate = estimateConditionNumber1();
+        return estimate == Double.POSITIVE_INFINITY ? 0.0 : 1.0 / estimate;
+    }
+
+    private double estimateInverseNormOne() {
+        int n = size();
+        double[] x = new double[n];
+        java.util.Arrays.fill(x, 1.0 / n);
+        double estimate = 0.0;
+        int previousIndex = -1;
+
+        for (int iteration = 0; iteration < 8; iteration++) {
+            Vector y = solve(Vector.of(x));
+            estimate = Math.max(estimate, oneNorm(y));
+            double[] signs = new double[n];
+            for (int i = 0; i < n; i++) signs[i] = y.get(i) < 0.0 ? -1.0 : 1.0;
+
+            Vector z = solveTranspose(Vector.of(signs));
+            int index = 0;
+            double largest = Math.abs(z.get(0));
+            for (int i = 1; i < n; i++) {
+                double candidate = Math.abs(z.get(i));
+                if (candidate > largest) {
+                    largest = candidate;
+                    index = i;
+                }
+            }
+            double dualProduct = 0.0;
+            for (int i = 0; i < n; i++)
+                dualProduct = Math.fma(z.get(i), x[i], dualProduct);
+            if (index == previousIndex || largest <= dualProduct) break;
+
+            previousIndex = index;
+            java.util.Arrays.fill(x, 0.0);
+            x[index] = 1.0;
+        }
+
+        // A deterministic alternating probe improves estimates for matrices
+        // where the standard positive starting vector misses a dominant column.
+        double denominator = 0.0;
+        for (int i = 0; i < n; i++) {
+            x[i] = (i % 2 == 0 ? 1.0 : -1.0) * (1.0 + (double) i / Math.max(1, n - 1));
+            denominator += Math.abs(x[i]);
+        }
+        for (int i = 0; i < n; i++) x[i] /= denominator;
+        estimate = Math.max(estimate, oneNorm(solve(Vector.of(x))));
+        return estimate;
+    }
+
+    private static double oneNorm(Vector vector) {
+        double sum = 0.0;
+        for (int i = 0; i < vector.size(); i++) {
+            sum += Math.abs(vector.get(i));
+            if (!Double.isFinite(sum)) return Double.POSITIVE_INFINITY;
+        }
+        return sum;
+    }
+
+    /**
+     * Solves A-transpose*x=b from P*A=L*U, without constructing a transpose.
+     * The final permutation is applied in reverse to recover the original
+     * variable ordering.
+     */
+    private Vector solveTranspose(Vector rightHandSide) {
+        if (rightHandSide.size() != size())
+            throw new IllegalArgumentException("right-hand side size must equal matrix size");
+        int n = size();
+        double[] values = rightHandSide.toArray();
+
+        // U-transpose * y = b (forward substitution).
+        for (int row = 0; row < n; row++) {
+            for (int column = 0; column < row; column++)
+                values[row] = Math.fma(-lu[column][row], values[column], values[row]);
+            values[row] /= lu[row][row];
+            requireFinite(values[row], "LU transpose forward substitution at row " + row);
+        }
+
+        // L-transpose * z = y (unit-diagonal backward substitution).
+        for (int row = n - 1; row >= 0; row--) {
+            for (int column = row + 1; column < n; column++)
+                values[row] = Math.fma(-lu[column][row], values[column], values[row]);
+            requireFinite(values[row], "LU transpose backward substitution at row " + row);
+        }
+
+        double[] solution = new double[n];
+        for (int row = 0; row < n; row++) solution[pivot[row]] = values[row];
+        return Vector.of(solution);
+    }
+
     /** Solves A*x=b using the stored pivoted factorization. */
     public Vector solve(Vector rightHandSide) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
