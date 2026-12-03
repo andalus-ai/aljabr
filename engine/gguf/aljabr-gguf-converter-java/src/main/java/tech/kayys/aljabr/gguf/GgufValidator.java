@@ -118,6 +118,8 @@ public final class GgufValidator {
                 errors.add("Missing required metadata for gpt2 tokenizer: tokenizer.ggml.merges");
             }
 
+            validateTokenizerSpecialTokenIds(metadata, errors);
+
             Object embeddingLength = metadata.get(architecture + ".embedding_length");
             if (embeddingLength instanceof Number expected) {
                 model.tensors().stream()
@@ -133,6 +135,42 @@ public final class GgufValidator {
         }
 
         return new ValidationResult(errors.isEmpty(), errors, warnings);
+    }
+
+    private static void validateTokenizerSpecialTokenIds(
+            java.util.Map<String, Object> metadata,
+            List<String> errors) {
+        Object tokensValue = metadata.get("tokenizer.ggml.tokens");
+        int vocabularySize = tokensValue instanceof List<?> tokens ? tokens.size() : -1;
+        List<String> specialTokenKeys = List.of(
+                "tokenizer.ggml.bos_token_id",
+                "tokenizer.ggml.eos_token_id",
+                "tokenizer.ggml.unknown_token_id",
+                "tokenizer.ggml.separator_token_id",
+                "tokenizer.ggml.padding_token_id");
+
+        for (String key : specialTokenKeys) {
+            if (!metadata.containsKey(key)) {
+                continue;
+            }
+            Object value = metadata.get(key);
+            if (!(value instanceof Number number)) {
+                errors.add("Metadata " + key + " must be an unsigned 32-bit integer");
+                continue;
+            }
+
+            double numericValue = number.doubleValue();
+            long tokenId = number.longValue();
+            if (!Double.isFinite(numericValue) || numericValue != (double) tokenId
+                    || tokenId < 0 || numericValue > 0xFFFF_FFFFL) {
+                errors.add("Metadata " + key + " must be an unsigned 32-bit integer");
+                continue;
+            }
+            if (vocabularySize >= 0 && tokenId >= vocabularySize) {
+                errors.add("Metadata " + key + " value " + tokenId
+                        + " is outside tokenizer.ggml.tokens vocabulary size " + vocabularySize);
+            }
+        }
     }
 
     private static void checkPositiveIntegerMetadata(
