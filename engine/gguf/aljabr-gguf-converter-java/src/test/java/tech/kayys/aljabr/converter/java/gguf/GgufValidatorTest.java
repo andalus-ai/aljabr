@@ -114,6 +114,75 @@ class GgufValidatorTest {
                 .anyMatch(error -> error.contains("llama.block_count must be a positive integer")));
     }
 
+    @Test
+    void rejectsNonStringTokenizerModel() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofUInt32(1));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(write(model, "invalid-tokenizer-model.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.model must be a non-empty string")));
+    }
+
+    @Test
+    void rejectsTokenizerVocabularyWithWrongElementType() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("llama"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofInt32Array(List.of(1, 2)));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(write(model, "invalid-tokenizer-tokens.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.tokens must be a non-empty string array")));
+    }
+
+    @Test
+    void rejectsTokenizerScoreArrayLengthMismatch() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("llama"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.scores", GgufMetaValue.ofFloat32Array(List.of(0.1f)));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(write(model, "invalid-tokenizer-scores.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.scores")
+                        && error.contains("matching tokenizer.ggml.tokens")));
+    }
+
+    @Test
+    void requiresStringMergesForGpt2Tokenizer() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("gpt2"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.merges", GgufMetaValue.ofInt32Array(List.of(1, 2)));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(write(model, "invalid-tokenizer-merges.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.merges must be a non-empty string array")));
+    }
+
+    @Test
+    void acceptsConsistentGpt2TokenizerMetadata() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("gpt2"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.scores", GgufMetaValue.ofFloat32Array(List.of(0.1f, 0.2f)));
+        model.addMeta("tokenizer.ggml.token_type", GgufMetaValue.ofInt32Array(List.of(1, 1)));
+        model.addMeta("tokenizer.ggml.merges", GgufMetaValue.ofStringArray(List.of("a b")));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(write(model, "valid-gpt2-tokenizer.gguf"));
+
+        assertTrue(result.valid(), result.errors().toString());
+    }
+
     private static void putString(java.nio.ByteBuffer buffer, String value) {
         byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         buffer.putLong(bytes.length);
