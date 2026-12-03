@@ -98,8 +98,10 @@ tensor operations. Fixed frequency constants are prepared once per forward
 call on the host and uploaded as a tensor; timestep values are not extracted
 to host memory.
 
-The CPU backend currently implements tensor sine and cosine. Other backends
-must implement the same `ComputeBackend.sin/cos` operations before using this
-projection; unsupported backends fail explicitly rather than silently
-transferring device data to the host. The trainable MLP uses the checkpoint
+The CPU and Metal backends implement tensor sine and cosine. Metal dispatches
+native elementwise kernels when `ALJABR_METAL_ENABLE_ELEMENTWISE_KERNELS=1`;
+otherwise its configured fallback policy applies. Other backends must implement
+the same `ComputeBackend.sin/cos` operations before using this projection;
+unsupported backends fail explicitly rather than silently transferring device
+data to the host. CUDA remains a separate backend implementation. The trainable MLP uses the checkpoint
 names `time_embedding.linear_1.*` and `time_embedding.linear_2.*`.

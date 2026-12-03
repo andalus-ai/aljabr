@@ -127,6 +127,8 @@ public class MetalBinding {
     private static final String FN_LAYERNORM_ROWS = "aljabr_metal_layernorm_rows";
     private static final String FN_SILU = "aljabr_metal_silu";
     private static final String FN_GELU = "aljabr_metal_gelu";
+    private static final String FN_SIN = "aljabr_metal_sin";
+    private static final String FN_COS = "aljabr_metal_cos";
     private static final String FN_SOFTMAX = "aljabr_metal_softmax";
     private static final String FN_SILU_FFN = "aljabr_metal_silu_ffn";
     private static final String FN_GELU_FFN = "aljabr_metal_gelu_ffn";
@@ -287,6 +289,8 @@ public class MetalBinding {
             case "softmax" -> handles.containsKey(FN_SOFTMAX);
             case "silu" -> handles.containsKey(FN_SILU);
             case "gelu" -> handles.containsKey(FN_GELU);
+            case "sin" -> handles.containsKey(FN_SIN);
+            case "cos" -> handles.containsKey(FN_COS);
             case "layerNorm" -> handles.containsKey(FN_LAYERNORM)
                     && handles.containsKey(FN_LAYERNORM_ROWS);
             case "rmsNorm" -> handles.containsKey(FN_RMSNORM)
@@ -1652,6 +1656,16 @@ public class MetalBinding {
         return (int) invoke(FN_GELU, out, x, N);
     }
 
+    public int sin(MemorySegment out, MemorySegment x, int N) {
+        if (useCpuFallback() || !handles.containsKey(FN_SIN)) return -1;
+        return (int) invoke(FN_SIN, out, x, N);
+    }
+
+    public int cos(MemorySegment out, MemorySegment x, int N) {
+        if (useCpuFallback() || !handles.containsKey(FN_COS)) return -1;
+        return (int) invoke(FN_COS, out, x, N);
+    }
+
     // ── Basic Math API ────────────────────────────────────────────────────────
 
     public int add(MemorySegment C, MemorySegment A, MemorySegment B, int N) {
@@ -2155,6 +2169,10 @@ public class MetalBinding {
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
 
         bind(FN_GELU, FunctionDescriptor.of(ValueLayout.JAVA_INT,
+                ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+        bind(FN_SIN, FunctionDescriptor.of(ValueLayout.JAVA_INT,
+                ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+        bind(FN_COS, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
 
         // int aljabr_metal_silu_ffn(out, gate, up, N)
