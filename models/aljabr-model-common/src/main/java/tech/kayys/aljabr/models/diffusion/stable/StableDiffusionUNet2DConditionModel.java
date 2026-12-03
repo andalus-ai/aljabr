@@ -270,31 +270,6 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
         return result;
     }
 
-    /**
-     * Runs the conditional UNet from raw scheduler timestep values.
-     *
-     * <p>The supplied projection module must use the same backend and produce
-     * the configured first-block channel width. The temporary projected
-     * tensor is owned and released by this method; the sample, timestep
-     * values, context, and projection module remain caller-owned.</p>
-     */
-    public Tensor forwardWithTimestepValues(
-            Tensor sample,
-            Tensor timestepValues,
-            Tensor context,
-            StableDiffusionSinusoidalTimestepProjection timestepProjection) {
-        Objects.requireNonNull(timestepProjection, "timestepProjection must not be null");
-        if (timestepProjection.computeBackend() != computeBackend()) {
-            throw new IllegalArgumentException("timestep projection must use the UNet compute backend");
-        }
-        Tensor projected = timestepProjection.forward(timestepValues);
-        try {
-            return forward(sample, projected, context);
-        } finally {
-            projected.release();
-        }
-    }
-
     private Tensor contextForDownBlock(int index, Tensor context) {
         return config.downStages().get(index).type() == StableDiffusionUNetConfig.DownBlockType.CROSS_ATTENTION
                 ? context : null;
