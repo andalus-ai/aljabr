@@ -184,9 +184,12 @@ public final class LUDecomposition {
 
         Vector solution = solve(rightHandSide);
         double initialError = backwardError(rightHandSide, solution);
+        double initialComponentwiseError = componentwiseBackwardError(rightHandSide, solution);
         double currentError = initialError;
+        double currentComponentwiseError = initialComponentwiseError;
         int iterations = 0;
-        while (iterations < maxIterations && currentError > relativeTolerance) {
+        while (iterations < maxIterations
+                && (currentError > relativeTolerance || currentComponentwiseError > relativeTolerance)) {
             Vector residual = residual(rightHandSide, solution);
             Vector correction = solve(residual);
             double[] updated = solution.toArray();
@@ -196,13 +199,17 @@ public final class LUDecomposition {
             }
             Vector candidate = Vector.of(updated);
             double candidateError = backwardError(rightHandSide, candidate);
+            double candidateComponentwiseError = componentwiseBackwardError(rightHandSide, candidate);
             iterations++;
-            if (!(candidateError < currentError)) break;
+            if (!(candidateError < currentError || candidateComponentwiseError < currentComponentwiseError)) break;
             solution = candidate;
             currentError = candidateError;
+            currentComponentwiseError = candidateComponentwiseError;
         }
+        boolean converged = currentError <= relativeTolerance
+                && currentComponentwiseError <= relativeTolerance;
         return new IterativeRefinementResult(solution, iterations, initialError,
-                currentError, currentError <= relativeTolerance);
+                currentError, initialComponentwiseError, currentComponentwiseError, converged);
     }
 
     private Vector residual(Vector rightHandSide, Vector solution) {
@@ -215,6 +222,41 @@ public final class LUDecomposition {
             requireFinite(values[row], "LU refinement residual at row " + row);
         }
         return Vector.of(values);
+    }
+
+    /**
+     * Maximum componentwise backward error:
+     * max_i |r_i| / (|b_i| + sum_j |a_ij| |x_j|).
+     * Log-sum-exp accumulation keeps denominator evaluation finite even when
+     * individual absolute products or their sum exceed the double range.
+     */
+    private double componentwiseBackwardError(Vector rightHandSide, Vector solution) {
+        Vector residual = residual(rightHandSide, solution);
+        double maximum = 0.0;
+        for (int row = 0; row < size(); row++) {
+            double residualValue = Math.abs(residual.get(row));
+            if (residualValue == 0.0) continue;
+            double logDenominator = rightHandSide.get(row) == 0.0
+                    ? Double.NEGATIVE_INFINITY : Math.log(Math.abs(rightHandSide.get(row)));
+            for (int column = 0; column < size(); column++) {
+                double matrixValue = Math.abs(originalMatrix.get(row, column));
+                double solutionValue = Math.abs(solution.get(column));
+                if (matrixValue == 0.0 || solutionValue == 0.0) continue;
+                logDenominator = logAddExp(logDenominator,
+                        Math.log(matrixValue) + Math.log(solutionValue));
+            }
+            if (logDenominator == Double.NEGATIVE_INFINITY) return Double.POSITIVE_INFINITY;
+            double error = Math.exp(Math.log(residualValue) - logDenominator);
+            maximum = Math.max(maximum, error);
+        }
+        return maximum;
+    }
+
+    private static double logAddExp(double left, double right) {
+        if (left == Double.NEGATIVE_INFINITY) return right;
+        if (right == Double.NEGATIVE_INFINITY) return left;
+        double maximum = Math.max(left, right);
+        return maximum + Math.log1p(Math.exp(Math.min(left, right) - maximum));
     }
 
     private double backwardError(Vector rightHandSide, Vector solution) {
