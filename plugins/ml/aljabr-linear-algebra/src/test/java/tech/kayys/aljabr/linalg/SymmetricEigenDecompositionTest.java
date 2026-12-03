@@ -52,6 +52,26 @@ class SymmetricEigenDecompositionTest {
                 eigen.eigenvectors().transpose().multiply(eigen.eigenvectors()), 1.0e-12);
     }
 
+    @Test void reportsSmallEigenpairResidualAndOrthogonalityError() {
+        Matrix a = Matrix.of(new double[][]{
+                {6.0, 2.0, -1.0},
+                {2.0, 3.0, 0.5},
+                {-1.0, 0.5, 2.0}
+        });
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(a);
+        assertTrue(eigen.residualNorm(a) < 1.0e-10,
+                "eigenpair residual should be small");
+        assertTrue(eigen.orthogonalityError() < 1.0e-12,
+                "eigenvectors should be orthonormal");
+    }
+
+    @Test void diagnosticsRejectMatricesWithMismatchedShape() {
+        SymmetricEigenDecomposition eigen =
+                SymmetricEigenDecomposition.factor(Matrix.identity(2));
+        assertThrows(IllegalArgumentException.class,
+                () -> eigen.residualNorm(Matrix.identity(3)));
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
