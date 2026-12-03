@@ -3,8 +3,6 @@ package tech.kayys.aljabr.models.diffusion.stable;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 
 class StableDiffusionUNetSkipPlanTest {
@@ -25,7 +23,7 @@ class StableDiffusionUNetSkipPlanTest {
     }
 
     @Test
-    void accountsForDownsamplerOutputsAndChannelConcatenation() {
+    void downsamplersPreserveTheirStageChannelsAndDecoderUsesThoseWidths() {
         StableDiffusionUNetSkipPlan plan =
                 StableDiffusionUNetSkipPlan.from(StableDiffusionUNetConfig.stableDiffusionV1());
 
@@ -38,6 +36,7 @@ class StableDiffusionUNetSkipPlanTest {
         assertThat(plan.consumed().getFirst().skipChannels()).isEqualTo(1280);
         assertThat(plan.consumed().getFirst().concatenatedInputChannels()).isEqualTo(2560);
         assertThat(plan.consumed().get(6).consumerPath()).isEqualTo("up_blocks.2.resnets.0");
+        assertThat(plan.consumed().get(6).skipChannels()).isEqualTo(640);
         assertThat(plan.consumed().get(6).concatenatedInputChannels()).isEqualTo(1920);
     }
 

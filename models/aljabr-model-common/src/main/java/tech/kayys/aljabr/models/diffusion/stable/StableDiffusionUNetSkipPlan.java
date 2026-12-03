@@ -42,8 +42,8 @@ public final class StableDiffusionUNetSkipPlan {
                         stage.channels(), stage.index(), resnet, SkipKind.RESNET));
             }
             if (stage.hasDownsampler()) {
-                // Diffusers downsamplers preserve the stage channel width;
-                // the next stage changes channels in its first ResNet.
+                // Diffusers Downsample2D preserves the current stage width.
+                // The following stage's first ResNet performs any channel transition.
                 produced.add(new SkipTensor(
                         "down_blocks." + stage.index() + ".downsamplers.0.conv",
                         stage.channels(), stage.index(), -1, SkipKind.DOWNSAMPLE));
