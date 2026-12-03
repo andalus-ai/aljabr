@@ -42,6 +42,36 @@ class QRDecompositionTest {
         assertEquals(0.5, x.get(1), 1e-10);
     }
 
+    @Test void solvesMultipleRightHandSidesWithoutMaterializingQ() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 1.0},
+                {1.0, 2.0},
+                {1.0, 3.0},
+                {1.0, 4.0}
+        });
+        Matrix expected = Matrix.of(new double[][]{
+                {2.0, -1.0, 0.5},
+                {0.5, 3.0, -2.0}
+        });
+        Matrix rightHandSides = a.multiply(expected);
+
+        Matrix actual = QRDecomposition.factor(a).solveLeastSquares(rightHandSides);
+
+        assertEquals(expected.rows(), actual.rows());
+        assertEquals(expected.columns(), actual.columns());
+        for (int row = 0; row < expected.rows(); row++)
+            for (int column = 0; column < expected.columns(); column++)
+                assertEquals(expected.get(row, column), actual.get(row, column), 1.0e-12);
+    }
+
+    @Test void rejectsMultipleLeastSquaresRightHandSidesWithWrongRowCount() {
+        QRDecomposition decomposition = QRDecomposition.factor(
+                Matrix.of(new double[][]{{1.0, 1.0}, {1.0, 2.0}, {1.0, 3.0}}));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveLeastSquares(Matrix.of(new double[][]{{1.0, 2.0}})));
+    }
+
     @Test void reconstructsExtremeMagnitudeMatrixWithoutHouseholderOverflow() {
         Matrix a = Matrix.of(new double[][]{
                 {1.0e308, 0.0},
