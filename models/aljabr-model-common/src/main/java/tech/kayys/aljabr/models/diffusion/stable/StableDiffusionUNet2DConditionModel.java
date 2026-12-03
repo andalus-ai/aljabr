@@ -184,10 +184,12 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
             throw new IllegalArgumentException("sample must have NCHW shape with "
                     + config.inChannels() + " input channels");
         }
-        if (sample.shape().dim(2) < minimumSpatialDimension()
-                || sample.shape().dim(3) < minimumSpatialDimension()) {
-            throw new IllegalArgumentException("sample height and width must be at least "
-                    + minimumSpatialDimension());
+        int spatialDivisor = minimumSpatialDimension();
+        if (sample.shape().dim(2) < spatialDivisor || sample.shape().dim(3) < spatialDivisor
+                || sample.shape().dim(2) % spatialDivisor != 0
+                || sample.shape().dim(3) % spatialDivisor != 0) {
+            throw new IllegalArgumentException("sample height and width must be positive multiples of "
+                    + spatialDivisor + " for the configured down/up sampling stages");
         }
         if (timestep.shape().rank() != 2 || timestep.shape().dim(0) != sample.shape().dim(0)
                 || timestep.shape().dim(1) != firstChannels) {
@@ -199,7 +201,8 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
                     + config.crossAttentionDim() + "]");
         }
 
-        Tensor temb = timeEmbedding.forward(timestep);
+        Tensor temb = Objects.requireNonNull(timeEmbedding.forward(timestep),
+                "time embedding module returned null");
         if (temb.shape().rank() != 2 || temb.shape().dim(0) != sample.shape().dim(0)
                 || temb.shape().dim(1) != config.timeEmbeddingDim()) {
             throw new IllegalStateException("time embedding module must return [N, "
@@ -208,6 +211,7 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
 
         Tensor hidden = inputProjection.forward(sample);
         requireFeatureShape(hidden, sample.shape().dim(0), firstChannels, "conv_in");
+        requireSpatialShape(hidden, sample.shape().dim(2), sample.shape().dim(3), "conv_in");
         UNetSkipConnections skips = new UNetSkipConnections();
         skips.push(hidden);
 
@@ -215,6 +219,11 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
             StableDiffusionDownBlock2D.Output output =
                     downBlocks.get(index).forward(hidden, temb, contextForDownBlock(index, context));
             hidden = output.hidden();
+            StableDiffusionUNetConfig.DownStage stage = config.downStages().get(index);
+            requireFeatureShape(hidden, sample.shape().dim(0), stage.channels(), "down_blocks." + index);
+            int downDivisor = 1 << Math.min(index + 1, config.stageCount() - 1);
+            requireSpatialShape(hidden, sample.shape().dim(2) / downDivisor,
+                    sample.shape().dim(3) / downDivisor, "down_blocks." + index);
             List<Tensor> residuals = output.residualSamples();
             int expected = config.downStages().get(index).residualBlocks()
                     + (config.downStages().get(index).hasDownsampler() ? 1 : 0);
@@ -230,6 +239,9 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
         }
 
         hidden = midBlock.forward(hidden, temb, context);
+        requireFeatureShape(hidden, sample.shape().dim(0), config.blockOutChannels().getLast(), "mid_block");
+        requireSpatialShape(hidden, sample.shape().dim(2) / spatialDivisor,
+                sample.shape().dim(3) / spatialDivisor, "mid_block");
         for (int index = 0; index < upBlocks.size(); index++) {
             StableDiffusionUpBlock2D block = upBlocks.get(index);
             List<Tensor> residuals = new ArrayList<>(block.residualSampleCount());
@@ -237,6 +249,11 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
                 residuals.add(skips.pop());
             }
             hidden = block.forward(hidden, residuals, temb, contextForUpBlock(index, context));
+            StableDiffusionUNetConfig.UpStage stage = config.upStages().get(index);
+            requireFeatureShape(hidden, sample.shape().dim(0), stage.channels(), "up_blocks." + index);
+            int upDivisor = 1 << Math.max(0, config.stageCount() - index - 2);
+            requireSpatialShape(hidden, sample.shape().dim(2) / upDivisor,
+                    sample.shape().dim(3) / upDivisor, "up_blocks." + index);
         }
         skips.requireEmpty();
 
@@ -264,6 +281,13 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
 
     private int minimumSpatialDimension() {
         return 1 << (config.stageCount() - 1);
+    }
+
+    private static void requireSpatialShape(Tensor tensor, long height, long width, String module) {
+        if (tensor.shape().dim(2) != height || tensor.shape().dim(3) != width) {
+            throw new IllegalStateException(module + " must return spatial dimensions [" + height + ", "
+                    + width + "] but returned [" + tensor.shape().dim(2) + ", " + tensor.shape().dim(3) + "]");
+        }
     }
 
     private static void requireFeatureShape(Tensor tensor, long batch, int channels, String module) {
