@@ -27,7 +27,7 @@ class StableDiffusionDownBlock2DTest {
     @Test
     void registersAttentionAlongsideEachResidualBlock() {
         var block = new StableDiffusionDownBlock2D(
-                null, 0, 320, 320, 2, 1280,
+                new CpuBackend(), 0, 320, 320, 2, 1280,
                 8, 768, 1, true, false,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer());
 
