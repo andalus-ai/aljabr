@@ -214,4 +214,48 @@ class SingularValueDecompositionTest {
         assertMatrixClose(Matrix.identity(columns), svd.v().transpose().multiply(svd.v()), 1e-9);
     }
 
+
+    @Test void solvesMultipleRightHandSidesWithRankDeficientMinimumNormSolutions() {
+        Matrix a = Matrix.of(new double[][]{{1, 2}, {2, 4}, {3, 6}});
+        Matrix b = Matrix.of(new double[][]{{1, 0}, {2, 0}, {3, 1}});
+        SvdLeastSquaresMatrixResult result = SingularValueDecomposition.factor(a).solveWithDiagnostics(b);
+
+        assertEquals(2, result.solution().rows());
+        assertEquals(2, result.solution().columns());
+        assertEquals(1, result.rank());
+        assertEquals(1.0, result.conditionEstimate(), 1.0e-9);
+        assertEquals(0.2, result.solution().get(0, 0), 1.0e-8);
+        assertEquals(0.4, result.solution().get(1, 0), 1.0e-8);
+        assertEquals(3.0 / 70.0, result.solution().get(0, 1), 1.0e-8);
+        assertEquals(6.0 / 70.0, result.solution().get(1, 1), 1.0e-8);
+        double[] residuals = result.residualNorms();
+        assertEquals(0.0, residuals[0], 1.0e-8);
+        assertEquals(Math.sqrt(5.0 / 14.0), residuals[1], 1.0e-8);
+
+        residuals[0] = 99.0;
+        assertEquals(0.0, result.residualNorms()[0], 1.0e-8);
+    }
+
+    @Test void solvesWideMultipleRightHandSidesWithMinimumNormSolutions() {
+        Matrix a = Matrix.of(new double[][]{{1, 0, 1}, {0, 1, 1}});
+        Matrix b = Matrix.of(new double[][]{{2, 1}, {3, -1}});
+        SvdLeastSquaresMatrixResult result = SingularValueDecomposition.factor(a).solveWithDiagnostics(b);
+
+        assertEquals(3, result.solution().rows());
+        assertEquals(2, result.solution().columns());
+        assertEquals(2, result.rank());
+        assertMatrixClose(b, a.multiply(result.solution()), 1.0e-9);
+        assertEquals(0.0, result.residualNorms()[0], 1.0e-9);
+        assertEquals(0.0, result.residualNorms()[1], 1.0e-9);
+        assertMatrixClose(result.solution(),
+                SingularValueDecomposition.factor(a).solve(b), 0.0);
+    }
+
+    @Test void rejectsMultipleRightHandSidesWithIncorrectRowCount() {
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(
+                Matrix.of(new double[][]{{1, 0}, {0, 1}, {1, 1}}));
+        assertThrows(IllegalArgumentException.class,
+                () -> svd.solve(Matrix.of(new double[][]{{1}, {2}})));
+    }
+
 }
