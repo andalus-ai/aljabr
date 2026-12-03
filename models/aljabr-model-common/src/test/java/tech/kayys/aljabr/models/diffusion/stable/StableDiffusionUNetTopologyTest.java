@@ -45,7 +45,9 @@ class StableDiffusionUNetTopologyTest {
         assertThat(find(paths, "up_blocks.0.resnets.0").inputChannels()).isEqualTo(2560);
         assertThat(find(paths, "up_blocks.0.resnets.1").inputChannels()).isEqualTo(2560);
         assertThat(find(paths, "up_blocks.0.resnets.2").inputChannels()).isEqualTo(2560);
-        assertThat(find(paths, "up_blocks.3.resnets.2").inputChannels()).isEqualTo(960);
+        // The first two up-stage ResNets reduce the hidden width to 320;
+        // the final skip concatenation is therefore 320 + 320 = 640.
+        assertThat(find(paths, "up_blocks.3.resnets.2").inputChannels()).isEqualTo(640);
     }
 
     @Test
