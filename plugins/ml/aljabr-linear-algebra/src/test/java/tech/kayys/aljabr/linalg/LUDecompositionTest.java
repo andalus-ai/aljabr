@@ -44,11 +44,24 @@ class LUDecompositionTest {
     }
 
     @Test void determinantSignIncludesRowSwapsAndNegativeDiagonalFactors() {
-        LUDecomposition decomposition = LUDecomposition.factor(
+        LUDecomposition pivoted = LUDecomposition.factor(
                 Matrix.of(new double[][]{{0.0, 2.0}, {1.0, 1.0}}));
+        LUDecomposition negativeDiagonal = LUDecomposition.factor(
+                Matrix.of(new double[][]{{-2.0, 0.0}, {0.0, 3.0}}));
 
-        assertEquals(-1, decomposition.determinantSign());
-        assertEquals(Math.log(2.0), decomposition.logAbsDeterminant(), 1.0e-12);
+        assertEquals(-1, pivoted.determinantSign());
+        assertEquals(Math.log(2.0), pivoted.logAbsDeterminant(), 1.0e-12);
+        assertEquals(-1, negativeDiagonal.determinantSign());
+        assertEquals(Math.log(6.0), negativeDiagonal.logAbsDeterminant(), 1.0e-12);
+    }
+
+    @Test void determinantPreservesSubnormalRepresentableResult() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{Double.MIN_VALUE}}), new Tolerance(0.0, 0.0));
+
+        assertEquals(Double.MIN_VALUE, decomposition.determinant());
+        assertEquals(1, decomposition.determinantSign());
+        assertTrue(Double.isFinite(decomposition.logAbsDeterminant()));
     }
 
     @Test void solvesMultipleRightHandSides() {
