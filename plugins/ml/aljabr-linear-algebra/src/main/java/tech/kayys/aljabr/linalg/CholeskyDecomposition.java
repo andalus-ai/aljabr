@@ -71,6 +71,44 @@ public final class CholeskyDecomposition {
         return sum;
     }
 
+    /**
+     * Solves {@code A*X=B} for all columns of {@code B} using this factorization.
+     * The triangular factors are reused for every right-hand side.
+     *
+     * @param rightHandSides matrix whose rows equal the factored matrix size
+     * @return solution matrix with the same shape as {@code rightHandSides}
+     */
+    public Matrix solve(Matrix rightHandSides) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        int n = lower.rows();
+        if (rightHandSides.rows() != n)
+            throw new IllegalArgumentException("right-hand side row count must equal matrix size");
+
+        int columns = rightHandSides.columns();
+        double[][] solution = rightHandSides.toArray();
+
+        // Forward substitution: L*Y=B.
+        for (int row = 0; row < n; row++) {
+            for (int column = 0; column < columns; column++) {
+                double value = solution[row][column];
+                for (int k = 0; k < row; k++)
+                    value = Math.fma(-lower.get(row, k), solution[k][column], value);
+                solution[row][column] = value / lower.get(row, row);
+            }
+        }
+
+        // Back substitution: L^T*X=Y.
+        for (int row = n - 1; row >= 0; row--) {
+            for (int column = 0; column < columns; column++) {
+                double value = solution[row][column];
+                for (int k = row + 1; k < n; k++)
+                    value = Math.fma(-lower.get(k, row), solution[k][column], value);
+                solution[row][column] = value / lower.get(row, row);
+            }
+        }
+        return Matrix.of(solution);
+    }
+
     /** Solves A*x=b using forward and backward substitution. */
     public Vector solve(Vector rightHandSide) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
