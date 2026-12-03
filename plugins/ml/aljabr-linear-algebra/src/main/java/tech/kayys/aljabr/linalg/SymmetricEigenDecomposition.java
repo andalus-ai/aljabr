@@ -56,7 +56,9 @@ public final class SymmetricEigenDecomposition {
                     maximum = Math.max(maximum, Math.abs(apq));
                     if (Math.abs(apq) <= threshold) continue;
 
-                    double tau = (a[q][q] - a[p][p]) / (2.0 * apq);
+                    // Halve before subtracting: (aqq - app) can overflow even when both
+                    // diagonal entries and the resulting spectrum are finite.
+                    double tau = (0.5 * a[q][q] - 0.5 * a[p][p]) / apq;
                     double t = Math.copySign(1.0, tau) /
                             (Math.abs(tau) + Math.hypot(1.0, tau));
                     double c = 1.0 / Math.hypot(1.0, t);
