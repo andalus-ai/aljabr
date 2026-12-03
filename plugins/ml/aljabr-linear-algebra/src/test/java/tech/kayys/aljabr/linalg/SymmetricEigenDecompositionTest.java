@@ -89,6 +89,23 @@ class SymmetricEigenDecompositionTest {
                 0));
     }
 
+    @Test void reportsJacobiSweepCountAndFinalOffDiagonalMagnitude() {
+        Matrix diagonal = Matrix.of(new double[][]{{4.0, 0.0}, {0.0, 2.0}});
+        SymmetricEigenDecomposition diagonalEigen = SymmetricEigenDecomposition.factor(diagonal);
+        assertEquals(0, diagonalEigen.sweepsPerformed());
+        assertEquals(0.0, diagonalEigen.finalOffDiagonalMagnitude(), 0.0);
+
+        Matrix coupled = Matrix.of(new double[][]{{2.0, 1.0}, {1.0, 2.0}});
+        SymmetricEigenDecomposition coupledEigen = SymmetricEigenDecomposition.factor(coupled);
+        assertTrue(coupledEigen.sweepsPerformed() > 0);
+        assertTrue(coupledEigen.finalOffDiagonalMagnitude() <=
+                tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64
+                        .defaultFactorizationTolerance().absolute()
+                + coupled.scaledNormInfinity(
+                        tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64
+                                .defaultFactorizationTolerance().relative()));
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
