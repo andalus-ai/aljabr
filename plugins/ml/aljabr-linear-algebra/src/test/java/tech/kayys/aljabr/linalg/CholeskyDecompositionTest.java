@@ -16,6 +16,7 @@ class CholeskyDecompositionTest {
         assertEquals(1.0, x.get(0), 1e-12);
         assertEquals(1.0, x.get(1), 1e-12);
         assertEquals(8.0, cholesky.determinant(), 1e-12);
+        assertEquals(Math.log(8.0), cholesky.logDeterminant(), 1e-12);
     }
 
     @Test void rejectsNonsymmetricAndNonPositiveDefiniteMatrices() {
@@ -74,5 +75,17 @@ class CholeskyDecompositionTest {
                 () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 0.0}})));
         assertThrows(SingularMatrixException.class,
                 () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1.0, 0.0}, {0.0, -1e-12}})));
+    }
+
+    @Test void logDeterminantRemainsFiniteWhenDeterminantOverflowsOrUnderflows() {
+        CholeskyDecomposition large = CholeskyDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e200}}));
+        assertEquals(2.0 * Math.log(1.0e200), large.logDeterminant(), 1e-12);
+        assertEquals(Double.POSITIVE_INFINITY, large.determinant());
+
+        CholeskyDecomposition small = CholeskyDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-200}}));
+        assertEquals(2.0 * Math.log(1.0e-200), small.logDeterminant(), 1e-12);
+        assertEquals(0.0, small.determinant());
     }
 }

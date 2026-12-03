@@ -44,10 +44,31 @@ public final class CholeskyDecomposition {
     /** Returns the lower-triangular factor L. */
     public Matrix lower() { return lower; }
 
+    /**
+     * Returns the determinant of the factored matrix. The result may be
+     * positive infinity or zero when outside the representable double range;
+     * use {@link #logDeterminant()} when that distinction matters.
+     */
     public double determinant() {
-        double product = 1.0;
-        for (int i = 0; i < lower.rows(); i++) product *= lower.get(i, i);
-        return product * product;
+        return Math.exp(logDeterminant());
+    }
+
+    /**
+     * Returns {@code log(det(A))} as twice the sum of the logarithms of the
+     * positive diagonal entries of L, avoiding intermediate product overflow
+     * and underflow.
+     */
+    public double logDeterminant() {
+        double sum = 0.0;
+        double compensation = 0.0;
+        for (int i = 0; i < lower.rows(); i++) {
+            double term = 2.0 * Math.log(lower.get(i, i));
+            double adjusted = term - compensation;
+            double next = sum + adjusted;
+            compensation = (next - sum) - adjusted;
+            sum = next;
+        }
+        return sum;
     }
 
     /** Solves A*x=b using forward and backward substitution. */
