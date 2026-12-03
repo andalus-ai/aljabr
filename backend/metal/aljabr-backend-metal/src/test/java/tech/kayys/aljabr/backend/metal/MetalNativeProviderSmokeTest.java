@@ -12,6 +12,7 @@ import java.lang.foreign.ValueLayout;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 
 import tech.kayys.aljabr.metal.binding.MetalBinding;
 import tech.kayys.aljabr.spi.compute.ComputeProvider;
@@ -24,7 +25,7 @@ import tech.kayys.aljabr.spi.provider.ProviderContext;
  */
 class MetalNativeProviderSmokeTest {
     @Test
-    @EnabledIfSystemProperty(named = "aljabr.metal.hardware.tests", matches = "true")
+    @EnabledIfEnvironmentVariable(named = "ALJABR_METAL_ENABLE_ELEMENTWISE_KERNELS", matches = "1|true")
     void nativeSineAndCosineMatchCpuReference() throws Exception {
         MetalComputeProvider provider = new MetalComputeProvider();
         try (provider) {
