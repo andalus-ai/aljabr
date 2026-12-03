@@ -14,6 +14,40 @@ class LUDecompositionTest {
         assertEquals(-2.0, LUDecomposition.factor(a).determinant(), 1e-12);
     }
 
+    @Test void conditionNumberIsOneForIdentityAndScaleInvariantForUniformScaling() {
+        LUDecomposition identity = LUDecomposition.factor(Matrix.identity(3));
+        LUDecomposition scaledIdentity = LUDecomposition.factor(
+                Matrix.identity(3).scale(1.0e-100));
+
+        assertEquals(1.0, identity.conditionNumber1(), 1.0e-12);
+        assertEquals(1.0, identity.reciprocalConditionNumber1(), 1.0e-12);
+        assertEquals(1.0, scaledIdentity.conditionNumber1(), 1.0e-12);
+    }
+
+    @Test void conditionNumberUsesTheMatrixOneNormAndInverseSolves() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0, 1.0}, {0.0, 1.0}}));
+
+        assertEquals(4.0, decomposition.conditionNumber1(), 1.0e-12);
+        assertEquals(0.25, decomposition.reciprocalConditionNumber1(), 1.0e-12);
+    }
+
+    @Test void conditionNumberHighlightsNearSingularSystems() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 1.0e-12}}),
+                new Tolerance(0.0, 0.0));
+
+        assertEquals(1.0e12, decomposition.conditionNumber1(), 1.0e-3);
+        assertEquals(1.0e-12, decomposition.reciprocalConditionNumber1(), 1.0e-24);
+    }
+
+    @Test void conditionNumberReturnsInfinityWhenInverseNormIsUnrepresentable() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-308, 0.0}, {0.0, 1.0e308}}),
+                new Tolerance(0.0, 0.0));
+
+        assertEquals(Double.POSITIVE_INFINITY, decomposition.conditionNumber1());
+        assertEquals(0.0, decomposition.reciprocalConditionNumber1());
     @Test void determinantAvoidsIntermediateOverflowAndUnderflow() {
         Matrix matrix = Matrix.of(new double[][]{
                 {1.0e308, 0.0, 0.0, 0.0},
