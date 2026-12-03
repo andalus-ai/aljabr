@@ -122,6 +122,185 @@ class GgufValidatorTest {
                 .anyMatch(error -> error.contains("llama.block_count must be a positive integer")));
     }
 
+    @Test
+    void rejectsSpecialTokenIdOutsideVocabulary() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.bos_token_id", GgufMetaValue.ofUInt32(2));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "out-of-range-special-token.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("bos_token_id")
+                        && error.contains("outside tokenizer.ggml.tokens")));
+    }
+
+    @Test
+    void rejectsNegativeSpecialTokenId() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.eos_token_id", GgufMetaValue.ofInt32(-1));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "negative-special-token.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("eos_token_id")
+                        && error.contains("unsigned 32-bit integer")));
+    }
+
+    @Test
+    void rejectsFractionalSpecialTokenId() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.unknown_token_id", GgufMetaValue.ofFloat32(1.5f));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "fractional-special-token.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("unknown_token_id")
+                        && error.contains("unsigned 32-bit integer")));
+    }
+
+    @Test
+    void acceptsOptionalSpecialTokenIdsWithinVocabulary() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("llama"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b", "c")));
+        model.addMeta("tokenizer.ggml.bos_token_id", GgufMetaValue.ofUInt32(0));
+        model.addMeta("tokenizer.ggml.eos_token_id", GgufMetaValue.ofUInt32(2));
+        model.addMeta("tokenizer.ggml.padding_token_id", GgufMetaValue.ofUInt32(1));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "valid-special-token-ids.gguf"));
+
+        assertTrue(result.valid(), result.errors().toString());
+    }
+
+    @Test
+    void rejectsAddedTokenizerTokensWithWrongElementType() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("llama"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.added_tokens", GgufMetaValue.ofInt32Array(List.of(1)));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "invalid-added-tokenizer-tokens.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.added_tokens must be a string array")));
+    }
+
+    @Test
+    void acceptsOptionalAddedTokenizerTokens() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("llama"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.added_tokens", GgufMetaValue.ofStringArray(List.of("<extra>")));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "valid-added-tokenizer-tokens.gguf"));
+
+        assertTrue(result.valid(), result.errors().toString());
+    }
+
+    @Test
+    void rejectsTokenizerMetadataWithoutModel() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.added_tokens", GgufMetaValue.ofStringArray(List.of("<extra>")));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "tokenizer-metadata-without-model.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.model is missing")));
+    }
+
+    @Test
+    void rejectsTokenizerScoreArrayWithNonFiniteValue() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("llama"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.scores", GgufMetaValue.ofFloat32Array(List.of(0.1f, Float.NaN)));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "non-finite-tokenizer-score.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.scores")));
+    }
+
+    @Test
+    void rejectsTokenizerScoreArrayLengthMismatch() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("llama"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.scores", GgufMetaValue.ofFloat32Array(List.of(0.1f)));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "tokenizer-score-length-mismatch.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.scores")
+                        && error.contains("matching tokenizer.ggml.tokens")));
+    }
+
+    @Test
+    void rejectsFractionalTokenizerTokenTypes() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("llama"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.token_type", GgufMetaValue.ofFloat32Array(List.of(1.0f, 1.5f)));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "fractional-tokenizer-types.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.token_type")
+                        && error.contains("integers")));
+    }
+
+    @Test
+    void requiresStringMergesForGpt2Tokenizer() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("gpt2"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.merges", GgufMetaValue.ofInt32Array(List.of(1, 2)));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "invalid-gpt2-merges.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.merges")
+                        && error.contains("non-empty string array")));
+    }
+
+    @Test
+    void acceptsConsistentGpt2TokenizerMetadata() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("gpt2"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.scores", GgufMetaValue.ofFloat32Array(List.of(0.1f, 0.2f)));
+        model.addMeta("tokenizer.ggml.token_type", GgufMetaValue.ofInt32Array(List.of(1, 1)));
+        model.addMeta("tokenizer.ggml.merges", GgufMetaValue.ofStringArray(List.of("a b")));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "valid-gpt2-tokenizer.gguf"));
+
+        assertTrue(result.valid(), result.errors().toString());
+    }
+
     private static void putString(java.nio.ByteBuffer buffer, String value) {
         byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         buffer.putLong(bytes.length);
