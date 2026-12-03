@@ -282,7 +282,12 @@ public final class LUDecomposition {
      * The final permutation is applied in reverse to recover the original
      * variable ordering.
      */
-    private Vector solveTranspose(Vector rightHandSide) {
+    /**
+     * Solves A-transpose*x=b using this factorization, without constructing
+     * a transposed matrix or refactoring A.
+     */
+    public Vector solveTranspose(Vector rightHandSide) {
+        Objects.requireNonNull(rightHandSide, "rightHandSide");
         if (rightHandSide.size() != size())
             throw new IllegalArgumentException("right-hand side size must equal matrix size");
         int n = size();
@@ -458,6 +463,24 @@ public final class LUDecomposition {
                 logMatrixNorm + logSolutionNorm);
         if (logDenominator == Double.NEGATIVE_INFINITY) return Double.POSITIVE_INFINITY;
         return Math.exp(logResidualNorm - logDenominator);
+    }
+
+    /**
+     * Solves A-transpose*X=B for multiple right-hand sides using this
+     * factorization.
+     */
+    public Matrix solveTranspose(Matrix rightHandSides) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        if (rightHandSides.rows() != size())
+            throw new IllegalArgumentException("right-hand side row count must equal matrix size");
+        double[][] result = new double[size()][rightHandSides.columns()];
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            double[] values = new double[size()];
+            for (int row = 0; row < size(); row++) values[row] = rightHandSides.get(row, column);
+            Vector solution = solveTranspose(Vector.of(values));
+            for (int row = 0; row < size(); row++) result[row][column] = solution.get(row);
+        }
+        return Matrix.of(result);
     }
 
     public Matrix solve(Matrix rightHandSides) {
