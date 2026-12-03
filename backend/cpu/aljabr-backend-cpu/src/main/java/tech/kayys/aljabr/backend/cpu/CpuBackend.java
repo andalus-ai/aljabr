@@ -748,7 +748,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         Shape s = a.shape();
         long n = s.numel();
         HostAccessibleStorage o = allocateOutput(n * 4);
-        CpuTensorLayoutAccess.unary(a, o.segment(), n, null, x -> (float) Math.sin(x));
+        CpuTensorLayoutAccess.unary(a, o.segment(), n, CpuOps::sin, x -> (float) Math.sin(x));
         return out(s, o);
     }
 
@@ -757,7 +757,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         Shape s = a.shape();
         long n = s.numel();
         HostAccessibleStorage o = allocateOutput(n * 4);
-        CpuTensorLayoutAccess.unary(a, o.segment(), n, null, x -> (float) Math.cos(x));
+        CpuTensorLayoutAccess.unary(a, o.segment(), n, CpuOps::cos, x -> (float) Math.cos(x));
         return out(s, o);
     }
 
