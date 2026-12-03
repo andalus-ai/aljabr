@@ -20,12 +20,30 @@ public final class SymmetricEigenDecomposition {
     }
 
     public static SymmetricEigenDecomposition factor(Matrix matrix) {
-        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
+        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance(), MAX_SWEEPS);
     }
 
     public static SymmetricEigenDecomposition factor(Matrix matrix, Tolerance tolerance) {
+        return factor(matrix, tolerance, MAX_SWEEPS);
+    }
+
+    /**
+     * Computes a symmetric eigendecomposition with an explicit upper bound on
+     * cyclic Jacobi sweeps. The existing overloads retain their default limit.
+     *
+     * @param matrix the symmetric matrix to decompose
+     * @param tolerance symmetry and convergence tolerance
+     * @param maxSweeps maximum number of Jacobi sweeps; must be positive
+     * @return the eigendecomposition
+     * @throws IllegalArgumentException if the matrix is not square or maxSweeps is not positive
+     * @throws ArithmeticException if the iteration limit is reached before convergence
+     */
+    public static SymmetricEigenDecomposition factor(
+            Matrix matrix, Tolerance tolerance, int maxSweeps) {
         Objects.requireNonNull(matrix, "matrix");
         Objects.requireNonNull(tolerance, "tolerance");
+        if (maxSweeps < 1)
+            throw new IllegalArgumentException("maxSweeps must be positive");
         if (matrix.rows() != matrix.columns())
             throw new IllegalArgumentException("symmetric eigendecomposition requires a square matrix");
 
@@ -48,7 +66,7 @@ public final class SymmetricEigenDecomposition {
         for (int i = 0; i < n; i++) vectors[i][i] = 1.0;
 
         boolean converged = n < 2;
-        for (int sweep = 0; sweep < MAX_SWEEPS && !converged; sweep++) {
+        for (int sweep = 0; sweep < maxSweeps && !converged; sweep++) {
             double maximum = 0.0;
             for (int p = 0; p < n - 1; p++) {
                 for (int q = p + 1; q < n; q++) {
@@ -86,7 +104,7 @@ public final class SymmetricEigenDecomposition {
             if (maximum <= threshold) converged = true;
         }
         if (!converged) throw new ArithmeticException(
-                "Jacobi symmetric eigendecomposition did not converge within " + MAX_SWEEPS + " sweeps");
+                "Jacobi symmetric eigendecomposition did not converge within " + maxSweeps + " sweeps");
 
         // A final off-diagonal check avoids accepting a sweep that only became small after rotations.
         for (int i = 0; i < n; i++)
