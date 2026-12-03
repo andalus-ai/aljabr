@@ -360,6 +360,8 @@ void aljabr_metal_compile_runtime_pipelines(
       compile_pipeline(library, @"aljabr_layernorm_rows_kernel");
   pipelines->silu = compile_pipeline(library, @"aljabr_silu_kernel");
   pipelines->gelu = compile_pipeline(library, @"aljabr_gelu_kernel");
+  pipelines->sin = compile_pipeline(library, @"aljabr_sin_kernel");
+  pipelines->cos = compile_pipeline(library, @"aljabr_cos_kernel");
   pipelines->softmax = compile_pipeline(library, @"aljabr_softmax_kernel");
   pipelines->softmax_rows =
       compile_pipeline(library, @"aljabr_softmax_rows_kernel");
