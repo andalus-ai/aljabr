@@ -22,8 +22,9 @@ import org.openjdk.jmh.annotations.Warmup;
  * <p>Matrix construction is outside the measured operation. Both methods
  * factor the same deterministic tall matrix; the graded-column case helps
  * expose the additional pivot-search and trailing-norm cost when column
- * magnitudes differ. Run with
- * {@code ./gradlew :plugins:ml:aljabr-linear-algebra:jmh}.</p>
+ * magnitudes differ. Each benchmark consumes a checksum of the computed
+ * R diagonal so the measured factorization contributes to the result. Run
+ * with {@code ./gradlew :plugins:ml:aljabr-linear-algebra:jmh}.</p>
  */
 @State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
@@ -59,12 +60,20 @@ public class QRFactorizationBenchmark {
     }
 
     @Benchmark
-    public int householderQr() {
-        return QRDecomposition.factor(matrix).r().rows();
+    public double householderQr() {
+        return diagonalChecksum(QRDecomposition.factor(matrix).r());
     }
 
     @Benchmark
-    public int columnPivotedQr() {
-        return PivotedQRDecomposition.factor(matrix).r().rows();
+    public double columnPivotedQr() {
+        return diagonalChecksum(PivotedQRDecomposition.factor(matrix).r());
+    }
+
+    private static double diagonalChecksum(Matrix upper) {
+        double checksum = 0.0;
+        for (int i = 0; i < upper.rows(); i++) {
+            checksum = Math.fma(i + 1.0, upper.get(i, i), checksum);
+        }
+        return checksum;
     }
 }
