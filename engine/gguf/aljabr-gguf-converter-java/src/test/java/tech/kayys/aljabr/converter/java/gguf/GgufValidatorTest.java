@@ -61,6 +61,29 @@ class GgufValidatorTest {
     }
 
     @Test
+    void reportsParserRejectedMetadataAsValidationError() throws Exception {
+        java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(128)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        buffer.putInt(3);
+        buffer.putLong(0);
+        buffer.putLong(1);
+        putString(buffer, "general.alignment");
+        buffer.putInt(6); // FLOAT32
+        buffer.putFloat(32.5f);
+        buffer.flip();
+        Path malformed = temporaryDirectory.resolve("fractional-alignment.gguf");
+        Files.write(malformed, buffer);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(malformed);
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("Invalid GGUF structure")
+                        && error.contains("general.alignment")));
+    }
+
+    @Test
     void rejectsNonStringArchitectureMetadata() throws Exception {
         GgufModel model = new GgufModel();
         model.addMeta("general.architecture", GgufMetaValue.ofUInt32(7));
@@ -89,6 +112,12 @@ class GgufValidatorTest {
         assertFalse(result.valid());
         assertTrue(result.errors().stream()
                 .anyMatch(error -> error.contains("llama.block_count must be a positive integer")));
+    }
+
+    private static void putString(java.nio.ByteBuffer buffer, String value) {
+        byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        buffer.putLong(bytes.length);
+        buffer.put(bytes);
     }
 
     private GgufModel modelWithTensors(List<GGUFTensorInfo> tensors) {
