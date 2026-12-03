@@ -33,6 +33,8 @@ class SingularValueDecompositionTest {
         Matrix a = Matrix.of(new double[][]{{1, 2}, {2, 4}, {3, 6}});
         SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
         assertEquals(1, svd.rank());
+        assertMatrixClose(Matrix.identity(2), svd.u().transpose().multiply(svd.u()), 1e-9);
+        assertMatrixClose(Matrix.identity(2), svd.v().transpose().multiply(svd.v()), 1e-9);
         Vector x = svd.solve(Vector.of(1, 2, 3));
         Vector residual = a.multiply(x).subtract(Vector.of(1, 2, 3));
         assertTrue(residual.norm2() < 1e-9);
@@ -106,6 +108,29 @@ class SingularValueDecompositionTest {
         Matrix diagonal = Matrix.of(new double[][]{{svd.singularValues()[0], 0},
                 {0, svd.singularValues()[1]}});
         assertMatrixClose(a, svd.u().multiply(diagonal).multiply(svd.v().transpose()), 1e-24);
+    }
+
+
+    @Test void completesNumericallyNegligibleSingularDirectionsForTallAndWideMatrices() {
+        Matrix tall = Matrix.of(new double[][]{
+                {1.0, 0.0}, {0.0, 1.0e-14}, {0.0, 0.0}});
+        SingularValueDecomposition tallSvd =
+                SingularValueDecomposition.factor(tall, tech.kayys.aljabr.numerics.Tolerance.relativeOnly(1.0e-12));
+        assertEquals(1, tallSvd.rank());
+        assertMatrixClose(Matrix.identity(2),
+                tallSvd.u().transpose().multiply(tallSvd.u()), 1.0e-12);
+        assertMatrixClose(Matrix.identity(2),
+                tallSvd.v().transpose().multiply(tallSvd.v()), 1.0e-12);
+
+        Matrix wide = Matrix.of(new double[][]{
+                {1.0, 0.0, 0.0}, {0.0, 1.0e-14, 0.0}});
+        SingularValueDecomposition wideSvd =
+                SingularValueDecomposition.factor(wide, tech.kayys.aljabr.numerics.Tolerance.relativeOnly(1.0e-12));
+        assertEquals(1, wideSvd.rank());
+        assertMatrixClose(Matrix.identity(2),
+                wideSvd.u().transpose().multiply(wideSvd.u()), 1.0e-12);
+        assertMatrixClose(Matrix.identity(2),
+                wideSvd.v().transpose().multiply(wideSvd.v()), 1.0e-12);
     }
 
     @Test void zeroMatrixStillProducesOrthonormalThinLeftSingularVectors() {
