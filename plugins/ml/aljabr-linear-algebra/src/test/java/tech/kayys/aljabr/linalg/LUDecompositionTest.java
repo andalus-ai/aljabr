@@ -203,4 +203,35 @@ class LUDecompositionTest {
                 () -> decomposition.solveRefined(Vector.of(1.0, 2.0), 2, 0.0));
     }
 
+
+    @Test void refinedSolveReportsComponentwiseBackwardErrorForIllScaledSystem() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-100, 0.0}, {0.0, 1.0e100}});
+        Vector expected = Vector.of(2.0, -3.0);
+        Vector rhs = a.multiply(expected);
+
+        IterativeRefinementResult result = LUDecomposition.factor(a,
+                new Tolerance(0.0, 0.0)).solveRefined(rhs, 5, 1.0e-14);
+
+        assertTrue(Double.isFinite(result.initialComponentwiseBackwardError()));
+        assertTrue(Double.isFinite(result.finalComponentwiseBackwardError()));
+        assertTrue(result.converged());
+        assertEquals(expected.get(0), result.solution().get(0), 1.0e-12);
+        assertEquals(expected.get(1), result.solution().get(1), 1.0e-12);
+    }
+
+    @Test void componentwiseBackwardErrorUsesPerEquationScaling() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 1.0e-12},
+                {1.0e12, 1.0}
+        });
+        Vector expected = Vector.of(1.0, -1.0);
+        Vector rhs = a.multiply(expected);
+
+        IterativeRefinementResult result = LUDecomposition.factor(a,
+                new Tolerance(0.0, 0.0)).solveRefined(rhs, 5, 1.0e-12);
+
+        assertTrue(result.finalComponentwiseBackwardError() <= 1.0e-12);
+        assertTrue(result.converged());
+    }
+
 }
