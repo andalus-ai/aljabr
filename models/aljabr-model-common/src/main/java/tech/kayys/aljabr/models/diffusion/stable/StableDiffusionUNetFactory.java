@@ -77,6 +77,23 @@ public final class StableDiffusionUNetFactory {
                 midBlock, upBlocks, outputNorm, outputProjection);
     }
 
+    /**
+     * Builds a model using Aljabr's canonical two-layer timestep embedding MLP.
+     * The caller still supplies the sinusoidal timestep projection as the
+     * model's timestep input; backend-specific sinusoidal projection is kept
+     * separate from this trainable checkpoint-aligned MLP.
+     */
+    public static StableDiffusionUNet2DConditionModel createWithTimestepEmbedding(
+            ComputeBackend backend,
+            StableDiffusionUNetConfig config,
+            UNetAttentionFactory attentionFactory) {
+        Objects.requireNonNull(backend, "backend must not be null");
+        Objects.requireNonNull(config, "config must not be null");
+        NNModule timestepEmbedding = new StableDiffusionTimestepEmbedding(
+                backend, config.blockOutChannels().getFirst(), config.timeEmbeddingDim());
+        return create(backend, config, timestepEmbedding, attentionFactory);
+    }
+
     private static List<StableDiffusionDownBlock2D> createDownBlocks(
             ComputeBackend backend,
             StableDiffusionUNetConfig config,

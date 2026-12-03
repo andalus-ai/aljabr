@@ -324,6 +324,16 @@ public interface Tensor extends AutoCloseable {
 
     Tensor exp();
 
+    /** Returns a newly owned tensor containing the element-wise sine. */
+    default Tensor sin() {
+        return backend().sin(this);
+    }
+
+    /** Returns a newly owned tensor containing the element-wise cosine. */
+    default Tensor cos() {
+        return backend().cos(this);
+    }
+
     Tensor silu();
 
     Tensor flatten();
