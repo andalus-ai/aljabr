@@ -30,6 +30,7 @@ import tech.kayys.aljabr.models.UNetSkipConnections;
 public final class StableDiffusionUNet2DConditionModel extends NNModule {
 
     private final StableDiffusionUNetConfig config;
+    private final NNModule inputProjection;
     private final NNModule timeEmbedding;
     private final List<StableDiffusionDownBlock2D> downBlocks;
     private final StableDiffusionMidBlock2D midBlock;
@@ -50,7 +51,8 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
             NNModule outputProjection) {
         super(backend);
         this.config = Objects.requireNonNull(config, "config must not be null");
-        Objects.requireNonNull(inputProjection, "inputProjection must not be null");
+        this.inputProjection = register("conv_in",
+                Objects.requireNonNull(inputProjection, "inputProjection must not be null"));
         this.timeEmbedding = register("time_embedding",
                 Objects.requireNonNull(timeEmbedding, "timeEmbedding must not be null"));
         this.downBlocks = registerDownBlocks(downBlocks, config);
@@ -61,7 +63,6 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
                 Objects.requireNonNull(outputNormActivation, "outputNormActivation must not be null"));
         this.outputProjection = register("conv_out",
                 Objects.requireNonNull(outputProjection, "outputProjection must not be null"));
-        register("conv_in", inputProjection);
         this.skipPlan = StableDiffusionUNetSkipPlan.from(config);
         validateBlockTopology(config, this.downBlocks, this.midBlock, this.upBlocks);
     }
@@ -119,7 +120,10 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
             }
         }
         StableDiffusionUNetConfig.MidBlock mid = config.midBlock();
-        if (midBlock.resnetCount() != mid.residualBlocks()
+        if (midBlock.channels() != mid.channels()
+                || midBlock.timeEmbeddingChannels() != config.timeEmbeddingDim()
+                || midBlock.contextDim() != config.crossAttentionDim()
+                || midBlock.resnetCount() != mid.residualBlocks()
                 || midBlock.attentionResnetPairCount() != mid.residualBlocks() - 1) {
             throw new IllegalArgumentException("mid block does not match the Stable Diffusion family configuration");
         }
@@ -130,7 +134,14 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
             StableDiffusionUNetConfig.UpStage stage = upStages.get(index);
             StableDiffusionUpBlock2D block = upBlocks.get(index);
             int residualCount = stage.residualBlocks();
-            if (block.residualSampleCount() != residualCount
+            List<Integer> expectedSkipChannels = plan.consumed().subList(cursor, cursor + residualCount)
+                    .stream().map(StableDiffusionUNetSkipPlan.SkipConsumption::skipChannels).toList();
+            int expectedHiddenChannels = index == 0
+                    ? config.blockOutChannels().getLast()
+                    : config.blockOutChannels().get(config.stageCount() - index);
+            if (block.hiddenChannels() != expectedHiddenChannels
+                    || !block.skipChannels().equals(expectedSkipChannels)
+                    || block.residualSampleCount() != residualCount
                     || block.outChannels() != stage.channels()
                     || block.hasUpsampler() != stage.hasUpsampler()
                     || block.hasCrossAttention()
@@ -189,7 +200,6 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
                     + config.timeEmbeddingDim() + "]");
         }
 
-        NNModule inputProjection = getChild("conv_in");
         Tensor hidden = inputProjection.forward(sample);
         requireFeatureShape(hidden, sample.shape().dim(0), firstChannels, "conv_in");
         UNetSkipConnections skips = new UNetSkipConnections();
