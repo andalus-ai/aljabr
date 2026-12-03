@@ -156,6 +156,20 @@ class GgufValidatorTest {
     }
 
     @Test
+    void rejectsFractionalTokenizerTokenTypes() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("llama"));
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.token_type", GgufMetaValue.ofFloat32Array(List.of(1.0f, 1.5f)));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(write(model, "invalid-tokenizer-types.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("tokenizer.ggml.token_type must be a integer array")));
+    }
+
+    @Test
     void requiresStringMergesForGpt2Tokenizer() throws Exception {
         GgufModel model = modelWithTensors(List.of());
         model.addMeta("tokenizer.ggml.model", GgufMetaValue.ofString("gpt2"));
