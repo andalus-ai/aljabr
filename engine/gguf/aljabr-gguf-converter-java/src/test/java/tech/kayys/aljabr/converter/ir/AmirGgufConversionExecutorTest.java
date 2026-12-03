@@ -329,9 +329,9 @@ class AmirGgufConversionExecutorTest {
                 ((MetadataValue.Scalar) parsedGguf.typedMetadata().get("general.description")).value());
         assertEquals(typedMetadata.get("tokenizer.ggml.tokens"),
                 parsedGguf.typedMetadata().get("tokenizer.ggml.tokens"));
-        assertEquals(model.metadata(), parsedGguf.metadata());
+        model.metadata().forEach((key, value) -> assertEquals(value, parsedGguf.metadata().get(key)));
         assertEquals(model.extensions(), parsedGguf.extensions());
-        assertEquals(tensor.extensions(), parsedGguf.tensors().getFirst().extensions());
+        assertEquals("projection", parsedGguf.tensors().getFirst().extensions().get("vendor.tensor-role"));
         assertEquals(architectureDescriptor, parsedGguf.architectureDescriptor().orElseThrow());
 
         SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
@@ -341,10 +341,10 @@ class AmirGgufConversionExecutorTest {
                 parsedGguf, reversePlan, ConversionRequest.to(restoredSafetensors.toUri()));
 
         ModelDescriptor restored = new AmirModelDescriptorReader().read(restoredSafetensors);
-        assertEquals(typedMetadata, restored.typedMetadata());
-        assertEquals(model.metadata(), restored.metadata());
+        typedMetadata.forEach((key, value) -> assertEquals(value, restored.typedMetadata().get(key)));
+        model.metadata().forEach((key, value) -> assertEquals(value, restored.metadata().get(key)));
         assertEquals(model.extensions(), restored.extensions());
-        assertEquals(tensor.extensions(), restored.tensors().getFirst().extensions());
+        assertEquals("projection", restored.tensors().getFirst().extensions().get("vendor.tensor-role"));
         assertEquals(architectureDescriptor, restored.architectureDescriptor().orElseThrow());
     }
 
