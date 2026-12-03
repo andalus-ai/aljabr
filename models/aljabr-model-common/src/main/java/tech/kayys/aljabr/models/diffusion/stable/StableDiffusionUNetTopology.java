@@ -80,7 +80,8 @@ public final class StableDiffusionUNetTopology {
                 }
             }
             if (stage.hasUpsampler()) {
-                int outputChannels = config.blockOutChannels().get(stage.sourceDownStageIndex() - 1);
+                // The Diffusers upsampler changes spatial resolution, not channel width.
+                int outputChannels = stage.channels();
                 paths.add(path(prefix + ".upsamplers.0", ModuleKind.UPSAMPLE,
                         stage.index(), 0, hiddenChannels, outputChannels, 0));
                 hiddenChannels = outputChannels;
