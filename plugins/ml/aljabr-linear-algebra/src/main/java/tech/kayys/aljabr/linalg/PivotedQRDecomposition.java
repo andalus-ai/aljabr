@@ -191,6 +191,18 @@ public final class PivotedQRDecomposition {
      * @return least-squares solution with {@code columns} rows
      */
     public Matrix solveLeastSquares(Matrix rightHandSides) {
+        return solveLeastSquaresWithDiagnostics(rightHandSides).solution();
+    }
+
+    /**
+     * Solves a full-column-rank least-squares problem for each right-hand-side
+     * column and reports its residual norm independently.
+     *
+     * <p>The residual for column {@code j} is computed from entries
+     * {@code columns..rows-1} of {@code Q^T*B[:,j]}, avoiding reconstruction
+     * of A and materialization of Q. Rank-deficient systems are rejected.</p>
+     */
+    public LeastSquaresMatrixResult solveLeastSquaresWithDiagnostics(Matrix rightHandSides) {
         Objects.requireNonNull(rightHandSides, "rightHandSides");
         if (rightHandSides.rows() != rows)
             throw new IllegalArgumentException("right-hand side row count must equal matrix row count");
@@ -230,7 +242,14 @@ public final class PivotedQRDecomposition {
         for (int pivotedColumn = 0; pivotedColumn < columns; pivotedColumn++)
             System.arraycopy(pivoted[pivotedColumn], 0,
                     solution[permutation[pivotedColumn]], 0, rightHandSideCount);
-        return Matrix.of(solution);
+
+        double[] residualNorms = new double[rightHandSideCount];
+        for (int column = 0; column < rightHandSideCount; column++)
+            for (int row = columns; row < rows; row++)
+                residualNorms[column] = Math.hypot(residualNorms[column], transformed[row][column]);
+
+        return new LeastSquaresMatrixResult(
+                Matrix.of(solution), residualNorms, rank, diagonalConditionEstimate());
     }
 
     /**
