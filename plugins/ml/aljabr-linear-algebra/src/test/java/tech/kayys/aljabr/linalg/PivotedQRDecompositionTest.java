@@ -1,0 +1,78 @@
+package tech.kayys.aljabr.linalg;
+
+import org.junit.jupiter.api.Test;
+import static org.junit.jupiter.api.Assertions.*;
+
+class PivotedQRDecompositionTest {
+    @Test
+    void reconstructsColumnPermutedMatrix() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 100.0, 2.0},
+                {2.0, 201.0, -1.0},
+                {3.0, 298.0, 4.0},
+                {4.0, 405.0, 1.0},
+                {5.0, 497.0, -2.0}
+        });
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(a);
+        Matrix q = decomposition.q();
+        Matrix r = decomposition.r();
+        int[] permutation = decomposition.permutation();
+
+        assertEquals(3, decomposition.rank());
+        assertEquals(1, permutation[0], "largest-norm column should be pivoted first");
+        for (int row = 0; row < a.rows(); row++) {
+            for (int column = 0; column < a.columns(); column++) {
+                double reconstructed = 0.0;
+                for (int k = 0; k < a.columns(); k++)
+                    reconstructed = Math.fma(q.get(row, k), r.get(k, column), reconstructed);
+                assertEquals(a.get(row, permutation[column]), reconstructed, 1.0e-9);
+            }
+        }
+        Matrix orthogonality = q.transpose().multiply(q);
+        for (int i = 0; i < orthogonality.rows(); i++)
+            for (int j = 0; j < orthogonality.columns(); j++)
+                assertEquals(i == j ? 1.0 : 0.0, orthogonality.get(i, j), 1.0e-10);
+    }
+
+    @Test
+    void estimatesRankAndRejectsRankDeficientSolve() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 2.0, 3.0},
+                {2.0, 4.0, 6.0},
+                {3.0, 6.0, 9.0},
+                {4.0, 8.0, 12.0}
+        });
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(a);
+        assertEquals(1, decomposition.rank());
+        assertThrows(SingularMatrixException.class,
+                () -> decomposition.solveLeastSquares(Vector.of(1.0, 2.0, 3.0, 4.0)));
+    }
+
+    @Test
+    void restoresOriginalColumnOrderAfterLeastSquaresSolve() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 100.0},
+                {2.0, 201.0},
+                {3.0, 298.0},
+                {5.0, 405.0}
+        });
+        Vector expected = Vector.of(2.0, -0.5);
+        Vector b = a.multiply(expected);
+        Vector actual = PivotedQRDecomposition.factor(a).solveLeastSquares(b);
+        assertEquals(expected.get(0), actual.get(0), 1.0e-10);
+        assertEquals(expected.get(1), actual.get(1), 1.0e-10);
+    }
+
+    @Test
+    void validatesDimensionsAndReturnsDefensivePermutationCopy() {
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(
+                Matrix.of(new double[][]{{2.0, 1.0}, {1.0, 3.0}, {4.0, -1.0}}));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.applyQ(Vector.of(1.0, 2.0, 3.0)));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.applyQTranspose(Vector.of(1.0, 2.0)));
+        int[] permutation = decomposition.permutation();
+        permutation[0] = -1;
+        assertNotEquals(-1, decomposition.permutation()[0]);
+    }
+}
