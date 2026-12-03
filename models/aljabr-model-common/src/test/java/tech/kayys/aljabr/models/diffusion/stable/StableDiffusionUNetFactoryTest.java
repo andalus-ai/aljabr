@@ -6,6 +6,7 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.nn.NNModule;
 import tech.kayys.aljabr.core.tensor.Tensor;
@@ -27,7 +28,7 @@ class StableDiffusionUNetFactoryTest {
                 StableDiffusionUNetConfig.ResnetTimeScaleShift.ADDITIVE);
 
         StableDiffusionUNet2DConditionModel model = StableDiffusionUNetFactory.create(
-                null, config, new IdentityModule(),
+                new CpuBackend(), config, new IdentityModule(),
                 (backend, channels, heads, headDim, contextDim) -> new IdentityAttention(backend));
 
         assertThat(model.downBlockCount()).isEqualTo(2);
