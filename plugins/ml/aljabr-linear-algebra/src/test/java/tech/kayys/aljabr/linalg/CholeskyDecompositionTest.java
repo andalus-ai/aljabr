@@ -97,6 +97,26 @@ class CholeskyDecompositionTest {
                 () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1.0, 0.0}, {0.0, -1e-12}})));
     }
 
+    @Test void solvesMultipleRightHandSidesWithOneFactorization() {
+        Matrix a = Matrix.of(new double[][]{{4.0, 2.0}, {2.0, 3.0}});
+        Matrix expected = Matrix.of(new double[][]{{1.0, -2.0}, {1.0, 3.0}});
+        Matrix rightHandSides = a.multiply(expected);
+
+        Matrix actual = CholeskyDecomposition.factor(a).solve(rightHandSides);
+        for (int row = 0; row < expected.rows(); row++)
+            for (int column = 0; column < expected.columns(); column++)
+                assertEquals(expected.get(row, column), actual.get(row, column), 1e-12);
+        assertEquals(rightHandSides.rows(), actual.rows());
+        assertEquals(rightHandSides.columns(), actual.columns());
+    }
+
+    @Test void rejectsMultipleRightHandSidesWithWrongRowCount() {
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(
+                Matrix.of(new double[][]{{2.0, 0.0}, {0.0, 3.0}}));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solve(Matrix.of(new double[][]{{1.0, 2.0, 3.0}})));
+    }
+
     @Test void logDeterminantRemainsFiniteWhenDeterminantOverflowsOrUnderflows() {
         CholeskyDecomposition large = CholeskyDecomposition.factor(
                 Matrix.of(new double[][]{{1.0e200}}));

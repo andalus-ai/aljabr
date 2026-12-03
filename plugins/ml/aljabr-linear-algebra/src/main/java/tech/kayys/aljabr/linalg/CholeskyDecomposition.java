@@ -73,7 +73,8 @@ public final class CholeskyDecomposition {
 
     /**
      * Solves {@code A*X=B} for all columns of {@code B} using this factorization.
-     * The triangular factors are reused for every right-hand side.
+     * Each right-hand side is solved independently while reusing the same
+     * triangular factors and working storage.
      *
      * @param rightHandSides matrix whose rows equal the factored matrix size
      * @return solution matrix with the same shape as {@code rightHandSides}
