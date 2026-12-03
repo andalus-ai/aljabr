@@ -116,7 +116,8 @@ public final class GGUFParser {
             throw new IllegalArgumentException("GGUF general.alignment must be an integer");
         }
         long alignment = number.longValue();
-        if (alignment <= 0 || alignment > Integer.MAX_VALUE
+        if (!Double.isFinite(number.doubleValue()) || number.doubleValue() != (double) alignment
+                || alignment <= 0 || alignment > Integer.MAX_VALUE
                 || (alignment & (alignment - 1)) != 0) {
             throw new IllegalArgumentException(
                     "GGUF general.alignment must be a positive power of two: " + alignment);
