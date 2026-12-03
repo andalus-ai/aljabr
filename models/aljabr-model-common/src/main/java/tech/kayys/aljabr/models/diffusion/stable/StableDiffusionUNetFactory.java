@@ -87,6 +87,7 @@ public final class StableDiffusionUNetFactory {
             ComputeBackend backend,
             StableDiffusionUNetConfig config,
             UNetAttentionFactory attentionFactory) {
+        Objects.requireNonNull(backend, "backend must not be null");
         Objects.requireNonNull(config, "config must not be null");
         NNModule timestepEmbedding = new StableDiffusionTimestepEmbedding(
                 backend, config.blockOutChannels().getFirst(), config.timeEmbeddingDim());
