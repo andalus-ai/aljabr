@@ -350,6 +350,8 @@ class LUDecompositionTest {
                     "estimate should remain useful for size " + size
                             + ": estimate=" + estimate + ", exact=" + exact);
         }
+    }
+
     @Test void refinedSolveReportsConvergenceForAnExactSystem() {
         Matrix a = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
         Vector expected = Vector.of(2.0, -1.0);
