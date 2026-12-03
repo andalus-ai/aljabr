@@ -4,10 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
 
 class StableDiffusionMidBlock2DTest {
+
+    private static final CpuBackend BACKEND = new CpuBackend();
 
     @Test
     void registersDiffusersCompatibleResnetAttentionHierarchy() {

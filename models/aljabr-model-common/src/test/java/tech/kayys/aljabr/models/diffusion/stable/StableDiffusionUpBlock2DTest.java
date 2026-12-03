@@ -5,10 +5,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
 
 class StableDiffusionUpBlock2DTest {
+
+    private static final CpuBackend BACKEND = new CpuBackend();
 
     @Test
     void registersDiffusersCompatibleResnetAndUpsamplerPaths() {
