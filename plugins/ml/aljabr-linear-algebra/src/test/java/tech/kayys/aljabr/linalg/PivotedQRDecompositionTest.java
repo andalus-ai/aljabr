@@ -64,6 +64,50 @@ class PivotedQRDecompositionTest {
     }
 
     @Test
+    void agreesWithSvdRankAcrossVeryLargeAndSmallScales() {
+        Matrix base = Matrix.of(new double[][]{
+                {1.0, 2.0, 3.0},
+                {2.0, 1.0, 3.0},
+                {3.0, 4.0, 7.0},
+                {4.0, -1.0, 3.0},
+                {5.0, 2.0, 7.0}
+        });
+
+        for (double scale : new double[]{1.0e-150, 1.0, 1.0e150}) {
+            Matrix scaled = scale(base, scale);
+            int qrRank = PivotedQRDecomposition.factor(scaled).rank();
+            int svdRank = SingularValueDecomposition.factor(scaled).rank();
+            assertEquals(2, qrRank, "CPQR rank at scale " + scale);
+            assertEquals(svdRank, qrRank, "CPQR and SVD should agree at scale " + scale);
+        }
+    }
+
+    @Test
+    void agreesWithSvdForFullRankMatricesAcrossScales() {
+        Matrix base = Matrix.of(new double[][]{
+                {1.0, 0.0, 2.0},
+                {0.0, 2.0, 1.0},
+                {2.0, 1.0, 0.0},
+                {1.0, -1.0, 3.0},
+                {3.0, 2.0, 1.0}
+        });
+
+        for (double scale : new double[]{1.0e-150, 1.0, 1.0e150}) {
+            Matrix scaled = scale(base, scale);
+            int qrRank = PivotedQRDecomposition.factor(scaled).rank();
+            int svdRank = SingularValueDecomposition.factor(scaled).rank();
+            assertEquals(3, qrRank);
+            assertEquals(svdRank, qrRank);
+        }
+    }
+
+    @Test
+    void documentsTallOrSquareFactorizationDomain() {
+        Matrix wide = Matrix.of(new double[][]{{1.0, 2.0, 3.0}, {4.0, 5.0, 6.0}});
+        assertThrows(IllegalArgumentException.class, () -> PivotedQRDecomposition.factor(wide));
+    }
+
+    @Test
     void validatesDimensionsAndReturnsDefensivePermutationCopy() {
         PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(
                 Matrix.of(new double[][]{{2.0, 1.0}, {1.0, 3.0}, {4.0, -1.0}}));
@@ -74,5 +118,13 @@ class PivotedQRDecompositionTest {
         int[] permutation = decomposition.permutation();
         permutation[0] = -1;
         assertNotEquals(-1, decomposition.permutation()[0]);
+    }
+
+    private static Matrix scale(Matrix matrix, double scalar) {
+        double[][] values = matrix.toArray();
+        for (int row = 0; row < values.length; row++)
+            for (int column = 0; column < values[row].length; column++)
+                values[row][column] *= scalar;
+        return Matrix.of(values);
     }
 }
