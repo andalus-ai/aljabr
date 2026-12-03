@@ -14,6 +14,165 @@ class LUDecompositionTest {
         assertEquals(-2.0, LUDecomposition.factor(a).determinant(), 1e-12);
     }
 
+    @Test void conditionNumberIsOneForIdentityAndScaleInvariantForUniformScaling() {
+        LUDecomposition identity = LUDecomposition.factor(Matrix.identity(3));
+        LUDecomposition scaledIdentity = LUDecomposition.factor(
+                Matrix.identity(3).scale(1.0e-100));
+
+        assertEquals(1.0, identity.conditionNumber1(), 1.0e-12);
+        assertEquals(1.0, identity.reciprocalConditionNumber1(), 1.0e-12);
+        assertEquals(1.0, scaledIdentity.conditionNumber1(), 1.0e-12);
+    }
+
+    @Test void conditionNumberUsesTheMatrixOneNormAndInverseSolves() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0, 1.0}, {0.0, 1.0}}));
+
+        assertEquals(4.0, decomposition.conditionNumber1(), 1.0e-12);
+        assertEquals(0.25, decomposition.reciprocalConditionNumber1(), 1.0e-12);
+    }
+
+    @Test void conditionNumberHighlightsNearSingularSystems() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 1.0e-12}}),
+                new Tolerance(0.0, 0.0));
+
+        assertEquals(1.0e12, decomposition.conditionNumber1(), 1.0e-3);
+        assertEquals(1.0e-12, decomposition.reciprocalConditionNumber1(), 1.0e-24);
+    }
+
+    @Test void conditionNumberReturnsInfinityWhenInverseNormIsUnrepresentable() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-308, 0.0}, {0.0, 1.0e308}}),
+                new Tolerance(0.0, 0.0));
+
+        assertEquals(Double.POSITIVE_INFINITY, decomposition.conditionNumber1());
+        assertEquals(0.0, decomposition.reciprocalConditionNumber1());
+    @Test void determinantAvoidsIntermediateOverflowAndUnderflow() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e308, 0.0, 0.0, 0.0},
+                {0.0, 1.0e308, 0.0, 0.0},
+                {0.0, 0.0, 1.0e-308, 0.0},
+                {0.0, 0.0, 0.0, 1.0e-308}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix, new Tolerance(0.0, 0.0));
+
+        assertEquals(1.0, decomposition.determinant(), 1.0e-12);
+        assertEquals(1, decomposition.determinantSign());
+        assertEquals(0.0, decomposition.logAbsDeterminant(), 1.0e-12);
+    }
+
+    @Test void determinantReportsFinalOverflowAndUnderflowWithoutLosingLogMagnitude() {
+        LUDecomposition overflowing = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e200, 0.0}, {0.0, 1.0e200}}));
+        LUDecomposition underflowing = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-200, 0.0}, {0.0, 1.0e-200}}));
+
+        assertEquals(Double.POSITIVE_INFINITY, overflowing.determinant());
+        assertTrue(Double.isFinite(overflowing.logAbsDeterminant()));
+        assertEquals(2.0 * Math.log(1.0e200), overflowing.logAbsDeterminant(), 1.0e-12);
+
+        assertEquals(0.0, underflowing.determinant());
+        assertTrue(Double.isFinite(underflowing.logAbsDeterminant()));
+        assertEquals(2.0 * Math.log(1.0e-200), underflowing.logAbsDeterminant(), 1.0e-12);
+    }
+
+    @Test void determinantSignIncludesRowSwapsAndNegativeDiagonalFactors() {
+        LUDecomposition pivoted = LUDecomposition.factor(
+                Matrix.of(new double[][]{{0.0, 2.0}, {1.0, 1.0}}));
+        LUDecomposition negativeDiagonal = LUDecomposition.factor(
+                Matrix.of(new double[][]{{-2.0, 0.0}, {0.0, 3.0}}));
+
+        assertEquals(-1, pivoted.determinantSign());
+        assertEquals(Math.log(2.0), pivoted.logAbsDeterminant(), 1.0e-12);
+        assertEquals(-1, negativeDiagonal.determinantSign());
+        assertEquals(Math.log(6.0), negativeDiagonal.logAbsDeterminant(), 1.0e-12);
+    }
+
+    @Test void determinantPreservesSubnormalRepresentableResult() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{Double.MIN_VALUE}}), new Tolerance(0.0, 0.0));
+
+        assertEquals(Double.MIN_VALUE, decomposition.determinant());
+        assertEquals(1, decomposition.determinantSign());
+        assertTrue(Double.isFinite(decomposition.logAbsDeterminant()));
+    }
+
+    @Test void conditionEstimatorIsExactForIdentityAndScaleInvariant() {
+        LUDecomposition identity = LUDecomposition.factor(Matrix.identity(4));
+        LUDecomposition scaled = LUDecomposition.factor(Matrix.identity(4).scale(1.0e-80));
+
+        assertEquals(1.0, identity.estimateConditionNumber1(), 1.0e-12);
+        assertEquals(1.0, identity.estimateReciprocalConditionNumber1(), 1.0e-12);
+        assertEquals(1.0, scaled.estimateConditionNumber1(), 1.0e-12);
+    }
+
+    @Test void conditionEstimatorTracksNonNormalAndPivotedSystems() {
+        Matrix nonNormal = Matrix.of(new double[][]{{1.0, 1.0}, {0.0, 1.0}});
+        Matrix pivoted = Matrix.of(new double[][]{{0.0, 2.0}, {1.0, 1.0}});
+        LUDecomposition nonNormalLu = LUDecomposition.factor(nonNormal);
+        LUDecomposition pivotedLu = LUDecomposition.factor(pivoted);
+
+        double nonNormalEstimate = nonNormalLu.estimateConditionNumber1();
+        double pivotedEstimate = pivotedLu.estimateConditionNumber1();
+
+        assertTrue(nonNormalEstimate > 0.0);
+        assertTrue(nonNormalEstimate <= nonNormalLu.conditionNumber1() * (1.0 + 1.0e-12));
+        assertTrue(nonNormalEstimate >= 0.8 * nonNormalLu.conditionNumber1(),
+                "alternating probe should improve the non-normal estimate");
+        assertTrue(pivotedEstimate > 0.0);
+        assertTrue(pivotedEstimate <= pivotedLu.conditionNumber1() * (1.0 + 1.0e-12));
+        assertTrue(pivotedEstimate >= 0.5 * pivotedLu.conditionNumber1());
+    }
+
+    @Test void conditionEstimatorMatchesKnownHilbertFiveConditionNumber() {
+        double[][] values = new double[5][5];
+        for (int row = 0; row < 5; row++)
+            for (int column = 0; column < 5; column++)
+                values[row][column] = 1.0 / (row + column + 1.0);
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.of(values));
+
+        assertEquals(943656.0, decomposition.conditionNumber1(), 1.0e-3);
+        assertEquals(943656.0, decomposition.estimateConditionNumber1(), 1.0e-2);
+    }
+
+    @Test void conditionEstimatorBoundsAnAdversarialTriangularMatrix() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.of(new double[][]{
+                {1.0, 1.0, 1.0, 1.0},
+                {0.0, 1.0, 1.0, 1.0},
+                {0.0, 0.0, 1.0, 1.0},
+                {0.0, 0.0, 0.0, 1.0}
+        }));
+
+        assertEquals(8.0, decomposition.conditionNumber1(), 1.0e-12);
+        double estimate = decomposition.estimateConditionNumber1();
+        assertTrue(estimate <= 8.0 * (1.0 + 1.0e-12));
+        assertTrue(estimate >= 0.9 * 8.0,
+                "alternating probe should retain a useful estimate for a triangular adversary");
+    }
+
+    @Test void transposeSolveHandlesThreeCyclePivotPermutation() {
+        // P*U where P induces the pivot order [2, 0, 1].
+        Matrix matrix = Matrix.of(new double[][]{
+                {0.0, 3.0, 1.0},
+                {0.0, 0.0, 4.0},
+                {2.0, 1.0, 0.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+
+        assertEquals(2.5, decomposition.conditionNumber1(), 1.0e-12);
+        assertEquals(2.5, decomposition.estimateConditionNumber1(), 1.0e-12);
+    }
+
+    @Test void conditionEstimatorReportsUnrepresentableConditionAsInfinity() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-308, 0.0}, {0.0, 1.0e308}}),
+                new Tolerance(0.0, 0.0));
+
+        assertEquals(Double.POSITIVE_INFINITY, decomposition.estimateConditionNumber1());
+        assertEquals(0.0, decomposition.estimateReciprocalConditionNumber1());
+    }
+
     @Test void solvesMultipleRightHandSides() {
         Matrix a = Matrix.of(new double[][]{{3, 1}, {1, 2}});
         Matrix b = Matrix.of(new double[][]{{9, 1}, {8, 0}});
@@ -85,6 +244,29 @@ class LUDecompositionTest {
         assertTrue(error.getMessage().contains("not representable"));
     }
 
+    @Test void rejectsForwardSubstitutionOverflow() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 0.0},
+                {1.0e308, 1.0}
+        });
+        Vector rightHandSide = Vector.of(-1.0, 1.0e308);
+        LUDecomposition decomposition = LUDecomposition.factor(a, new Tolerance(0.0, 0.0));
+
+        ArithmeticException error = assertThrows(ArithmeticException.class,
+                () -> decomposition.solve(rightHandSide));
+        assertTrue(error.getMessage().contains("forward substitution"));
+    }
+
+    @Test void rejectsUnrepresentableDiagonalSolveResult() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-308}});
+        Vector rightHandSide = Vector.of(1.0e308);
+        LUDecomposition decomposition = LUDecomposition.factor(a, new Tolerance(0.0, 0.0));
+
+        ArithmeticException error = assertThrows(ArithmeticException.class,
+                () -> decomposition.solve(rightHandSide));
+        assertTrue(error.getMessage().contains("diagonal solve"));
+    }
+
     @Test void seededDiagonallyDominantSystemsHaveSmallSolveResiduals() {
         java.util.Random random = new java.util.Random(0x4c554cL);
         int size = 6;
@@ -104,6 +286,93 @@ class LUDecompositionTest {
         Vector x = LUDecomposition.factor(a).solve(a.multiply(Vector.of(expected)));
         Vector residual = a.multiply(x).subtract(a.multiply(Vector.of(expected)));
         assertTrue(residual.norm2() < 1e-10, "LU solve residual should remain small");
+    }
+
+
+    @Test void seededScaledDiagonallyDominantMatricesValidateConditionEstimates() {
+        java.util.Random random = new java.util.Random(0x4c554cL);
+        for (int size = 2; size <= 8; size++) {
+            double[][] values = new double[size][size];
+            for (int row = 0; row < size; row++) {
+                double offDiagonalSum = 0.0;
+                for (int column = 0; column < size; column++) {
+                    if (row == column) continue;
+                    values[row][column] = random.nextDouble() - 0.5;
+                    offDiagonalSum += Math.abs(values[row][column]);
+                }
+                values[row][row] = offDiagonalSum + 1.0;
+            }
+
+            // Exercise a range of column magnitudes in addition to pivoting.
+            for (int column = 0; column < size; column++) {
+                double scale = Math.pow(10.0, (column % 3) - 1);
+                for (int row = 0; row < size; row++) values[row][column] *= scale;
+            }
+
+            LUDecomposition decomposition = LUDecomposition.factor(Matrix.of(values));
+            double exact = decomposition.conditionNumber1();
+            double estimate = decomposition.estimateConditionNumber1();
+
+            assertTrue(Double.isFinite(estimate) && estimate > 0.0,
+                    "condition estimate should be positive and finite for size " + size);
+            assertTrue(estimate <= exact * (1.0 + 1.0e-10),
+                    "inverse-norm probes must not exceed the exact condition for size " + size);
+            assertTrue(estimate >= 0.5 * exact,
+                    "estimate should remain useful for size " + size
+                            + ": estimate=" + estimate + ", exact=" + exact);
+        }
+    @Test void refinedSolveReportsConvergenceForAnExactSystem() {
+        Matrix a = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        Vector expected = Vector.of(2.0, -1.0);
+        Vector rhs = a.multiply(expected);
+
+        IterativeRefinementResult result = LUDecomposition.factor(a)
+                .solveRefined(rhs, 5, 1.0e-14);
+
+        assertTrue(result.converged());
+        assertEquals(0, result.iterations());
+        assertEquals(0.0, result.finalBackwardError());
+        assertEquals(expected.get(0), result.solution().get(0), 1.0e-12);
+        assertEquals(expected.get(1), result.solution().get(1), 1.0e-12);
+    }
+
+    @Test void refinedSolveValidatesItsControls() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveRefined(Vector.of(1.0, 2.0), -1, 1.0e-12));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveRefined(Vector.of(1.0, 2.0), 2, 0.0));
+    }
+
+
+    @Test void refinedSolveReportsComponentwiseBackwardErrorForIllScaledSystem() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-100, 0.0}, {0.0, 1.0e100}});
+        Vector expected = Vector.of(2.0, -3.0);
+        Vector rhs = a.multiply(expected);
+
+        IterativeRefinementResult result = LUDecomposition.factor(a,
+                new Tolerance(0.0, 0.0)).solveRefined(rhs, 5, 1.0e-14);
+
+        assertTrue(Double.isFinite(result.initialComponentwiseBackwardError()));
+        assertTrue(Double.isFinite(result.finalComponentwiseBackwardError()));
+        assertTrue(result.converged());
+        assertEquals(expected.get(0), result.solution().get(0), 1.0e-12);
+        assertEquals(expected.get(1), result.solution().get(1), 1.0e-12);
+    }
+
+    @Test void componentwiseBackwardErrorUsesPerEquationScaling() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 1.0e-12},
+                {1.0e12, 1.0}
+        });
+        Vector expected = Vector.of(1.0, -1.0);
+        Vector rhs = a.multiply(expected);
+
+        IterativeRefinementResult result = LUDecomposition.factor(a,
+                new Tolerance(0.0, 0.0)).solveRefined(rhs, 5, 1.0e-12);
+
+        assertTrue(result.finalComponentwiseBackwardError() <= 1.0e-12);
+        assertTrue(result.converged());
     }
 
 }

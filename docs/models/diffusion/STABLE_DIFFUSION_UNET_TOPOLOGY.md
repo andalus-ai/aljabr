@@ -84,3 +84,22 @@ ResNet injection. The mid block validates NCHW channels, timestep embedding
 width, context width, batch compatibility, and backend ownership. The
 model-level composition connects the encoder skip stack, bottleneck, and
 decoder while preserving the caller-provided time-embedding module.
+
+## Timestep projection and embedding
+
+The UNet accepts either an already projected timestep tensor through
+`forward(sample, timestepProjection, context)`, or raw scheduler timestep
+values through `forwardWithTimestepValues(..., timestepProjection)`.
+
+`StableDiffusionSinusoidalTimestepProjection` implements the Diffusers
+sinusoidal convention with configurable cosine-first ordering, frequency
+shift, and maximum period. It performs timestep-dependent arithmetic using
+tensor operations. Fixed frequency constants are prepared once per forward
+call on the host and uploaded as a tensor; timestep values are not extracted
+to host memory.
+
+The CPU backend currently implements tensor sine and cosine. Other backends
+must implement the same `ComputeBackend.sin/cos` operations before using this
+projection; unsupported backends fail explicitly rather than silently
+transferring device data to the host. The trainable MLP uses the checkpoint
+names `time_embedding.linear_1.*` and `time_embedding.linear_2.*`.
