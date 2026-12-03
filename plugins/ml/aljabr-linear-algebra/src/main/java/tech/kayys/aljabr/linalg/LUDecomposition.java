@@ -305,6 +305,47 @@ public final class LUDecomposition {
         return Vector.of(solution);
     }
 
+    /**
+     * Computes the matrix 1-norm condition number {@code ||A||_1 * ||A^-1||_1}.
+     *
+     * <p>The inverse is not materialized: each inverse column is obtained by
+     * solving against a unit vector. This direct calculation costs O(n^3)
+     * after factorization and is intended for explicit diagnostics, not the
+     * inner loop of a solver. Returns positive infinity if an inverse column
+     * or either norm is not representable as a finite {@code double}.</p>
+     */
+    public double conditionNumber1() {
+        double inverseNormOne = 0.0;
+        for (int column = 0; column < size(); column++) {
+            double[] unit = new double[size()];
+            unit[column] = 1.0;
+            final Vector inverseColumn;
+            try {
+                inverseColumn = solve(Vector.of(unit));
+            } catch (ArithmeticException unrepresentable) {
+                return Double.POSITIVE_INFINITY;
+            }
+
+            double columnSum = 0.0;
+            for (int row = 0; row < size(); row++) {
+                columnSum += Math.abs(inverseColumn.get(row));
+                if (!Double.isFinite(columnSum)) return Double.POSITIVE_INFINITY;
+            }
+            inverseNormOne = Math.max(inverseNormOne, columnSum);
+        }
+        double condition = matrixNormOne * inverseNormOne;
+        return Double.isFinite(condition) ? condition : Double.POSITIVE_INFINITY;
+    }
+
+    /**
+     * Returns the reciprocal matrix 1-norm condition number.
+     * A value near zero indicates an ill-conditioned system.
+     */
+    public double reciprocalConditionNumber1() {
+        double condition = conditionNumber1();
+        return condition == Double.POSITIVE_INFINITY ? 0.0 : 1.0 / condition;
+    }
+
     /** Solves A*x=b using the stored pivoted factorization. */
     public Vector solve(Vector rightHandSide) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
