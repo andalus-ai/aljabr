@@ -8,10 +8,10 @@ class PivotedQRDecompositionTest {
     void reconstructsColumnPermutedMatrix() {
         Matrix a = Matrix.of(new double[][]{
                 {1.0, 100.0, 2.0},
-                {2.0, 200.0, -1.0},
-                {3.0, 300.0, 4.0},
-                {4.0, 400.0, 1.0},
-                {5.0, 500.0, -2.0}
+                {2.0, 201.0, -1.0},
+                {3.0, 298.0, 4.0},
+                {4.0, 405.0, 1.0},
+                {5.0, 497.0, -2.0}
         });
         PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(a);
         Matrix q = decomposition.q();
@@ -52,9 +52,9 @@ class PivotedQRDecompositionTest {
     void restoresOriginalColumnOrderAfterLeastSquaresSolve() {
         Matrix a = Matrix.of(new double[][]{
                 {1.0, 100.0},
-                {2.0, 200.0},
-                {3.0, 300.0},
-                {4.0, 400.0}
+                {2.0, 201.0},
+                {3.0, 298.0},
+                {5.0, 405.0}
         });
         Vector expected = Vector.of(2.0, -0.5);
         Vector b = a.multiply(expected);
