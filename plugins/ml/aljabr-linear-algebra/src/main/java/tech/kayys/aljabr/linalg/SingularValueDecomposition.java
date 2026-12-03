@@ -46,8 +46,16 @@ public final class SingularValueDecomposition {
         // rotations are scale invariant, while the unscaled squares can
         // overflow or underflow for otherwise finite input matrices.
         double inputScale = 0.0;
-        for (double[] row : b)
-            for (double value : row) inputScale = Math.max(inputScale, Math.abs(value));
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                double value = b[i][j];
+                if (!Double.isFinite(value)) {
+                    throw new IllegalArgumentException(
+                            "matrix entries must be finite; found " + value + " at (" + i + ", " + j + ")");
+                }
+                inputScale = Math.max(inputScale, Math.abs(value));
+            }
+        }
         if (inputScale > 0.0) {
             for (int i = 0; i < m; i++)
                 for (int j = 0; j < n; j++) b[i][j] /= inputScale;
@@ -109,8 +117,12 @@ public final class SingularValueDecomposition {
                 throw new ArithmeticException("singular value is outside the finite double range");
             singularValues[j] = sigma;
             for (int i = 0; i < n; i++) sortedV[i][j] = v[i][source];
-            if (sigma > 0.0) {
-                for (int i = 0; i < m; i++) u[i][j] = b[i][source] / sigma;
+            // B was divided by inputScale, so its column norm is
+            // normalizedSigma. Divide by that same normalized quantity to
+            // obtain a unit left singular vector. Using the rescaled sigma
+            // here incorrectly scales U by 1/inputScale.
+            if (normalizedSigma > 0.0) {
+                for (int i = 0; i < m; i++) u[i][j] = b[i][source] / normalizedSigma;
             } else {
                 completeOrthonormalColumn(u, j);
             }
