@@ -61,11 +61,21 @@ public final class LUDecomposition {
 
             for (int row = column + 1; row < n; row++) {
                 lu[row][column] /= lu[column][column];
-                for (int k = column + 1; k < n; k++)
+                requireFinite(lu[row][column], "LU multiplier at (" + row + ", " + column + ")");
+
+                for (int k = column + 1; k < n; k++) {
                     lu[row][k] = Math.fma(-lu[row][column], lu[column][k], lu[row][k]);
+                    requireFinite(lu[row][k], "LU update at (" + row + ", " + k + ")");
+                }
             }
         }
         return new LUDecomposition(lu, pivot, sign);
+    }
+
+    private static void requireFinite(double value, String operation) {
+        if (!Double.isFinite(value))
+            throw new ArithmeticException(operation + " produced a non-finite value; "
+                    + "the factorization is not representable in double precision");
     }
 
     public int size() { return pivot.length; }
