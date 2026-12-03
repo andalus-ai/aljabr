@@ -61,6 +61,18 @@ class GgufTargetCapabilityTest {
                 .anyMatch(diagnostic -> diagnostic.code().startsWith("GGUF_")));
     }
 
+    @Test
+    void rejectsNonLoadableGgmlLayoutVariantsDuringPreflight() {
+        var report = capability.assess(model(tensor("weight", "Q4_0_4_4", List.of(32L), null)));
+
+        assertEquals(tech.kayys.aljabr.spi.model.ir.CompatibilityReport.ConversionFidelity.UNSUPPORTED,
+                report.fidelity());
+        assertTrue(report.diagnostics().stream()
+                .anyMatch(diagnostic -> diagnostic.code().equals("GGUF_DTYPE_UNSUPPORTED")));
+        assertTrue(capability.planTransformations(model(
+                tensor("weight", "Q4_0_4_4", List.of(32L), null))).isEmpty());
+    }
+
     private static TensorDescriptor tensor(String name, String dtype, List<Long> shape,
                                            tech.kayys.aljabr.spi.model.ir.PayloadReference payload) {
         return new TensorDescriptor(name, dtype, shape, "unknown", null, payload);
