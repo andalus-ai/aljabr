@@ -37,24 +37,33 @@ public final class GgufValidator {
         List<String> warnings = new ArrayList<>();
 
         try (GGUFReader reader = new GGUFReader(path)) {
-            GGUFModel model = new GGUFParser()
-                    .parse(reader.segment(), reader.arena());
+            final GGUFModel model;
+            try {
+                model = new GGUFParser().parse(reader.segment(), reader.arena());
+            } catch (IllegalArgumentException | UnsupportedOperationException exception) {
+                errors.add("Invalid GGUF structure: " + exception.getMessage());
+                return new ValidationResult(false, errors, warnings);
+            }
             var metadata = model.metadata();
 
-            if (!metadata.containsKey("general.architecture")) {
-                errors.add("Missing required metadata: general.architecture");
+            Object architectureValue = metadata.get("general.architecture");
+            String architecture = null;
+            if (architectureValue instanceof String value && !value.isBlank()) {
+                architecture = value;
+            } else {
+                errors.add("Required metadata general.architecture must be a non-empty string");
             }
-            String architecture = String.valueOf(metadata.getOrDefault("general.architecture", "unknown"));
 
             if ("llama".equals(architecture)) {
-                checkRequiredKey(metadata, "llama.block_count", errors);
-                checkRequiredKey(metadata, "llama.embedding_length", errors);
-                checkRequiredKey(metadata, "llama.feed_forward_length", errors);
-                checkRequiredKey(metadata, "llama.attention.head_count", errors);
-                checkRequiredKey(metadata, "llama.context_length", errors);
+                checkPositiveIntegerMetadata(metadata, "llama.block_count", errors);
+                checkPositiveIntegerMetadata(metadata, "llama.embedding_length", errors);
+                checkPositiveIntegerMetadata(metadata, "llama.feed_forward_length", errors);
+                checkPositiveIntegerMetadata(metadata, "llama.attention.head_count", errors);
+                checkPositiveIntegerMetadata(metadata, "llama.context_length", errors);
             }
 
-            long alignment = numberValue(metadata.get("general.alignment"), 32);
+            long alignment = metadata.get("general.alignment") instanceof Number number
+                    ? number.longValue() : 32;
             long tensorDataBytes = reader.segment().byteSize() - model.dataStart();
             Set<String> tensorNames = new HashSet<>();
             List<GGUFTensorInfo> tensors = model.tensors();
@@ -126,16 +135,21 @@ public final class GgufValidator {
         return new ValidationResult(errors.isEmpty(), errors, warnings);
     }
 
-    private static void checkRequiredKey(
+    private static void checkPositiveIntegerMetadata(
             java.util.Map<String, Object> metadata,
             String key,
             List<String> errors) {
-        if (!metadata.containsKey(key)) {
-            errors.add("Missing required metadata: " + key);
+        Object value = metadata.get(key);
+        if (!(value instanceof Number number)) {
+            errors.add(metadata.containsKey(key)
+                    ? "Metadata " + key + " must be a positive integer"
+                    : "Missing required metadata: " + key);
+            return;
         }
-    }
-
-    private static long numberValue(Object value, long fallback) {
-        return value instanceof Number number ? number.longValue() : fallback;
+        long integerValue = number.longValue();
+        if (integerValue <= 0 || !Double.isFinite(number.doubleValue())
+                || number.doubleValue() != (double) integerValue) {
+            errors.add("Metadata " + key + " must be a positive integer");
+        }
     }
 }
