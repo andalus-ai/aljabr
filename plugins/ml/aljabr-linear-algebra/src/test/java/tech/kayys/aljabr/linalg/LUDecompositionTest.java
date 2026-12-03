@@ -14,6 +14,56 @@ class LUDecompositionTest {
         assertEquals(-2.0, LUDecomposition.factor(a).determinant(), 1e-12);
     }
 
+    @Test void determinantAvoidsIntermediateOverflowAndUnderflow() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e308, 0.0, 0.0, 0.0},
+                {0.0, 1.0e308, 0.0, 0.0},
+                {0.0, 0.0, 1.0e-308, 0.0},
+                {0.0, 0.0, 0.0, 1.0e-308}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix, new Tolerance(0.0, 0.0));
+
+        assertEquals(1.0, decomposition.determinant(), 1.0e-12);
+        assertEquals(1, decomposition.determinantSign());
+        assertEquals(0.0, decomposition.logAbsDeterminant(), 1.0e-12);
+    }
+
+    @Test void determinantReportsFinalOverflowAndUnderflowWithoutLosingLogMagnitude() {
+        LUDecomposition overflowing = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e200, 0.0}, {0.0, 1.0e200}}));
+        LUDecomposition underflowing = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-200, 0.0}, {0.0, 1.0e-200}}));
+
+        assertEquals(Double.POSITIVE_INFINITY, overflowing.determinant());
+        assertTrue(Double.isFinite(overflowing.logAbsDeterminant()));
+        assertEquals(2.0 * Math.log(1.0e200), overflowing.logAbsDeterminant(), 1.0e-12);
+
+        assertEquals(0.0, underflowing.determinant());
+        assertTrue(Double.isFinite(underflowing.logAbsDeterminant()));
+        assertEquals(2.0 * Math.log(1.0e-200), underflowing.logAbsDeterminant(), 1.0e-12);
+    }
+
+    @Test void determinantSignIncludesRowSwapsAndNegativeDiagonalFactors() {
+        LUDecomposition pivoted = LUDecomposition.factor(
+                Matrix.of(new double[][]{{0.0, 2.0}, {1.0, 1.0}}));
+        LUDecomposition negativeDiagonal = LUDecomposition.factor(
+                Matrix.of(new double[][]{{-2.0, 0.0}, {0.0, 3.0}}));
+
+        assertEquals(-1, pivoted.determinantSign());
+        assertEquals(Math.log(2.0), pivoted.logAbsDeterminant(), 1.0e-12);
+        assertEquals(-1, negativeDiagonal.determinantSign());
+        assertEquals(Math.log(6.0), negativeDiagonal.logAbsDeterminant(), 1.0e-12);
+    }
+
+    @Test void determinantPreservesSubnormalRepresentableResult() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{Double.MIN_VALUE}}), new Tolerance(0.0, 0.0));
+
+        assertEquals(Double.MIN_VALUE, decomposition.determinant());
+        assertEquals(1, decomposition.determinantSign());
+        assertTrue(Double.isFinite(decomposition.logAbsDeterminant()));
+    }
+
     @Test void solvesMultipleRightHandSides() {
         Matrix a = Matrix.of(new double[][]{{3, 1}, {1, 2}});
         Matrix b = Matrix.of(new double[][]{{9, 1}, {8, 0}});
@@ -83,6 +133,29 @@ class LUDecompositionTest {
                 () -> LUDecomposition.factor(a));
         assertTrue(error.getMessage().contains("LU update"));
         assertTrue(error.getMessage().contains("not representable"));
+    }
+
+    @Test void rejectsForwardSubstitutionOverflow() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 0.0},
+                {1.0e308, 1.0}
+        });
+        Vector rightHandSide = Vector.of(-1.0, 1.0e308);
+        LUDecomposition decomposition = LUDecomposition.factor(a, new Tolerance(0.0, 0.0));
+
+        ArithmeticException error = assertThrows(ArithmeticException.class,
+                () -> decomposition.solve(rightHandSide));
+        assertTrue(error.getMessage().contains("forward substitution"));
+    }
+
+    @Test void rejectsUnrepresentableDiagonalSolveResult() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-308}});
+        Vector rightHandSide = Vector.of(1.0e308);
+        LUDecomposition decomposition = LUDecomposition.factor(a, new Tolerance(0.0, 0.0));
+
+        ArithmeticException error = assertThrows(ArithmeticException.class,
+                () -> decomposition.solve(rightHandSide));
+        assertTrue(error.getMessage().contains("diagonal solve"));
     }
 
     @Test void seededDiagonallyDominantSystemsHaveSmallSolveResiduals() {
