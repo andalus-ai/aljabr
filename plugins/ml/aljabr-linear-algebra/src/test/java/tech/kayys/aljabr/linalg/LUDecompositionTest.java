@@ -59,6 +59,32 @@ class LUDecompositionTest {
                 "scaled-pivoted LU should retain a small relative residual");
     }
 
+    @Test void solvesRepresentableSystemAtExtremeFiniteMagnitude() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0e308, 1.0e308},
+                {1.0e308, 0.0}
+        });
+        Vector expected = Vector.of(1.0, -0.5);
+        Vector rightHandSide = Vector.of(5.0e307, 1.0e308);
+
+        Vector actual = LUDecomposition.factor(a).solve(rightHandSide);
+
+        assertEquals(expected.get(0), actual.get(0), 1.0e-12);
+        assertEquals(expected.get(1), actual.get(1), 1.0e-12);
+    }
+
+    @Test void rejectsEliminationUpdateThatOverflowsDoublePrecision() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0e308, 1.0e308},
+                {1.0e308, -1.0e308}
+        });
+
+        ArithmeticException error = assertThrows(ArithmeticException.class,
+                () -> LUDecomposition.factor(a));
+        assertTrue(error.getMessage().contains("LU update"));
+        assertTrue(error.getMessage().contains("not representable"));
+    }
+
     @Test void seededDiagonallyDominantSystemsHaveSmallSolveResiduals() {
         java.util.Random random = new java.util.Random(0x4c554cL);
         int size = 6;
