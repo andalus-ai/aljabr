@@ -326,12 +326,14 @@ public class MetalComputeBackend implements ComputeBackend {
                 };
             }
             case "tensor.attention", "tensor.softmax", "tensor.silu", "tensor.gelu",
-                    "tensor.layer_norm", "tensor.rms_norm", "tensor.rope" ->
+                    "tensor.layer_norm", "tensor.rms_norm", "tensor.rope", "tensor.sin", "tensor.cos" ->
                     "f32".equals(dtype) ? switch (operation) {
                         case "tensor.attention" -> "attention";
                         case "tensor.softmax" -> "softmax";
                         case "tensor.silu" -> "silu";
                         case "tensor.gelu" -> "gelu";
+                        case "tensor.sin" -> "sin";
+                        case "tensor.cos" -> "cos";
                         case "tensor.layer_norm" -> "layerNorm";
                         case "tensor.rms_norm" -> "rmsNorm";
                         default -> "applyRoPE";
