@@ -93,14 +93,20 @@ public final class LUDecomposition {
         double[] x = new double[size()];
         for (int i = 0; i < size(); i++) x[i] = rightHandSide.get(pivot[i]);
 
-        for (int column = 0; column < size(); column++)
-            for (int row = column + 1; row < size(); row++)
+        for (int column = 0; column < size(); column++) {
+            for (int row = column + 1; row < size(); row++) {
                 x[row] = Math.fma(-lu[row][column], x[column], x[row]);
+                requireFinite(x[row], "LU forward substitution at row " + row);
+            }
+        }
 
         for (int column = size() - 1; column >= 0; column--) {
             x[column] /= lu[column][column];
-            for (int row = 0; row < column; row++)
+            requireFinite(x[column], "LU diagonal solve at row " + column);
+            for (int row = 0; row < column; row++) {
                 x[row] = Math.fma(-lu[row][column], x[column], x[row]);
+                requireFinite(x[row], "LU backward substitution at row " + row);
+            }
         }
         return Vector.of(x);
     }
