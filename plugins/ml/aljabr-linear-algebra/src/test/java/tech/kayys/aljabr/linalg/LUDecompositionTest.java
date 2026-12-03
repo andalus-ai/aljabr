@@ -50,6 +50,42 @@ class LUDecompositionTest {
         assertEquals(0.0, decomposition.reciprocalConditionNumber1());
     }
 
+    @Test void conditionEstimatorIsExactForIdentityAndScaleInvariant() {
+        LUDecomposition identity = LUDecomposition.factor(Matrix.identity(4));
+        LUDecomposition scaled = LUDecomposition.factor(Matrix.identity(4).scale(1.0e-80));
+
+        assertEquals(1.0, identity.estimateConditionNumber1(), 1.0e-12);
+        assertEquals(1.0, identity.estimateReciprocalConditionNumber1(), 1.0e-12);
+        assertEquals(1.0, scaled.estimateConditionNumber1(), 1.0e-12);
+    }
+
+    @Test void conditionEstimatorTracksNonNormalAndPivotedSystems() {
+        Matrix nonNormal = Matrix.of(new double[][]{{1.0, 1.0}, {0.0, 1.0}});
+        Matrix pivoted = Matrix.of(new double[][]{{0.0, 2.0}, {1.0, 1.0}});
+        LUDecomposition nonNormalLu = LUDecomposition.factor(nonNormal);
+        LUDecomposition pivotedLu = LUDecomposition.factor(pivoted);
+
+        double nonNormalEstimate = nonNormalLu.estimateConditionNumber1();
+        double pivotedEstimate = pivotedLu.estimateConditionNumber1();
+
+        assertTrue(nonNormalEstimate > 0.0);
+        assertTrue(nonNormalEstimate <= nonNormalLu.conditionNumber1() * (1.0 + 1.0e-12));
+        assertTrue(nonNormalEstimate >= 0.8 * nonNormalLu.conditionNumber1(),
+                "alternating probe should improve the non-normal estimate");
+        assertTrue(pivotedEstimate > 0.0);
+        assertTrue(pivotedEstimate <= pivotedLu.conditionNumber1() * (1.0 + 1.0e-12));
+        assertTrue(pivotedEstimate >= 0.5 * pivotedLu.conditionNumber1());
+    }
+
+    @Test void conditionEstimatorReportsUnrepresentableConditionAsInfinity() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-308, 0.0}, {0.0, 1.0e308}}),
+                new Tolerance(0.0, 0.0));
+
+        assertEquals(Double.POSITIVE_INFINITY, decomposition.estimateConditionNumber1());
+        assertEquals(0.0, decomposition.estimateReciprocalConditionNumber1());
+    }
+
     @Test void solvesMultipleRightHandSides() {
         Matrix a = Matrix.of(new double[][]{{3, 1}, {1, 2}});
         Matrix b = Matrix.of(new double[][]{{9, 1}, {8, 0}});
