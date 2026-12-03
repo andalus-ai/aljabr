@@ -292,6 +292,62 @@ class AmirGgufConversionExecutorTest {
         }
     }
 
+    @Test
+    void roundTripsTypedMetadataArchitectureAndOpaqueExtensionsBetweenSafetensorsAndGguf() throws Exception {
+        Path source = writeSafetensors();
+        var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),
+                0L, 8L, PayloadReference.OffsetBasis.DATA_SECTION);
+        var tensor = new TensorDescriptor("weight", "F32", List.of(2L), "contiguous", null, payload,
+                Map.of("vendor.tensor-role", "projection"));
+        var typedMetadata = Map.<String, MetadataValue>of(
+                "general.description", MetadataValue.string("metadata round-trip fixture"),
+                "general.quantization_version",
+                new MetadataValue.Scalar(MetadataValue.Kind.UINT32, 7L),
+                "tokenizer.ggml.tokens",
+                new MetadataValue.Array(MetadataValue.Kind.STRING, List.of(
+                        MetadataValue.string("alpha"), MetadataValue.string("beta"))));
+        var architectureDescriptor = tech.kayys.aljabr.spi.model.ir.ArchitectureDescriptor.of(
+                "decoder",
+                tech.kayys.aljabr.spi.model.ir.ArchitectureFamily.custom("transformer.decoder"),
+                new tech.kayys.aljabr.spi.model.ir.ArchitectureConfiguration(
+                        Map.of("normalization", new ConfigurationValue.StringValue("RMSNorm")),
+                        Map.of("vendor.config", "preserve-me")));
+        var model = new ModelDescriptor(ModelIdentity.of("metadata-roundtrip"), "decoder", "safetensors",
+                Map.of("framework", "fixture", "revision", "r17"),
+                Map.of("vendor.model-note", "opaque-model-extension"), List.of(tensor))
+                .withTypedMetadata(typedMetadata)
+                .withArchitectureDescriptor(architectureDescriptor);
+        Path gguf = temporaryDirectory.resolve("metadata-roundtrip.gguf");
+        Path restoredSafetensors = temporaryDirectory.resolve("metadata-roundtrip.safetensors");
+
+        new AmirGgufConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.FULL),
+                ConversionRequest.to(gguf.toUri()));
+
+        ModelDescriptor parsedGguf = new AmirModelDescriptorReader().read(gguf);
+        assertEquals("metadata round-trip fixture",
+                ((MetadataValue.Scalar) parsedGguf.typedMetadata().get("general.description")).value());
+        assertEquals(typedMetadata.get("tokenizer.ggml.tokens"),
+                parsedGguf.typedMetadata().get("tokenizer.ggml.tokens"));
+        assertEquals(model.metadata(), parsedGguf.metadata());
+        assertEquals(model.extensions(), parsedGguf.extensions());
+        assertEquals(tensor.extensions(), parsedGguf.tensors().getFirst().extensions());
+        assertEquals(architectureDescriptor, parsedGguf.architectureDescriptor().orElseThrow());
+
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        var reversePlan = new ConversionPlan(parsedGguf.identity(), "gguf", "safetensors",
+                capability.assess(parsedGguf), capability.planTransformations(parsedGguf));
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                parsedGguf, reversePlan, ConversionRequest.to(restoredSafetensors.toUri()));
+
+        ModelDescriptor restored = new AmirModelDescriptorReader().read(restoredSafetensors);
+        assertEquals(typedMetadata, restored.typedMetadata());
+        assertEquals(model.metadata(), restored.metadata());
+        assertEquals(model.extensions(), restored.extensions());
+        assertEquals(tensor.extensions(), restored.tensors().getFirst().extensions());
+        assertEquals(architectureDescriptor, restored.architectureDescriptor().orElseThrow());
+    }
+
     private Path writeSafetensors() throws Exception {
         byte[] header = "{\"weight\":{\"dtype\":\"F32\",\"shape\":[2],\"data_offsets\":[0,8]}}"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8);
