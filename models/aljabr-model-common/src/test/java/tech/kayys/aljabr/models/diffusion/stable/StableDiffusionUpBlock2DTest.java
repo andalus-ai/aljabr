@@ -40,7 +40,7 @@ class StableDiffusionUpBlock2DTest {
     @Test
     void rejectsIncorrectSkipCountAndUnsupportedAttentionDepth() {
         assertThatThrownBy(() -> new StableDiffusionUpBlock2D(
-                null, 0, 64, 64, List.of(32, 32, 32),
+                new CpuBackend(), 0, 64, 64, List.of(32, 32, 32),
                 64, 0, 0, 1, false, false, null)
                 .forward(null, List.of(), null, null))
                 .isInstanceOf(IllegalArgumentException.class)
