@@ -62,16 +62,15 @@ public final class StableDiffusionUNetTopology {
 
         StableDiffusionUNetSkipPlan skipPlan = StableDiffusionUNetSkipPlan.from(config);
         int hiddenChannels = middleChannels;
+        int skipCursor = 0;
         for (StableDiffusionUNetConfig.UpStage stage : config.upStages()) {
             String prefix = "up_blocks." + stage.index();
             for (int layer = 0; layer < stage.residualBlocks(); layer++) {
                 StableDiffusionUNetSkipPlan.SkipConsumption skip =
-                        skipPlan.consumed().stream()
-                                .filter(item -> item.upStageIndex() == stage.index()
-                                        && item.residualIndex() == layer)
-                                .findFirst()
-                                .orElseThrow(() -> new IllegalStateException(
-                                        "Missing skip assignment for " + prefix + ".resnets." + layer));
+                        skipPlan.consumed().get(skipCursor++);
+                if (skip.upStageIndex() != stage.index() || skip.residualIndex() != layer) {
+                    throw new IllegalStateException("Skip plan order does not match " + prefix + ".resnets." + layer);
+                }
                 paths.add(path(prefix + ".resnets." + layer, ModuleKind.RESNET,
                         stage.index(), layer, skip.concatenatedInputChannels(), stage.channels(), 0));
                 hiddenChannels = stage.channels();
