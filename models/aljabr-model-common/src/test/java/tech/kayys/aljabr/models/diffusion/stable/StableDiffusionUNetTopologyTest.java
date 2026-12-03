@@ -45,7 +45,21 @@ class StableDiffusionUNetTopologyTest {
         assertThat(find(paths, "up_blocks.0.resnets.0").inputChannels()).isEqualTo(2560);
         assertThat(find(paths, "up_blocks.0.resnets.1").inputChannels()).isEqualTo(2560);
         assertThat(find(paths, "up_blocks.0.resnets.2").inputChannels()).isEqualTo(2560);
-        assertThat(find(paths, "up_blocks.3.resnets.2").inputChannels()).isEqualTo(960);
+        assertThat(find(paths, "up_blocks.2.resnets.0").inputChannels()).isEqualTo(1920);
+        assertThat(find(paths, "up_blocks.3.resnets.2").inputChannels()).isEqualTo(640);
+    }
+
+    @Test
+    void downAndUpSamplingPreserveTheChannelsOfTheirOwningStage() {
+        var paths = topology.describe(StableDiffusionUNetConfig.stableDiffusionV1());
+
+        var downsample = find(paths, "down_blocks.0.downsamplers.0.conv");
+        assertThat(downsample.inputChannels()).isEqualTo(320);
+        assertThat(downsample.outputChannels()).isEqualTo(320);
+
+        var upsample = find(paths, "up_blocks.1.upsamplers.0");
+        assertThat(upsample.inputChannels()).isEqualTo(1280);
+        assertThat(upsample.outputChannels()).isEqualTo(1280);
     }
 
     @Test

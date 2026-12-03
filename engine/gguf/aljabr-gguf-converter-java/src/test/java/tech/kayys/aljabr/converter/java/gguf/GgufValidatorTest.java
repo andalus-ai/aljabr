@@ -49,10 +49,18 @@ class GgufValidatorTest {
 
     @Test
     void reportsTensorPayloadTruncatedAfterSerialization() throws Exception {
-        GgufModel model = modelWithTensors(List.of(tensor("truncated.weight", 0)));
+        GGUFTensorInfo tensor = tensor("truncated.weight", 0);
+        GgufModel model = modelWithTensors(List.of(tensor));
         Path file = write(model, "truncated.gguf");
         byte[] serialized = Files.readAllBytes(file);
-        Files.write(file, java.util.Arrays.copyOf(serialized, serialized.length - 1));
+
+        // GgufWriter pads each tensor payload to the model alignment. Remove
+        // that trailing padding plus one payload byte so the tensor itself,
+        // rather than only its padding, is truncated.
+        long payloadPadding = (model.alignment() - tensor.dataSize() % model.alignment())
+                % model.alignment();
+        int bytesToRemove = Math.toIntExact(payloadPadding + 1);
+        Files.write(file, java.util.Arrays.copyOf(serialized, serialized.length - bytesToRemove));
 
         GgufValidator.ValidationResult result = GgufValidator.validate(file);
 
@@ -60,13 +68,82 @@ class GgufValidatorTest {
         assertTrue(result.errors().stream().anyMatch(error -> error.contains("payload range exceeds")));
     }
 
+    @Test
+    void reportsParserRejectedMetadataAsValidationError() throws Exception {
+        java.nio.ByteBuffer buffer = java.nio.ByteBuffer.allocate(128)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        buffer.putInt(3);
+        buffer.putLong(0);
+        buffer.putLong(1);
+        putString(buffer, "general.alignment");
+        buffer.putInt(6); // FLOAT32
+        buffer.putFloat(32.5f);
+        buffer.flip();
+        Path malformed = temporaryDirectory.resolve("fractional-alignment.gguf");
+        Files.write(malformed, buffer.array());
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(malformed);
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("Invalid GGUF structure")
+                        && error.contains("general.alignment")));
+    }
+
+    @Test
+    void rejectsNonStringArchitectureMetadata() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofUInt32(7));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(write(model, "invalid-architecture.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("general.architecture must be a non-empty string")));
+    }
+
+    @Test
+    void rejectsNonPositiveLlamaDimensionMetadata() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("llama"));
+        model.addMeta("llama.block_count", GgufMetaValue.ofUInt32(0));
+        model.addMeta("llama.embedding_length", GgufMetaValue.ofUInt32(4096));
+        model.addMeta("llama.feed_forward_length", GgufMetaValue.ofUInt32(11008));
+        model.addMeta("llama.attention.head_count", GgufMetaValue.ofUInt32(32));
+        model.addMeta("llama.context_length", GgufMetaValue.ofUInt32(4096));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(write(model, "invalid-llama-metadata.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("llama.block_count must be a positive integer")));
+    }
+
+    private static void putString(java.nio.ByteBuffer buffer, String value) {
+        byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        buffer.putLong(bytes.length);
+        buffer.put(bytes);
+    }
+
     private GgufModel modelWithTensors(List<GGUFTensorInfo> tensors) {
         GgufModel model = new GgufModel();
         model.addMeta("general.architecture", GgufMetaValue.ofString("test"));
         tensors.forEach(model::addTensor);
-        int payloadSize = tensors.stream().mapToInt(tensor -> (int) tensor.dataSize()).sum();
-        model.setTensorData(new byte[payloadSize]);
+        // GgufWriter serializes each tensor followed by alignment padding,
+        // including the final tensor. The backing blob must include that
+        // padding because the writer advances by aligned payload lengths.
+        long payloadSize = tensors.stream()
+                .mapToLong(tensor -> alignUp(tensor.dataSize(), model.alignment()))
+                .sum();
+        model.setTensorData(new byte[Math.toIntExact(payloadSize)]);
         return model;
+    }
+
+    private static long alignUp(long size, long alignment) {
+        return Math.addExact(size, alignment - 1) / alignment * alignment;
     }
 
     private GGUFTensorInfo tensor(String name, long offset) {
