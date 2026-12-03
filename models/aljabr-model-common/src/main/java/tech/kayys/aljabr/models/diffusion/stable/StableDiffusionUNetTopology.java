@@ -43,9 +43,8 @@ public final class StableDiffusionUNetTopology {
                 }
             }
             if (stage.hasDownsampler()) {
-                int nextChannels = config.blockOutChannels().get(stage.index() + 1);
                 paths.add(path("down_blocks." + stage.index() + ".downsamplers.0.conv",
-                        ModuleKind.DOWNSAMPLE, stage.index(), 0, stage.channels(), nextChannels, 0));
+                        ModuleKind.DOWNSAMPLE, stage.index(), 0, stage.channels(), stage.channels(), 0));
             }
         }
 
