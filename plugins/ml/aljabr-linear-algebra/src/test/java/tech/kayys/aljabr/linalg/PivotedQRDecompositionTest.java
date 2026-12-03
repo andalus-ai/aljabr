@@ -64,6 +64,45 @@ class PivotedQRDecompositionTest {
     }
 
     @Test
+    void solvesMultipleRightHandSidesAndRestoresOriginalColumnOrder() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 100.0, 2.0},
+                {2.0, 201.0, -1.0},
+                {3.0, 298.0, 4.0},
+                {4.0, 405.0, 1.0},
+                {5.0, 497.0, -2.0}
+        });
+        Matrix expected = Matrix.of(new double[][]{
+                {1.0, -2.0},
+                {-0.5, 0.25},
+                {2.0, 3.0}
+        });
+        Matrix rightHandSides = a.multiply(expected);
+
+        Matrix actual = PivotedQRDecomposition.factor(a).solveLeastSquares(rightHandSides);
+
+        assertEquals(expected.rows(), actual.rows());
+        assertEquals(expected.columns(), actual.columns());
+        for (int row = 0; row < expected.rows(); row++)
+            for (int column = 0; column < expected.columns(); column++)
+                assertEquals(expected.get(row, column), actual.get(row, column), 1.0e-9);
+    }
+
+    @Test
+    void rejectsInvalidMultipleRightHandSideDimensionsAndRankDeficiency() {
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(
+                Matrix.of(new double[][]{{1.0, 2.0}, {2.0, 1.0}, {3.0, 4.0}}));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveLeastSquares(Matrix.of(new double[][]{{1.0}, {2.0}})));
+
+        PivotedQRDecomposition rankDeficient = PivotedQRDecomposition.factor(
+                Matrix.of(new double[][]{{1.0, 2.0}, {2.0, 4.0}, {3.0, 6.0}}));
+        assertThrows(SingularMatrixException.class,
+                () -> rankDeficient.solveLeastSquares(
+                        Matrix.of(new double[][]{{1.0, 2.0}, {2.0, 3.0}, {3.0, 4.0}})));
+    }
+
+    @Test
     void agreesWithSvdRankAcrossVeryLargeAndSmallScales() {
         Matrix base = Matrix.of(new double[][]{
                 {1.0, 2.0, 3.0},
