@@ -25,13 +25,22 @@ conditional profiles must contain cross-attention.
 
 ## Compatibility boundary
 
-This increment defines the canonical family topology and immutable stage
-plans. It does not yet instantiate a checkpoint-compatible UNet or imply
-that the generic `UNet2DConditional` can consume these plans. The next
-architecture increment must implement Diffusers-compatible block ownership,
-skip capture/consumption, down/up sampling parameterization, and exact module
-registration paths before a whole-UNet checkpoint mapper can be considered
-valid.
+The family topology is separate from the generic `UNet2DConditional` and is
+not silently adapted to it. `StableDiffusionUNet2DConditionModel` now provides
+the executable model-level orchestration boundary: it registers the injected
+input/time/output modules and the family down/mid/up blocks under Diffusers
+names, captures every down-path residual, consumes residuals in LIFO order,
+and rejects unbalanced or structurally mismatched block compositions.
+
+The composition deliberately accepts reusable modules rather than hiding
+module construction in a god class. The caller supplies the input convolution,
+timestep MLP, output normalization/activation, and output convolution, plus
+blocks built from the same config. The timestep argument is the sinusoidal
+projection expected by the MLP; the context argument is already-prepared
+conditioning. This is not yet an end-to-end checkpoint-loading or pipeline
+claim: model-specific module construction, complete parameter-name/shape
+coverage, and numerical parity against Diffusers remain separate validation
+work.
 
 Only additive ResNet timestep injection is accepted in this profile because
 that is the variant covered by the current ResNet mapper. Other model variants
@@ -69,6 +78,6 @@ legacy `resnet` / `attention` names.
 
 The current executable profile is transformer depth 1 with additive-time
 ResNet injection. The mid block validates NCHW channels, timestep embedding
-width, context width, batch compatibility, and backend ownership. It is not
-yet a complete SD UNet: the model-level executor must connect the encoder
-skip stack, bottleneck, and decoder and provide the correct time embedding.
+width, context width, batch compatibility, and backend ownership. The
+model-level composition connects the encoder skip stack, bottleneck, and
+decoder while preserving the caller-provided time-embedding module.
