@@ -49,10 +49,18 @@ class GgufValidatorTest {
 
     @Test
     void reportsTensorPayloadTruncatedAfterSerialization() throws Exception {
-        GgufModel model = modelWithTensors(List.of(tensor("truncated.weight", 0)));
+        GGUFTensorInfo tensor = tensor("truncated.weight", 0);
+        GgufModel model = modelWithTensors(List.of(tensor));
         Path file = write(model, "truncated.gguf");
         byte[] serialized = Files.readAllBytes(file);
-        Files.write(file, java.util.Arrays.copyOf(serialized, serialized.length - 1));
+
+        // GgufWriter pads each tensor payload to the model alignment. Remove
+        // that trailing padding plus one payload byte so the tensor itself,
+        // rather than only its padding, is truncated.
+        long payloadPadding = (model.alignment() - tensor.dataSize() % model.alignment())
+                % model.alignment();
+        int bytesToRemove = Math.toIntExact(payloadPadding + 1);
+        Files.write(file, java.util.Arrays.copyOf(serialized, serialized.length - bytesToRemove));
 
         GgufValidator.ValidationResult result = GgufValidator.validate(file);
 
@@ -64,9 +72,18 @@ class GgufValidatorTest {
         GgufModel model = new GgufModel();
         model.addMeta("general.architecture", GgufMetaValue.ofString("test"));
         tensors.forEach(model::addTensor);
-        int payloadSize = tensors.stream().mapToInt(tensor -> (int) tensor.dataSize()).sum();
-        model.setTensorData(new byte[payloadSize]);
+        // GgufWriter serializes each tensor followed by alignment padding,
+        // including the final tensor. The backing blob must include that
+        // padding because the writer advances by aligned payload lengths.
+        long payloadSize = tensors.stream()
+                .mapToLong(tensor -> alignUp(tensor.dataSize(), model.alignment()))
+                .sum();
+        model.setTensorData(new byte[Math.toIntExact(payloadSize)]);
         return model;
+    }
+
+    private static long alignUp(long size, long alignment) {
+        return Math.addExact(size, alignment - 1) / alignment * alignment;
     }
 
     private GGUFTensorInfo tensor(String name, long offset) {
