@@ -27,7 +27,8 @@ class StableDiffusionUNetFactoryTest {
                 StableDiffusionUNetConfig.ResnetTimeScaleShift.ADDITIVE);
 
         StableDiffusionUNet2DConditionModel model = StableDiffusionUNetFactory.create(
-                null, config, new IdentityModule(), IdentityAttention::new);
+                null, config, new IdentityModule(),
+                (backend, channels, heads, headDim, contextDim) -> new IdentityAttention(backend));
 
         assertThat(model.downBlockCount()).isEqualTo(2);
         assertThat(model.upBlockCount()).isEqualTo(2);
