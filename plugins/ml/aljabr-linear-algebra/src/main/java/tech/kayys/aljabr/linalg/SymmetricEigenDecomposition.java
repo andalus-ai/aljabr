@@ -13,10 +13,18 @@ public final class SymmetricEigenDecomposition {
 
     private final double[] eigenvalues;
     private final Matrix eigenvectors;
+    private final int sweepsPerformed;
+    private final double finalOffDiagonalMagnitude;
 
-    private SymmetricEigenDecomposition(double[] eigenvalues, Matrix eigenvectors) {
+    private SymmetricEigenDecomposition(
+            double[] eigenvalues,
+            Matrix eigenvectors,
+            int sweepsPerformed,
+            double finalOffDiagonalMagnitude) {
         this.eigenvalues = eigenvalues;
         this.eigenvectors = eigenvectors;
+        this.sweepsPerformed = sweepsPerformed;
+        this.finalOffDiagonalMagnitude = finalOffDiagonalMagnitude;
     }
 
     public static SymmetricEigenDecomposition factor(Matrix matrix) {
@@ -66,12 +74,12 @@ public final class SymmetricEigenDecomposition {
         for (int i = 0; i < n; i++) vectors[i][i] = 1.0;
 
         boolean converged = n < 2;
+        int sweepsPerformed = 0;
+        double finalOffDiagonalMagnitude = 0.0;
         for (int sweep = 0; sweep < maxSweeps && !converged; sweep++) {
-            double maximum = 0.0;
             for (int p = 0; p < n - 1; p++) {
                 for (int q = p + 1; q < n; q++) {
                     double apq = a[p][q];
-                    maximum = Math.max(maximum, Math.abs(apq));
                     if (Math.abs(apq) <= threshold) continue;
 
                     // Halve before subtracting: (aqq - app) can overflow even when both
@@ -101,16 +109,17 @@ public final class SymmetricEigenDecomposition {
                     }
                 }
             }
-            if (maximum <= threshold) converged = true;
+            sweepsPerformed++;
+            finalOffDiagonalMagnitude = maximumAbsoluteOffDiagonal(a);
+            if (finalOffDiagonalMagnitude <= threshold) converged = true;
         }
         if (!converged) throw new ArithmeticException(
                 "Jacobi symmetric eigendecomposition did not converge within " + maxSweeps + " sweeps");
 
         // A final off-diagonal check avoids accepting a sweep that only became small after rotations.
-        for (int i = 0; i < n; i++)
-            for (int j = i + 1; j < n; j++)
-                if (Math.abs(a[i][j]) > threshold)
-                    throw new ArithmeticException("Jacobi symmetric eigendecomposition did not converge");
+        finalOffDiagonalMagnitude = maximumAbsoluteOffDiagonal(a);
+        if (finalOffDiagonalMagnitude > threshold)
+            throw new ArithmeticException("Jacobi symmetric eigendecomposition did not converge");
 
         int[] order = new int[n];
         for (int i = 0; i < n; i++) order[i] = i;
@@ -128,10 +137,23 @@ public final class SymmetricEigenDecomposition {
             values[j] = a[source][source];
             for (int i = 0; i < n; i++) sortedVectors[i][j] = vectors[i][source];
         }
-        return new SymmetricEigenDecomposition(values, Matrix.of(sortedVectors));
+        return new SymmetricEigenDecomposition(
+                values, Matrix.of(sortedVectors), sweepsPerformed, finalOffDiagonalMagnitude);
     }
 
     public double[] eigenvalues() { return eigenvalues.clone(); }
+
+    /**
+     * Returns the number of complete Jacobi sweeps performed.
+     * An already diagonal matrix requires zero sweeps.
+     */
+    public int sweepsPerformed() { return sweepsPerformed; }
+
+    /**
+     * Returns the maximum absolute off-diagonal entry remaining after
+     * convergence. This is an absolute measure in the input matrix's scale.
+     */
+    public double finalOffDiagonalMagnitude() { return finalOffDiagonalMagnitude; }
 
     /** Orthonormal eigenvectors stored as columns, ordered with eigenvalues(). */
     public Matrix eigenvectors() { return eigenvectors; }
@@ -178,6 +200,14 @@ public final class SymmetricEigenDecomposition {
                 maximum = Math.max(maximum, Math.abs(dot - (row == column ? 1.0 : 0.0)));
             }
         }
+        return maximum;
+    }
+
+    private static double maximumAbsoluteOffDiagonal(double[][] matrix) {
+        double maximum = 0.0;
+        for (int row = 0; row < matrix.length; row++)
+            for (int column = row + 1; column < matrix.length; column++)
+                maximum = Math.max(maximum, Math.abs(matrix[row][column]));
         return maximum;
     }
 
