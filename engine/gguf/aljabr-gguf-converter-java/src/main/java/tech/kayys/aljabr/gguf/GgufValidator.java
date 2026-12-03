@@ -110,15 +110,7 @@ public final class GgufValidator {
                 }
             }
 
-            Object tokenizerModel = metadata.get("tokenizer.ggml.model");
-            if (tokenizerModel == null) {
-                warnings.add("No tokenizer metadata found");
-            } else if ("gpt2".equalsIgnoreCase(String.valueOf(tokenizerModel))
-                    && !metadata.containsKey("tokenizer.ggml.merges")) {
-                errors.add("Missing required metadata for gpt2 tokenizer: tokenizer.ggml.merges");
-            }
-
-            validateTokenizerSpecialTokenIds(metadata, errors);
+            validateTokenizerMetadata(metadata, warnings, errors);
 
             Object embeddingLength = metadata.get(architecture + ".embedding_length");
             if (embeddingLength instanceof Number expected) {
@@ -135,6 +127,102 @@ public final class GgufValidator {
         }
 
         return new ValidationResult(errors.isEmpty(), errors, warnings);
+    }
+
+    private static void validateTokenizerMetadata(
+            java.util.Map<String, Object> metadata,
+            List<String> warnings,
+            List<String> errors) {
+        String modelKey = "tokenizer.ggml.model";
+        String tokensKey = "tokenizer.ggml.tokens";
+        Object modelValue = metadata.get(modelKey);
+        Object tokensValue = metadata.get(tokensKey);
+
+        if (modelValue == null) {
+            boolean hasTokenizerMetadata = metadata.keySet().stream()
+                    .anyMatch(key -> key.startsWith("tokenizer.ggml."));
+            if (hasTokenizerMetadata) {
+                errors.add("Tokenizer metadata is present but tokenizer.ggml.model is missing");
+            } else {
+                warnings.add("No tokenizer metadata found");
+            }
+            validateTokenizerSpecialTokenIds(metadata, errors);
+            return;
+        }
+        if (!(modelValue instanceof String tokenizerModel) || tokenizerModel.isBlank()) {
+            errors.add("Metadata tokenizer.ggml.model must be a non-empty string");
+            validateTokenizerSpecialTokenIds(metadata, errors);
+            return;
+        }
+        if (!(tokensValue instanceof List<?> tokens) || tokens.isEmpty()
+                || tokens.stream().anyMatch(token -> !(token instanceof String))) {
+            errors.add("Metadata tokenizer.ggml.tokens must be a non-empty string array");
+            validateTokenizerSpecialTokenIds(metadata, errors);
+            return;
+        }
+
+        validateTokenizerNumericArray(metadata, "tokenizer.ggml.scores", tokens.size(), false, errors);
+        validateTokenizerNumericArray(metadata, "tokenizer.ggml.token_type", tokens.size(), true, errors);
+        validateOptionalStringArray(metadata, "tokenizer.ggml.added_tokens", errors);
+
+        Object mergesValue = metadata.get("tokenizer.ggml.merges");
+        if (requiresBpeMerges(tokenizerModel)) {
+            if (!(mergesValue instanceof List<?> merges) || merges.isEmpty()
+                    || merges.stream().anyMatch(merge -> !(merge instanceof String))) {
+                errors.add("Metadata tokenizer.ggml.merges must be a non-empty string array for "
+                        + tokenizerModel + " tokenizer");
+            }
+        } else if (metadata.containsKey("tokenizer.ggml.merges")
+                && (!(mergesValue instanceof List<?> merges)
+                || merges.stream().anyMatch(merge -> !(merge instanceof String)))) {
+            errors.add("Metadata tokenizer.ggml.merges must be a string array");
+        }
+
+        validateTokenizerSpecialTokenIds(metadata, errors);
+    }
+
+    private static boolean requiresBpeMerges(String tokenizerModel) {
+        return "gpt2".equalsIgnoreCase(tokenizerModel)
+                || "llama-bpe".equalsIgnoreCase(tokenizerModel);
+    }
+
+    private static void validateTokenizerNumericArray(
+            java.util.Map<String, Object> metadata,
+            String key,
+            int expectedLength,
+            boolean requireIntegers,
+            List<String> errors) {
+        if (!metadata.containsKey(key)) {
+            return;
+        }
+        Object value = metadata.get(key);
+        if (!(value instanceof List<?> values) || values.size() != expectedLength
+                || values.stream().anyMatch(element -> !isValidTokenizerNumber(element, requireIntegers))) {
+            errors.add("Metadata " + key + " must be an array of "
+                    + (requireIntegers ? "integers" : "finite numbers") + " with "
+                    + expectedLength + " entries matching tokenizer.ggml.tokens");
+        }
+    }
+
+    private static boolean isValidTokenizerNumber(Object value, boolean requireInteger) {
+        if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
+            return false;
+        }
+        return !requireInteger || number.doubleValue() == (double) number.longValue();
+    }
+
+    private static void validateOptionalStringArray(
+            java.util.Map<String, Object> metadata,
+            String key,
+            List<String> errors) {
+        if (!metadata.containsKey(key)) {
+            return;
+        }
+        Object value = metadata.get(key);
+        if (!(value instanceof List<?> values)
+                || values.stream().anyMatch(element -> !(element instanceof String))) {
+            errors.add("Metadata " + key + " must be a string array");
+        }
     }
 
     private static void validateTokenizerSpecialTokenIds(
