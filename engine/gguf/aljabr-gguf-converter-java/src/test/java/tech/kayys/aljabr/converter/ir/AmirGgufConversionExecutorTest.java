@@ -1,5 +1,7 @@
 package tech.kayys.aljabr.converter.ir;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import tech.kayys.aljabr.converter.java.gguf.GgufReader;
 import tech.kayys.aljabr.gguf.core.GgufModel;
 import org.junit.jupiter.api.Test;
