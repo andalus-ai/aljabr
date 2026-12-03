@@ -72,6 +72,23 @@ class SymmetricEigenDecompositionTest {
                 () -> eigen.residualNorm(Matrix.identity(3)));
     }
 
+    @Test void allowsAnExplicitJacobiSweepLimit() {
+        Matrix diagonal = Matrix.of(new double[][]{{3.0, 0.0}, {0.0, 1.0}});
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(
+                diagonal,
+                tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64.defaultFactorizationTolerance(),
+                1);
+        assertArrayEquals(new double[]{3.0, 1.0}, eigen.eigenvalues(), 1e-12);
+    }
+
+    @Test void rejectsNonPositiveJacobiSweepLimit() {
+        Matrix matrix = Matrix.identity(2);
+        assertThrows(IllegalArgumentException.class, () -> SymmetricEigenDecomposition.factor(
+                matrix,
+                tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64.defaultFactorizationTolerance(),
+                0));
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
