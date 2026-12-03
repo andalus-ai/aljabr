@@ -40,6 +40,7 @@ class StableDiffusionDownBlock2DTest {
 
     @Test
     void rejectsUnsupportedTransformerDepthAndInvalidAttentionPolicy() {
+        var backend = new CpuBackend();
         assertThatThrownBy(() -> new StableDiffusionDownBlock2D(
                 backend, 0, 320, 320, 2, 1280, 8, 768, 2,
                 true, false, tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))
