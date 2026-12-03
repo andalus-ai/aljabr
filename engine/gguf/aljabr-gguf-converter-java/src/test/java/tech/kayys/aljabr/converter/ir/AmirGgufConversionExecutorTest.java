@@ -93,6 +93,43 @@ class AmirGgufConversionExecutorTest {
     }
 
     @Test
+    void roundTripsSafetensorsPayloadThroughGgufWithoutChangingScalarBytes() throws Exception {
+        Path source = writeSafetensors();
+        var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),
+                0L, 8L, PayloadReference.OffsetBasis.DATA_SECTION);
+        var tensor = new TensorDescriptor("weight", "F32", List.of(2L), "contiguous", null, payload);
+        var model = new ModelDescriptor(ModelIdentity.of("payload-roundtrip"), "decoder", "safetensors",
+                Map.of(), Map.of(), List.of(tensor));
+        Path gguf = temporaryDirectory.resolve("payload-roundtrip.gguf");
+        Path safetensors = temporaryDirectory.resolve("payload-roundtrip.safetensors");
+
+        new AmirGgufConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.FULL),
+                ConversionRequest.to(gguf.toUri()));
+
+        ModelDescriptor restoredGguf = new AmirModelDescriptorReader().read(gguf);
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        var reversePlan = new ConversionPlan(
+                restoredGguf.identity(), "gguf", "safetensors",
+                capability.assess(restoredGguf), capability.planTransformations(restoredGguf));
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                restoredGguf, reversePlan, ConversionRequest.to(safetensors.toUri()));
+
+        byte[] converted = Files.readAllBytes(safetensors);
+        JsonObject tensorHeader = JsonParser.parseString(new String(
+                converted, Long.BYTES,
+                Math.toIntExact(ByteBuffer.wrap(converted).order(ByteOrder.LITTLE_ENDIAN).getLong()),
+                java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        assertEquals(List.of(2), tensorHeader.getAsJsonArray("shape").asList().stream()
+                .map(value -> value.getAsInt()).toList());
+        int dataStart = Math.toIntExact(Long.BYTES
+                + ByteBuffer.wrap(converted).order(ByteOrder.LITTLE_ENDIAN).getLong());
+        assertArrayEquals(new byte[] {1, 2, 3, 4, 5, 6, 7, 8},
+                java.util.Arrays.copyOfRange(converted, dataStart, dataStart + 8));
+    }
+
+    @Test
     void roundTripsTypedAssetsAndComponentsThroughGguf() throws Exception {
         Path source = writeSafetensors();
         var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),
