@@ -44,6 +44,14 @@ class AmirModelDescriptorReaderTest {
 
         assertEquals("SAFETENSORS", descriptor.sourceFormat());
         assertEquals("llama", descriptor.architecture());
+        var architecture = assertInstanceOf(MetadataValue.Scalar.class,
+                descriptor.typedMetadata().get("general.architecture"));
+        assertEquals(MetadataValue.Kind.STRING, architecture.kind());
+        assertEquals("llama", architecture.value());
+        var description = assertInstanceOf(MetadataValue.Scalar.class,
+                descriptor.typedMetadata().get("general.description"));
+        assertEquals(MetadataValue.Kind.STRING, description.kind());
+        assertEquals("AMIR string metadata", description.value());
         assertEquals(1, descriptor.tensors().size());
         var tensor = descriptor.tensors().getFirst();
         assertEquals("weight", tensor.name());
@@ -62,7 +70,7 @@ class AmirModelDescriptorReaderTest {
         buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));
         buffer.putInt(3);
         buffer.putLong(0);
-        buffer.putLong(3);
+        buffer.putLong(4);
 
         putString(buffer, "general.architecture");
         buffer.putInt(8);
@@ -70,6 +78,9 @@ class AmirModelDescriptorReaderTest {
         putString(buffer, "general.quantization_version");
         buffer.putInt(4);
         buffer.putInt(42);
+        putString(buffer, "general.description");
+        buffer.putInt(8);
+        putString(buffer, "AMIR string metadata");
         putString(buffer, "tokenizer.ggml.tokens");
         buffer.putInt(9);
         buffer.putInt(8);
