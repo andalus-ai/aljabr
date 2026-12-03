@@ -28,7 +28,7 @@ dependencies {
 
 tasks.register<JavaExec>("jmh") {
     group = "benchmark"
-    description = "Benchmarks dense QR and column-pivoted QR factorization."
+    description = "Runs dense QR and SVD factorization benchmarks."
     dependsOn(jmh.classesTaskName)
     classpath = jmh.runtimeClasspath
     mainClass.set("org.openjdk.jmh.Main")
