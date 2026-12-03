@@ -48,6 +48,8 @@ class LUDecompositionTest {
 
         assertEquals(Double.POSITIVE_INFINITY, decomposition.conditionNumber1());
         assertEquals(0.0, decomposition.reciprocalConditionNumber1());
+    }
+
     @Test void determinantAvoidsIntermediateOverflowAndUnderflow() {
         Matrix matrix = Matrix.of(new double[][]{
                 {1.0e308, 0.0, 0.0, 0.0},
@@ -171,6 +173,33 @@ class LUDecompositionTest {
 
         assertEquals(Double.POSITIVE_INFINITY, decomposition.estimateConditionNumber1());
         assertEquals(0.0, decomposition.estimateReciprocalConditionNumber1());
+    }
+
+    @Test void solvesTransposeWithPivotingAndMultipleRightHandSides() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {0.0, 3.0, 1.0},
+                {0.0, 0.0, 4.0},
+                {2.0, 1.0, 0.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Vector expected = Vector.of(1.0, -2.0, 0.5);
+        Vector rhs = matrix.transpose().multiply(expected);
+
+        Vector actual = decomposition.solveTranspose(rhs);
+        for (int i = 0; i < expected.size(); i++)
+            assertEquals(expected.get(i), actual.get(i), 1.0e-12);
+
+        Matrix expectedColumns = Matrix.of(new double[][]{
+                {1.0, -1.0},
+                {-2.0, 0.25},
+                {0.5, 3.0}
+        });
+        Matrix multipleRhs = matrix.transpose().multiply(expectedColumns);
+        Matrix actualColumns = decomposition.solveTranspose(multipleRhs);
+        for (int row = 0; row < expectedColumns.rows(); row++)
+            for (int column = 0; column < expectedColumns.columns(); column++)
+                assertEquals(expectedColumns.get(row, column),
+                        actualColumns.get(row, column), 1.0e-12);
     }
 
     @Test void solvesMultipleRightHandSides() {
@@ -321,6 +350,8 @@ class LUDecompositionTest {
                     "estimate should remain useful for size " + size
                             + ": estimate=" + estimate + ", exact=" + exact);
         }
+    }
+
     @Test void refinedSolveReportsConvergenceForAnExactSystem() {
         Matrix a = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
         Vector expected = Vector.of(2.0, -1.0);
