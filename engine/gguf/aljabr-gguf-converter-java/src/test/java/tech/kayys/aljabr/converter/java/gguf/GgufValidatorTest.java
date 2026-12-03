@@ -60,6 +60,37 @@ class GgufValidatorTest {
         assertTrue(result.errors().stream().anyMatch(error -> error.contains("payload range exceeds")));
     }
 
+    @Test
+    void rejectsNonStringArchitectureMetadata() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofUInt32(7));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(write(model, "invalid-architecture.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("general.architecture must be a non-empty string")));
+    }
+
+    @Test
+    void rejectsNonPositiveLlamaDimensionMetadata() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("llama"));
+        model.addMeta("llama.block_count", GgufMetaValue.ofUInt32(0));
+        model.addMeta("llama.embedding_length", GgufMetaValue.ofUInt32(4096));
+        model.addMeta("llama.feed_forward_length", GgufMetaValue.ofUInt32(11008));
+        model.addMeta("llama.attention.head_count", GgufMetaValue.ofUInt32(32));
+        model.addMeta("llama.context_length", GgufMetaValue.ofUInt32(4096));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(write(model, "invalid-llama-metadata.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("llama.block_count must be a positive integer")));
+    }
+
     private GgufModel modelWithTensors(List<GGUFTensorInfo> tensors) {
         GgufModel model = new GgufModel();
         model.addMeta("general.architecture", GgufMetaValue.ofString("test"));
