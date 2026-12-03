@@ -129,6 +129,15 @@ public final class SingularValueDecomposition {
         double[] singularValues = new double[n];
         double[][] u = new double[m][n];
         double[][] sortedV = new double[n][n];
+        double largestSigma = norms[order[0]] * inputScale;
+        if (!Double.isFinite(largestSigma))
+            throw new ArithmeticException("singular value is outside the finite double range");
+        double threshold = tolerance.absolute() + tolerance.relative() * largestSigma;
+        // Use a machine-precision threshold for vector completion, not the
+        // user rank tolerance: factorization must still reconstruct directions
+        // that the caller merely chooses to exclude from numerical rank.
+        double normalizedCompletionThreshold = 64.0 * Math.ulp(1.0)
+                * Math.max(m, n) * norms[order[0]];
         for (int j = 0; j < n; j++) {
             int source = order[j];
             double normalizedSigma = norms[source];
@@ -141,14 +150,12 @@ public final class SingularValueDecomposition {
             // normalizedSigma. Divide by that same normalized quantity to
             // obtain a unit left singular vector. Using the rescaled sigma
             // here incorrectly scales U by 1/inputScale.
-            if (normalizedSigma > 0.0) {
+            if (normalizedSigma > normalizedCompletionThreshold && normalizedSigma > 0.0) {
                 for (int i = 0; i < m; i++) u[i][j] = b[i][source] / normalizedSigma;
             } else {
                 completeOrthonormalColumn(u, j);
             }
         }
-        double threshold = tolerance.absolute() + tolerance.relative()
-                * (singularValues.length == 0 ? 0.0 : singularValues[0]);
         return new SingularValueDecomposition(Matrix.of(u), singularValues, Matrix.of(sortedV), threshold);
     }
 
@@ -161,12 +168,17 @@ public final class SingularValueDecomposition {
         for (int basis = 0; basis < u.length; basis++) {
             double[] candidate = new double[u.length];
             candidate[basis] = 1.0;
-            for (int previous = 0; previous < column; previous++) {
-                double projection = 0.0;
-                for (int row = 0; row < u.length; row++)
-                    projection = Math.fma(u[row][previous], candidate[row], projection);
-                for (int row = 0; row < u.length; row++)
-                    candidate[row] = Math.fma(-projection, u[row][previous], candidate[row]);
+            // Re-orthogonalize twice (modified Gram-Schmidt) to limit loss
+            // of orthogonality when many basis directions have already been
+            // accepted.
+            for (int pass = 0; pass < 2; pass++) {
+                for (int previous = 0; previous < column; previous++) {
+                    double projection = 0.0;
+                    for (int row = 0; row < u.length; row++)
+                        projection = Math.fma(u[row][previous], candidate[row], projection);
+                    for (int row = 0; row < u.length; row++)
+                        candidate[row] = Math.fma(-projection, u[row][previous], candidate[row]);
+                }
             }
             double norm = 0.0;
             for (double value : candidate) norm = Math.hypot(norm, value);
