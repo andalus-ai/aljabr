@@ -118,6 +118,51 @@ public final class SymmetricEigenDecomposition {
     /** Orthonormal eigenvectors stored as columns, ordered with eigenvalues(). */
     public Matrix eigenvectors() { return eigenvectors; }
 
+    /**
+     * Returns the Frobenius norm of the eigenpair residual matrix
+     * {@code A * V - V * diag(lambda)} for the supplied original matrix.
+     * The accumulation uses {@link Math#hypot} to reduce avoidable
+     * overflow and underflow in the norm calculation.
+     *
+     * @param matrix the matrix that was decomposed
+     * @return Frobenius norm of the eigenpair residual
+     * @throws IllegalArgumentException if the matrix shape does not match
+     */
+    public double residualNorm(Matrix matrix) {
+        Objects.requireNonNull(matrix, "matrix");
+        int n = eigenvalues.length;
+        if (matrix.rows() != n || matrix.columns() != n)
+            throw new IllegalArgumentException("matrix shape must match the eigendecomposition");
+        double norm = 0.0;
+        for (int row = 0; row < n; row++) {
+            for (int column = 0; column < n; column++) {
+                double value = 0.0;
+                for (int k = 0; k < n; k++)
+                    value = Math.fma(matrix.get(row, k), eigenvectors.get(k, column), value);
+                value = Math.fma(-eigenvalues[column], eigenvectors.get(row, column), value);
+                norm = Math.hypot(norm, value);
+            }
+        }
+        return norm;
+    }
+
+    /**
+     * Returns the maximum absolute entry of {@code V^T * V - I}.
+     */
+    public double orthogonalityError() {
+        int n = eigenvalues.length;
+        double maximum = 0.0;
+        for (int row = 0; row < n; row++) {
+            for (int column = 0; column < n; column++) {
+                double dot = 0.0;
+                for (int k = 0; k < n; k++)
+                    dot = Math.fma(eigenvectors.get(k, row), eigenvectors.get(k, column), dot);
+                maximum = Math.max(maximum, Math.abs(dot - (row == column ? 1.0 : 0.0)));
+            }
+        }
+        return maximum;
+    }
+
     /** Reconstructs V * diag(lambda) * V^T. */
     public Matrix reconstruct() {
         int n = eigenvalues.length;
