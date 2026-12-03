@@ -16,12 +16,15 @@ public final class SingularValueDecomposition {
     private final Matrix v;
     private final double[] singularValues;
     private final double rankThreshold;
+    private final Matrix originalMatrix;
 
-    private SingularValueDecomposition(Matrix u, double[] singularValues, Matrix v, double rankThreshold) {
+    private SingularValueDecomposition(Matrix u, double[] singularValues, Matrix v, double rankThreshold,
+            Matrix originalMatrix) {
         this.u = u;
         this.v = v;
         this.singularValues = singularValues;
         this.rankThreshold = rankThreshold;
+        this.originalMatrix = originalMatrix;
     }
 
     public static SingularValueDecomposition factor(Matrix matrix) {
@@ -36,7 +39,7 @@ public final class SingularValueDecomposition {
 
         SingularValueDecomposition transposed = factorTall(matrix.transpose(), tolerance);
         return new SingularValueDecomposition(
-                transposed.v, transposed.singularValues, transposed.u, transposed.rankThreshold);
+                transposed.v, transposed.singularValues, transposed.u, transposed.rankThreshold, matrix);
     }
 
     private static SingularValueDecomposition factorTall(Matrix matrix, Tolerance tolerance) {
@@ -156,7 +159,7 @@ public final class SingularValueDecomposition {
                 completeOrthonormalColumn(u, j);
             }
         }
-        return new SingularValueDecomposition(Matrix.of(u), singularValues, Matrix.of(sortedV), threshold);
+        return new SingularValueDecomposition(Matrix.of(u), singularValues, Matrix.of(sortedV), threshold, matrix);
     }
 
 
@@ -211,6 +214,58 @@ public final class SingularValueDecomposition {
         int rank = 0;
         for (double value : singularValues) if (value > rankThreshold) rank++;
         return rank;
+    }
+
+    /**
+     * Solves {@code A*X ~= B} using the tolerance-truncated Moore-Penrose
+     * pseudoinverse. Rank-deficient systems are supported and produce
+     * minimum-Euclidean-norm solutions independently for each RHS column.
+     */
+    public Matrix solve(Matrix rightHandSides) {
+        return solveWithDiagnostics(rightHandSides).solution();
+    }
+
+    /**
+     * Solves multiple right-hand sides and reports each residual norm,
+     * numerical rank, and the retained-spectrum condition estimate.
+     */
+    public SvdLeastSquaresMatrixResult solveWithDiagnostics(Matrix rightHandSides) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        if (rightHandSides.rows() != originalMatrix.rows())
+            throw new IllegalArgumentException("right-hand-side rows must equal original matrix row count");
+
+        int variables = originalMatrix.columns();
+        int rhsCount = rightHandSides.columns();
+        double[][] solution = new double[variables][rhsCount];
+        for (int j = 0; j < singularValues.length; j++) {
+            double sigma = singularValues[j];
+            if (sigma <= rankThreshold) continue;
+            for (int rhs = 0; rhs < rhsCount; rhs++) {
+                double projection = 0.0;
+                for (int row = 0; row < u.rows(); row++)
+                    projection = Math.fma(u.get(row, j), rightHandSides.get(row, rhs), projection);
+                double coefficient = projection / sigma;
+                for (int row = 0; row < variables; row++)
+                    solution[row][rhs] = Math.fma(v.get(row, j), coefficient, solution[row][rhs]);
+            }
+        }
+
+        Matrix solutionMatrix = Matrix.of(solution);
+        Matrix residual = originalMatrix.multiply(solutionMatrix).subtract(rightHandSides);
+        double[] residualNorms = new double[rhsCount];
+        for (int column = 0; column < rhsCount; column++) {
+            double norm = 0.0;
+            for (int row = 0; row < residual.rows(); row++)
+                norm = Math.hypot(norm, residual.get(row, column));
+            residualNorms[column] = norm;
+        }
+
+        int numericalRank = rank();
+        double conditionEstimate = numericalRank == 0
+                ? Double.POSITIVE_INFINITY
+                : singularValues[0] / singularValues[numericalRank - 1];
+        return new SvdLeastSquaresMatrixResult(solutionMatrix, residualNorms,
+                numericalRank, conditionEstimate);
     }
 
     /** Moore-Penrose least-squares solution using the tolerance-truncated pseudoinverse. */
