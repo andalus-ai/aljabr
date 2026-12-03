@@ -3,8 +3,6 @@ package tech.kayys.aljabr.models.diffusion.stable;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.util.List;
-
 import org.junit.jupiter.api.Test;
 
 class StableDiffusionUNetSkipPlanTest {
@@ -25,19 +23,20 @@ class StableDiffusionUNetSkipPlanTest {
     }
 
     @Test
-    void accountsForDownsamplerOutputsAndChannelConcatenation() {
+    void downsamplersPreserveTheirStageChannelsAndDecoderUsesThoseWidths() {
         StableDiffusionUNetSkipPlan plan =
                 StableDiffusionUNetSkipPlan.from(StableDiffusionUNetConfig.stableDiffusionV1());
 
         assertThat(plan.produced())
                 .anySatisfy(skip -> {
                     assertThat(skip.sourcePath()).isEqualTo("down_blocks.0.downsamplers.0.conv");
-                    assertThat(skip.channels()).isEqualTo(640);
+                    assertThat(skip.channels()).isEqualTo(320);
                     assertThat(skip.kind()).isEqualTo(StableDiffusionUNetSkipPlan.SkipKind.DOWNSAMPLE);
                 });
         assertThat(plan.consumed().getFirst().skipChannels()).isEqualTo(1280);
         assertThat(plan.consumed().getFirst().concatenatedInputChannels()).isEqualTo(2560);
         assertThat(plan.consumed().get(6).consumerPath()).isEqualTo("up_blocks.2.resnets.0");
+        assertThat(plan.consumed().get(6).skipChannels()).isEqualTo(640);
         assertThat(plan.consumed().get(6).concatenatedInputChannels()).isEqualTo(1920);
     }
 

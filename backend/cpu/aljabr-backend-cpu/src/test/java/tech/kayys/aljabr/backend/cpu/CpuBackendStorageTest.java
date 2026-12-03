@@ -1688,6 +1688,38 @@ class CpuBackendStorageTest {
 
 
     @Test
+    void batchedMatmulBroadcastsLeadingBatchDimensionsWithDifferentRanks() {
+        HostStorage leftStorage = new HostStorage(
+                1f, 0f, 0f, 1f,
+                2f, 0f, 0f, 2f);
+        HostStorage rightStorage = new HostStorage(
+                1f, 0f, 0f, 1f,
+                2f, 0f, 0f, 2f,
+                3f, 0f, 0f, 3f);
+        DefaultTensor left = tensor(leftStorage, 2, 1, 2, 2);
+        DefaultTensor right = tensor(rightStorage, 3, 2, 2);
+        Tensor result = null;
+        try {
+            result = backend.matmul(left, right);
+            assertArrayEquals(new long[] {2, 3, 2, 2}, result.shape().dims());
+            assertArrayEquals(new float[] {
+                    1f, 0f, 0f, 1f,
+                    2f, 0f, 0f, 2f,
+                    3f, 0f, 0f, 3f,
+                    2f, 0f, 0f, 2f,
+                    4f, 0f, 0f, 4f,
+                    6f, 0f, 0f, 6f
+            }, result.toFloatArray(), 0f);
+        } finally {
+            if (result != null) result.release();
+            right.release();
+            left.release();
+        }
+        assertEquals(0, leftStorage.references());
+        assertEquals(0, rightStorage.references());
+    }
+
+    @Test
     void matmulSupportsZeroRowsAndColumns() {
         HostStorage emptyRowsStorage = new HostStorage();
         HostStorage rightStorage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
