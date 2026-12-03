@@ -122,6 +122,65 @@ class GgufValidatorTest {
                 .anyMatch(error -> error.contains("llama.block_count must be a positive integer")));
     }
 
+    @Test
+    void rejectsSpecialTokenIdOutsideVocabulary() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.bos_token_id", GgufMetaValue.ofUInt32(2));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "out-of-range-special-token.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("bos_token_id")
+                        && error.contains("outside tokenizer.ggml.tokens")));
+    }
+
+    @Test
+    void rejectsNegativeSpecialTokenId() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.eos_token_id", GgufMetaValue.ofInt32(-1));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "negative-special-token.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("eos_token_id")
+                        && error.contains("unsigned 32-bit integer")));
+    }
+
+    @Test
+    void rejectsFractionalSpecialTokenId() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
+        model.addMeta("tokenizer.ggml.unknown_token_id", GgufMetaValue.ofFloat32(1.5f));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "fractional-special-token.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("unknown_token_id")
+                        && error.contains("unsigned 32-bit integer")));
+    }
+
+    @Test
+    void acceptsOptionalSpecialTokenIdsWithinVocabulary() throws Exception {
+        GgufModel model = modelWithTensors(List.of());
+        model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b", "c")));
+        model.addMeta("tokenizer.ggml.bos_token_id", GgufMetaValue.ofUInt32(0));
+        model.addMeta("tokenizer.ggml.eos_token_id", GgufMetaValue.ofUInt32(2));
+        model.addMeta("tokenizer.ggml.padding_token_id", GgufMetaValue.ofUInt32(1));
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "valid-special-token-ids.gguf"));
+
+        assertTrue(result.valid(), result.errors().toString());
+    }
+
     private static void putString(java.nio.ByteBuffer buffer, String value) {
         byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         buffer.putLong(bytes.length);
