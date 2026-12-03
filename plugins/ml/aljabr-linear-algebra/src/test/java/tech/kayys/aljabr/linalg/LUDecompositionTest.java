@@ -85,6 +85,29 @@ class LUDecompositionTest {
         assertTrue(error.getMessage().contains("not representable"));
     }
 
+    @Test void rejectsForwardSubstitutionOverflow() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 0.0},
+                {1.0e308, 1.0}
+        });
+        Vector rightHandSide = Vector.of(-1.0, 1.0e308);
+        LUDecomposition decomposition = LUDecomposition.factor(a, new Tolerance(0.0, 0.0));
+
+        ArithmeticException error = assertThrows(ArithmeticException.class,
+                () -> decomposition.solve(rightHandSide));
+        assertTrue(error.getMessage().contains("forward substitution"));
+    }
+
+    @Test void rejectsUnrepresentableDiagonalSolveResult() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-308}});
+        Vector rightHandSide = Vector.of(1.0e308);
+        LUDecomposition decomposition = LUDecomposition.factor(a, new Tolerance(0.0, 0.0));
+
+        ArithmeticException error = assertThrows(ArithmeticException.class,
+                () -> decomposition.solve(rightHandSide));
+        assertTrue(error.getMessage().contains("diagonal solve"));
+    }
+
     @Test void seededDiagonallyDominantSystemsHaveSmallSolveResiduals() {
         java.util.Random random = new java.util.Random(0x4c554cL);
         int size = 6;
