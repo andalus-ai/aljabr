@@ -133,11 +133,11 @@ public final class SingularValueDecomposition {
         if (!Double.isFinite(largestSigma))
             throw new ArithmeticException("singular value is outside the finite double range");
         double threshold = tolerance.absolute() + tolerance.relative() * largestSigma;
-        // A singular direction below the requested rank tolerance is not
-        // numerically distinguishable from the null space. Complete its left
-        // vector instead of normalizing a round-off-dominated residual.
-        double normalizedCompletionThreshold = inputScale == 0.0
-                ? 0.0 : threshold / inputScale;
+        // Use a machine-precision threshold for vector completion, not the
+        // user rank tolerance: factorization must still reconstruct directions
+        // that the caller merely chooses to exclude from numerical rank.
+        double normalizedCompletionThreshold = 64.0 * Math.ulp(1.0)
+                * Math.max(m, n) * norms[order[0]];
         for (int j = 0; j < n; j++) {
             int source = order[j];
             double normalizedSigma = norms[source];
