@@ -104,6 +104,9 @@ public final class StableDiffusionMidBlock2D extends NNModule {
         return hidden;
     }
 
+    public int channels() { return channels; }
+    public int timeEmbeddingChannels() { return timeEmbeddingChannels; }
+    public int contextDim() { return contextDim; }
     public int attentionResnetPairCount() { return attentions.size(); }
     public int resnetCount() { return resnets.size(); }
 }
