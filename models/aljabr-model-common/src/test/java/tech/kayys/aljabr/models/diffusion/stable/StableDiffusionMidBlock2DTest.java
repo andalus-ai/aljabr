@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
 
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
+
 class StableDiffusionMidBlock2DTest {
 
     private static final CpuBackend BACKEND = new CpuBackend();
@@ -13,7 +15,7 @@ class StableDiffusionMidBlock2DTest {
     @Test
     void registersDiffusersCompatibleResnetAttentionHierarchy() {
         var block = new StableDiffusionMidBlock2D(
-                BACKEND, 64, 128, 4, 64, 1, 2,
+                new CpuBackend(), 64, 128, 4, 64, 1, 2,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer());
 
         assertThat(block.stateDict().keySet()).contains(
@@ -29,13 +31,13 @@ class StableDiffusionMidBlock2DTest {
     @Test
     void rejectsUnsupportedDepthAndInvalidChannelHeadLayout() {
         assertThatThrownBy(() -> new StableDiffusionMidBlock2D(
-                BACKEND, 64, 128, 4, 64, 2, 1,
+                new CpuBackend(), 64, 128, 4, 64, 2, 1,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("transformerDepth=1");
 
         assertThatThrownBy(() -> new StableDiffusionMidBlock2D(
-                BACKEND, 64, 128, 3, 64, 1, 1,
+                new CpuBackend(), 64, 128, 3, 64, 1, 1,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("attention heads must divide channels");
