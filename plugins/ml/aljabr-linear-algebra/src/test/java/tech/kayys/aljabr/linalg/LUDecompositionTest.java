@@ -179,4 +179,28 @@ class LUDecompositionTest {
         assertTrue(residual.norm2() < 1e-10, "LU solve residual should remain small");
     }
 
+
+    @Test void refinedSolveReportsConvergenceForAnExactSystem() {
+        Matrix a = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        Vector expected = Vector.of(2.0, -1.0);
+        Vector rhs = a.multiply(expected);
+
+        IterativeRefinementResult result = LUDecomposition.factor(a)
+                .solveRefined(rhs, 5, 1.0e-14);
+
+        assertTrue(result.converged());
+        assertEquals(0, result.iterations());
+        assertEquals(0.0, result.finalBackwardError());
+        assertEquals(expected.get(0), result.solution().get(0), 1.0e-12);
+        assertEquals(expected.get(1), result.solution().get(1), 1.0e-12);
+    }
+
+    @Test void refinedSolveValidatesItsControls() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveRefined(Vector.of(1.0, 2.0), -1, 1.0e-12));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveRefined(Vector.of(1.0, 2.0), 2, 0.0));
+    }
+
 }
