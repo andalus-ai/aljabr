@@ -80,10 +80,61 @@ public final class LUDecomposition {
 
     public int size() { return pivot.length; }
 
+    /**
+     * Returns the sign of the determinant: {@code -1} or {@code 1}.
+     * LU factorization rejects singular pivots, so a successful factorization
+     * always has a non-zero determinant.
+     */
+    public int determinantSign() {
+        int sign = pivotSign;
+        for (int i = 0; i < size(); i++)
+            if (lu[i][i] < 0.0) sign = -sign;
+        return sign;
+    }
+
+    /**
+     * Returns the natural logarithm of the determinant's absolute value.
+     * Summing logarithms avoids overflowing or underflowing while forming
+     * the determinant. The result is finite for every successful factorization.
+     */
+    public double logAbsDeterminant() {
+        double sum = 0.0;
+        double compensation = 0.0;
+        for (int i = 0; i < size(); i++) {
+            double term = Math.log(Math.abs(lu[i][i])) - compensation;
+            double next = sum + term;
+            compensation = (next - sum) - term;
+            sum = next;
+        }
+        return sum;
+    }
+
+    /**
+     * Returns the determinant without allowing intermediate products to
+     * overflow or underflow. The returned value is infinite or signed zero
+     * only when the final determinant is outside the {@code double} range.
+     */
     public double determinant() {
-        double determinant = pivotSign;
-        for (int i = 0; i < size(); i++) determinant *= lu[i][i];
-        return determinant;
+        double mantissa = 1.0;
+        int exponent = 0;
+        int sign = pivotSign;
+        for (int i = 0; i < size(); i++) {
+            double diagonal = lu[i][i];
+            if (diagonal < 0.0) sign = -sign;
+            double factor = Math.abs(diagonal);
+            int factorExponent = Math.getExponent(factor);
+            if (factorExponent == Double.MIN_EXPONENT - 1) {
+                factor = Math.scalb(factor, 54);
+                factorExponent = Math.getExponent(factor) - 54;
+            }
+            mantissa *= Math.scalb(factor, -factorExponent);
+            exponent += factorExponent;
+            if (mantissa >= 2.0) {
+                mantissa *= 0.5;
+                exponent++;
+            }
+        }
+        return sign * Math.scalb(mantissa, exponent);
     }
 
     /** Solves A*x=b using the stored pivoted factorization. */
