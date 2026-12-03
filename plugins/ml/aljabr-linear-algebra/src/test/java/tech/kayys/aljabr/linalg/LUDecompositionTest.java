@@ -240,4 +240,39 @@ class LUDecompositionTest {
         assertTrue(residual.norm2() < 1e-10, "LU solve residual should remain small");
     }
 
+
+    @Test void seededScaledDiagonallyDominantMatricesValidateConditionEstimates() {
+        java.util.Random random = new java.util.Random(0x4c554cL);
+        for (int size = 2; size <= 8; size++) {
+            double[][] values = new double[size][size];
+            for (int row = 0; row < size; row++) {
+                double offDiagonalSum = 0.0;
+                for (int column = 0; column < size; column++) {
+                    if (row == column) continue;
+                    values[row][column] = random.nextDouble() - 0.5;
+                    offDiagonalSum += Math.abs(values[row][column]);
+                }
+                values[row][row] = offDiagonalSum + 1.0;
+            }
+
+            // Exercise a range of column magnitudes in addition to pivoting.
+            for (int column = 0; column < size; column++) {
+                double scale = Math.pow(10.0, (column % 3) - 1);
+                for (int row = 0; row < size; row++) values[row][column] *= scale;
+            }
+
+            LUDecomposition decomposition = LUDecomposition.factor(Matrix.of(values));
+            double exact = decomposition.conditionNumber1();
+            double estimate = decomposition.estimateConditionNumber1();
+
+            assertTrue(Double.isFinite(estimate) && estimate > 0.0,
+                    "condition estimate should be positive and finite for size " + size);
+            assertTrue(estimate <= exact * (1.0 + 1.0e-10),
+                    "inverse-norm probes must not exceed the exact condition for size " + size);
+            assertTrue(estimate >= 0.5 * exact,
+                    "estimate should remain useful for size " + size
+                            + ": estimate=" + estimate + ", exact=" + exact);
+        }
+    }
+
 }
