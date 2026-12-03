@@ -161,12 +161,16 @@ public final class PivotedQRDecomposition {
 
     /** Applies Q-transpose to a vector of length {@code rows}, without materializing Q. */
     public Vector applyQTranspose(Vector vector) {
+        return Vector.of(Arrays.copyOf(applyQTransposeFull(vector), columns));
+    }
+
+    private double[] applyQTransposeFull(Vector vector) {
         Objects.requireNonNull(vector, "vector");
         if (vector.size() != rows)
             throw new IllegalArgumentException("vector size must equal matrix row count");
         double[] result = vector.toArray();
         for (int k = 0; k < rank; k++) applyReflector(result, k);
-        return Vector.of(Arrays.copyOf(result, columns));
+        return result;
     }
 
     private void applyReflector(double[] values, int k) {
@@ -183,6 +187,16 @@ public final class PivotedQRDecomposition {
      * not implied by this method.
      */
     public Vector solveLeastSquares(Vector rightHandSide) {
+        return solveLeastSquaresWithDiagnostics(rightHandSide).solution();
+    }
+
+    /**
+     * Solves a full-column-rank least-squares problem and reports diagnostics.
+     * The residual is computed from the orthogonal complement of Q, without
+     * reconstructing A or materializing Q. Rank-deficient systems are rejected;
+     * this API does not claim to compute a minimum-norm solution.
+     */
+    public LeastSquaresResult solveLeastSquaresWithDiagnostics(Vector rightHandSide) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
         if (rightHandSide.size() != rows)
             throw new IllegalArgumentException("right-hand side size must equal matrix row count");
@@ -190,15 +204,35 @@ public final class PivotedQRDecomposition {
             throw new SingularMatrixException("least-squares solve requires full column rank; estimated rank "
                     + rank + " of " + columns);
 
-        double[] y = applyQTranspose(rightHandSide).toArray();
+        double[] transformed = applyQTransposeFull(rightHandSide);
         double[] pivoted = new double[columns];
         for (int k = columns - 1; k >= 0; k--) {
-            double value = y[k];
+            double value = transformed[k];
             for (int j = k + 1; j < columns; j++) value = Math.fma(-qr[k][j], pivoted[j], value);
             pivoted[k] = value / qr[k][k];
         }
         double[] solution = new double[columns];
         for (int j = 0; j < columns; j++) solution[permutation[j]] = pivoted[j];
-        return Vector.of(solution);
+
+        double residualNorm = 0.0;
+        for (int i = columns; i < rows; i++) residualNorm = Math.hypot(residualNorm, transformed[i]);
+        return new LeastSquaresResult(Vector.of(solution), residualNorm, rank, diagonalConditionEstimate());
+    }
+
+    /**
+     * Returns max(|R(i,i)|)/min(|R(i,i)|) over the estimated leading rank.
+     * This inexpensive diagonal ratio is a conditioning indicator, not a
+     * rigorous condition-number estimate. Zero-rank factors return infinity.
+     */
+    public double diagonalConditionEstimate() {
+        if (rank == 0) return Double.POSITIVE_INFINITY;
+        double largest = 0.0;
+        double smallest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < rank; i++) {
+            double diagonal = Math.abs(qr[i][i]);
+            largest = Math.max(largest, diagonal);
+            smallest = Math.min(smallest, diagonal);
+        }
+        return largest / smallest;
     }
 }
