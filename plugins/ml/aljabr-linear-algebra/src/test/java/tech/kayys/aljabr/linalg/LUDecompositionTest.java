@@ -77,6 +77,45 @@ class LUDecompositionTest {
         assertTrue(pivotedEstimate >= 0.5 * pivotedLu.conditionNumber1());
     }
 
+    @Test void conditionEstimatorMatchesKnownHilbertFiveConditionNumber() {
+        double[][] values = new double[5][5];
+        for (int row = 0; row < 5; row++)
+            for (int column = 0; column < 5; column++)
+                values[row][column] = 1.0 / (row + column + 1.0);
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.of(values));
+
+        assertEquals(943656.0, decomposition.conditionNumber1(), 1.0e-3);
+        assertEquals(943656.0, decomposition.estimateConditionNumber1(), 1.0e-2);
+    }
+
+    @Test void conditionEstimatorBoundsAnAdversarialTriangularMatrix() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.of(new double[][]{
+                {1.0, 1.0, 1.0, 1.0},
+                {0.0, 1.0, 1.0, 1.0},
+                {0.0, 0.0, 1.0, 1.0},
+                {0.0, 0.0, 0.0, 1.0}
+        }));
+
+        assertEquals(8.0, decomposition.conditionNumber1(), 1.0e-12);
+        double estimate = decomposition.estimateConditionNumber1();
+        assertTrue(estimate <= 8.0 * (1.0 + 1.0e-12));
+        assertTrue(estimate >= 0.9 * 8.0,
+                "alternating probe should retain a useful estimate for a triangular adversary");
+    }
+
+    @Test void transposeSolveHandlesThreeCyclePivotPermutation() {
+        // P*U where P induces the pivot order [2, 0, 1].
+        Matrix matrix = Matrix.of(new double[][]{
+                {0.0, 3.0, 1.0},
+                {0.0, 0.0, 4.0},
+                {2.0, 1.0, 0.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+
+        assertEquals(2.5, decomposition.conditionNumber1(), 1.0e-12);
+        assertEquals(2.5, decomposition.estimateConditionNumber1(), 1.0e-12);
+    }
+
     @Test void conditionEstimatorReportsUnrepresentableConditionAsInfinity() {
         LUDecomposition decomposition = LUDecomposition.factor(
                 Matrix.of(new double[][]{{1.0e-308, 0.0}, {0.0, 1.0e308}}),
