@@ -8,12 +8,15 @@ import tech.kayys.aljabr.backend.cpu.CpuBackend;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
 
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
+
 class StableDiffusionDownBlock2DTest {
 
     private static final CpuBackend BACKEND = new CpuBackend();
 
     @Test
     void registersDiffusersCompatibleResnetAndDownsamplerPaths() {
+        var backend = new CpuBackend();
         var block = new StableDiffusionDownBlock2D(
                 new CpuBackend(), 0, 320, 320, 2, 1280,
                 0, 0, 1, false, true, null);
@@ -29,6 +32,7 @@ class StableDiffusionDownBlock2DTest {
 
     @Test
     void registersAttentionAlongsideEachResidualBlock() {
+        var backend = new CpuBackend();
         var block = new StableDiffusionDownBlock2D(
                 new CpuBackend(), 0, 320, 320, 2, 1280,
                 8, 768, 1, true, false,
@@ -41,6 +45,7 @@ class StableDiffusionDownBlock2DTest {
 
     @Test
     void rejectsUnsupportedTransformerDepthAndInvalidAttentionPolicy() {
+        var backend = new CpuBackend();
         assertThatThrownBy(() -> new StableDiffusionDownBlock2D(
                 new CpuBackend(), 0, 320, 320, 2, 1280, 8, 768, 2,
                 true, false, tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))

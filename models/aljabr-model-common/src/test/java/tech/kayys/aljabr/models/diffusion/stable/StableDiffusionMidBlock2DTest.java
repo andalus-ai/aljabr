@@ -8,12 +8,15 @@ import tech.kayys.aljabr.backend.cpu.CpuBackend;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
 
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
+
 class StableDiffusionMidBlock2DTest {
 
     private static final CpuBackend BACKEND = new CpuBackend();
 
     @Test
     void registersDiffusersCompatibleResnetAttentionHierarchy() {
+        var backend = new CpuBackend();
         var block = new StableDiffusionMidBlock2D(
                 new CpuBackend(), 64, 128, 4, 64, 1, 2,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer());
@@ -30,6 +33,7 @@ class StableDiffusionMidBlock2DTest {
 
     @Test
     void rejectsUnsupportedDepthAndInvalidChannelHeadLayout() {
+        var backend = new CpuBackend();
         assertThatThrownBy(() -> new StableDiffusionMidBlock2D(
                 new CpuBackend(), 64, 128, 4, 64, 2, 1,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))
