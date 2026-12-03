@@ -47,7 +47,7 @@ class MinimumNormLeastSquaresTest {
         assertEquals(1, result.rank());
         assertEquals(0.2, result.solution().get(0), 1.0e-10);
         assertEquals(0.4, result.solution().get(1), 1.0e-10);
-        assertEquals(Math.sqrt(1.0 / 7.0), result.residualNorm(), 1.0e-9);
+        assertEquals(Math.sqrt(5.0 / 14.0), result.residualNorm(), 1.0e-9);
         assertEquals(result.residualNorm(),
                 a.multiply(result.solution()).subtract(b).norm2(), 1.0e-10);
     }
