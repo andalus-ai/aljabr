@@ -60,11 +60,11 @@ public class QRFactorizationBenchmark {
 
     @Benchmark
     public int householderQr() {
-        return QRDecomposition.factor(matrix).columns();
+        return QRDecomposition.factor(matrix).r().rows();
     }
 
     @Benchmark
     public int columnPivotedQr() {
-        return PivotedQRDecomposition.factor(matrix).rank();
+        return PivotedQRDecomposition.factor(matrix).r().rows();
     }
 }
