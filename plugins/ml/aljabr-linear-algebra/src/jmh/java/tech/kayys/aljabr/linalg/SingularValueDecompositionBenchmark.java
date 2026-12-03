@@ -22,7 +22,7 @@ import org.openjdk.jmh.annotations.Warmup;
  * <p>Input generation is performed once per trial and excluded from the
  * measured operation. The shape and spectrum parameters cover tall, wide,
  * and square matrices with ordinary, graded, and rank-deficient columns.
- * Run with {@code ./gradlew :plugins:ml:aljabr-linear-algebra:jmh -Pjmh.includes=SingularValueDecompositionBenchmark}.</p>
+ * Run with {@code ./gradlew :plugins:ml:aljabr-linear-algebra:jmh (alongside the QR benchmarks)}.</p>
  */
 @State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
