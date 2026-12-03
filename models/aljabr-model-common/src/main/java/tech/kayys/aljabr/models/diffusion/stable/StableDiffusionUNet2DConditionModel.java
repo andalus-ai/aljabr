@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Objects;
 
 import tech.kayys.aljabr.core.backend.ComputeBackend;
+import tech.kayys.aljabr.core.nn.GroupNorm;
 import tech.kayys.aljabr.core.nn.NNModule;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.models.UNetSkipConnections;
@@ -35,7 +36,7 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
     private final List<StableDiffusionDownBlock2D> downBlocks;
     private final StableDiffusionMidBlock2D midBlock;
     private final List<StableDiffusionUpBlock2D> upBlocks;
-    private final NNModule outputNormActivation;
+    private final GroupNorm outputNorm;
     private final NNModule outputProjection;
     private final StableDiffusionUNetSkipPlan skipPlan;
 
@@ -47,7 +48,7 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
             List<StableDiffusionDownBlock2D> downBlocks,
             StableDiffusionMidBlock2D midBlock,
             List<StableDiffusionUpBlock2D> upBlocks,
-            NNModule outputNormActivation,
+            GroupNorm outputNorm,
             NNModule outputProjection) {
         super(backend);
         this.config = Objects.requireNonNull(config, "config must not be null");
@@ -59,8 +60,8 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
         this.midBlock = register("mid_block",
                 Objects.requireNonNull(midBlock, "midBlock must not be null"));
         this.upBlocks = registerUpBlocks(upBlocks, config);
-        this.outputNormActivation = register("conv_norm_out",
-                Objects.requireNonNull(outputNormActivation, "outputNormActivation must not be null"));
+        this.outputNorm = register("conv_norm_out",
+                Objects.requireNonNull(outputNorm, "outputNorm must not be null"));
         this.outputProjection = register("conv_out",
                 Objects.requireNonNull(outputProjection, "outputProjection must not be null"));
         this.skipPlan = StableDiffusionUNetSkipPlan.from(config);
@@ -257,7 +258,7 @@ public final class StableDiffusionUNet2DConditionModel extends NNModule {
         }
         skips.requireEmpty();
 
-        hidden = outputNormActivation.forward(hidden);
+        hidden = outputNorm.forward(hidden).silu();
         Tensor result = outputProjection.forward(hidden);
         if (result.shape().rank() != 4 || result.shape().dim(0) != sample.shape().dim(0)
                 || result.shape().dim(1) != config.outChannels()
