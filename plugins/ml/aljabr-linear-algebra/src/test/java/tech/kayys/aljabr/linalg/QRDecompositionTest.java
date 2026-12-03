@@ -88,4 +88,37 @@ class QRDecompositionTest {
                 "full-rank QR should recover the generating solution");
     }
 
+    @Test void compactQOperatorsMatchMaterializedThinQ() {
+        Matrix a = Matrix.of(new double[][]{
+                {12, -51, 4},
+                {6, 167, -68},
+                {-4, 24, -41},
+                {1, 2, 3},
+                {5, -2, 1}
+        });
+        QRDecomposition decomposition = QRDecomposition.factor(a);
+        Matrix q = decomposition.q();
+        Vector x = Vector.of(0.25, -2.0, 3.5);
+        Vector y = Vector.of(1.0, -2.0, 0.5, 4.0, -1.5);
+
+        assertVectorClose(q.multiply(x), decomposition.applyQ(x), 1.0e-12);
+        assertVectorClose(q.transpose().multiply(y), decomposition.applyQTranspose(y), 1.0e-12);
+        assertVectorClose(x, decomposition.applyQTranspose(decomposition.applyQ(x)), 1.0e-12);
+    }
+
+    @Test void compactQOperatorsValidateDimensions() {
+        QRDecomposition decomposition = QRDecomposition.factor(
+                Matrix.of(new double[][]{{2, 1}, {1, 3}, {4, -1}}));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.applyQ(Vector.of(1, 2, 3)));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.applyQTranspose(Vector.of(1, 2)));
+    }
+
+    private static void assertVectorClose(Vector expected, Vector actual, double tolerance) {
+        assertEquals(expected.size(), actual.size());
+        for (int i = 0; i < expected.size(); i++)
+            assertEquals(expected.get(i), actual.get(i), tolerance, "vector element " + i);
+    }
+
 }

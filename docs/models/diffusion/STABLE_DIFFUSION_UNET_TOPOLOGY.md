@@ -25,13 +25,26 @@ conditional profiles must contain cross-attention.
 
 ## Compatibility boundary
 
-This increment defines the canonical family topology and immutable stage
-plans. It does not yet instantiate a checkpoint-compatible UNet or imply
-that the generic `UNet2DConditional` can consume these plans. The next
-architecture increment must implement Diffusers-compatible block ownership,
-skip capture/consumption, down/up sampling parameterization, and exact module
-registration paths before a whole-UNet checkpoint mapper can be considered
-valid.
+The family topology is separate from the generic `UNet2DConditional` and is
+not silently adapted to it. `StableDiffusionUNet2DConditionModel` now provides
+the executable model-level orchestration boundary: it registers the injected
+input/time/output modules and the family down/mid/up blocks under Diffusers
+names, captures every down-path residual, consumes residuals in LIFO order,
+and rejects unbalanced or structurally mismatched block compositions.
+
+The composition deliberately accepts reusable modules rather than hiding
+module construction in a god class. `StableDiffusionUNetFactory` now assembles
+the input/output convolutions, output GroupNorm, and configured down/mid/up
+blocks from the family config. The timestep MLP remains injected, as does the
+attention implementation, so variants can share topology assembly without
+coupling model construction to one attention backend. The current factory
+explicitly requires 32 GroupNorm groups because the underlying ResNet blocks
+currently implement that profile. The timestep argument is the sinusoidal
+projection expected by the supplied MLP; the context argument is
+already-prepared conditioning. This is not yet an end-to-end checkpoint-loading
+or pipeline claim: a canonical timestep embedding implementation, complete
+parameter-name/shape coverage, and numerical parity against Diffusers remain
+separate validation work.
 
 Only additive ResNet timestep injection is accepted in this profile because
 that is the variant covered by the current ResNet mapper. Other model variants
@@ -53,9 +66,8 @@ these graph tensors alive and routes them to the corresponding up path.
 
 Current execution boundary: additive-time ResNets, attention transformer depth
 1, optional learned 3x3 stride-2 downsampling. Higher transformer depths and
-scale/shift AdaGN are rejected rather than approximated. The full family
-executor still requires the matching mid block, up block, time embedding,
-input/output layers, and an end-to-end skip-stack integration.
+scale/shift AdaGN are rejected rather than approximated. The family executor and factory now compose the matching mid/up blocks,
+injected time embedding, input/output layers, and end-to-end skip-stack flow.
 
 
 ## Executable mid block
@@ -69,6 +81,25 @@ legacy `resnet` / `attention` names.
 
 The current executable profile is transformer depth 1 with additive-time
 ResNet injection. The mid block validates NCHW channels, timestep embedding
-width, context width, batch compatibility, and backend ownership. It is not
-yet a complete SD UNet: the model-level executor must connect the encoder
-skip stack, bottleneck, and decoder and provide the correct time embedding.
+width, context width, batch compatibility, and backend ownership. The
+model-level composition connects the encoder skip stack, bottleneck, and
+decoder while preserving the caller-provided time-embedding module.
+
+## Timestep projection and embedding
+
+The UNet accepts either an already projected timestep tensor through
+`forward(sample, timestepProjection, context)`, or raw scheduler timestep
+values through `forwardWithTimestepValues(..., timestepProjection)`.
+
+`StableDiffusionSinusoidalTimestepProjection` implements the Diffusers
+sinusoidal convention with configurable cosine-first ordering, frequency
+shift, and maximum period. It performs timestep-dependent arithmetic using
+tensor operations. Fixed frequency constants are prepared once per forward
+call on the host and uploaded as a tensor; timestep values are not extracted
+to host memory.
+
+The CPU backend currently implements tensor sine and cosine. Other backends
+must implement the same `ComputeBackend.sin/cos` operations before using this
+projection; unsupported backends fail explicitly rather than silently
+transferring device data to the host. The trainable MLP uses the checkpoint
+names `time_embedding.linear_1.*` and `time_embedding.linear_2.*`.
