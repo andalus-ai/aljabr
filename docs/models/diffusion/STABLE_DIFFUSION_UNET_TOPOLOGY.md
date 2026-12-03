@@ -56,3 +56,19 @@ Current execution boundary: additive-time ResNets, attention transformer depth
 scale/shift AdaGN are rejected rather than approximated. The full family
 executor still requires the matching mid block, up block, time embedding,
 input/output layers, and an end-to-end skip-stack integration.
+
+
+## Executable mid block
+
+`StableDiffusionMidBlock2D` follows the Diffusers bottleneck ordering:
+`resnets.0`, then each `attentions.<index>` followed by
+`resnets.<index+1>`. It accepts an explicit count of attention/ResNet pairs,
+the timestep embedding, and cross-attention context. Child registration uses
+the family state-dictionary hierarchy rather than the generic scaffold's
+legacy `resnet` / `attention` names.
+
+The current executable profile is transformer depth 1 with additive-time
+ResNet injection. The mid block validates NCHW channels, timestep embedding
+width, context width, batch compatibility, and backend ownership. It is not
+yet a complete SD UNet: the model-level executor must connect the encoder
+skip stack, bottleneck, and decoder and provide the correct time embedding.
