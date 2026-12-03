@@ -66,8 +66,11 @@ public final class SingularValueDecomposition {
 
         double correlationTolerance = Math.max(1.0e-15, tolerance.relative());
         boolean converged = n < 2;
+        double finalMaxCorrelation = 0.0;
+        int completedSweeps = 0;
         for (int sweep = 0; sweep < MAX_SWEEPS && !converged; sweep++) {
             boolean rotated = false;
+            double maxCorrelation = 0.0;
             for (int p = 0; p < n - 1; p++) {
                 for (int q = p + 1; q < n; q++) {
                     double alpha = 0.0, beta = 0.0, gamma = 0.0;
@@ -76,14 +79,25 @@ public final class SingularValueDecomposition {
                         beta = Math.fma(b[i][q], b[i][q], beta);
                         gamma = Math.fma(b[i][p], b[i][q], gamma);
                     }
-                    if (alpha == 0.0 || beta == 0.0
-                            || Math.abs(gamma) <= correlationTolerance * Math.sqrt(alpha) * Math.sqrt(beta)) {
-                        continue;
-                    }
+                    if (alpha == 0.0 || beta == 0.0) continue;
 
-                    double zeta = (beta - alpha) / (2.0 * gamma);
-                    double t = Math.copySign(1.0, zeta) /
-                            (Math.abs(zeta) + Math.hypot(1.0, zeta));
+                    // Divide sequentially: forming sqrt(alpha) * sqrt(beta)
+                    // can underflow even though both column norms are usable.
+                    double correlation = Math.abs(gamma) / Math.sqrt(alpha) / Math.sqrt(beta);
+                    maxCorrelation = Math.max(maxCorrelation, correlation);
+                    if (correlation <= correlationTolerance) continue;
+
+                    double difference = beta - alpha;
+                    double zeta = difference / (2.0 * gamma);
+                    // The usual Jacobi expression can overflow for nearly
+                    // orthogonal columns. In that regime t ~= gamma/(beta-alpha).
+                    double t;
+                    if (!Double.isFinite(zeta) || Math.abs(zeta) > 1.0e150) {
+                        t = gamma / difference;
+                    } else {
+                        t = Math.copySign(1.0, zeta)
+                                / (Math.abs(zeta) + Math.hypot(1.0, zeta));
+                    }
                     double c = 1.0 / Math.hypot(1.0, t);
                     double s = c * t;
                     rotateColumns(b, p, q, c, s);
@@ -91,9 +105,15 @@ public final class SingularValueDecomposition {
                     rotated = true;
                 }
             }
+            completedSweeps = sweep + 1;
+            finalMaxCorrelation = maxCorrelation;
             converged = !rotated;
         }
-        if (!converged) throw new ArithmeticException("Jacobi SVD did not converge within " + MAX_SWEEPS + " sweeps");
+        if (!converged) {
+            throw new ArithmeticException("Jacobi SVD did not converge after " + completedSweeps
+                    + " sweeps (maximum normalized column correlation="
+                    + finalMaxCorrelation + ", tolerance=" + correlationTolerance + ")");
+        }
 
         double[] norms = new double[n];
         for (int j = 0; j < n; j++) {
