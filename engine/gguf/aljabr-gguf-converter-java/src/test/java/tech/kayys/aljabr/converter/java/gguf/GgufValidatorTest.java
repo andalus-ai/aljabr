@@ -166,7 +166,7 @@ class GgufValidatorTest {
 
         assertFalse(result.valid());
         assertTrue(result.errors().stream()
-                .anyMatch(error -> error.contains("tokenizer.ggml.token_type must be a integer array")));
+                .anyMatch(error -> error.contains("tokenizer.ggml.token_type must be an array of integers")));
     }
 
     @Test
