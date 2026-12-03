@@ -21,7 +21,7 @@ public final class CholeskyDecomposition {
             throw new IllegalArgumentException("Cholesky factorization requires a square matrix");
         int n = matrix.rows();
         double[][] l = new double[n][n];
-        double symmetryThreshold = tolerance.absolute() + tolerance.relative() * matrix.normInfinity();
+        double symmetryThreshold = tolerance.absolute() + matrix.scaledNormInfinity(tolerance.relative());
 
         for (int i = 0; i < n; i++) {
             for (int j = 0; j <= i; j++) {
@@ -30,7 +30,7 @@ public final class CholeskyDecomposition {
                 double sum = matrix.get(i, j);
                 for (int k = 0; k < j; k++) sum = Math.fma(-l[i][k], l[j][k], sum);
                 if (i == j) {
-                    if (!Double.isFinite(sum) || sum <= symmetryThreshold)
+                    if (!Double.isFinite(sum) || sum <= 0.0)
                         throw new SingularMatrixException("matrix is not positive definite at diagonal " + i);
                     l[i][j] = Math.sqrt(sum);
                 } else {
