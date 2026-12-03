@@ -44,14 +44,6 @@ class AmirModelDescriptorReaderTest {
 
         assertEquals("SAFETENSORS", descriptor.sourceFormat());
         assertEquals("llama", descriptor.architecture());
-        var architecture = assertInstanceOf(MetadataValue.Scalar.class,
-                descriptor.typedMetadata().get("general.architecture"));
-        assertEquals(MetadataValue.Kind.STRING, architecture.kind());
-        assertEquals("llama", architecture.value());
-        var description = assertInstanceOf(MetadataValue.Scalar.class,
-                descriptor.typedMetadata().get("general.description"));
-        assertEquals(MetadataValue.Kind.STRING, description.kind());
-        assertEquals("AMIR string metadata", description.value());
         assertEquals(1, descriptor.tensors().size());
         var tensor = descriptor.tensors().getFirst();
         assertEquals("weight", tensor.name());
@@ -96,6 +88,14 @@ class AmirModelDescriptorReaderTest {
         ModelDescriptor descriptor = new AmirModelDescriptorReader().read(source);
 
         assertEquals("llama", descriptor.architecture());
+        var architecture = assertInstanceOf(MetadataValue.Scalar.class,
+                descriptor.typedMetadata().get("general.architecture"));
+        assertEquals(MetadataValue.Kind.STRING, architecture.kind());
+        assertEquals("llama", architecture.value());
+        var description = assertInstanceOf(MetadataValue.Scalar.class,
+                descriptor.typedMetadata().get("general.description"));
+        assertEquals(MetadataValue.Kind.STRING, description.kind());
+        assertEquals("AMIR string metadata", description.value());
         assertEquals("42", descriptor.metadata().get("general.quantization_version"));
         assertTrue(descriptor.extensions().isEmpty());
         var version = assertInstanceOf(MetadataValue.Scalar.class,
