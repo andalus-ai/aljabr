@@ -115,6 +115,20 @@ public final class CpuOps {
             setF(dst, i, getF(a, i) + s);
     }
 
+    /** Element-wise sine. Scalar loop is used because the JDK Vector API has no portable trig lane operation. */
+    public static void sin(MemorySegment src, MemorySegment dst, long n) {
+        for (long i = 0; i < n; i++) {
+            setF(dst, i, (float) Math.sin(getF(src, i)));
+        }
+    }
+
+    /** Element-wise cosine. Scalar loop is used because the JDK Vector API has no portable trig lane operation. */
+    public static void cos(MemorySegment src, MemorySegment dst, long n) {
+        for (long i = 0; i < n; i++) {
+            setF(dst, i, (float) Math.cos(getF(src, i)));
+        }
+    }
+
     // ── Activations ───────────────────────────────────────────────────────────
 
     /** ReLU: max(0, x) — SIMD via vector max. */
