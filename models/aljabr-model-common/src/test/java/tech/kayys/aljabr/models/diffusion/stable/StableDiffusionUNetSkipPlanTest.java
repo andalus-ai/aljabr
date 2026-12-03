@@ -32,7 +32,7 @@ class StableDiffusionUNetSkipPlanTest {
         assertThat(plan.produced())
                 .anySatisfy(skip -> {
                     assertThat(skip.sourcePath()).isEqualTo("down_blocks.0.downsamplers.0.conv");
-                    assertThat(skip.channels()).isEqualTo(640);
+                    assertThat(skip.channels()).isEqualTo(320);
                     assertThat(skip.kind()).isEqualTo(StableDiffusionUNetSkipPlan.SkipKind.DOWNSAMPLE);
                 });
         assertThat(plan.consumed().getFirst().skipChannels()).isEqualTo(1280);
