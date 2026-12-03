@@ -16,6 +16,7 @@ class CholeskyDecompositionTest {
         assertEquals(1.0, x.get(0), 1e-12);
         assertEquals(1.0, x.get(1), 1e-12);
         assertEquals(8.0, cholesky.determinant(), 1e-12);
+        assertEquals(Math.log(8.0), cholesky.logDeterminant(), 1e-12);
     }
 
     @Test void rejectsNonsymmetricAndNonPositiveDefiniteMatrices() {
@@ -24,6 +25,26 @@ class CholeskyDecompositionTest {
         assertThrows(SingularMatrixException.class,
                 () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1, 2}, {2, 1}})));
     }
+    @Test void solvesMultipleRightHandSidesWithOneFactorization() {
+        Matrix a = Matrix.of(new double[][]{{4.0, 2.0}, {2.0, 3.0}});
+        Matrix expected = Matrix.of(new double[][]{{1.0, -2.0}, {1.0, 3.0}});
+        Matrix rightHandSides = a.multiply(expected);
+
+        Matrix actual = CholeskyDecomposition.factor(a).solve(rightHandSides);
+        for (int row = 0; row < expected.rows(); row++)
+            for (int column = 0; column < expected.columns(); column++)
+                assertEquals(expected.get(row, column), actual.get(row, column), 1e-12);
+        assertEquals(rightHandSides.rows(), actual.rows());
+        assertEquals(rightHandSides.columns(), actual.columns());
+    }
+
+    @Test void rejectsMultipleRightHandSidesWithWrongRowCount() {
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(
+                Matrix.of(new double[][]{{2.0, 0.0}, {0.0, 3.0}}));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solve(Matrix.of(new double[][]{{1.0, 2.0, 3.0}})));
+    }
+
     @Test void factorsWellConditionedSmallScalePositiveDefiniteMatrix() {
         Matrix a = Matrix.of(new double[][]{{4e-30, 2e-30}, {2e-30, 3e-30}});
         CholeskyDecomposition decomposition = CholeskyDecomposition.factor(a);
@@ -74,5 +95,37 @@ class CholeskyDecompositionTest {
                 () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 0.0}})));
         assertThrows(SingularMatrixException.class,
                 () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1.0, 0.0}, {0.0, -1e-12}})));
+    }
+
+    @Test void solvesMultipleRightHandSidesWithOneFactorization() {
+        Matrix a = Matrix.of(new double[][]{{4.0, 2.0}, {2.0, 3.0}});
+        Matrix expected = Matrix.of(new double[][]{{1.0, -2.0}, {1.0, 3.0}});
+        Matrix rightHandSides = a.multiply(expected);
+
+        Matrix actual = CholeskyDecomposition.factor(a).solve(rightHandSides);
+        for (int row = 0; row < expected.rows(); row++)
+            for (int column = 0; column < expected.columns(); column++)
+                assertEquals(expected.get(row, column), actual.get(row, column), 1e-12);
+        assertEquals(rightHandSides.rows(), actual.rows());
+        assertEquals(rightHandSides.columns(), actual.columns());
+    }
+
+    @Test void rejectsMultipleRightHandSidesWithWrongRowCount() {
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(
+                Matrix.of(new double[][]{{2.0, 0.0}, {0.0, 3.0}}));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solve(Matrix.of(new double[][]{{1.0, 2.0, 3.0}})));
+    }
+
+    @Test void logDeterminantRemainsFiniteWhenDeterminantOverflowsOrUnderflows() {
+        CholeskyDecomposition large = CholeskyDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e200}}));
+        assertEquals(2.0 * Math.log(1.0e200), large.logDeterminant(), 1e-12);
+        assertEquals(Double.POSITIVE_INFINITY, large.determinant());
+
+        CholeskyDecomposition small = CholeskyDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-200}}));
+        assertEquals(2.0 * Math.log(1.0e-200), small.logDeterminant(), 1e-12);
+        assertEquals(0.0, small.determinant());
     }
 }

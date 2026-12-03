@@ -44,10 +44,70 @@ public final class CholeskyDecomposition {
     /** Returns the lower-triangular factor L. */
     public Matrix lower() { return lower; }
 
+    /**
+     * Returns the determinant of the factored matrix. The result may be
+     * positive infinity or zero when outside the representable double range;
+     * use {@link #logDeterminant()} when that distinction matters.
+     */
     public double determinant() {
-        double product = 1.0;
-        for (int i = 0; i < lower.rows(); i++) product *= lower.get(i, i);
-        return product * product;
+        return Math.exp(logDeterminant());
+    }
+
+    /**
+     * Returns {@code log(det(A))} as twice the sum of the logarithms of the
+     * positive diagonal entries of L, avoiding intermediate product overflow
+     * and underflow.
+     */
+    public double logDeterminant() {
+        double sum = 0.0;
+        double compensation = 0.0;
+        for (int i = 0; i < lower.rows(); i++) {
+            double term = 2.0 * Math.log(lower.get(i, i));
+            double adjusted = term - compensation;
+            double next = sum + adjusted;
+            compensation = (next - sum) - adjusted;
+            sum = next;
+        }
+        return sum;
+    }
+
+    /**
+     * Solves {@code A*X=B} for all columns of {@code B} using this factorization.
+     * Each right-hand side is solved independently while reusing the same
+     * triangular factors and working storage.
+     *
+     * @param rightHandSides matrix whose rows equal the factored matrix size
+     * @return solution matrix with the same shape as {@code rightHandSides}
+     */
+    public Matrix solve(Matrix rightHandSides) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        int n = lower.rows();
+        if (rightHandSides.rows() != n)
+            throw new IllegalArgumentException("right-hand side row count must equal matrix size");
+
+        int columns = rightHandSides.columns();
+        double[][] solution = rightHandSides.toArray();
+
+        // Forward substitution: L*Y=B.
+        for (int row = 0; row < n; row++) {
+            for (int column = 0; column < columns; column++) {
+                double value = solution[row][column];
+                for (int k = 0; k < row; k++)
+                    value = Math.fma(-lower.get(row, k), solution[k][column], value);
+                solution[row][column] = value / lower.get(row, row);
+            }
+        }
+
+        // Back substitution: L^T*X=Y.
+        for (int row = n - 1; row >= 0; row--) {
+            for (int column = 0; column < columns; column++) {
+                double value = solution[row][column];
+                for (int k = row + 1; k < n; k++)
+                    value = Math.fma(-lower.get(k, row), solution[k][column], value);
+                solution[row][column] = value / lower.get(row, row);
+            }
+        }
+        return Matrix.of(solution);
     }
 
     /** Solves A*x=b using forward and backward substitution. */
