@@ -5,12 +5,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import org.junit.jupiter.api.Test;
 
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
+
 class StableDiffusionMidBlock2DTest {
 
     @Test
     void registersDiffusersCompatibleResnetAttentionHierarchy() {
         var block = new StableDiffusionMidBlock2D(
-                null, 64, 128, 4, 64, 1, 2,
+                new CpuBackend(), 64, 128, 4, 64, 1, 2,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer());
 
         assertThat(block.stateDict().keySet()).contains(
