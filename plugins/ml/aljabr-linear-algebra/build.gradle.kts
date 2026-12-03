@@ -33,6 +33,19 @@ tasks.register<JavaExec>("jmh") {
     classpath = jmh.runtimeClasspath
     mainClass.set("org.openjdk.jmh.Main")
     args("-f", "1", "-wi", "3", "-i", "5", "-w", "1s", "-r", "1s")
+
+    // Optional selectors keep the default benchmark suite reproducible while
+    // allowing focused SVD runs and allocation profiling without editing the
+    // build script.
+    providers.gradleProperty("jmh.include").orNull?.let { args(it) }
+    providers.gradleProperty("jmh.prof").orNull?.let {
+        args("-prof", it)
+    }
+    providers.gradleProperty("jmh.params").orNull
+        ?.split(",")
+        ?.map(String::trim)
+        ?.filter(String::isNotEmpty)
+        ?.forEach { args("-p", it) }
 }
 
 tasks.test { useJUnitPlatform() }
