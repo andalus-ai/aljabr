@@ -89,7 +89,7 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
             }
             tensors.add(new StreamingGgufWriter.TensorPayload(
                     tensor.name(),
-                    ggufShape(tensor),
+                    ggufShape(tensor, model.sourceFormat()),
                     type,
                     source,
                     offset,
@@ -276,10 +276,22 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
      * GGUF represents scalar tensors as a one-element, one-dimensional tensor.
      * AMIR keeps the source scalar shape empty; normalize only at this format boundary.
      */
-    private static long[] ggufShape(TensorDescriptor tensor) {
-        return tensor.shape().isEmpty()
-                ? new long[] {1L}
-                : tensor.shape().stream().mapToLong(Long::longValue).toArray();
+    private static long[] ggufShape(TensorDescriptor tensor, String sourceFormat) {
+        if (tensor.shape().isEmpty()) {
+            return new long[] {1L};
+        }
+        long[] dimensions = tensor.shape().stream().mapToLong(Long::longValue).toArray();
+        // Safetensors uses conventional outermost-first dimensions; GGUF stores
+        // dimensions fastest-first. Reverse only at this format boundary so the
+        // GGUF-to-Safetensors adapter can restore the original logical shape.
+        if ("safetensors".equalsIgnoreCase(sourceFormat)) {
+            for (int left = 0, right = dimensions.length - 1; left < right; left++, right--) {
+                long value = dimensions[left];
+                dimensions[left] = dimensions[right];
+                dimensions[right] = value;
+            }
+        }
+        return dimensions;
     }
 
     private static void validatePayload(
