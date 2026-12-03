@@ -38,19 +38,21 @@ that is the variant covered by the current ResNet mapper. Other model variants
 must use explicit family configurations rather than silently falling back.
 
 
-## Executable up block
+## First executable family block
 
-`StableDiffusionUpBlock2D` mirrors the down-block registration hierarchy with
-`resnets.<index>.*`, optional `attentions.<index>.*`, and
-`upsamplers.0.conv.*`. Each ResNet consumes exactly one residual sample in
-skip-stack pop order. It concatenates hidden and skip channels, applies the
-additive-time ResNet and optional cross-attention, then performs nearest
-neighbor upsampling followed by the learned 3x3 convolution at the end of the
-stage.
+`StableDiffusionDownBlock2D` now implements one Diffusers-style down stage
+with exact child registration names:
 
-The constructor accepts the skip-channel width for each ResNet explicitly;
-this avoids assuming that every stage has uniform skip widths. Forward
-validation checks skip count, batch/spatial compatibility, channels, backend,
-time embedding width, and cross-attention context width. As with the down
-block, this increment supports transformer depth 1 and rejects unsupported
-depths rather than silently degrading them.
+- `resnets.<index>.*`
+- `attentions.<index>.*` when cross-attention is enabled
+- `downsamplers.0.conv.*` when downsampling is enabled
+
+The block returns each post-ResNet (and post-attention) activation plus the
+optional downsample activation as ordered residual samples. The caller keeps
+these graph tensors alive and routes them to the corresponding up path.
+
+Current execution boundary: additive-time ResNets, attention transformer depth
+1, optional learned 3x3 stride-2 downsampling. Higher transformer depths and
+scale/shift AdaGN are rejected rather than approximated. The full family
+executor still requires the matching mid block, up block, time embedding,
+input/output layers, and an end-to-end skip-stack integration.
