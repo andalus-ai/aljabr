@@ -182,6 +182,77 @@ public final class PivotedQRDecomposition {
     }
 
     /**
+     * Solves full-column-rank least-squares problems for every column of B.
+     * The stored Householder reflectors are applied directly to all right-hand
+     * sides, and the column permutation is reversed in the returned solution.
+     * Rank-deficient minimum-norm solutions are intentionally not implied.
+     *
+     * @param rightHandSides matrix B with one right-hand side per column
+     * @return least-squares solution with {@code columns} rows
+     */
+    public Matrix solveLeastSquares(Matrix rightHandSides) {
+        return solveLeastSquaresWithDiagnostics(rightHandSides).solution();
+    }
+
+    /**
+     * Solves a full-column-rank least-squares problem for each right-hand-side
+     * column and reports its residual norm independently.
+     *
+     * <p>The residual for column {@code j} is computed from entries
+     * {@code columns..rows-1} of {@code Q^T*B[:,j]}, avoiding reconstruction
+     * of A and materialization of Q. Rank-deficient systems are rejected.</p>
+     */
+    public LeastSquaresMatrixResult solveLeastSquaresWithDiagnostics(Matrix rightHandSides) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        if (rightHandSides.rows() != rows)
+            throw new IllegalArgumentException("right-hand side row count must equal matrix row count");
+        if (rank != columns)
+            throw new SingularMatrixException("least-squares solve requires full column rank; estimated rank "
+                    + rank + " of " + columns);
+
+        double[][] transformed = rightHandSides.toArray();
+        int rightHandSideCount = rightHandSides.columns();
+
+        // Apply Q-transpose to all RHS columns without materializing Q.
+        for (int k = 0; k < rank; k++) {
+            for (int column = 0; column < rightHandSideCount; column++) {
+                double dot = transformed[k][column];
+                for (int row = k + 1; row < rows; row++)
+                    dot = Math.fma(qr[row][k], transformed[row][column], dot);
+                dot *= tau[k];
+                transformed[k][column] -= dot;
+                for (int row = k + 1; row < rows; row++)
+                    transformed[row][column] = Math.fma(
+                            -qr[row][k], dot, transformed[row][column]);
+            }
+        }
+
+        // Solve R*X_pivoted = (Q^T*B)[0:columns, :] for every RHS.
+        double[][] pivoted = new double[columns][rightHandSideCount];
+        for (int row = columns - 1; row >= 0; row--) {
+            for (int column = 0; column < rightHandSideCount; column++) {
+                double value = transformed[row][column];
+                for (int k = row + 1; k < columns; k++)
+                    value = Math.fma(-qr[row][k], pivoted[k][column], value);
+                pivoted[row][column] = value / qr[row][row];
+            }
+        }
+
+        double[][] solution = new double[columns][rightHandSideCount];
+        for (int pivotedColumn = 0; pivotedColumn < columns; pivotedColumn++)
+            System.arraycopy(pivoted[pivotedColumn], 0,
+                    solution[permutation[pivotedColumn]], 0, rightHandSideCount);
+
+        double[] residualNorms = new double[rightHandSideCount];
+        for (int column = 0; column < rightHandSideCount; column++)
+            for (int row = columns; row < rows; row++)
+                residualNorms[column] = Math.hypot(residualNorms[column], transformed[row][column]);
+
+        return new LeastSquaresMatrixResult(
+                Matrix.of(solution), residualNorms, rank, diagonalConditionEstimate());
+    }
+
+    /**
      * Solves a full-column-rank least-squares problem and restores the original
      * variable order. Rank-deficient minimum-norm solutions are intentionally
      * not implied by this method.
