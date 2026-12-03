@@ -86,7 +86,7 @@ public final class StableDiffusionSinusoidalTimestepProjection extends NNModule 
         }
 
         Tensor expandedTimesteps = timestepValues.reshape(batch, 1);
-        Tensor frequencyTensor = TensorFactory.of(frequencies, backend(), halfDimension);
+        Tensor frequencyTensor = TensorFactory.of(frequencies, computeBackend(), halfDimension);
         Tensor expandedFrequencies = frequencyTensor.unsqueeze(0);
         Tensor angles = expandedTimesteps.mul(expandedFrequencies);
         Tensor sine = angles.sin();
@@ -102,7 +102,7 @@ public final class StableDiffusionSinusoidalTimestepProjection extends NNModule 
                 components.add(cosine);
             }
             if ((embeddingDimension & 1) != 0) {
-                padding = TensorFactory.zeros(backend(), batch, 1);
+                padding = TensorFactory.zeros(computeBackend(), batch, 1);
                 components.add(padding);
             }
             return Tensor.cat(components, 1);
