@@ -49,6 +49,10 @@ public final class StableDiffusionUNetFactory {
         Objects.requireNonNull(config, "config must not be null");
         Objects.requireNonNull(timeEmbedding, "timeEmbedding must not be null");
         Objects.requireNonNull(attentionFactory, "attentionFactory must not be null");
+        if (config.normNumGroups() != 32) {
+            throw new IllegalArgumentException(
+                    "the current Stable Diffusion ResNet implementation requires normNumGroups=32");
+        }
 
         int firstChannels = config.blockOutChannels().getFirst();
         Conv2d inputProjection = new Conv2d(
