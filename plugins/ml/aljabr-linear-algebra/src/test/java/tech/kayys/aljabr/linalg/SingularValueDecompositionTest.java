@@ -74,6 +74,23 @@ class SingularValueDecompositionTest {
         }
     }
 
+
+    @Test void rejectsNonFiniteMatrixEntriesWithTheirCoordinates() {
+        IllegalArgumentException nan = assertThrows(IllegalArgumentException.class,
+                () -> SingularValueDecomposition.factor(Matrix.of(new double[][]{{1.0, Double.NaN}})));
+        assertTrue(nan.getMessage().contains("(0, 1)"));
+
+        IllegalArgumentException infinity = assertThrows(IllegalArgumentException.class,
+                () -> SingularValueDecomposition.factor(Matrix.of(new double[][]{{1.0}, {Double.POSITIVE_INFINITY}})));
+        assertTrue(infinity.getMessage().contains("(1, 0)"));
+    }
+
+    @Test void preservesLeftVectorNormalizationWhenSingularValuesUnderflow() {
+        Matrix tiny = Matrix.of(new double[][]{{1.0e-300, 0.0}, {0.0, 1.0e-300}, {0.0, 0.0}});
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(tiny);
+        assertMatrixClose(Matrix.identity(2), svd.u().transpose().multiply(svd.u()), 1.0e-12);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
