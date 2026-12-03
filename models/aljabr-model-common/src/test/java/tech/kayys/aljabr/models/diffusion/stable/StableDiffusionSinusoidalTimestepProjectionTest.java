@@ -45,9 +45,9 @@ class StableDiffusionSinusoidalTimestepProjectionTest {
             result = projection.forward(timesteps);
             float[] values = result.toFloatArray();
             assertThat(values[0]).isCloseTo((float) Math.sin(1.0), org.assertj.core.data.Offset.offset(1.0e-6f));
-            assertThat(values[1]).isCloseTo((float) Math.sin(1.0), org.assertj.core.data.Offset.offset(1.0e-6f));
+            assertThat(values[1]).isCloseTo((float) Math.sin(0.0001), org.assertj.core.data.Offset.offset(1.0e-6f));
             assertThat(values[2]).isCloseTo((float) Math.cos(1.0), org.assertj.core.data.Offset.offset(1.0e-6f));
-            assertThat(values[3]).isCloseTo((float) Math.cos(1.0), org.assertj.core.data.Offset.offset(1.0e-6f));
+            assertThat(values[3]).isCloseTo((float) Math.cos(0.0001), org.assertj.core.data.Offset.offset(1.0e-6f));
         } finally {
             if (result != null) {
                 result.release();
