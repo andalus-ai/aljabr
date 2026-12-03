@@ -1298,6 +1298,41 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void groupedConv2dReadsStridedInputWeightsAndBiasWithStorageOffsets() {
+        HostStorage inputStorage = new HostStorage(99f, 1f, 2f, 99f, 3f, 4f);
+        HostStorage weightStorage = new HostStorage(99f, 2f, 99f, 3f);
+        HostStorage biasStorage = new HostStorage(99f, 1f, 99f, -1f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(1, 2, 1, 2), DType.F32, DeviceType.CPU,
+                (TensorStorage) inputStorage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(1, 2, 1, 2), new long[] {6, 3, 2, 1}, 1));
+        DefaultTensor weight = new DefaultTensor(
+                new Shape(2, 1, 1, 1), DType.F32, DeviceType.CPU,
+                (TensorStorage) weightStorage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 1, 1, 1), new long[] {2, 1, 1, 1}, 1));
+        DefaultTensor bias = new DefaultTensor(
+                new Shape(2), DType.F32, DeviceType.CPU, (TensorStorage) biasStorage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2), new long[] {2}, 1));
+        Tensor result = null;
+        try {
+            result = backend.conv2d(input, weight, bias, 1, 0, 1, 2);
+            assertArrayEquals(new long[] {1, 2, 1, 2}, result.shape().dims());
+            assertArrayEquals(new float[] {3f, 5f, 8f, 11f}, result.toFloatArray(), 0f);
+        } finally {
+            if (result != null) result.release();
+            bias.release();
+            weight.release();
+            input.release();
+        }
+        assertEquals(0, inputStorage.references());
+        assertEquals(0, weightStorage.references());
+        assertEquals(0, biasStorage.references());
+    }
+
+    @Test
     void conv2dRejectsInvalidGroupsBiasAndKernelGeometry() {
         HostStorage inputStorage = new HostStorage(1f, 2f, 3f, 4f);
         HostStorage weightStorage = new HostStorage(1f, 1f, 1f, 1f);
