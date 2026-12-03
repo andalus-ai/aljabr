@@ -93,6 +93,58 @@ class SingularValueDecompositionTest {
         assertMatrixClose(Matrix.identity(2), svd.u().transpose().multiply(svd.u()), 1.0e-12);
     }
 
+    @Test void handlesRepeatedSingularValuesWithoutLosingOrthogonality() {
+        Matrix a = Matrix.of(new double[][]{
+                {3.0, 0.0, 0.0},
+                {0.0, 3.0, 0.0},
+                {0.0, 0.0, 0.75},
+                {0.0, 0.0, 0.0}
+        });
+
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] singular = svd.singularValues();
+        assertEquals(3.0, singular[0], 1.0e-12);
+        assertEquals(3.0, singular[1], 1.0e-12);
+        assertEquals(0.75, singular[2], 1.0e-12);
+
+        Matrix diagonal = Matrix.of(new double[][]{
+                {singular[0], 0.0, 0.0},
+                {0.0, singular[1], 0.0},
+                {0.0, 0.0, singular[2]}
+        });
+        Matrix reconstructed = svd.u().multiply(diagonal).multiply(svd.v().transpose());
+        assertMatrixClose(a, reconstructed, 1.0e-12);
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1.0e-12);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-12);
+    }
+
+    @Test void preservesRepresentableSmallSingularDirections() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 0.0, 0.0},
+                {0.0, 1.0e-8, 0.0},
+                {0.0, 0.0, 1.0e-13},
+                {0.0, 0.0, 0.0}
+        });
+
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] singular = svd.singularValues();
+        assertEquals(1.0, singular[0], 1.0e-14);
+        assertEquals(1.0e-8, singular[1], 1.0e-20);
+        assertEquals(1.0e-13, singular[2], 1.0e-25);
+
+        Matrix diagonal = Matrix.of(new double[][]{
+                {singular[0], 0.0, 0.0},
+                {0.0, singular[1], 0.0},
+                {0.0, 0.0, singular[2]}
+        });
+        Matrix reconstructed = svd.u().multiply(diagonal).multiply(svd.v().transpose());
+        assertEquals(1.0, reconstructed.get(0, 0), 1.0e-14);
+        assertEquals(1.0e-8, reconstructed.get(1, 1), 1.0e-20);
+        assertEquals(1.0e-13, reconstructed.get(2, 2), 1.0e-25);
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1.0e-12);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-12);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
