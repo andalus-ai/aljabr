@@ -20,8 +20,6 @@ public final class StableDiffusionUNetTopology {
         paths.add(path("conv_in", ModuleKind.INPUT_CONVOLUTION, -1, -1,
                 config.inChannels(), firstChannels, 0));
 
-        // Diffusers timestep projection expands the sinusoidal embedding to
-        // the configured time-embedding width.
         paths.add(path("time_embedding.linear_1", ModuleKind.TIME_EMBEDDING, -1, 0,
                 firstChannels, config.timeEmbeddingDim(), 0));
         paths.add(path("time_embedding.linear_2", ModuleKind.TIME_EMBEDDING, -1, 1,
@@ -32,9 +30,8 @@ public final class StableDiffusionUNetTopology {
                     ? firstChannels : config.blockOutChannels().get(stage.index() - 1);
             for (int layer = 0; layer < stage.residualBlocks(); layer++) {
                 String prefix = "down_blocks." + stage.index();
-                String resnetPath = prefix + ".resnets." + layer;
-                paths.add(path(resnetPath, ModuleKind.RESNET, stage.index(), layer,
-                        inputChannels, stage.channels(), 0));
+                paths.add(path(prefix + ".resnets." + layer, ModuleKind.RESNET,
+                        stage.index(), layer, inputChannels, stage.channels(), 0));
                 inputChannels = stage.channels();
                 if (stage.type() == StableDiffusionUNetConfig.DownBlockType.CROSS_ATTENTION) {
                     paths.add(path(prefix + ".attentions." + layer, ModuleKind.ATTENTION,
@@ -43,9 +40,9 @@ public final class StableDiffusionUNetTopology {
                 }
             }
             if (stage.hasDownsampler()) {
-                int nextChannels = config.blockOutChannels().get(stage.index() + 1);
+                // The downsampler changes spatial resolution, not channel width.
                 paths.add(path("down_blocks." + stage.index() + ".downsamplers.0.conv",
-                        ModuleKind.DOWNSAMPLE, stage.index(), 0, stage.channels(), nextChannels, 0));
+                        ModuleKind.DOWNSAMPLE, stage.index(), 0, stage.channels(), stage.channels(), 0));
             }
         }
 
@@ -81,10 +78,9 @@ public final class StableDiffusionUNetTopology {
                 }
             }
             if (stage.hasUpsampler()) {
-                int outputChannels = config.blockOutChannels().get(stage.sourceDownStageIndex() - 1);
+                // The upsampler doubles spatial dimensions and retains stage width.
                 paths.add(path(prefix + ".upsamplers.0", ModuleKind.UPSAMPLE,
-                        stage.index(), 0, hiddenChannels, outputChannels, 0));
-                hiddenChannels = outputChannels;
+                        stage.index(), 0, hiddenChannels, hiddenChannels, 0));
             }
         }
 
