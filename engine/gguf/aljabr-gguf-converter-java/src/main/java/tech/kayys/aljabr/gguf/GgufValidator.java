@@ -193,8 +193,9 @@ public final class GgufValidator {
         }
         if (!(value instanceof List<?> values) || values.size() != expectedLength
                 || values.stream().anyMatch(element -> !isValidTokenizerNumber(element, requireIntegers))) {
-            errors.add("Metadata " + key + " must be a " + (requireIntegers ? "integer" : "numeric")
-                    + " array with " + expectedLength + " entries matching tokenizer.ggml.tokens");
+            errors.add("Metadata " + key + " must be an array of "
+                    + (requireIntegers ? "integers" : "finite numbers") + " with "
+                    + expectedLength + " entries matching tokenizer.ggml.tokens");
         }
     }
 
