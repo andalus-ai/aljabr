@@ -237,9 +237,12 @@ public final class LUDecomposition {
 
         Vector solution = solve(rightHandSide);
         double initialError = backwardError(rightHandSide, solution);
+        double initialComponentwiseError = componentwiseBackwardError(rightHandSide, solution);
         double currentError = initialError;
+        double currentComponentwiseError = initialComponentwiseError;
         int iterations = 0;
-        while (iterations < maxIterations && currentError > relativeTolerance) {
+        while (iterations < maxIterations
+                && (currentError > relativeTolerance || currentComponentwiseError > relativeTolerance)) {
             Vector residual = residual(rightHandSide, solution);
             Vector correction = solve(residual);
             double[] updated = solution.toArray();
@@ -249,13 +252,20 @@ public final class LUDecomposition {
             }
             Vector candidate = Vector.of(updated);
             double candidateError = backwardError(rightHandSide, candidate);
+            double candidateComponentwiseError = componentwiseBackwardError(rightHandSide, candidate);
             iterations++;
-            if (!(candidateError < currentError)) break;
+            boolean improves = candidateError < currentError
+                    || candidateComponentwiseError < currentComponentwiseError;
+            if (!improves || candidateError > currentError
+                    || candidateComponentwiseError > currentComponentwiseError) break;
             solution = candidate;
             currentError = candidateError;
+            currentComponentwiseError = candidateComponentwiseError;
         }
+        boolean converged = currentError <= relativeTolerance
+                && currentComponentwiseError <= relativeTolerance;
         return new IterativeRefinementResult(solution, iterations, initialError,
-                currentError, currentError <= relativeTolerance);
+                currentError, initialComponentwiseError, currentComponentwiseError, converged);
     }
 
     private Vector residual(Vector rightHandSide, Vector solution) {
@@ -270,27 +280,70 @@ public final class LUDecomposition {
         return Vector.of(values);
     }
 
-    private double backwardError(Vector rightHandSide, Vector solution) {
-        double residualNorm = 0.0;
-        double rhsNorm = 0.0;
-        double solutionNorm = 0.0;
-        for (int i = 0; i < size(); i++) {
-            rhsNorm = Math.max(rhsNorm, Math.abs(rightHandSide.get(i)));
-            solutionNorm = Math.max(solutionNorm, Math.abs(solution.get(i)));
-        }
+    /**
+     * Maximum componentwise backward error:
+     * max_i |r_i| / (|b_i| + sum_j |a_ij| |x_j|).
+     * Log-sum-exp accumulation keeps denominator evaluation finite even when
+     * individual absolute products or their sum exceed the double range.
+     */
+    private double componentwiseBackwardError(Vector rightHandSide, Vector solution) {
         Vector residual = residual(rightHandSide, solution);
-        for (int i = 0; i < size(); i++)
-            residualNorm = Math.max(residualNorm, Math.abs(residual.get(i)));
-        double matrixNorm = originalMatrix.normInfinity();
-        double productNorm = matrixNorm * solutionNorm;
-        double denominator = productNorm + rhsNorm;
-        if (Double.isInfinite(denominator) && matrixNorm > 0.0 && solutionNorm > 0.0)
-            return (residualNorm / matrixNorm) / solutionNorm;
-        if (denominator == 0.0) return residualNorm == 0.0 ? 0.0 : Double.POSITIVE_INFINITY;
-        return residualNorm / denominator;
+        double maximum = 0.0;
+        for (int row = 0; row < size(); row++) {
+            double residualValue = Math.abs(residual.get(row));
+            if (residualValue == 0.0) continue;
+            double logDenominator = rightHandSide.get(row) == 0.0
+                    ? Double.NEGATIVE_INFINITY : Math.log(Math.abs(rightHandSide.get(row)));
+            for (int column = 0; column < size(); column++) {
+                double matrixValue = Math.abs(originalMatrix.get(row, column));
+                double solutionValue = Math.abs(solution.get(column));
+                if (matrixValue == 0.0 || solutionValue == 0.0) continue;
+                logDenominator = logAddExp(logDenominator,
+                        Math.log(matrixValue) + Math.log(solutionValue));
+            }
+            if (logDenominator == Double.NEGATIVE_INFINITY) return Double.POSITIVE_INFINITY;
+            double error = Math.exp(Math.log(residualValue) - logDenominator);
+            maximum = Math.max(maximum, error);
+        }
+        return maximum;
     }
 
-    /** Solves A*X=B for all columns of B using one factorization. */
+    private static double logAddExp(double left, double right) {
+        if (left == Double.NEGATIVE_INFINITY) return right;
+        if (right == Double.NEGATIVE_INFINITY) return left;
+        double maximum = Math.max(left, right);
+        return maximum + Math.log1p(Math.exp(Math.min(left, right) - maximum));
+    }
+
+    private double backwardError(Vector rightHandSide, Vector solution) {
+        Vector residual = residual(rightHandSide, solution);
+        double logResidualNorm = Double.NEGATIVE_INFINITY;
+        double logRightHandSideNorm = Double.NEGATIVE_INFINITY;
+        double logSolutionNorm = Double.NEGATIVE_INFINITY;
+        double logMatrixNorm = Double.NEGATIVE_INFINITY;
+        for (int i = 0; i < size(); i++) {
+            double residualValue = Math.abs(residual.get(i));
+            double rhsValue = Math.abs(rightHandSide.get(i));
+            double solutionValue = Math.abs(solution.get(i));
+            if (residualValue > 0.0) logResidualNorm = Math.max(logResidualNorm, Math.log(residualValue));
+            if (rhsValue > 0.0) logRightHandSideNorm = Math.max(logRightHandSideNorm, Math.log(rhsValue));
+            if (solutionValue > 0.0) logSolutionNorm = Math.max(logSolutionNorm, Math.log(solutionValue));
+        }
+        for (int row = 0; row < size(); row++) {
+            double rowLogSum = Double.NEGATIVE_INFINITY;
+            for (int column = 0; column < size(); column++) {
+                double value = Math.abs(originalMatrix.get(row, column));
+                if (value > 0.0) rowLogSum = logAddExp(rowLogSum, Math.log(value));
+            }
+            logMatrixNorm = Math.max(logMatrixNorm, rowLogSum);
+        }
+        if (logResidualNorm == Double.NEGATIVE_INFINITY) return 0.0;
+        double logDenominator = logAddExp(logRightHandSideNorm,
+                logMatrixNorm + logSolutionNorm);
+        if (logDenominator == Double.NEGATIVE_INFINITY) return Double.POSITIVE_INFINITY;
+        return Math.exp(logResidualNorm - logDenominator);
+    }
+
     public Matrix solve(Matrix rightHandSides) {
         Objects.requireNonNull(rightHandSides, "rightHandSides");
         if (rightHandSides.rows() != size()) throw new IllegalArgumentException("right-hand side row count must equal matrix size");
