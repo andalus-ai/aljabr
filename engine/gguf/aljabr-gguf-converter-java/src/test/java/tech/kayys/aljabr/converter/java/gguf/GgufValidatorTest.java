@@ -73,7 +73,7 @@ class GgufValidatorTest {
         buffer.putFloat(32.5f);
         buffer.flip();
         Path malformed = temporaryDirectory.resolve("fractional-alignment.gguf");
-        Files.write(malformed, buffer);
+        Files.write(malformed, buffer.array());
 
         GgufValidator.ValidationResult result = GgufValidator.validate(malformed);
 
