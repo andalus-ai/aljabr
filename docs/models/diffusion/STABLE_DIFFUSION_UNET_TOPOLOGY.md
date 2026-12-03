@@ -33,14 +33,18 @@ names, captures every down-path residual, consumes residuals in LIFO order,
 and rejects unbalanced or structurally mismatched block compositions.
 
 The composition deliberately accepts reusable modules rather than hiding
-module construction in a god class. The caller supplies the input convolution,
-timestep MLP, output normalization/activation, and output convolution, plus
-blocks built from the same config. The timestep argument is the sinusoidal
-projection expected by the MLP; the context argument is already-prepared
-conditioning. This is not yet an end-to-end checkpoint-loading or pipeline
-claim: model-specific module construction, complete parameter-name/shape
-coverage, and numerical parity against Diffusers remain separate validation
-work.
+module construction in a god class. `StableDiffusionUNetFactory` now assembles
+the input/output convolutions, output GroupNorm, and configured down/mid/up
+blocks from the family config. The timestep MLP remains injected, as does the
+attention implementation, so variants can share topology assembly without
+coupling model construction to one attention backend. The current factory
+explicitly requires 32 GroupNorm groups because the underlying ResNet blocks
+currently implement that profile. The timestep argument is the sinusoidal
+projection expected by the supplied MLP; the context argument is
+already-prepared conditioning. This is not yet an end-to-end checkpoint-loading
+or pipeline claim: a canonical timestep embedding implementation, complete
+parameter-name/shape coverage, and numerical parity against Diffusers remain
+separate validation work.
 
 Only additive ResNet timestep injection is accepted in this profile because
 that is the variant covered by the current ResNet mapper. Other model variants
@@ -62,9 +66,8 @@ these graph tensors alive and routes them to the corresponding up path.
 
 Current execution boundary: additive-time ResNets, attention transformer depth
 1, optional learned 3x3 stride-2 downsampling. Higher transformer depths and
-scale/shift AdaGN are rejected rather than approximated. The full family
-executor still requires the matching mid block, up block, time embedding,
-input/output layers, and an end-to-end skip-stack integration.
+scale/shift AdaGN are rejected rather than approximated. The family executor and factory now compose the matching mid/up blocks,
+injected time embedding, input/output layers, and end-to-end skip-stack flow.
 
 
 ## Executable mid block

@@ -28,13 +28,13 @@ class StableDiffusionMidBlock2DTest {
     @Test
     void rejectsUnsupportedDepthAndInvalidChannelHeadLayout() {
         assertThatThrownBy(() -> new StableDiffusionMidBlock2D(
-                null, 64, 128, 4, 64, 2, 1,
+                new CpuBackend(), 64, 128, 4, 64, 2, 1,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("transformerDepth=1");
 
         assertThatThrownBy(() -> new StableDiffusionMidBlock2D(
-                null, 64, 128, 3, 64, 1, 1,
+                new CpuBackend(), 64, 128, 3, 64, 1, 1,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("attention heads must divide channels");

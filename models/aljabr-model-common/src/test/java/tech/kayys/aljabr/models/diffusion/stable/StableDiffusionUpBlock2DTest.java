@@ -47,7 +47,7 @@ class StableDiffusionUpBlock2DTest {
                 .hasMessageContaining("expected 3 residual samples");
 
         assertThatThrownBy(() -> new StableDiffusionUpBlock2D(
-                null, 0, 64, 64, List.of(32, 32, 32),
+                new CpuBackend(), 0, 64, 64, List.of(32, 32, 32),
                 64, 4, 64, 2, true, false,
                 tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))
                 .isInstanceOf(IllegalArgumentException.class)

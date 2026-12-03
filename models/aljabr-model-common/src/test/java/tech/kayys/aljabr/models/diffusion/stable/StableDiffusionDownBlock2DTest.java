@@ -39,13 +39,13 @@ class StableDiffusionDownBlock2DTest {
     @Test
     void rejectsUnsupportedTransformerDepthAndInvalidAttentionPolicy() {
         assertThatThrownBy(() -> new StableDiffusionDownBlock2D(
-                null, 0, 320, 320, 2, 1280, 8, 768, 2,
+                new CpuBackend(), 0, 320, 320, 2, 1280, 8, 768, 2,
                 true, false, tech.kayys.aljabr.models.UNetAttentionFactory.spatialTransformer()))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("transformerDepth=1");
 
         assertThatThrownBy(() -> new StableDiffusionDownBlock2D(
-                null, 0, 320, 320, 2, 1280, 8, 768, 1,
+                new CpuBackend(), 0, 320, 320, 2, 1280, 8, 768, 1,
                 false, false, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("ResNet-only");
