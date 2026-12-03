@@ -432,6 +432,50 @@ int aljabr_metal_layernorm_rows(void *out, const void *x,
   }
 }
 
+int aljabr_metal_sin(void *out, const void *x, int N) {
+  AljabrMetalPipelines *pipelines = aljabr_metal_pipelines();
+  if (!g_initialized || N < 0 || !g_elementwise_enabled || pipelines->sin == nil) return -1;
+  if (N == 0) return 0;
+  @autoreleasepool {
+    id<MTLBuffer> bufOut = wrap_ptr(out, (size_t)N * sizeof(float));
+    id<MTLBuffer> bufX = wrap_ptr((void *)x, (size_t)N * sizeof(float));
+    if (bufOut == nil || bufX == nil) return -1;
+    unsigned int n = (unsigned int)N;
+    id<MTLCommandBuffer> cmd = [g_queue commandBuffer];
+    id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+    [enc setComputePipelineState:pipelines->sin];
+    [enc setBuffer:bufOut offset:0 atIndex:0];
+    [enc setBuffer:bufX offset:0 atIndex:1];
+    [enc setBytes:&n length:sizeof(n) atIndex:2];
+    NSUInteger threads = MIN((NSUInteger)256, pipelines->sin.maxTotalThreadsPerThreadgroup);
+    [enc dispatchThreads:MTLSizeMake((NSUInteger)N, 1, 1) threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+    [enc endEncoding]; [cmd commit]; [cmd waitUntilCompleted];
+    return cmd.error == nil ? 0 : -5;
+  }
+}
+
+int aljabr_metal_cos(void *out, const void *x, int N) {
+  AljabrMetalPipelines *pipelines = aljabr_metal_pipelines();
+  if (!g_initialized || N < 0 || !g_elementwise_enabled || pipelines->cos == nil) return -1;
+  if (N == 0) return 0;
+  @autoreleasepool {
+    id<MTLBuffer> bufOut = wrap_ptr(out, (size_t)N * sizeof(float));
+    id<MTLBuffer> bufX = wrap_ptr((void *)x, (size_t)N * sizeof(float));
+    if (bufOut == nil || bufX == nil) return -1;
+    unsigned int n = (unsigned int)N;
+    id<MTLCommandBuffer> cmd = [g_queue commandBuffer];
+    id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+    [enc setComputePipelineState:pipelines->cos];
+    [enc setBuffer:bufOut offset:0 atIndex:0];
+    [enc setBuffer:bufX offset:0 atIndex:1];
+    [enc setBytes:&n length:sizeof(n) atIndex:2];
+    NSUInteger threads = MIN((NSUInteger)256, pipelines->cos.maxTotalThreadsPerThreadgroup);
+    [enc dispatchThreads:MTLSizeMake((NSUInteger)N, 1, 1) threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+    [enc endEncoding]; [cmd commit]; [cmd waitUntilCompleted];
+    return cmd.error == nil ? 0 : -5;
+  }
+}
+
 int aljabr_metal_silu(void *out, const void *x, int N) {
   AljabrMetalPipelines *pipelines = aljabr_metal_pipelines();
   if (!g_initialized || N <= 0)
