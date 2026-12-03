@@ -159,8 +159,8 @@ public final class GgufValidator {
             return;
         }
 
-        validateTokenizerNumericArray(metadata, "tokenizer.ggml.scores", tokens.size(), errors);
-        validateTokenizerNumericArray(metadata, "tokenizer.ggml.token_type", tokens.size(), errors);
+        validateTokenizerNumericArray(metadata, "tokenizer.ggml.scores", tokens.size(), false, errors);
+        validateTokenizerNumericArray(metadata, "tokenizer.ggml.token_type", tokens.size(), true, errors);
 
         if (requiresBpeMerges(tokenizerModel)) {
             Object mergesValue = metadata.get("tokenizer.ggml.merges");
@@ -185,17 +185,24 @@ public final class GgufValidator {
             java.util.Map<String, Object> metadata,
             String key,
             int expectedLength,
+            boolean requireIntegers,
             List<String> errors) {
         Object value = metadata.get(key);
         if (value == null) {
             return;
         }
-        if (!(value instanceof List<?> values)
-                || values.size() != expectedLength
-                || values.stream().anyMatch(element -> !(element instanceof Number))) {
-            errors.add("Metadata " + key + " must be a numeric array with "
-                    + expectedLength + " entries matching tokenizer.ggml.tokens");
+        if (!(value instanceof List<?> values) || values.size() != expectedLength
+                || values.stream().anyMatch(element -> !isValidTokenizerNumber(element, requireIntegers))) {
+            errors.add("Metadata " + key + " must be a " + (requireIntegers ? "integer" : "numeric")
+                    + " array with " + expectedLength + " entries matching tokenizer.ggml.tokens");
         }
+    }
+
+    private static boolean isValidTokenizerNumber(Object value, boolean requireInteger) {
+        if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
+            return false;
+        }
+        return !requireInteger || number.doubleValue() == (double) number.longValue();
     }
 
     private static void checkPositiveIntegerMetadata(
