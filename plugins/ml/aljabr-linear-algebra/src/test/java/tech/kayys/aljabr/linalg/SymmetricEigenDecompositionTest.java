@@ -43,6 +43,15 @@ class SymmetricEigenDecompositionTest {
                 eigen.eigenvectors().transpose().multiply(eigen.eigenvectors()), 1.0e-12);
     }
 
+    @Test void handlesLargeFiniteDiagonalDifferenceWithoutOverflowingRotationParameter() {
+        Matrix a = Matrix.of(new double[][]{{-1.0e308, 1.0e308}, {1.0e308, 1.0e308}});
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(a);
+        for (double value : eigen.eigenvalues()) assertTrue(Double.isFinite(value));
+        assertMatrixClose(a, eigen.reconstruct(), 1.0e293);
+        assertMatrixClose(Matrix.identity(2),
+                eigen.eigenvectors().transpose().multiply(eigen.eigenvectors()), 1.0e-12);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
