@@ -31,6 +31,8 @@ public final class StableDiffusionDownBlock2D extends NNModule {
     private final Conv2d downsampler;
     private final int inChannels;
     private final int outChannels;
+    private final int timeEmbeddingChannels;
+    private final int contextDim;
 
     public StableDiffusionDownBlock2D(
             ComputeBackend backend,
@@ -67,6 +69,8 @@ public final class StableDiffusionDownBlock2D extends NNModule {
 
         this.inChannels = inChannels;
         this.outChannels = outChannels;
+        this.timeEmbeddingChannels = timeEmbeddingChannels;
+        this.contextDim = crossAttention ? contextDim : 0;
         List<ResnetBlock2D> resnetModules = new ArrayList<>(layers);
         List<UNetAttentionBlock> attentionModules = new ArrayList<>(crossAttention ? layers : 0);
         int currentChannels = inChannels;
@@ -135,6 +139,8 @@ public final class StableDiffusionDownBlock2D extends NNModule {
     }
 
     public int inChannels() { return inChannels; }
+    public int timeEmbeddingChannels() { return timeEmbeddingChannels; }
+    public int contextDim() { return contextDim; }
     public int outChannels() { return outChannels; }
     public int residualSampleCount() { return resnets.size() + (downsampler == null ? 0 : 1); }
     public boolean hasCrossAttention() { return !attentions.isEmpty(); }
