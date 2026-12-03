@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
@@ -41,6 +42,7 @@ class StableDiffusionUpBlock2DTest {
 
     @Test
     void rejectsIncorrectSkipCountAndUnsupportedAttentionDepth() {
+        var backend = new CpuBackend();
         assertThatThrownBy(() -> new StableDiffusionUpBlock2D(
                 backend, 0, 64, 64, List.of(32, 32, 32),
                 64, 0, 0, 1, false, false, null)
