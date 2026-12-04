@@ -46,6 +46,55 @@ class GraphExecutorTest {
     }
 
     @Test
+    void reluVjpUsesOutputSignAsMaskAndReleasesTheTemporaryMask() {
+        AtomicInteger maskReleases = new AtomicInteger();
+        Tensor mask = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "release" -> {
+                        maskReleases.incrementAndGet();
+                        yield null;
+                    }
+                    case "toString" -> "ReluActivationMask";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        Tensor output = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "sign" -> mask;
+                    case "toString" -> "ReluOutput";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        Tensor result = tensor(new AtomicInteger());
+        Tensor gradient = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "mul" -> {
+                        assertSame(mask, args[0]);
+                        yield result;
+                    }
+                    case "toString" -> "ReluOutputGradient";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+
+        Tensor[] gradients = OperationBackwardFunctions.forOperation(OpType.RELU)
+                .apply(output, gradient, List.of(tensor(new AtomicInteger())), new Object[0]);
+
+        assertEquals(1, gradients.length);
+        assertSame(result, gradients[0]);
+        assertEquals(1, maskReleases.get(), "the temporary activation mask must be released");
+    }
+
+    @Test
     void failedEvaluationReleasesOnlyOutputsCreatedByThatAttempt() {
         AtomicInteger leftReleases = new AtomicInteger();
         AtomicInteger rightReleases = new AtomicInteger();
