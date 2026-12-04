@@ -95,6 +95,37 @@ public final class LUDecomposition {
                     + "the factorization is not representable in double precision");
     }
 
+
+    /**
+     * Returns the element growth factor of this LU factorization,
+     * {@code max(1, max(abs(U)) / max(abs(A)))}.
+     *
+     * <p>The upper triangle of the packed factorization stores U, whose
+     * entries are the Schur-complement values produced during elimination.
+     * A large growth factor can indicate amplification of rounding errors
+     * by the elimination process; it is distinct from the condition number,
+     * which describes sensitivity of the mathematical problem.</p>
+     *
+     * <p>The ratio is scale invariant. Positive infinity is returned if the
+     * ratio is not representable as a finite {@code double}.</p>
+     */
+    public double pivotGrowthFactor() {
+        double maximumOriginal = 0.0;
+        double maximumUpper = 0.0;
+        for (int row = 0; row < size(); row++) {
+            for (int column = 0; column < size(); column++) {
+                maximumOriginal = Math.max(maximumOriginal,
+                        Math.abs(originalMatrix.get(row, column)));
+                if (row <= column) {
+                    maximumUpper = Math.max(maximumUpper, Math.abs(lu[row][column]));
+                }
+            }
+        }
+        if (maximumOriginal == 0.0) return Double.POSITIVE_INFINITY;
+        double ratio = maximumUpper / maximumOriginal;
+        return Double.isFinite(ratio) ? Math.max(1.0, ratio) : Double.POSITIVE_INFINITY;
+    }
+
     public int size() { return pivot.length; }
 
     /**
