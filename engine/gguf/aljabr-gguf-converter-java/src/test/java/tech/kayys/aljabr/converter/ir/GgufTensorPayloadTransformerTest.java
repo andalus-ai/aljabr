@@ -199,6 +199,22 @@ class GgufTensorPayloadTransformerTest {
     }
 
     @Test
+    void rejectsNonFiniteQ4Values() throws Exception {
+        Path source = temporaryDirectory.resolve("q4-non-finite.bin");
+        Path target = temporaryDirectory.resolve("q4-non-finite-output.bin");
+        ByteBuffer values = ByteBuffer.allocate(32 * Float.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+        values.putFloat(Float.POSITIVE_INFINITY);
+        for (int i = 1; i < 32; i++) values.putFloat(0.0f);
+        Files.write(source, values.array());
+
+        try (FileChannel input = FileChannel.open(source, StandardOpenOption.READ);
+             FileChannel output = FileChannel.open(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            assertThrows(java.io.IOException.class,
+                    () -> new F32ToQ4_0TensorTransformer().transform(input, 0, values.capacity(), output));
+        }
+    }
+
+    @Test
     void encodesAllZeroQ8BlockWithoutNanScale() throws Exception {
         Path source = temporaryDirectory.resolve("zero-source.bin");
         Path target = temporaryDirectory.resolve("zero-target.bin");
