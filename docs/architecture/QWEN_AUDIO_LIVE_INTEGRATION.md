@@ -70,9 +70,12 @@ consumers.
 2. Map the checkpoint config into cohesive Java records for audio encoder,
    Thinker, Talker, code predictor, and Code2Wav. The first typed contract is
    `Qwen3OmniMoeConfig`; it accepts a decoded config map so the model module
-   does not own or introduce a JSON library. Keep this mapping pinned to the
-   upstream config revision and validate dimensions, token IDs, nested config
-   invariants, and checkpoint compatibility. Vision configuration remains a
+   does not own or introduce a JSON library. The initial contract includes
+   Thinker/Talker attention dimensions, audio encoder window geometry
+   (`n_window`, `n_window_infer`, `max_source_positions`), code predictor,
+   Code2Wav, and key token IDs. Keep this mapping pinned to the upstream config
+   revision and validate dimensions, token IDs, nested config invariants, and
+   checkpoint compatibility. Vision configuration remains a
    separate follow-on component rather than being hidden in the audio path.
 3. Audit shared Aljabr tensor/model primitives for the required MoE routing,
    audio encoder, multimodal position encoding, Talker/code predictor, and
