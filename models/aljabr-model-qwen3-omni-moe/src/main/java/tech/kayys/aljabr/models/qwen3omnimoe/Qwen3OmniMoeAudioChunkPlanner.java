@@ -8,7 +8,8 @@ import java.util.Objects;
  * Plans the checkpoint-defined audio feature chunking and attention windows.
  *
  * <p>Qwen3-Omni splits the Whisper log-Mel sequence into chunks of
- * {@code 2 * n_window} frames, pads each chunk to that width, and packs only
+ * {@code 2 * n_window} frames, pads chunks to the longest chunk in the
+ * planned sample, and packs only
  * valid post-convolution positions. Attention boundaries are then emitted at
  * {@code n_window_infer} frame intervals. This class is a shape/sequence
  * planner; it does not perform DSP, convolution, or attention.</p>
