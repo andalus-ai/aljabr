@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import tech.kayys.aljabr.core.tensor.TensorFactory;
+import tech.kayys.aljabr.core.tensor.lazy.GraphNode;
 
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.autograd.BackwardFunction;
@@ -38,6 +39,7 @@ public final class OperationBackwardFunctions {
             case INDEX_ADD -> OperationBackwardFunctions::indexAdd;
             case CAT -> OperationBackwardFunctions::cat;
             case MEAN -> OperationBackwardFunctions::mean;
+            case MAX -> OperationBackwardFunctions::max;
             case SUM -> OperationBackwardFunctions::sum;
             case RELU -> OperationBackwardFunctions::relu;
             case SILU -> OperationBackwardFunctions::silu;
@@ -247,6 +249,47 @@ public final class OperationBackwardFunctions {
             leftTranspose.release();
             if (leftExpandedGradient != null) leftExpandedGradient.release();
             if (rightExpandedGradient != null) rightExpandedGradient.release();
+        }
+    }
+
+    /**
+     * Routes the scalar upstream gradient to the first logical maximum.
+     * The forward pass records the winning index; backward never recomputes
+     * the reduction and therefore preserves its deterministic tie policy.
+     */
+    private static Tensor[] max(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        if (arguments.length == 0
+                || !(arguments[arguments.length - 1] instanceof GraphNode.MaxReductionMetadata metadata)) {
+            throw new UnsupportedOperationException(
+                    "MAX backward requires winning-index metadata from an indexed maximum backend");
+        }
+        Tensor input = inputs.get(0);
+        if (metadata.winningIndex() >= input.numel()) {
+            throw new IllegalStateException("Recorded MAX winning index is outside the input tensor");
+        }
+        int index;
+        try {
+            index = Math.toIntExact(metadata.winningIndex());
+        } catch (ArithmeticException tooLarge) {
+            throw new UnsupportedOperationException(
+                    "MAX backward index exceeds the current I32 scatter-index capability", tooLarge);
+        }
+
+        Tensor zeros = input.zerosLike();
+        Tensor flattened = null;
+        Tensor indices = null;
+        Tensor scattered = null;
+        try {
+            flattened = zeros.flatten();
+            indices = TensorFactory.of(new int[] { index }, input.backend(), 1);
+            scattered = flattened.indexAdd(0, indices, gradient);
+            return new Tensor[] { scattered.reshape(input.shape().dims()) };
+        } finally {
+            if (scattered != null) scattered.release();
+            if (indices != null) indices.release();
+            if (flattened != null) flattened.release();
+            zeros.release();
         }
     }
 
