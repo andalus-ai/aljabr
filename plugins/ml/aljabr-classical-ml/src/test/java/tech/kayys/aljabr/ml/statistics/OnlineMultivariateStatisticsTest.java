@@ -1,0 +1,119 @@
+package tech.kayys.aljabr.ml.statistics;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+import tech.kayys.aljabr.linalg.Matrix;
+
+class OnlineMultivariateStatisticsTest {
+    @Test
+    void matchesBatchCovarianceAndCorrelation() {
+        Matrix observations = Matrix.of(new double[][] {
+                {2.0, 1.0, 4.0}, {4.0, 2.0, 5.0},
+                {6.0, 3.0, 8.0}, {8.0, 4.0, 9.0}
+        });
+        OnlineMultivariateStatistics online = new OnlineMultivariateStatistics(3)
+                .addAll(observations.toArray());
+
+        Matrix expectedCovariance = MultivariateStatistics.covariance(observations);
+        double[][] expectedCorrelation = MultivariateStatistics.correlation(observations);
+        Matrix actualCovariance = online.covariance();
+        double[][] actualCorrelation = online.correlation();
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                assertEquals(expectedCovariance.get(i, j), actualCovariance.get(i, j), 1e-12);
+                assertEquals(expectedCorrelation[i][j], actualCorrelation[i][j], 1e-12);
+            }
+        }
+    }
+
+    @Test
+    void mergingPartitionsMatchesSinglePassAndPreservesSource() {
+        double[][] values = {
+                {1.0, 5.0}, {2.0, 4.0}, {3.0, 3.0},
+                {4.0, 2.0}, {5.0, 1.0}, {6.0, 0.0}
+        };
+        OnlineMultivariateStatistics left = new OnlineMultivariateStatistics(2)
+                .addAll(new double[][] {values[0], values[1], values[2]});
+        OnlineMultivariateStatistics right = new OnlineMultivariateStatistics(2)
+                .addAll(new double[][] {values[3], values[4], values[5]});
+        double sourceMean = right.mean()[0];
+
+        OnlineMultivariateStatistics merged = new OnlineMultivariateStatistics(2)
+                .merge(left).merge(right);
+        OnlineMultivariateStatistics singlePass = new OnlineMultivariateStatistics(2)
+                .addAll(values);
+        assertEquals(6, merged.count());
+        assertEquals(sourceMean, right.mean()[0], 0.0);
+        for (int i = 0; i < 2; i++) {
+            for (int j = 0; j < 2; j++) {
+                assertEquals(singlePass.covariance().get(i, j),
+                        merged.covariance().get(i, j), 1e-12);
+            }
+        }
+    }
+
+    @Test
+    void rescalesVariablesIndependentlyAsMagnitudesGrow() {
+        OnlineMultivariateStatistics online = new OnlineMultivariateStatistics(2)
+                .add(new double[] {1e-200, 1e-150})
+                .add(new double[] {2e-200, 2e-150})
+                .add(new double[] {3e150, 3e-150})
+                .add(new double[] {4e150, 4e-150});
+        assertTrue(Double.isFinite(online.mean()[0]));
+        assertTrue(Double.isFinite(online.covariance().get(0, 0)));
+        assertTrue(Double.isFinite(online.covariance().get(0, 1)));
+        assertTrue(Double.isFinite(online.covariance().get(1, 1)));
+        assertEquals(1.0, online.correlation()[0][1], 1e-12);
+    }
+
+    @Test
+    void constantVariablesHaveUndefinedCorrelations() {
+        OnlineMultivariateStatistics online = new OnlineMultivariateStatistics(2)
+                .add(new double[] {7.0, 1.0})
+                .add(new double[] {7.0, 2.0})
+                .add(new double[] {7.0, 3.0});
+        assertTrue(Double.isNaN(online.correlation()[0][0]));
+        assertTrue(Double.isNaN(online.correlation()[0][1]));
+        assertEquals(1.0, online.correlation()[1][1], 1e-12);
+    }
+
+    @Test
+    void handlesZeroOnlyPartitionsAndAllZeroVariables() {
+        OnlineMultivariateStatistics merged = new OnlineMultivariateStatistics(2)
+                .merge(new OnlineMultivariateStatistics(2).add(new double[] {0.0, 0.0}))
+                .merge(new OnlineMultivariateStatistics(2).add(new double[] {0.0, 0.0}));
+        assertEquals(2, merged.count());
+        assertEquals(0.0, merged.covariance().get(0, 0));
+        assertTrue(Double.isNaN(merged.correlation()[0][0]));
+    }
+
+    @Test
+    void validatesDimensionFiniteValuesAndSampleCount() {
+        OnlineMultivariateStatistics online = new OnlineMultivariateStatistics(2);
+        assertThrows(IllegalStateException.class, online::covariance);
+        assertThrows(IllegalStateException.class, online::correlation);
+        assertThrows(IllegalStateException.class, online::mean);
+        assertThrows(IllegalArgumentException.class, () -> online.add(new double[] {1.0}));
+        assertThrows(IllegalArgumentException.class,
+                () -> online.add(new double[] {1.0, Double.NaN}));
+        assertThrows(IllegalArgumentException.class,
+                () -> online.merge(new OnlineMultivariateStatistics(3)));
+    }
+
+    @Test
+    void doesNotRetainObservationArraysOrExposeMutableState() {
+        double[] observation = {1.0, 2.0};
+        OnlineMultivariateStatistics online = new OnlineMultivariateStatistics(2)
+                .add(observation).add(new double[] {3.0, 4.0});
+        observation[0] = 1000.0;
+        double[] mean = online.mean();
+        mean[0] = -1000.0;
+        assertNotEquals(-1000.0, online.mean()[0]);
+        assertEquals(2.0, online.mean()[0], 1e-12);
+    }
+}
