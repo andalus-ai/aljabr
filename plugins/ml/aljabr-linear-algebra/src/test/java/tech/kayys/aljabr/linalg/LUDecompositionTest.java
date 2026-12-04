@@ -6,6 +6,37 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LUDecompositionTest {
 
+    @Test void infinityNormConditionNumberUsesInverseRows() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0, 1.0}, {0.0, 1.0}}));
+
+        assertEquals(4.0, decomposition.conditionNumberInfinity(), 1.0e-12);
+        assertEquals(0.25, decomposition.reciprocalConditionNumberInfinity(), 1.0e-12);
+    }
+
+    @Test void infinityNormConditionNumberIsScaleInvariant() {
+        Matrix matrix = Matrix.of(new double[][]{{1.0, 1.0}, {0.0, 1.0}});
+        Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
+        double expected = LUDecomposition.factor(matrix).conditionNumberInfinity();
+
+        assertEquals(expected,
+                LUDecomposition.factor(matrix.scale(1.0e-80), zeroTolerance)
+                        .conditionNumberInfinity(), expected * 1.0e-12);
+        assertEquals(expected,
+                LUDecomposition.factor(matrix.scale(1.0e80), zeroTolerance)
+                        .conditionNumberInfinity(), expected * 1.0e-12);
+    }
+
+    @Test void infinityNormConditionNumberReportsUnrepresentableInverseNorm() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-308, 0.0}, {0.0, 1.0e308}}),
+                new Tolerance(0.0, 0.0));
+
+        assertEquals(Double.POSITIVE_INFINITY, decomposition.conditionNumberInfinity());
+        assertEquals(0.0, decomposition.reciprocalConditionNumberInfinity());
+    }
+
+
     @Test void pivotGrowthFactorIsOneForIdentityAndScaleInvariant() {
         Matrix identity = Matrix.identity(4);
         Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
