@@ -68,9 +68,11 @@ public class GraphExecutor {
     /**
      * Executes reverse-mode differentiation for a materialized graph.
      *
-     * <p>The supplied output gradient is borrowed. Gradients accumulated on
-     * differentiable CONSTANT leaves become owned by those leaf tensors.
-     * Intermediate gradient tensors are released by this executor.</p>
+     * <p>The supplied output gradient is borrowed. Contributions for differentiable
+     * CONSTANT leaves are accumulated by Tensor identity and published only after
+     * the complete VJP traversal and gradient preparation succeed. Published
+     * gradients become owned by their leaf tensors. Intermediate and staged
+     * gradient tensors are released by this executor.</p>
      *
      * @throws IllegalArgumentException when the seed shape does not match the output
      * @throws UnsupportedOperationException when a differentiable operation has no VJP
