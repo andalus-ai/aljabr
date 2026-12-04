@@ -46,6 +46,12 @@ tasks.register<JavaExec>("jmh") {
         ?.map(String::trim)
         ?.filter(String::isNotEmpty)
         ?.forEach { args("-p", it) }
+    providers.gradleProperty("jmh.result").orNull?.let {
+        args("-rf", it)
+    }
+    providers.gradleProperty("jmh.output").orNull?.let {
+        args("-rff", it)
+    }
 }
 
 tasks.test { useJUnitPlatform() }
