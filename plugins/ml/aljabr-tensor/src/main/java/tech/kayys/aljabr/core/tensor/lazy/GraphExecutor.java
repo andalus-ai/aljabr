@@ -248,13 +248,16 @@ public class GraphExecutor {
                 replacements.put(entry.getKey(), replacement);
             }
 
-            for (java.util.Map.Entry<Tensor, Tensor> entry : replacements.entrySet()) {
+            java.util.Iterator<java.util.Map.Entry<Tensor, Tensor>> iterator =
+                    replacements.entrySet().iterator();
+            while (iterator.hasNext()) {
+                java.util.Map.Entry<Tensor, Tensor> entry = iterator.next();
                 Tensor leaf = entry.getKey();
                 Tensor replacement = entry.getValue();
                 // Remove before calling setGrad: DefaultTensor installs the new
                 // value before releasing the previous one, so it may throw after
                 // ownership has already transferred.
-                replacements.remove(leaf);
+                iterator.remove();
                 try {
                     leaf.setGrad(replacement);
                 } catch (RuntimeException | Error failure) {
