@@ -241,6 +241,43 @@ class PivotedQRDecompositionTest {
         assertNotEquals(-1, decomposition.permutation()[0]);
     }
 
+    @Test
+    void agreesWithSvdAroundExplicitRelativeRankThresholdAcrossScales() {
+        double relativeTolerance = 1.0e-6;
+        Tolerance tolerance = Tolerance.relativeOnly(relativeTolerance);
+
+        // Keep the singular directions orthogonal so the expected rank
+        // boundary is controlled by their magnitudes, not column geometry.
+        for (double scale : new double[]{1.0e-100, 1.0, 1.0e100}) {
+            for (double secondaryDirection : new double[]{0.5e-6, 2.0e-6}) {
+                Matrix matrix = nearRankBoundaryMatrix(scale, secondaryDirection);
+
+                int qrRank = PivotedQRDecomposition.factor(matrix, tolerance).rank();
+                int svdRank = SingularValueDecomposition.factor(matrix, tolerance).rank();
+                int expectedRank = secondaryDirection < relativeTolerance ? 1 : 2;
+
+                assertEquals(expectedRank, qrRank,
+                        "CPQR rank for secondary direction " + secondaryDirection
+                                + " at scale " + scale);
+                assertEquals(expectedRank, svdRank,
+                        "SVD rank for secondary direction " + secondaryDirection
+                                + " at scale " + scale);
+                assertEquals(svdRank, qrRank,
+                        "CPQR and SVD rank agreement at scale " + scale
+                                + " for secondary direction " + secondaryDirection);
+            }
+        }
+    }
+
+    private static Matrix nearRankBoundaryMatrix(double scale, double secondaryDirection) {
+        return Matrix.of(new double[][]{
+                {scale, 0.0, 0.0},
+                {0.0, scale * secondaryDirection, 0.0},
+                {0.0, 0.0, 0.0},
+                {0.0, 0.0, 0.0}
+        });
+    }
+
     private static Matrix scale(Matrix matrix, double scalar) {
         double[][] values = matrix.toArray();
         for (int row = 0; row < values.length; row++)
