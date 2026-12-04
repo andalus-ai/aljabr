@@ -48,10 +48,32 @@ public final class RealSchurSolver {
             throw new IllegalArgumentException("relativeTolerance must be finite and in [0, 1]");
         }
 
+        SchurPermutation.Result isolation = SchurPermutation.isolate(matrix);
+        int n = matrix.rows();
+        if (isolation.low() != 0 || isolation.high() != n - 1) {
+            Matrix permuted = isolation.matrix();
+            Matrix embedded = Matrix.identity(n);
+            boolean activeConverged = true;
+            int iterations = 0;
+
+            if (isolation.low() <= isolation.high()) {
+                Matrix active = submatrix(permuted, isolation.low(), isolation.high());
+                Result activeResult = decompose(active, maxIterations, relativeTolerance);
+                embedded = embedOrthogonal(n, isolation.low(), activeResult.orthogonal());
+                activeConverged = activeResult.converged();
+                iterations = activeResult.iterations();
+            }
+
+            Matrix schur = embedded.transpose().multiply(permuted).multiply(embedded);
+            Matrix orthogonal = isolation.orthogonal().multiply(embedded);
+            double residual = reconstructionResidual(matrix, schur, orthogonal);
+            double orthogonality = orthogonalityError(orthogonal);
+            return new Result(schur, orthogonal, iterations, activeConverged, residual, orthogonality);
+        }
+
         HessenbergDecomposition reduction = HessenbergDecomposition.factor(matrix);
         Matrix h = reduction.hessenberg();
         Matrix q = reduction.orthogonal();
-        int n = matrix.rows();
         int iterations = 0;
         int activeEnd = n - 1;
         int previousActiveStart = -1;
@@ -104,8 +126,8 @@ public final class RealSchurSolver {
             if (blockSize >= 3 && shift.hasComplexConjugatePair()) {
                 if (exceptionalShift) {
                     double diagonal = active.get(blockSize - 1, blockSize - 1);
-                    double subdiagonal = active.get(blockSize - 1, blockSize - 2);
-                    double selectedShift = SchurExceptionalShift.realShift(diagonal, subdiagonal);
+                    double trailingSubdiagonal = active.get(blockSize - 1, blockSize - 2);
+                    double selectedShift = SchurExceptionalShift.realShift(diagonal, trailingSubdiagonal);
                     localOrthogonal = FrancisDoubleShiftQrStep.apply(active, selectedShift).orthogonal();
                 } else {
                     localOrthogonal = FrancisDoubleShiftQrStep.apply(active).orthogonal();

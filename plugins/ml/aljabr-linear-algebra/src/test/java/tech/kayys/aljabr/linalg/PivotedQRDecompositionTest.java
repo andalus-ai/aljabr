@@ -14,6 +14,29 @@ class PivotedQRDecompositionTest {
 
         assertEquals(2, decomposition.rank());
         assertEquals(0.9 * Math.sqrt(2.0), decomposition.rankThreshold(), 1.0e-12);
+    void exposesNumericalRankDiagnostics() {
+        Tolerance tolerance = Tolerance.relativeOnly(1.0e-10);
+        Matrix fullRankMatrix = Matrix.of(new double[][]{
+                {3.0, 0.0},
+                {0.0, 2.0},
+                {0.0, 0.0}
+        });
+        PivotedQRDecomposition fullRank = PivotedQRDecomposition.factor(fullRankMatrix, tolerance);
+        assertEquals(2, fullRank.rank());
+        assertTrue(fullRank.isFullColumnRank());
+        assertEquals(0, fullRank.nullity());
+        assertEquals(tolerance.relative() * fullRankMatrix.normInfinity(),
+                fullRank.rankThreshold(), 1.0e-15);
+
+        Matrix rankDeficientMatrix = Matrix.of(new double[][]{
+                {1.0, 2.0},
+                {2.0, 4.0},
+                {3.0, 6.0}
+        });
+        PivotedQRDecomposition rankDeficient = PivotedQRDecomposition.factor(rankDeficientMatrix, tolerance);
+        assertEquals(1, rankDeficient.rank());
+        assertFalse(rankDeficient.isFullColumnRank());
+        assertEquals(1, rankDeficient.nullity());
     }
 
     @Test
@@ -393,6 +416,42 @@ class PivotedQRDecompositionTest {
                 }
             }
         }
+    }
+
+
+    @Test
+    void agreesWithSvdForNearlyDependentColumnsAcrossScales() {
+        Tolerance tolerance = Tolerance.relativeOnly(1.0e-10);
+        for (double scale : new double[]{1.0e-100, 1.0, 1.0e100}) {
+            for (double separation : new double[]{1.0e-6, 1.0e-14}) {
+                Matrix matrix = nearlyDependentColumns(scale, separation);
+                PivotedQRDecomposition qr = PivotedQRDecomposition.factor(matrix, tolerance);
+                SingularValueDecomposition svd = SingularValueDecomposition.factor(matrix, tolerance);
+                int expectedRank = separation > 1.0e-10 ? 3 : 2;
+
+                assertEquals(expectedRank, qr.rank(),
+                        "CPQR rank for separation " + separation + " at scale " + scale);
+                assertEquals(expectedRank, svd.rank(),
+                        "SVD rank for separation " + separation + " at scale " + scale);
+                assertEquals(svd.rank(), qr.rank(),
+                        "CPQR/SVD rank agreement for separation " + separation + " at scale " + scale);
+            }
+        }
+    }
+
+    private static Matrix nearlyDependentColumns(double scale, double separation) {
+        // u, v and w are mutually orthogonal. The second column approaches
+        // the first as separation decreases, while the third remains independent.
+        double[][] values = new double[4][3];
+        double[] u = {1.0, 1.0, 1.0, 1.0};
+        double[] v = {1.0, -1.0, 1.0, -1.0};
+        double[] w = {1.0, 1.0, -1.0, -1.0};
+        for (int row = 0; row < 4; row++) {
+            values[row][0] = scale * u[row];
+            values[row][1] = scale * (u[row] + separation * v[row]);
+            values[row][2] = scale * w[row];
+        }
+        return Matrix.of(values);
     }
 
 }
