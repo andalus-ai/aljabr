@@ -204,8 +204,10 @@ public final class SingularValueDecomposition {
     private static void rotateColumns(double[][] values, int p, int q, double c, double s) {
         for (double[] row : values) {
             double x = row[p], y = row[q];
-            row[p] = c * x - s * y;
-            row[q] = s * x + c * y;
+            // FMA performs each two-term rotation with one final rounding,
+            // reducing cancellation when singular directions are clustered.
+            row[p] = Math.fma(-s, y, c * x);
+            row[q] = Math.fma(s, x, c * y);
         }
     }
 
