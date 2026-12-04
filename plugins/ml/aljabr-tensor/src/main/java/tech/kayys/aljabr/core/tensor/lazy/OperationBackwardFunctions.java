@@ -40,6 +40,7 @@ public final class OperationBackwardFunctions {
             case MEAN -> OperationBackwardFunctions::mean;
             case SUM -> OperationBackwardFunctions::sum;
             case RELU -> OperationBackwardFunctions::relu;
+            case SILU -> OperationBackwardFunctions::silu;
             case SIGMOID -> OperationBackwardFunctions::sigmoid;
             case TANH -> OperationBackwardFunctions::tanh;
             case EXP -> OperationBackwardFunctions::exp;
@@ -417,6 +418,38 @@ public final class OperationBackwardFunctions {
             return new Tensor[] { gradient.mul(activationMask) };
         } finally {
             activationMask.release();
+        }
+    }
+
+    /**
+     * SiLU(x) = x * sigmoid(x), hence its derivative can be expressed
+     * using the materialized output y as sigmoid(x) + y * (1 - sigmoid(x)).
+     * This keeps the rule backend-neutral and avoids recomputing SiLU.
+     */
+    private static Tensor[] silu(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor sigmoid = inputs.get(0).sigmoid();
+        Tensor zeroBase = null;
+        Tensor ones = null;
+        Tensor oneMinusSigmoid = null;
+        Tensor outputTerm = null;
+        try {
+            zeroBase = sigmoid.zerosLike();
+            ones = zeroBase.add(1.0f);
+            oneMinusSigmoid = ones.sub(sigmoid);
+            outputTerm = output.mul(oneMinusSigmoid);
+            Tensor derivative = outputTerm.add(sigmoid);
+            try {
+                return new Tensor[] { gradient.mul(derivative) };
+            } finally {
+                derivative.release();
+            }
+        } finally {
+            sigmoid.release();
+            if (zeroBase != null) zeroBase.release();
+            if (ones != null) ones.release();
+            if (oneMinusSigmoid != null) oneMinusSigmoid.release();
+            if (outputTerm != null) outputTerm.release();
         }
     }
 
