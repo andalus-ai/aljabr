@@ -51,19 +51,35 @@ public final class HessenbergQrStep {
             if (k == 0) {
                 // The first column of (H - shift*I) supplies the initial
                 // Givens vector; later vectors chase the generated bulge.
-                x = h[0][0] - shift;
-                z = h[1][0];
+                double initialScale = Math.max(Math.abs(h[0][0]),
+                        Math.max(Math.abs(shift), Math.abs(h[1][0])));
+                if (initialScale == 0.0) {
+                    x = 0.0;
+                    z = 0.0;
+                } else {
+                    // Normalize before subtraction so opposite-sign large
+                    // finite values cannot overflow while forming H[0,0]-shift.
+                    x = h[0][0] / initialScale - shift / initialScale;
+                    z = h[1][0] / initialScale;
+                }
             } else {
                 x = h[k][k - 1];
                 z = h[k + 1][k - 1];
             }
 
-            double radius = Math.hypot(x, z);
-            if (!Double.isFinite(radius)) {
-                throw new ArithmeticException("Givens rotation norm is not representable");
+            double rotationScale = Math.max(Math.abs(x), Math.abs(z));
+            double cosine;
+            double sine;
+            if (rotationScale == 0.0) {
+                cosine = 1.0;
+                sine = 0.0;
+            } else {
+                double scaledX = x / rotationScale;
+                double scaledZ = z / rotationScale;
+                double scaledNorm = Math.hypot(scaledX, scaledZ);
+                cosine = scaledX / scaledNorm;
+                sine = scaledZ / scaledNorm;
             }
-            double cosine = radius == 0.0 ? 1.0 : x / radius;
-            double sine = radius == 0.0 ? 0.0 : z / radius;
 
             // Left multiplication by G = [[c,s],[-s,c]].
             int firstColumn = Math.max(0, k - 1);
