@@ -68,6 +68,17 @@ public final class QRDecomposition {
         return new QRDecomposition(qr, tau, m, n, threshold);
     }
 
+    /**
+     * Absolute column-norm cutoff used to reject numerically rank-deficient
+     * pivots during factorization and least-squares solves.
+     *
+     * <p>The cutoff is {@code absoluteTolerance + relativeTolerance * maxColumnNorm(A)},
+     * where {@code maxColumnNorm(A)} is the largest input column 2-norm.</p>
+     */
+    public double rankThreshold() {
+        return threshold;
+    }
+
     public Matrix r() {
         double[][] result = new double[columns][columns];
         for (int i = 0; i < columns; i++)
