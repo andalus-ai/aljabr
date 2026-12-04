@@ -449,6 +449,9 @@ public class GraphExecutor {
                 yield backend.mean(inputs.get(0).getMaterializedData(), (int) args[0], (boolean) args[1]);
             }
             case MAX -> {
+                if (args.length >= 2) {
+                    yield backend.max(inputs.get(0).getMaterializedData(), (int) args[0], (boolean) args[1]);
+                }
                 try {
                     tech.kayys.aljabr.core.backend.ComputeBackend.MaxReductionResult reduction =
                             backend.maxWithIndex(inputs.get(0).getMaterializedData());
