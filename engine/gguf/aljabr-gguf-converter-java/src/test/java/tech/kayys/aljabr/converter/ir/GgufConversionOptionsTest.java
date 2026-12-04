@@ -100,7 +100,7 @@ class GgufConversionOptionsTest {
         for (int i = 0; i < 32; i++) values.putFloat(i == 0 ? 127.0f : (i == 1 ? -127.0f : i / 10.0f));
         Files.write(source, values.array());
 
-        for (String outputType : List.of("F16", "Q4_0", "Q5_0", "Q5_1", "Q8_0")) {
+        for (String outputType : List.of("F16", "Q4_0", "Q4_1", "Q5_0","Q5_1", "Q8_0")) {
             var payload = new PayloadReference(source.toUri(), "weights", 0L, values.capacity(),
                     PayloadReference.OffsetBasis.CONTAINER);
             var tensor = TensorDescriptor.typed(
@@ -125,6 +125,7 @@ class GgufConversionOptionsTest {
             long expectedBytes = switch (outputType) {
                 case "F16" -> 64L;
                 case "Q4_0" -> 18L;
+                case "Q4_1" -> 20L;
                 case "Q5_0" -> 22L;
                 case "Q5_1" -> 24L;
                 case "Q8_0" -> 34L;
