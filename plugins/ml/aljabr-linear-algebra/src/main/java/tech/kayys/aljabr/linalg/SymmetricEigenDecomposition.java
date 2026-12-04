@@ -89,7 +89,9 @@ public final class SymmetricEigenDecomposition {
 
         boolean converged = n < 2 || maximumAbsoluteOffDiagonal(a) <= threshold;
         int sweepsPerformed = 0;
-        double finalOffDiagonalMagnitude = 0.0;
+        // Preserve the actual residual when the input is already converged;
+        // in that case the sweep loop is intentionally skipped.
+        double finalOffDiagonalMagnitude = maximumAbsoluteOffDiagonal(a);
         for (int sweep = 0; sweep < maxSweeps && !converged; sweep++) {
             for (int p = 0; p < n - 1; p++) {
                 for (int q = p + 1; q < n; q++) {
