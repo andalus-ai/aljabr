@@ -17,14 +17,20 @@ public final class SingularValueDecomposition {
     private final double[] singularValues;
     private final double rankThreshold;
     private final Matrix originalMatrix;
+    private final int sweeps;
+    private final double finalMaxCorrelation;
+    private final double convergenceTolerance;
 
     private SingularValueDecomposition(Matrix u, double[] singularValues, Matrix v, double rankThreshold,
-            Matrix originalMatrix) {
+            Matrix originalMatrix, int sweeps, double finalMaxCorrelation, double convergenceTolerance) {
         this.u = u;
         this.v = v;
         this.singularValues = singularValues;
         this.rankThreshold = rankThreshold;
         this.originalMatrix = originalMatrix;
+        this.sweeps = sweeps;
+        this.finalMaxCorrelation = finalMaxCorrelation;
+        this.convergenceTolerance = convergenceTolerance;
     }
 
     public static SingularValueDecomposition factor(Matrix matrix) {
@@ -39,7 +45,8 @@ public final class SingularValueDecomposition {
 
         SingularValueDecomposition transposed = factorTall(matrix.transpose(), tolerance);
         return new SingularValueDecomposition(
-                transposed.v, transposed.singularValues, transposed.u, transposed.rankThreshold, matrix);
+                transposed.v, transposed.singularValues, transposed.u, transposed.rankThreshold, matrix,
+                transposed.sweeps, transposed.finalMaxCorrelation, transposed.convergenceTolerance);
     }
 
     private static SingularValueDecomposition factorTall(Matrix matrix, Tolerance tolerance) {
@@ -159,7 +166,8 @@ public final class SingularValueDecomposition {
                 completeOrthonormalColumn(u, j);
             }
         }
-        return new SingularValueDecomposition(Matrix.of(u), singularValues, Matrix.of(sortedV), threshold, matrix);
+        return new SingularValueDecomposition(Matrix.of(u), singularValues, Matrix.of(sortedV), threshold, matrix,
+                completedSweeps, finalMaxCorrelation, correlationTolerance);
     }
 
 
@@ -199,6 +207,29 @@ public final class SingularValueDecomposition {
             row[p] = c * x - s * y;
             row[q] = s * x + c * y;
         }
+    }
+
+    /**
+     * Number of Jacobi sweeps completed by the factorization. A sweep is one
+     * pass over all column pairs; matrices with fewer than two columns require
+     * no sweeps.
+     */
+    public int sweeps() {
+        return sweeps;
+    }
+
+    /**
+     * Maximum normalized column correlation measured during the final sweep.
+     * A converged decomposition reports a value no greater than
+     * {@link #convergenceTolerance()}.
+     */
+    public double finalMaxCorrelation() {
+        return finalMaxCorrelation;
+    }
+
+    /** Correlation threshold used by the Jacobi convergence test. */
+    public double convergenceTolerance() {
+        return convergenceTolerance;
     }
 
     /** Thin left singular vectors, with shape m-by-min(m,n). */
