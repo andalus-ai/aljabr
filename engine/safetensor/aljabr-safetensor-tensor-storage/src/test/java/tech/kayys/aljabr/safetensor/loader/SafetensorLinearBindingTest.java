@@ -22,9 +22,9 @@ class SafetensorLinearBindingTest {
     @Test
     void createsLinearModuleWithoutCopyAndRetainsWeightUntilModuleClose() {
         Arena arena = Arena.ofShared();
-        byte[] headerBytes = """
+        byte[] headerBytes = paddedHeader("""
                 {"projection.weight":{"dtype":"F32","shape":[2,2],"data_offsets":[0,16]}}
-                """.strip().getBytes(StandardCharsets.UTF_8);
+                """);
         ByteBuffer prefix = ByteBuffer.allocate(Long.BYTES).order(ByteOrder.LITTLE_ENDIAN);
         prefix.putLong(headerBytes.length);
         MemorySegment file = arena.allocate(Long.BYTES + headerBytes.length + 4L * Float.BYTES);
@@ -76,4 +76,12 @@ class SafetensorLinearBindingTest {
                     throw new UnsupportedOperationException("Unexpected backend call: " + method.getName());
                 });
     }
+    private static byte[] paddedHeader(String json) {
+        byte[] unpadded = json.strip().getBytes(StandardCharsets.UTF_8);
+        int padding = (Long.BYTES - unpadded.length % Long.BYTES) % Long.BYTES;
+        byte[] padded = java.util.Arrays.copyOf(unpadded, unpadded.length + padding);
+        java.util.Arrays.fill(padded, unpadded.length, padded.length, (byte) ' ');
+        return padded;
+    }
+
 }

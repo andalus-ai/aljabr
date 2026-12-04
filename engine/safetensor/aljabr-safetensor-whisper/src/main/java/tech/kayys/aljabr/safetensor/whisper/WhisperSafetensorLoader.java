@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.safetensor.whisper;
 
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Objects;
 
@@ -28,7 +29,7 @@ public final class WhisperSafetensorLoader {
      * <p>For model directories, the architecture is validated before any
      * weight shard is mapped. The returned checkpoint owns the shard session.</p>
      */
-    public WhisperSafetensorCheckpoint open(Path checkpointDirectory) {
+    public WhisperSafetensorCheckpoint open(Path checkpointDirectory) throws IOException {
         Objects.requireNonNull(checkpointDirectory, "checkpointDirectory");
         if (!java.nio.file.Files.isDirectory(checkpointDirectory)) {
             throw new IllegalArgumentException("Whisper checkpoint must be a model directory containing config.json");
