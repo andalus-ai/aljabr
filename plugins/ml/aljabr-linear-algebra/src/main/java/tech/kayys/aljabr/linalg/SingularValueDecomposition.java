@@ -217,6 +217,45 @@ public final class SingularValueDecomposition {
     }
 
     /**
+     * Absolute singular-value cutoff used to determine numerical rank and
+     * which directions are retained by the pseudoinverse.
+     */
+    public double rankThreshold() {
+        return rankThreshold;
+    }
+
+    /** Whether every singular direction in the thin decomposition is retained. */
+    public boolean isFullRank() {
+        return rank() == singularValues.length;
+    }
+
+    /**
+     * Spectral condition number of the original rectangular matrix.
+     * Returns positive infinity when the matrix is numerically rank deficient.
+     */
+    public double conditionNumber() {
+        if (!isFullRank()) return Double.POSITIVE_INFINITY;
+        return singularValues[0] / singularValues[singularValues.length - 1];
+    }
+
+    /**
+     * Condition number restricted to singular directions retained by the
+     * decomposition tolerance. Returns positive infinity when numerical rank is zero.
+     * Unlike {@link #conditionNumber()}, this remains useful for rank-deficient
+     * matrices whose retained subspace is well-conditioned.
+     */
+    public double effectiveConditionNumber() {
+        int numericalRank = rank();
+        if (numericalRank == 0) return Double.POSITIVE_INFINITY;
+        return singularValues[0] / singularValues[numericalRank - 1];
+    }
+
+    /** Dimension of the right null space under the decomposition tolerance. */
+    public int nullity() {
+        return originalMatrix.columns() - rank();
+    }
+
+    /**
      * Solves {@code A*X ~= B} using the tolerance-truncated Moore-Penrose
      * pseudoinverse. Rank-deficient systems are supported and produce
      * minimum-Euclidean-norm solutions independently for each RHS column.
@@ -261,11 +300,8 @@ public final class SingularValueDecomposition {
         }
 
         int numericalRank = rank();
-        double conditionEstimate = numericalRank == 0
-                ? Double.POSITIVE_INFINITY
-                : singularValues[0] / singularValues[numericalRank - 1];
         return new SvdLeastSquaresMatrixResult(solutionMatrix, residualNorms,
-                numericalRank, conditionEstimate);
+                numericalRank, effectiveConditionNumber());
     }
 
     /** Moore-Penrose least-squares solution using the tolerance-truncated pseudoinverse. */
