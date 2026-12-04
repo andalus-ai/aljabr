@@ -38,7 +38,12 @@ class SymmetricEigenDecompositionTest {
 
         SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(a);
         for (double value : eigen.eigenvalues()) assertTrue(Double.isFinite(value));
-        assertMatrixClose(a, eigen.reconstruct(), 1.0e293);
+        Matrix reconstructed = eigen.reconstruct();
+        for (int row = 0; row < reconstructed.rows(); row++)
+            for (int column = 0; column < reconstructed.columns(); column++)
+                assertTrue(Double.isFinite(reconstructed.get(row, column)),
+                        "reconstruction must remain finite at (" + row + ", " + column + ")");
+        assertMatrixClose(a, reconstructed, 1.0e293);
         assertMatrixClose(Matrix.identity(3),
                 eigen.eigenvectors().transpose().multiply(eigen.eigenvectors()), 1.0e-12);
     }
