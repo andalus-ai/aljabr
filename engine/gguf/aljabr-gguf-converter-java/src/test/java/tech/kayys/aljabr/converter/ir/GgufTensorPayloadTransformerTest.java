@@ -122,7 +122,8 @@ class GgufTensorPayloadTransformerTest {
 
     /**
      * Cross-checks the packed nibble order and signed scale against llama.cpp's
-     * quantize_row_q4_0_ref implementation at the pinned reference revision.
+     * quantize_row_q4_0_ref implementation at the pinned reference revision:
+     * https://github.com/ggml-org/llama.cpp/blob/a274a3948fa5c917d54a3f28fe8af74bca513688/ggml/src/ggml-quants.c
      */
     @Test
     void matchesGgmlQ4ZeroReferenceForSignedExtremaAndPackedNibbles() throws Exception {
