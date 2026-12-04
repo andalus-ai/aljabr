@@ -143,3 +143,29 @@ No cloud/provider/session/delegation concepts belong in Aljabr SPI.
 - Existing Qwen audio/Omni implementations are reused rather than duplicated.
 - CPU is the correctness baseline; Metal/CUDA acceleration is capability-
   detected and tested independently.
+
+
+## Backend-native acoustic convolution stem
+
+`Qwen3OmniMoeAudioConv2dFrontend` now provides the model-specific, tensor-backed
+Conv2D stem. It consumes equally padded `[chunks, 1, melBins, frames]` tensors
+and performs three 3x3, stride-2, padding-1 convolutions, GELU after each
+convolution, channel/frequency flattening, and the bias-free `conv_out`
+projection. It returns `[chunks, encodedFrames, modelDimension]`.
+
+The implementation delegates convolution, GELU, transpose, contiguous layout,
+reshape, and projection to Aljabr tensors and NN modules. Checkpoint parameters
+are passed in native Conv2D OIHW and Linear [out,in] layouts. This is the
+backend-native path; it does not copy the scalar Qwen3-ASR correctness oracle
+or add a dependency from Qwen3-Omni to the Qwen3-ASR model module.
+
+The planner was also aligned to the upstream single-sample padding contract:
+chunks are padded to the longest chunk in the sample. Thus a sample shorter
+than 100 frames is not artificially padded to 100 before the convolution
+shape calculation. Valid-token indices use that actual padded CNN width.
+Batch-wide padding remains a batching concern and should be handled by a
+future batch planner rather than hidden in this single-sample planner.
+
+This increment stops at the audio convolution stem and `conv_out`. It does
+not yet implement sinusoidal positions, the 32 transformer layers, output
+LayerNorm/projection, or end-to-end audio encoder assembly.
