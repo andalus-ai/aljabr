@@ -39,6 +39,7 @@ public final class OperationBackwardFunctions {
             case CAT -> OperationBackwardFunctions::cat;
             case MEAN -> OperationBackwardFunctions::mean;
             case SUM -> OperationBackwardFunctions::sum;
+            case RELU -> OperationBackwardFunctions::relu;
             case SIGMOID -> OperationBackwardFunctions::sigmoid;
             case TANH -> OperationBackwardFunctions::tanh;
             case EXP -> OperationBackwardFunctions::exp;
@@ -404,6 +405,21 @@ public final class OperationBackwardFunctions {
     private static Tensor[] divideScalar(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         return new Tensor[] { gradient.div((float) arguments[0]) };
     }
+    /**
+     * ReLU is locally linear on either side of zero. The sign of the
+     * materialized output is therefore an exact 0/1 activation mask, including
+     * the conventional zero derivative at the non-positive boundary.
+     */
+    private static Tensor[] relu(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor activationMask = output.sign();
+        try {
+            return new Tensor[] { gradient.mul(activationMask) };
+        } finally {
+            activationMask.release();
+        }
+    }
+
     private static Tensor[] sigmoid(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         Tensor zeros = output.zerosLike();
         Tensor ones = null;
