@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import tech.kayys.aljabr.linalg.Matrix;
 import tech.kayys.aljabr.linalg.SingularValueDecomposition;
+import tech.kayys.aljabr.linalg.SymmetricEigenDecomposition;
 import tech.kayys.aljabr.linalg.Vector;
 import tech.kayys.aljabr.numerics.Tolerance;
 
@@ -108,7 +109,7 @@ public final class PrincipalComponentAnalysis {
                     "componentCount must be between 1 and " + features);
         }
 
-        var decomposition = tech.kayys.aljabr.linalg.SymmetricEigenDecomposition.factor(covariance);
+        SymmetricEigenDecomposition decomposition = SymmetricEigenDecomposition.factor(covariance);
         double[] eigenvalues = decomposition.eigenvalues();
         double maximumMagnitude = 0.0;
         for (double eigenvalue : eigenvalues) {
