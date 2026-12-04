@@ -594,7 +594,6 @@ public final class OperationBackwardFunctions {
         return new Tensor[] { gradient.div(inputs.get(0)) };
     }
 
-    /** The sign function has zero derivative almost everywhere; use zero as its VJP. */
     /**
      * The element-wise absolute value has derivative sign(x) away from zero.
      * At zero this rule chooses the conventional zero subgradient. NaN
@@ -610,6 +609,7 @@ public final class OperationBackwardFunctions {
         }
     }
 
+    /** The sign function has zero derivative almost everywhere; use zero as its VJP. */
     private static Tensor[] sign(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         return new Tensor[] { gradient.zerosLike() };
     }
