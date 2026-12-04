@@ -41,6 +41,7 @@ public final class OperationBackwardFunctions {
             case SUM -> OperationBackwardFunctions::sum;
             case RELU -> OperationBackwardFunctions::relu;
             case SILU -> OperationBackwardFunctions::silu;
+            case GELU -> OperationBackwardFunctions::gelu;
             case SIGMOID -> OperationBackwardFunctions::sigmoid;
             case TANH -> OperationBackwardFunctions::tanh;
             case EXP -> OperationBackwardFunctions::exp;
@@ -450,6 +451,89 @@ public final class OperationBackwardFunctions {
             if (ones != null) ones.release();
             if (oneMinusSigmoid != null) oneMinusSigmoid.release();
             if (outputTerm != null) outputTerm.release();
+        }
+    }
+
+    /**
+     * VJP for the canonical tanh-approximate GELU used by the CPU and Metal
+     * tensor backends:
+     *
+     * <pre>
+     * GELU(x) = 0.5 x (1 + tanh(c (x + a x^3)))
+     * c = sqrt(2 / pi), a = 0.044715
+     * </pre>
+     *
+     * The derivative is evaluated analytically from the original input.
+     * All intermediates are backend-neutral tensors and are released in
+     * reverse construction order; the returned gradient remains caller-owned.
+     */
+    private static Tensor[] gelu(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor input = inputs.get(0);
+        List<Tensor> temporaries = new ArrayList<>(20);
+        Throwable failure = null;
+        try {
+            Tensor inputSquared = input.mul(input);
+            temporaries.add(inputSquared);
+            Tensor inputCubed = inputSquared.mul(input);
+            temporaries.add(inputCubed);
+            Tensor scaledCubic = inputCubed.mul(0.044715f);
+            temporaries.add(scaledCubic);
+            Tensor innerArgument = input.add(scaledCubic);
+            temporaries.add(innerArgument);
+            Tensor inner = innerArgument.mul(0.7978845608f);
+            temporaries.add(inner);
+            Tensor tanh = inner.tanh();
+            temporaries.add(tanh);
+
+            Tensor zeroBase = input.zerosLike();
+            temporaries.add(zeroBase);
+            Tensor ones = zeroBase.add(1.0f);
+            temporaries.add(ones);
+            Tensor onePlusTanh = ones.add(tanh);
+            temporaries.add(onePlusTanh);
+            Tensor firstTerm = onePlusTanh.mul(0.5f);
+            temporaries.add(firstTerm);
+
+            Tensor tanhSquared = tanh.mul(tanh);
+            temporaries.add(tanhSquared);
+            Tensor oneMinusTanhSquared = ones.sub(tanhSquared);
+            temporaries.add(oneMinusTanhSquared);
+            Tensor threeInputSquared = inputSquared.mul(3.0f);
+            temporaries.add(threeInputSquared);
+            Tensor scaledCubicDerivative = threeInputSquared.mul(0.044715f);
+            temporaries.add(scaledCubicDerivative);
+            Tensor innerDerivative = scaledCubicDerivative.add(1.0f);
+            temporaries.add(innerDerivative);
+            Tensor scaledInnerDerivative = innerDerivative.mul(0.7978845608f);
+            temporaries.add(scaledInnerDerivative);
+            Tensor chain = oneMinusTanhSquared.mul(scaledInnerDerivative);
+            temporaries.add(chain);
+            Tensor inputChain = input.mul(chain);
+            temporaries.add(inputChain);
+            Tensor secondTerm = inputChain.mul(0.5f);
+            temporaries.add(secondTerm);
+            Tensor derivative = firstTerm.add(secondTerm);
+            temporaries.add(derivative);
+
+            return new Tensor[] { gradient.mul(derivative) };
+        } catch (RuntimeException | Error backwardFailure) {
+            failure = backwardFailure;
+            throw backwardFailure;
+        } finally {
+            Tensor[] owned = new Tensor[temporaries.size()];
+            for (int index = 0; index < temporaries.size(); index++) {
+                owned[index] = temporaries.get(temporaries.size() - index - 1);
+            }
+            if (failure == null) {
+                GraphExecutor.releaseAll(owned);
+            } else {
+                try {
+                    GraphExecutor.releaseAll(owned);
+                } catch (RuntimeException | Error cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+            }
         }
     }
 
