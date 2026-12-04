@@ -397,7 +397,9 @@ public interface Tensor extends AutoCloseable {
      * one. Empty reduction dimensions are rejected. Axis-wise MAX autograd is
      * not yet supported; use this operation only in non-differentiable graphs.
      */
-    Tensor max(int dim, boolean keepDim);
+    default Tensor max(int dim, boolean keepDim) {
+        return backend().max(this, dim, keepDim);
+    }
 
     /**
      * Splits this tensor into {@code parts} equal-sized chunks along {@code axis}.
