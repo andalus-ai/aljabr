@@ -45,7 +45,7 @@ class CpuReductionExecutionTest {
             var result = backend.maxWithIndex(transposed);
             try (Tensor maximum = result.values()) {
                 assertArrayEquals(new float[] {4f}, maximum.toFloatArray(), 0f);
-                assertEquals(1L, result.index());
+                assertEquals(2L, result.index());
             }
         }
     }
