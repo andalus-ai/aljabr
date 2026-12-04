@@ -150,6 +150,15 @@ public interface Tensor extends AutoCloseable {
 
     Tensor mean();
 
+    /**
+     * Computes the maximum value across all elements and returns it as a
+     * single-element tensor with shape {@code [1]}. Empty inputs are rejected.
+     * This is a global reduction; axis-wise maximum is not currently exposed.
+     * Reverse-mode differentiation remains unavailable until the reduction
+     * records a backend-neutral winning-index contract.
+     */
+    Tensor max();
+
     /** Returns the element-wise sign (-1, 0, or 1; NaN is preserved). */
     default Tensor sign() {
         return backend().sign(this);
