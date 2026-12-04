@@ -422,6 +422,23 @@ public class LazyTensor implements Tensor {
     }
 
     @Override
+    public Tensor max(int dim, boolean keepDim) {
+        if (requiresGrad()) {
+            throw new UnsupportedOperationException(
+                    "Axis-wise MAX autograd requires indexed reduction metadata and is not yet supported");
+        }
+        int axis = TensorOperationValidator.validateReduction(shape(), dim, true).axis();
+        long[] inputDims = shape().dims();
+        long[] outputDims = new long[keepDim ? inputDims.length : inputDims.length - 1];
+        for (int sourceAxis = 0, targetAxis = 0; sourceAxis < inputDims.length; sourceAxis++) {
+            if (sourceAxis == axis && !keepDim) continue;
+            outputDims[targetAxis++] = sourceAxis == axis ? 1 : inputDims[sourceAxis];
+        }
+        return op(OpType.MAX, List.of(this), new Object[] { axis, keepDim },
+                new Shape(outputDims), dtype());
+    }
+
+    @Override
     public Tensor abs() {
         return op(OpType.ABS, List.of(this), new Object[0], this.shape(), this.dtype());
     }
