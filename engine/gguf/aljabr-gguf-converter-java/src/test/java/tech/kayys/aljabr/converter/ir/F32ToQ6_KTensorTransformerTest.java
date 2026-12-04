@@ -27,7 +27,7 @@ class F32ToQ6_KTensorTransformerTest {
         float[] values = new float[512];
         Random random = new Random(0x514b36L);
         for (int i = 0; i < values.length; i++) {
-            values[i] = (random.nextFloat() - 0.5f) * (i < 256 ? 29.0f : 0.003f);
+            values[i] = i < 16 ? 0.0f : (random.nextFloat() - 0.5f) * (i < 256 ? 29.0f : 0.003f);
         }
         Path source = temporaryDirectory.resolve("q6-k-source.bin");
         Path target = temporaryDirectory.resolve("q6-k-target.bin");
@@ -113,8 +113,12 @@ class F32ToQ6_KTensorTransformerTest {
             }
             for (int group = 0; group < 16; group++) {
                 float scale = storedScale * scales[group];
+                if (scale == 0.0f) {
+                    // GGML leaves zero-group levels as initialized by make_qx_quants.
+                    continue;
+                }
                 for (int i = 0; i < 16; i++) {
-                    int quantized = scale == 0.0f ? 0 : nearestInt(source[group * 16 + i] / scale);
+                    int quantized = nearestInt(source[group * 16 + i] / scale);
                     levels[group * 16 + i] = Math.max(-32, Math.min(31, quantized)) + 32;
                 }
             }
