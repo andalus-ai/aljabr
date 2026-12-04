@@ -34,6 +34,16 @@ class QRDecompositionTest {
         assertThrows(SingularMatrixException.class,
                 () -> QRDecomposition.factor(Matrix.of(new double[][]{{1, 2}, {2, 4}, {3, 6}})));
     }
+    @Test
+    void scalesRankThresholdByLargestColumnNormRatherThanRowSum() {
+        Matrix matrix = Matrix.of(new double[][]{{1.0, 1.0}, {1.0, -1.0}});
+        Tolerance tolerance = Tolerance.relativeOnly(0.9);
+
+        QRDecomposition decomposition = QRDecomposition.factor(matrix, tolerance);
+
+        assertEquals(0.9 * Math.sqrt(2.0), decomposition.rankThreshold(), 1.0e-12);
+    }
+
     @Test void solvesWellConditionedSmallScaleLeastSquaresWithDefaultTolerance() {
         Matrix a = Matrix.of(new double[][]{{1e-15, 1e-15}, {1e-15, 2e-15}, {1e-15, 3e-15}});
         Vector b = Vector.of(1e-15, 2e-15, 2e-15);
