@@ -38,7 +38,8 @@ public final class StreamingGgufWriter {
     private StreamingGgufWriter() {}
 
     public record TensorPayload(
-            String name, long[] shape, GgmlType type, Path source, long sourceOffset, long length) {
+            String name, long[] shape, GgmlType type, Path source, long sourceOffset,
+            long sourceLength, long length, GgufTensorPayloadTransformer transformer) {
         public TensorPayload {
             if (name == null || name.isBlank()) throw new IllegalArgumentException("tensor name must not be blank");
             shape = Objects.requireNonNull(shape, "shape").clone();
@@ -46,7 +47,10 @@ public final class StreamingGgufWriter {
             for (long dimension : shape) if (dimension <= 0) throw new IllegalArgumentException("tensor dimensions must be positive");
             Objects.requireNonNull(type, "type");
             source = Objects.requireNonNull(source, "source").toAbsolutePath().normalize();
-            if (sourceOffset < 0 || length < 0) throw new IllegalArgumentException("source range must be non-negative");
+            if (sourceOffset < 0 || sourceLength < 0 || length < 0) throw new IllegalArgumentException("source range must be non-negative");
+        }
+        public TensorPayload(String name, long[] shape, GgmlType type, Path source, long sourceOffset, long length) {
+            this(name, shape, type, source, sourceOffset, length, length, null);
         }
         @Override public long[] shape() { return shape.clone(); }
     }
@@ -113,11 +117,11 @@ public final class StreamingGgufWriter {
                     long targetOffset = Math.addExact(dataStart, offsets.get(tensor.name()));
                     writePadding(destination, targetOffset - destination.position());
                     try (FileChannel source = FileChannel.open(tensor.source(), StandardOpenOption.READ)) {
-                        long sourceEnd = Math.addExact(tensor.sourceOffset(), tensor.length());
+                        long sourceEnd = Math.addExact(tensor.sourceOffset(), tensor.sourceLength());
                         if (sourceEnd > source.size()) {
                             throw new IOException("Tensor '" + tensor.name() + "' source range exceeds file: " + tensor.source());
                         }
-                        copyRange(source, tensor.sourceOffset(), tensor.length(), destination, copyBuffer);
+                        if (tensor.transformer() == null) {\n                            copyRange(source, tensor.sourceOffset(), tensor.sourceLength(), destination, copyBuffer);\n                        } else {\n                            tensor.transformer().transform(source, tensor.sourceOffset(), tensor.sourceLength(), destination);\n                        }
                     }
                     writtenRelative = Math.addExact(offsets.get(tensor.name()), tensor.length());
                 }
