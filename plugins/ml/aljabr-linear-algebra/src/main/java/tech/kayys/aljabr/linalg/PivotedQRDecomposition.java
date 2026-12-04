@@ -53,6 +53,7 @@ public final class PivotedQRDecomposition {
         int[] permutation = new int[n];
         for (int j = 0; j < n; j++) permutation[j] = j;
         // Use the largest original column 2-norm as the relative rank scale.
+        // This is a cheap column-space scale, not the spectral norm used by SVD.
         double threshold = tolerance.absolute() + tolerance.relative() * matrix.maxColumnNorm();
         int rank = 0;
 
@@ -114,12 +115,13 @@ public final class PivotedQRDecomposition {
     }
 
     /**
-     * Absolute column-norm cutoff used to stop pivot selection and determine
-     * the estimated numerical rank.
+     * Absolute trailing-column 2-norm cutoff used to stop pivot selection
+     * and determine the estimated numerical rank.
      *
-     * <p>The cutoff is {@code absoluteTolerance + relativeTolerance * ||A||inf}.
-     * It is exposed so callers can interpret rank decisions made with a
-     * particular tolerance.</p>
+     * <p>The cutoff is {@code absoluteTolerance + relativeTolerance * max_j ||A[:,j]||2}.
+     * This inexpensive scale differs from SVD's largest-singular-value scale,
+     * so equal relative tolerances do not imply identical rank decisions for
+     * every matrix. It is exposed so callers can interpret rank decisions.</p>
      */
     public double rankThreshold() {
         return threshold;
