@@ -287,6 +287,65 @@ class SingularValueDecompositionTest {
                 inverse, 0.0);
     }
 
+    @Test void preservesNearRankDeficientSpectrumAcrossExtremeScales() {
+        Matrix right = Matrix.of(new double[][]{
+                {0.8, -0.36, 0.48},
+                {0.6, 0.48, -0.64},
+                {0.0, 0.8, 0.6}
+        });
+        Matrix left = Matrix.of(new double[][]{
+                {0.8, -0.36, 0.48},
+                {0.6, 0.48, -0.64},
+                {0.0, 0.8, 0.6},
+                {0.0, 0.0, 0.0}
+        });
+        double[] spectrum = {1.0, 1.0e-7, 1.0e-12};
+        Matrix diagonal = Matrix.of(new double[][]{
+                {spectrum[0], 0.0, 0.0},
+                {0.0, spectrum[1], 0.0},
+                {0.0, 0.0, spectrum[2]}
+        });
+        Matrix base = left.multiply(diagonal).multiply(right.transpose());
+
+        for (double scale : new double[]{1.0e150, 1.0e-150}) {
+            double[][] values = base.toArray();
+            for (int row = 0; row < values.length; row++) {
+                for (int column = 0; column < values[row].length; column++) {
+                    values[row][column] *= scale;
+                }
+            }
+            Matrix scaled = Matrix.of(values);
+            SingularValueDecomposition svd = SingularValueDecomposition.factor(
+                    scaled, tech.kayys.aljabr.numerics.Tolerance.relativeOnly(1.0e-10));
+
+            double[] actual = svd.singularValues();
+            assertEquals(2, svd.rank());
+            assertEquals(spectrum[0], actual[0] / scale, 1.0e-9);
+            assertEquals(spectrum[1], actual[1] / scale, 1.0e-9);
+            assertTrue(actual[2] / scale < 1.0e-10);
+
+            Matrix scaledDiagonal = Matrix.of(new double[][]{
+                    {actual[0], 0.0, 0.0},
+                    {0.0, actual[1], 0.0},
+                    {0.0, 0.0, actual[2]}
+            });
+            Matrix reconstructed = svd.u().multiply(scaledDiagonal).multiply(svd.v().transpose());
+            double maximumRelativeError = 0.0;
+            for (int row = 0; row < scaled.rows(); row++) {
+                for (int column = 0; column < scaled.columns(); column++) {
+                    maximumRelativeError = Math.max(maximumRelativeError,
+                            Math.abs((scaled.get(row, column) - reconstructed.get(row, column)) / scale));
+                }
+            }
+            assertTrue(maximumRelativeError < 1.0e-9,
+                    "scaled reconstruction error was " + maximumRelativeError);
+            assertMatrixClose(Matrix.identity(3),
+                    svd.u().transpose().multiply(svd.u()), 1.0e-9);
+            assertMatrixClose(Matrix.identity(3),
+                    svd.v().transpose().multiply(svd.v()), 1.0e-9);
+        }
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
