@@ -9,6 +9,8 @@ import tech.kayys.aljabr.core.tensor.Tensor;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.EnumSet;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -19,6 +21,29 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class GraphExecutorTest {
+
+    @Test
+    void everyOperationHasAnExplicitVjpCapabilityDecision() {
+        Set<OpType> supported = EnumSet.of(
+                OpType.CONTIGUOUS,
+                OpType.ADD, OpType.SUB, OpType.MUL, OpType.DIV,
+                OpType.ADD_SCALAR, OpType.MUL_SCALAR, OpType.DIV_SCALAR,
+                OpType.MATMUL,
+                OpType.RESHAPE, OpType.SLICE, OpType.INDEX_SELECT, OpType.INDEX_ADD,
+                OpType.CAT, OpType.FLATTEN, OpType.UNSQUEEZE, OpType.SQUEEZE, OpType.TRANSPOSE,
+                OpType.MEAN, OpType.SUM,
+                OpType.SIGMOID, OpType.TANH, OpType.EXP, OpType.LOG, OpType.POW, OpType.SIGN, OpType.SQRT);
+        Set<OpType> registered = EnumSet.noneOf(OpType.class);
+
+        for (OpType operation : OpType.values()) {
+            if (OperationBackwardFunctions.forOperation(operation) != null) {
+                registered.add(operation);
+            }
+        }
+
+        assertEquals(supported, registered,
+                "Update the VJP capability matrix whenever an operation gains or loses a rule");
+    }
 
     @Test
     void failedEvaluationReleasesOnlyOutputsCreatedByThatAttempt() {
