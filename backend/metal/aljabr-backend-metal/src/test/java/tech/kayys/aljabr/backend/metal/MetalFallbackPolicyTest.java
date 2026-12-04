@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
+import tech.kayys.aljabr.backend.testkit.AxisMaxBackendContract;
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -36,6 +37,20 @@ class MetalFallbackPolicyTest {
             else System.setProperty("aljabr.kernel.force.cpu", previous);
         }
     }
+    @Test
+    @ResourceLock("system-properties")
+    void axisMaximumSatisfiesSharedBackendContract() {
+        String previous = System.getProperty("aljabr.kernel.force.cpu");
+        System.setProperty("aljabr.kernel.force.cpu", "true");
+        try (MetalComputeBackend backend = new MetalComputeBackend()) {
+            AxisMaxBackendContract.assertAxisMaxContract(
+                    backend, AxisMaxBackendContract.ResultOwnership.SELECTED_BACKEND);
+        } finally {
+            if (previous == null) System.clearProperty("aljabr.kernel.force.cpu");
+            else System.setProperty("aljabr.kernel.force.cpu", previous);
+        }
+    }
+
     @Test
     @ResourceLock("system-properties")
     void strictPolicyRejectsOperationsWhenCpuModeIsForced() {
