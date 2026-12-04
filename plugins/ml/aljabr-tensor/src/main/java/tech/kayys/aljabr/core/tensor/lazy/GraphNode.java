@@ -26,6 +26,7 @@ public final class GraphNode {
     private final BackwardFunction backwardFunction;
     private volatile Tensor materializedData;
     private volatile Object operationMetadata;
+    private volatile Long maxReductionIndex;
     private int materializationLeaseCount;
 
     public GraphNode(OpType op, List<GraphNode> inputs, Object[] args, Shape outputShape, DType outputDType) {
