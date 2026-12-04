@@ -165,6 +165,38 @@ class PrincipalComponentAnalysisTest {
                 model.inverseTransform(model.transform(observations)), 1e-9);
     }
 
+    @Test
+    void reportsRankDeficiencyAndEffectiveConditioning() {
+        Matrix observations = Matrix.of(new double[][] {
+                {1.0, 2.0, 3.0}, {2.0, 4.0, 6.0}, {3.0, 6.0, 9.0},
+                {4.0, 8.0, 12.0}, {5.0, 10.0, 15.0}
+        });
+        PrincipalComponentAnalysis model = PrincipalComponentAnalysis.fit(observations, 3);
+        PrincipalComponentAnalysisDiagnostics diagnostics = model.diagnostics();
+
+        assertEquals(1, diagnostics.numericalRank());
+        assertEquals(3, diagnostics.retainedComponentCount());
+        assertTrue(diagnostics.rankDeficient());
+        assertEquals(Double.POSITIVE_INFINITY, diagnostics.conditionNumber());
+        assertTrue(Double.isFinite(diagnostics.effectiveConditionNumber()));
+        assertTrue(diagnostics.rankThreshold() >= 0.0);
+    }
+
+    @Test
+    void reportsWellConditionedFullRankInput() {
+        Matrix observations = Matrix.of(new double[][] {
+                {1.0, 0.0}, {-1.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}
+        });
+        PrincipalComponentAnalysisDiagnostics diagnostics =
+                PrincipalComponentAnalysis.fit(observations, 2).diagnostics();
+
+        assertEquals(2, diagnostics.numericalRank());
+        assertEquals(2, diagnostics.retainedComponentCount());
+        assertTrue(!diagnostics.rankDeficient());
+        assertTrue(Double.isFinite(diagnostics.conditionNumber()));
+        assertEquals(diagnostics.conditionNumber(), diagnostics.effectiveConditionNumber(), 1e-12);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());

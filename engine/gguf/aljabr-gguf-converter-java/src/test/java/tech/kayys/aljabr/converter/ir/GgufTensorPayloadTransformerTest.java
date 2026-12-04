@@ -345,4 +345,107 @@ class GgufTensorPayloadTransformerTest {
         return encoded.array();
     }
 
+    /**
+     * Cross-checks Q5_1 affine scale, minimum, high-bit mask, and nibble order
+     * against llama.cpp quantize_row_q5_1_ref at the pinned reference revision:
+     * https://github.com/ggml-org/llama.cpp/blob/a274a3948fa5c917d54a3f28fe8af74bca513688/ggml/src/ggml-quants.c
+     */
+    @Test
+    void matchesGgmlQ5OneReferenceForMultipleBlocksAndSourceOffset() throws Exception {
+        Path source = temporaryDirectory.resolve("q5-one-reference-source.bin");
+        Path target = temporaryDirectory.resolve("q5-one-reference-target.bin");
+        Random random = new Random(0x514531L);
+        float[] values = new float[64];
+        ByteBuffer sourceBytes = ByteBuffer.allocate(8 + values.length * Float.BYTES)
+                .order(ByteOrder.LITTLE_ENDIAN);
+        sourceBytes.putLong(0x7766554433221100L);
+        for (int i = 0; i < values.length; i++) {
+            values[i] = (random.nextFloat() - 0.5f) * (i < 32 ? 29.0f : 0.021f)
+                    + (i < 32 ? -4.25f : 0.0031f);
+            sourceBytes.putFloat(values[i]);
+        }
+        Files.write(source, sourceBytes.array());
+
+        try (FileChannel input = FileChannel.open(source, StandardOpenOption.READ);
+             FileChannel output = FileChannel.open(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            new F32ToQ5_1TensorTransformer().transform(
+                    input, Long.BYTES, values.length * Float.BYTES, output);
+        }
+
+        assertArrayEquals(ggmlQ5OneReference(values), Files.readAllBytes(target));
+    }
+
+    @Test
+    void encodesConstantQ5OneBlockWithZeroScaleAndStoredMinimum() throws Exception {
+        Path source = temporaryDirectory.resolve("q5-one-constant-source.bin");
+        Path target = temporaryDirectory.resolve("q5-one-constant-target.bin");
+        ByteBuffer values = ByteBuffer.allocate(32 * Float.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < 32; i++) values.putFloat(-3.25f);
+        Files.write(source, values.array());
+
+        try (FileChannel input = FileChannel.open(source, StandardOpenOption.READ);
+             FileChannel output = FileChannel.open(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            new F32ToQ5_1TensorTransformer().transform(input, 0, values.capacity(), output);
+        }
+
+        ByteBuffer encoded = ByteBuffer.wrap(Files.readAllBytes(target)).order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(0.0f, Float.float16ToFloat(encoded.getShort()));
+        assertEquals(Float.float16ToFloat(Float.floatToFloat16(-3.25f)),
+                Float.float16ToFloat(encoded.getShort()));
+        assertEquals(0, encoded.getInt());
+        while (encoded.hasRemaining()) assertEquals((byte) 0, encoded.get());
+    }
+
+    @Test
+    void rejectsQ5OnePayloadsThatDoNotContainCompleteBlocks() {
+        assertThrows(java.io.IOException.class,
+                () -> new F32ToQ5_1TensorTransformer().outputLength(31L * Float.BYTES, 31L));
+    }
+
+    @Test
+    void rejectsNonFiniteQ5OneValues() throws Exception {
+        Path source = temporaryDirectory.resolve("q5-one-non-finite.bin");
+        Path target = temporaryDirectory.resolve("q5-one-non-finite-output.bin");
+        ByteBuffer values = ByteBuffer.allocate(32 * Float.BYTES).order(ByteOrder.LITTLE_ENDIAN);
+        values.putFloat(Float.POSITIVE_INFINITY);
+        for (int i = 1; i < 32; i++) values.putFloat(0.0f);
+        Files.write(source, values.array());
+
+        try (FileChannel input = FileChannel.open(source, StandardOpenOption.READ);
+             FileChannel output = FileChannel.open(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            assertThrows(java.io.IOException.class,
+                    () -> new F32ToQ5_1TensorTransformer().transform(input, 0, values.capacity(), output));
+        }
+    }
+
+    private static byte[] ggmlQ5OneReference(float[] values) {
+        if (values.length % 32 != 0) throw new IllegalArgumentException("reference input must use full blocks");
+        ByteBuffer encoded = ByteBuffer.allocate(values.length / 32 * 24).order(ByteOrder.LITTLE_ENDIAN);
+        for (int block = 0; block < values.length / 32; block++) {
+            float minimum = Float.POSITIVE_INFINITY;
+            float maximum = Float.NEGATIVE_INFINITY;
+            for (int i = 0; i < 32; i++) {
+                float value = values[block * 32 + i];
+                minimum = Math.min(minimum, value);
+                maximum = Math.max(maximum, value);
+            }
+            float scale = (maximum - minimum) / 31.0f;
+            float inverseScale = scale == 0.0f ? 0.0f : 1.0f / scale;
+            encoded.putShort(Float.floatToFloat16(scale));
+            encoded.putShort(Float.floatToFloat16(minimum));
+            int highBits = 0;
+            byte[] packed = new byte[16];
+            for (int i = 0; i < 16; i++) {
+                int low = (int) ((values[block * 32 + i] - minimum) * inverseScale + 0.5f);
+                int high = (int) ((values[block * 32 + 16 + i] - minimum) * inverseScale + 0.5f);
+                packed[i] = (byte) ((low & 0x0F) | ((high & 0x0F) << 4));
+                highBits |= ((low & 0x10) >>> 4) << i;
+                highBits |= ((high & 0x10) >>> 4) << (i + 16);
+            }
+            encoded.putInt(highBits);
+            encoded.put(packed);
+        }
+        return encoded.array();
+    }
+
 }
