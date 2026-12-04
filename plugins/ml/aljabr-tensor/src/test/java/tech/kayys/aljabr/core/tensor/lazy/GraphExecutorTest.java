@@ -255,6 +255,64 @@ class GraphExecutorTest {
         assertSame(leftGradientCleanup, thrown.getSuppressed()[1]);
     }
 
+    @Test
+    void failedBackwardDoesNotPublishEarlierLeafContributions() {
+        Shape shape = new Shape(2, 2);
+        AtomicInteger leafPublications = new AtomicInteger();
+        AtomicReference<Tensor> publishedGradient = new AtomicReference<>();
+        Tensor leaf = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "shape" -> shape;
+                    case "dtype" -> DType.F32;
+                    case "device" -> DeviceType.CPU;
+                    case "requiresGrad" -> true;
+                    case "grad" -> publishedGradient.get();
+                    case "setGrad" -> {
+                        leafPublications.incrementAndGet();
+                        publishedGradient.set((Tensor) args[0]);
+                        yield null;
+                    }
+                    case "toString" -> "TransactionalLeaf";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+
+        Tensor failingLeaf = differentiableLeaf(shape);
+        GraphNode validLeafNode = GraphNode.constant(leaf);
+        GraphNode failingBranch = new GraphNode(
+                OpType.RELU, List.of(GraphNode.constant(failingLeaf)),
+                new Object[0], shape, DType.F32);
+        GraphNode validBranch = new GraphNode(
+                OpType.RELU, List.of(validLeafNode),
+                new Object[0], shape, DType.F32,
+                (forward, outputGradient, inputs, arguments) ->
+                        new Tensor[] { tensor(new AtomicInteger()) });
+        failingBranch.setMaterializedData(tensor(new AtomicInteger()));
+        validBranch.setMaterializedData(tensor(new AtomicInteger()));
+
+        GraphNode root = new GraphNode(
+                OpType.ADD, List.of(failingBranch, validBranch),
+                new Object[0], shape, DType.F32,
+                (forward, outputGradient, inputs, arguments) ->
+                        new Tensor[] {
+                                tensor(new AtomicInteger()),
+                                tensor(new AtomicInteger())
+                        });
+        root.setMaterializedData(tensor(new AtomicInteger()));
+
+        assertThrows(
+                UnsupportedOperationException.class,
+                () -> new GraphExecutor(null).backward(
+                        root, tensorWithScalarAdd(shape, new AtomicInteger())));
+
+        assertEquals(0, leafPublications.get(),
+                "a leaf reached before a later VJP failure must not receive a partial gradient");
+        assertSame(null, publishedGradient.get());
+    }
+
     private static Tensor differentiableLeaf(Shape shape) {
         return (Tensor) Proxy.newProxyInstance(
                 Tensor.class.getClassLoader(),
