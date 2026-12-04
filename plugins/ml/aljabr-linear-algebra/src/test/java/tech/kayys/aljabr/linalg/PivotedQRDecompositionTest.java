@@ -182,6 +182,47 @@ class PivotedQRDecompositionTest {
     }
 
     @Test
+    void reconstructsAndPreservesOrthogonalityAcrossExtremeScales() {
+        Matrix base = Matrix.of(new double[][]{
+                {1.0, 0.0, 2.0},
+                {0.0, 2.0, 1.0},
+                {2.0, 1.0, 0.0},
+                {1.0, -1.0, 3.0},
+                {3.0, 2.0, 1.0}
+        });
+
+        for (double scale : new double[]{1.0e-150, 1.0, 1.0e150}) {
+            Matrix scaled = scale(base, scale);
+            PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(scaled);
+            Matrix q = decomposition.q();
+            Matrix r = decomposition.r();
+            int[] permutation = decomposition.permutation();
+
+            assertEquals(3, decomposition.rank(), "rank at scale " + scale);
+            for (int row = 0; row < scaled.rows(); row++) {
+                for (int column = 0; column < scaled.columns(); column++) {
+                    double reconstructed = 0.0;
+                    for (int k = 0; k < scaled.columns(); k++) {
+                        reconstructed = Math.fma(q.get(row, k), r.get(k, column), reconstructed);
+                    }
+                    double expected = scaled.get(row, permutation[column]);
+                    assertEquals(expected / scale, reconstructed / scale, 1.0e-10,
+                            "reconstruction at scale " + scale);
+                }
+            }
+
+            Matrix orthogonality = q.transpose().multiply(q);
+            for (int row = 0; row < orthogonality.rows(); row++) {
+                for (int column = 0; column < orthogonality.columns(); column++) {
+                    assertEquals(row == column ? 1.0 : 0.0,
+                            orthogonality.get(row, column), 1.0e-10,
+                            "orthogonality at scale " + scale);
+                }
+            }
+        }
+    }
+
+    @Test
     void documentsTallOrSquareFactorizationDomain() {
         Matrix wide = Matrix.of(new double[][]{{1.0, 2.0, 3.0}, {4.0, 5.0, 6.0}});
         assertThrows(IllegalArgumentException.class, () -> PivotedQRDecomposition.factor(wide));
