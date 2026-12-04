@@ -95,6 +95,39 @@ class CpuReductionExecutionTest {
     }
 
     @Test
+    void axisMaximumSupportsKeepDimensionsAndNegativeAxes() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1f, 7f, 3f, 4f, 2f, 6f}, backend, 2, 3);
+                Tensor rowMaxima = backend.max(input, 1, true);
+                Tensor columnMaxima = backend.max(input, -2, false)) {
+            assertArrayEquals(new long[] {2, 1}, rowMaxima.shape().dims());
+            assertArrayEquals(new float[] {7f, 6f}, rowMaxima.toFloatArray(), 0f);
+            assertArrayEquals(new long[] {3}, columnMaxima.shape().dims());
+            assertArrayEquals(new float[] {3f, 7f, 6f}, columnMaxima.toFloatArray(), 0f);
+        }
+    }
+
+    @Test
+    void axisMaximumReadsTransposedViewsInLogicalOrder() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1f, 8f, 3f, 4f, 2f, 6f}, backend, 2, 3);
+                Tensor transposed = input.transpose(0, 1);
+                Tensor maxima = transposed.max(1, false)) {
+            assertArrayEquals(new long[] {3}, maxima.shape().dims());
+            assertArrayEquals(new float[] {8f, 4f, 6f}, maxima.toFloatArray(), 0f);
+        }
+    }
+
+    @Test
+    void axisMaximumRejectsAnEmptyReductionDimension() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor empty = TensorFactory.of(new float[0], backend, 2, 0, 3)) {
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    IllegalArgumentException.class, () -> backend.max(empty, 1, false));
+        }
+    }
+
+    @Test
     void softmaxAndLogSoftmaxRemainStableAcrossRows() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1000f, 1001f, -1000f, -999f}, backend, 2, 2);
