@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 @ApplicationScoped
-public class Qwen3OmniMoeModelFamilyPlugin implements ModelFamilyPlugin {
+public final class Qwen3OmniMoeModelFamilyPlugin implements ModelFamilyPlugin {
 
     @Override
     public ModelFamilyDescriptor descriptor() {
@@ -29,10 +29,15 @@ public class Qwen3OmniMoeModelFamilyPlugin implements ModelFamilyPlugin {
                         "Qwen3OmniMoeTalkerCodePredictorModel",
                         "Qwen3OmniMoeTalkerCodePredictorModelForConditionalGeneration"),
                 List.of(ModelFamilyCapability.CAUSAL_LM, ModelFamilyCapability.TOKENIZER,
-                        ModelFamilyCapability.CHAT_TEMPLATE, ModelFamilyCapability.VISION, ModelFamilyCapability.MULTIMODAL),
+                        ModelFamilyCapability.CHAT_TEMPLATE, ModelFamilyCapability.VISION,
+                        ModelFamilyCapability.AUDIO, ModelFamilyCapability.MULTIMODAL),
                 Map.of(
                         "bundle_profile", "metadata_only",
                         "tokenizer", "qwen_hf_bpe_with_omni_moe_processors",
+                        "audio_tasks", "audio_perception,audio_generation,speech_generation",
+                        "audio_processor", "processing_qwen3_omni_moe",
+                        "audio_streaming", "chunked_output_requires_runtime_validation",
+                        "full_duplex", "not_claimed",
                         "direct_safetensor", "pending_qwen3_omni_moe_multimodal_moe_runtime",
                         "version", "0.1.0-SNAPSHOT"));
     }
