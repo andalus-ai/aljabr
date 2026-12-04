@@ -46,6 +46,7 @@ dependencies {
     implementation("oracle.code:hat-backend-java-mt:1.0")
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(testFixtures(project(":backend:testing:aljabr-backend-testkit")))
 }
 
 tasks.withType<Test>().configureEach {
