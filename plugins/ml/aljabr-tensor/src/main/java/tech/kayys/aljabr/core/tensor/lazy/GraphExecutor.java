@@ -90,6 +90,9 @@ public class GraphExecutor {
         List<GraphNode> topoOrder = new ArrayList<>();
         buildTopoOrder(root, new HashSet<>(), topoOrder);
         java.util.IdentityHashMap<GraphNode, Tensor> gradients = new java.util.IdentityHashMap<>();
+        // Leaf contributions are staged by Tensor identity. Different CONSTANT
+        // graph nodes may refer to the same leaf (for example x.mul(x)).
+        java.util.IdentityHashMap<Tensor, Tensor> leafGradients = new java.util.IdentityHashMap<>();
 
         try (AutogradContext.Scope ignored = AutogradContext.pauseRecording()) {
             Throwable backwardFailure = null;
@@ -105,19 +108,7 @@ public class GraphExecutor {
                     if (node.getOp() == OpType.CONSTANT) {
                         Tensor leaf = node.getMaterializedData();
                         if (leaf != null && leaf.requiresGrad()) {
-                            Tensor previous = leaf.grad();
-                            if (previous == null) {
-                                leaf.setGrad(gradient);
-                            } else {
-                                try {
-                                    Tensor accumulated = previous.add(gradient);
-                                    leaf.setGrad(accumulated);
-                                } catch (RuntimeException | Error accumulationFailure) {
-                                    releaseAfterFailure(accumulationFailure, gradient);
-                                    throw accumulationFailure;
-                                }
-                                gradient.release();
-                            }
+                            accumulateLeafGradient(leafGradients, leaf, gradient);
                         } else {
                             gradient.release();
                         }
@@ -183,7 +174,6 @@ public class GraphExecutor {
                         nodeFailure = failure;
                         throw failure;
                     } finally {
-                        // Preserve the validation/accumulation failure if cleanup also fails.
                         if (nodeFailure == null) {
                             releaseAll(inputGradients, gradient);
                         } else {
@@ -191,21 +181,92 @@ public class GraphExecutor {
                         }
                     }
                 }
+
+                // No leaf is mutated until every VJP and every merge with an
+                // existing leaf gradient has completed successfully.
+                publishLeafGradients(leafGradients);
             } catch (RuntimeException | Error failure) {
                 backwardFailure = failure;
                 throw failure;
             } finally {
                 try {
-                    Tensor[] remainingGradients = gradients.values().toArray(Tensor[]::new);
+                    Tensor[] remainingGraphGradients = gradients.values().toArray(Tensor[]::new);
                     if (backwardFailure == null) {
-                        releaseAll(remainingGradients);
+                        releaseAll(remainingGraphGradients);
                     } else {
-                        releaseAfterFailure(backwardFailure, remainingGradients);
+                        releaseAfterFailure(backwardFailure, remainingGraphGradients);
                     }
                 } finally {
                     gradients.clear();
+                    Tensor[] stagedLeafGradients = leafGradients.values().toArray(Tensor[]::new);
+                    if (backwardFailure == null) {
+                        releaseAll(stagedLeafGradients);
+                    } else {
+                        releaseAfterFailure(backwardFailure, stagedLeafGradients);
+                    }
+                    leafGradients.clear();
                 }
             }
+        }
+    }
+
+    private static void accumulateLeafGradient(
+            java.util.IdentityHashMap<Tensor, Tensor> gradients,
+            Tensor leaf,
+            Tensor contribution) {
+        Tensor previous = gradients.get(leaf);
+        if (previous == null) {
+            gradients.put(leaf, contribution);
+            return;
+        }
+        Tensor accumulated;
+        try {
+            accumulated = previous.add(contribution);
+        } catch (RuntimeException | Error computationFailure) {
+            releaseAfterFailure(computationFailure, contribution);
+            throw computationFailure;
+        }
+        gradients.put(leaf, accumulated);
+        releaseAll(previous, contribution);
+    }
+
+    /**
+     * Prepares every replacement before publishing any of them. Tensor.setGrad
+     * transfers ownership of the replacement and may then fail while releasing
+     * the previous gradient; that resource-cleanup edge is distinct from a VJP
+     * failure and cannot be rolled back after ownership has transferred.
+     */
+    private static void publishLeafGradients(
+            java.util.IdentityHashMap<Tensor, Tensor> stagedGradients) {
+        java.util.IdentityHashMap<Tensor, Tensor> replacements = new java.util.IdentityHashMap<>();
+        try {
+            for (java.util.Map.Entry<Tensor, Tensor> entry : stagedGradients.entrySet()) {
+                Tensor previous = entry.getKey().grad();
+                Tensor replacement = previous == null
+                        ? entry.getValue().add(0.0f)
+                        : previous.add(entry.getValue());
+                replacements.put(entry.getKey(), replacement);
+            }
+
+            for (java.util.Map.Entry<Tensor, Tensor> entry : replacements.entrySet()) {
+                Tensor leaf = entry.getKey();
+                Tensor replacement = entry.getValue();
+                // Remove before calling setGrad: DefaultTensor installs the new
+                // value before releasing the previous one, so it may throw after
+                // ownership has already transferred.
+                replacements.remove(leaf);
+                try {
+                    leaf.setGrad(replacement);
+                } catch (RuntimeException | Error failure) {
+                    if (leaf.grad() != replacement) {
+                        releaseAfterFailure(failure, replacement);
+                    }
+                    throw failure;
+                }
+            }
+        } catch (RuntimeException | Error failure) {
+            releaseAfterFailure(failure, replacements.values().toArray(Tensor[]::new));
+            throw failure;
         }
     }
 
