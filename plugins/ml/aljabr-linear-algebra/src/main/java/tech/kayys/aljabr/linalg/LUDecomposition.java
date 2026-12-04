@@ -339,15 +339,6 @@ public final class LUDecomposition {
     }
 
     /**
-     * Solves the system and applies iterative refinement using residuals
-     * computed from the immutable original matrix. The returned diagnostics
-     * report normwise backward error before and after refinement.
-     *
-     * @param rightHandSide right-hand side vector
-     * @param maxIterations maximum correction steps (zero returns the initial solve)
-     * @param relativeTolerance stopping threshold for normwise backward error
-     */
-    /**
      * Refines an LU solve and reports why the refinement process terminated.
      *
      * <p>The legacy {@link #solveRefined(Vector, int, double)} method delegates
