@@ -76,7 +76,7 @@ class Qwen3OmniMoeAudioConv2dCheckpointMapperTest {
         put(result, "conv2d2.bias", "BF16", 480);
         put(result, "conv2d3.weight", "BF16", 480, 480, 3, 3);
         put(result, "conv2d3.bias", "BF16", 480);
-        put(result, "conv_out.weight", "BF16", 8, 7680);
+        put(result, "conv_out.weight", "BF16", 1280, 7680);
         result.put("thinker.audio_tower.layers.0.self_attn.q_proj.weight",
                 new Qwen3OmniMoeAudioConv2dCheckpointMapper.TensorMetadata(
                         "BF16", new long[]{1280, 1280}));
