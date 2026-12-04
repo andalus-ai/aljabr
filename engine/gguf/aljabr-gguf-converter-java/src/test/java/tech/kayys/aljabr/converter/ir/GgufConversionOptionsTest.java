@@ -93,7 +93,7 @@ class GgufConversionOptionsTest {
     }
 
     @Test
-    void convertsF32ToF16AndQ8ZeroThroughTheStreamingExecutor() throws Exception {
+    void convertsF32ToSupportedTargetsThroughTheStreamingExecutor() throws Exception {
         Path source = temporaryDirectory.resolve("f32-weights.bin");
         java.nio.ByteBuffer values = java.nio.ByteBuffer.allocate(32 * Float.BYTES)
                 .order(java.nio.ByteOrder.LITTLE_ENDIAN);
