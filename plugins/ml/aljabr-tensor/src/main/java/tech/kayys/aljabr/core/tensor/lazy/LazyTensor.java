@@ -423,10 +423,6 @@ public class LazyTensor implements Tensor {
 
     @Override
     public Tensor max(int dim, boolean keepDim) {
-        if (requiresGrad()) {
-            throw new UnsupportedOperationException(
-                    "Axis-wise MAX autograd requires indexed reduction metadata and is not yet supported");
-        }
         int axis = TensorOperationValidator.validateReduction(shape(), dim, true).axis();
         long[] inputDims = shape().dims();
         long[] outputDims = new long[keepDim ? inputDims.length : inputDims.length - 1];
