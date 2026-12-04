@@ -3,6 +3,7 @@ package tech.kayys.aljabr.converter.java.gguf;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -59,11 +60,12 @@ public final class GgufArchitectureSchemaRegistry {
 
     public record ArchitectureSchema(List<String> requiredPositiveIntegerFields) {
         public ArchitectureSchema {
-            requiredPositiveIntegerFields = List.copyOf(requiredPositiveIntegerFields);
+            Objects.requireNonNull(requiredPositiveIntegerFields, "requiredPositiveIntegerFields");
             if (requiredPositiveIntegerFields.stream().anyMatch(
                     field -> field == null || field.isBlank())) {
                 throw new IllegalArgumentException("Required metadata field names must be non-blank");
             }
+            requiredPositiveIntegerFields = List.copyOf(requiredPositiveIntegerFields);
         }
     }
 
