@@ -131,9 +131,20 @@ public class GraphExecutor {
                             .map(GraphNode::getMaterializedData)
                             .toList();
                     Tensor[] inputGradients;
+                    Object[] backwardArguments = node.getArgs();
+                    if (node.getOp() == OpType.MAX) {
+                        Long winningIndex = node.getMaxReductionIndex();
+                        if (winningIndex == null) {
+                            releaseAfterFailure(new UnsupportedOperationException(
+                                    "MAX backward requires backend indexed-reduction support"), gradient);
+                            throw new UnsupportedOperationException(
+                                    "MAX backward requires backend indexed-reduction support");
+                        }
+                        backwardArguments = new Object[] { winningIndex };
+                    }
                     try {
                         inputGradients = node.getBackwardFunction().apply(
-                                node.getMaterializedData(), gradient, inputValues, node.getArgs());
+                                node.getMaterializedData(), gradient, inputValues, backwardArguments);
                     } catch (RuntimeException | Error failure) {
                         releaseAfterFailure(failure, gradient);
                         throw failure;
