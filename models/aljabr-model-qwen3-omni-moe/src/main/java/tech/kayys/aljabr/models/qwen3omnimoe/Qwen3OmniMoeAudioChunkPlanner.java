@@ -18,7 +18,7 @@ import java.util.Objects;
  */
 public final class Qwen3OmniMoeAudioChunkPlanner {
     private final int chunkFrames;
-    private final int maximumChunkTokens;
+    private final int fullChunkTokens;
     private final int chunksPerAttentionWindow;
     private final int maximumSourcePositions;
 
@@ -29,10 +29,10 @@ public final class Qwen3OmniMoeAudioChunkPlanner {
             throw new IllegalArgumentException(
                     "inferenceWindowSize must be a multiple of 2 * windowSize");
         }
-        this.maximumChunkTokens = convolutionOutputLength(chunkFrames);
+        this.fullChunkTokens = convolutionStageOutputLength(chunkFrames);
         this.chunksPerAttentionWindow = config.inferenceWindowSize() / chunkFrames;
         this.maximumSourcePositions = config.maximumSourcePositions();
-        if (maximumChunkTokens <= 0 || chunksPerAttentionWindow <= 0) {
+        if (fullChunkTokens <= 0 || chunksPerAttentionWindow <= 0) {
             throw new IllegalArgumentException("audio window geometry must produce positive token lengths");
         }
     }
@@ -74,6 +74,10 @@ public final class Qwen3OmniMoeAudioChunkPlanner {
             throw new IllegalArgumentException("featureFrames must be positive");
         }
         int totalTokens = convolutionOutputLength(featureFrames, chunkFrames);
+        // The upstream processor pads chunks to the longest chunk in this sample,
+        // not unconditionally to the configured full chunk width.
+        int paddedFrames = Math.min(featureFrames, chunkFrames);
+        int paddedChunkTokens = convolutionStageOutputLength(paddedFrames);
         if (totalTokens > maximumSourcePositions) {
             throw new IllegalArgumentException("audio feature sequence produces " + totalTokens
                     + " positions, exceeding maximumSourcePositions=" + maximumSourcePositions);
@@ -89,13 +93,13 @@ public final class Qwen3OmniMoeAudioChunkPlanner {
         for (int index = 0; index < chunkCount; index++) {
             int validFrames = Math.min(chunkFrames, featureFrames - sourceFrameOffset);
             int validTokens = convolutionStageOutputLength(validFrames);
-            if (validTokens > maximumChunkTokens) {
+            if (validTokens > paddedChunkTokens) {
                 throw new IllegalStateException("chunk token length exceeds padded convolution output");
             }
-            chunks.add(new Chunk(index, sourceFrameOffset, validFrames, chunkFrames, validTokens));
+            chunks.add(new Chunk(index, sourceFrameOffset, validFrames, paddedFrames, validTokens));
             tokenLengths[index] = validTokens;
             for (int token = 0; token < validTokens; token++) {
-                validIndices.add(index * maximumChunkTokens + token);
+                validIndices.add(index * paddedChunkTokens + token);
             }
             sourceFrameOffset += validFrames;
             tokenOffset += validTokens;
@@ -106,7 +110,7 @@ public final class Qwen3OmniMoeAudioChunkPlanner {
         }
 
         int tokensPerAttentionWindow = Math.multiplyExact(
-                maximumChunkTokens, chunksPerAttentionWindow);
+                paddedChunkTokens, chunksPerAttentionWindow);
         List<Integer> cumulative = new ArrayList<>();
         cumulative.add(0);
         int remaining = totalTokens;
@@ -119,7 +123,7 @@ public final class Qwen3OmniMoeAudioChunkPlanner {
         return new AudioPlan(featureFrames, totalTokens, chunks, tokenLengths,
                 validIndices.stream().mapToInt(Integer::intValue).toArray(),
                 cumulative.stream().mapToInt(Integer::intValue).toArray(),
-                chunkFrames, maximumChunkTokens, tokensPerAttentionWindow);
+                chunkFrames, paddedChunkTokens, tokensPerAttentionWindow);
     }
 
     private static int ceilDiv(int value, int divisor) {
@@ -141,10 +145,10 @@ public final class Qwen3OmniMoeAudioChunkPlanner {
     public record AudioPlan(int featureFrames, int totalTokens, List<Chunk> chunks,
             int[] chunkTokenLengths, int[] validTokenIndices,
             int[] cumulativeAttentionLengths, int chunkFrames,
-            int maximumChunkTokens, int tokensPerAttentionWindow) {
+            int paddedChunkTokens, int tokensPerAttentionWindow) {
         public AudioPlan {
             if (featureFrames <= 0 || totalTokens <= 0 || chunkFrames <= 0
-                    || maximumChunkTokens <= 0 || tokensPerAttentionWindow <= 0) {
+                    || paddedChunkTokens <= 0 || tokensPerAttentionWindow <= 0) {
                 throw new IllegalArgumentException("invalid audio plan dimensions");
             }
             chunks = List.copyOf(Objects.requireNonNull(chunks, "chunks"));
