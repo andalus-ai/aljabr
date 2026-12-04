@@ -287,6 +287,43 @@ class SingularValueDecompositionTest {
                 inverse, 0.0);
     }
 
+    @Test void preservesClusteredSingularSpectrumAfterDenseRotations() {
+        double[][] orthogonal = {
+                {0.8, -0.36, 0.48},
+                {0.6, 0.48, -0.64},
+                {0.0, 0.8, 0.6}
+        };
+        Matrix q = Matrix.of(orthogonal);
+        Matrix left = Matrix.of(new double[][]{
+                {0.8, -0.36, 0.48},
+                {0.6, 0.48, -0.64},
+                {0.0, 0.8, 0.6},
+                {0.0, 0.0, 0.0}
+        });
+        double[] expected = {1.0 + 1.0e-10, 1.0, 1.0 - 1.0e-10};
+        Matrix diagonal = Matrix.of(new double[][]{
+                {expected[0], 0.0, 0.0},
+                {0.0, expected[1], 0.0},
+                {0.0, 0.0, expected[2]}
+        });
+        Matrix a = left.multiply(diagonal).multiply(q.transpose());
+
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] actual = svd.singularValues();
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(expected[i], actual[i], 2.0e-10);
+        }
+
+        Matrix reconstructed = svd.u().multiply(Matrix.of(new double[][]{
+                {actual[0], 0.0, 0.0},
+                {0.0, actual[1], 0.0},
+                {0.0, 0.0, actual[2]}
+        })).multiply(svd.v().transpose());
+        assertMatrixClose(a, reconstructed, 1.0e-10);
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1.0e-10);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-10);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
