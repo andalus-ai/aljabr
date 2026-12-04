@@ -286,7 +286,12 @@ public record Qwen3OmniMoeConfig(
         if (!(value instanceof Number number)) {
             throw new IllegalArgumentException("Missing or invalid numeric config field: " + key);
         }
-        return number.intValue();
+        double numericValue = number.doubleValue();
+        if (!Double.isFinite(numericValue) || numericValue != Math.rint(numericValue)
+                || numericValue < Integer.MIN_VALUE || numericValue > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Config field must be a 32-bit integer: " + key);
+        }
+        return (int) numericValue;
     }
 
     private static int integer(Map<String, ?> map, String key, int fallback) {
@@ -296,12 +301,24 @@ public record Qwen3OmniMoeConfig(
 
     private static double decimal(Map<String, ?> map, String key, double fallback) {
         Object value = map.get(key);
-        return value == null ? fallback : ((Number) value).doubleValue();
+        if (value == null) {
+            return fallback;
+        }
+        if (!(value instanceof Number number) || !Double.isFinite(number.doubleValue())) {
+            throw new IllegalArgumentException("Invalid decimal config field: " + key);
+        }
+        return number.doubleValue();
     }
 
     private static boolean bool(Map<String, ?> map, String key, boolean fallback) {
         Object value = map.get(key);
-        return value == null ? fallback : (Boolean) value;
+        if (value == null) {
+            return fallback;
+        }
+        if (!(value instanceof Boolean flag)) {
+            throw new IllegalArgumentException("Invalid boolean config field: " + key);
+        }
+        return flag;
     }
 
     private static List<Integer> integerList(Map<String, ?> map, String key) {
@@ -313,7 +330,12 @@ public record Qwen3OmniMoeConfig(
             if (!(item instanceof Number number)) {
                 throw new IllegalArgumentException("Invalid numeric item in config field: " + key);
             }
-            return number.intValue();
+            double numericValue = number.doubleValue();
+            if (!Double.isFinite(numericValue) || numericValue != Math.rint(numericValue)
+                    || numericValue <= 0 || numericValue > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("Array values must be positive integers: " + key);
+            }
+            return (int) numericValue;
         }).toList();
     }
 
