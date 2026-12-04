@@ -72,6 +72,28 @@ class Qwen3OmniMoeAudioTransformerLayerTest {
         }
     }
 
+
+    @Test
+    void assembledStackAppliesOutputHeadAndPreservesCallerParameterOwnership() {
+        CpuBackend backend = new CpuBackend();
+        Map<String, Tensor> parameters = layerParameters(backend);
+        parameters.put("audio.output_norm.weight", ones(backend, 8));
+        parameters.put("audio.output_norm.bias", zeros(backend, 8));
+        addLinear(parameters, backend, "audio.projection1", 8, 8);
+        addLinear(parameters, backend, "audio.projection2", 12, 8);
+        var stack = Qwen3OmniMoeAudioTransformerStackFactory.from(config(), parameters);
+        parameters.values().forEach(Tensor::release);
+
+        try (Tensor input = TensorFactory.zeros(backend, 3, 8);
+             Tensor output = stack.compute(input, new int[]{0, 2, 3})) {
+            assertArrayEquals(new long[]{3, 12}, output.shape().dims());
+            for (float value : output.toFloatArray()) assertEquals(0.0f, value, 1.0e-7f);
+        } finally {
+            stack.close();
+            backend.close();
+        }
+    }
+
     private static Map<String, Tensor> layerParameters(CpuBackend backend) {
         int hidden = 8;
         int intermediate = 16;
