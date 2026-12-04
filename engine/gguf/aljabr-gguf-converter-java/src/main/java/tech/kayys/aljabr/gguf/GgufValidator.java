@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Validates GGUF structure and selected model metadata invariants.
@@ -291,10 +292,10 @@ public final class GgufValidator {
             String architecture,
             GgufArchitectureSchemaRegistry.ArchitectureSchema schema,
             List<String> errors) {
-        Set<String> dimensions = new HashSet<>(POSITIVE_ARCHITECTURE_DIMENSIONS);
+        Set<String> dimensions = new TreeSet<>(POSITIVE_ARCHITECTURE_DIMENSIONS);
         Set<String> requiredFields = schema == null
                 ? Set.of()
-                : Set.copyOf(schema.requiredPositiveIntegerFields());
+                : new TreeSet<>(schema.requiredPositiveIntegerFields());
         dimensions.addAll(requiredFields);
 
         for (String dimension : dimensions) {
