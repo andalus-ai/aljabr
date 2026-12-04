@@ -87,12 +87,13 @@ public final class DescriptiveStatistics {
         }
 
         double populationNormalized = sumSquares / observations.length;
-        double populationVariance = StatisticsScaling.product(populationNormalized, scale, scale, "variance");
+        double populationVariance = StatisticsScaling.product(
+                populationNormalized, scale, scale, "variance");
         double sampleVariance = observations.length > 1
-                ? StatisticsScaling.product(sumSquares / (observations.length - 1.0), scale, scale, "variance")
+                ? StatisticsScaling.product(sumSquares / (observations.length - 1.0),
+                        scale, scale, "variance")
                 : Double.NaN;
         return new Summary(observations.length, mean, populationVariance,
                 sampleVariance, minimum, maximum);
     }
-
 }
