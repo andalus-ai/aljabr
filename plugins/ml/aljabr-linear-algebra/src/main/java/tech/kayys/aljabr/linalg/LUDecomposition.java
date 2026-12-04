@@ -320,6 +320,9 @@ public final class LUDecomposition {
      * it falls back to the exact O(n^3) diagnostic.</p>
      */
     public double estimateConditionNumberInfinity() {
+        // For tiny systems the exact diagnostic is cheaper than the estimator's
+        // setup and avoids probe-dependent underestimation in 1x1/2x2 cases.
+        if (size() <= 2) return conditionNumberInfinity();
         double inverseNormEstimate;
         try {
             inverseNormEstimate = estimateInverseNormInfinity();
@@ -413,6 +416,8 @@ public final class LUDecomposition {
      * diagnostic.</p>
      */
     public double estimateConditionNumber1() {
+        // Keep small-system diagnostics exact and avoid estimator setup overhead.
+        if (size() <= 2) return conditionNumber1();
         double inverseNormEstimate;
         try {
             inverseNormEstimate = estimateInverseNormOne();
