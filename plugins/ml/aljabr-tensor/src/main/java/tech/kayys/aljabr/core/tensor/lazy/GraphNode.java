@@ -217,6 +217,7 @@ public final class GraphNode {
         Tensor materialized = materializedData;
         materializedData = null;
         maxReductionIndex = null;
+        operationMetadata = null;
         return materialized;
     }
 
