@@ -203,7 +203,8 @@ public final class OnlineMultivariateStatistics {
         for (int i = 0; i < dimension; i++) {
             for (int j = i; j < dimension; j++) {
                 double normalized = coMoments[i][j] / (count - 1.0);
-                double value = scaleProduct(normalized, scales[i], scales[j]);
+                double value = StatisticsScaling.product(
+                        normalized, scales[i], scales[j], "covariance");
                 result[i][j] = value;
                 result[j][i] = value;
             }
@@ -239,23 +240,5 @@ public final class OnlineMultivariateStatistics {
         if (count == 0) {
             throw new IllegalStateException("cannot compute a mean from an empty accumulator");
         }
-    }
-
-    private static double scaleProduct(double factor, double first, double second) {
-        if (factor == 0.0 || first == 0.0 || second == 0.0) {
-            return 0.0;
-        }
-        int firstExponent = Math.getExponent(first);
-        int secondExponent = Math.getExponent(second);
-        int factorExponent = Math.getExponent(factor);
-        double mantissa = Math.scalb(first, -firstExponent)
-                * Math.scalb(second, -secondExponent)
-                * Math.scalb(factor, -factorExponent);
-        double result = Math.scalb(mantissa,
-                firstExponent + secondExponent + factorExponent);
-        if (!Double.isFinite(result)) {
-            throw new ArithmeticException("covariance exceeds the finite double range");
-        }
-        return result;
     }
 }
