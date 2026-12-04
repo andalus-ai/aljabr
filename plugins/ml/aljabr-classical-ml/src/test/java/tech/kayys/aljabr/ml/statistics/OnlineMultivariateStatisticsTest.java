@@ -68,7 +68,12 @@ class OnlineMultivariateStatisticsTest {
         assertTrue(Double.isFinite(online.covariance().get(0, 0)));
         assertTrue(Double.isFinite(online.covariance().get(0, 1)));
         assertTrue(Double.isFinite(online.covariance().get(1, 1)));
-        assertEquals(1.0, online.correlation()[0][1], 1e-12);
+        Matrix batch = Matrix.of(new double[][] {
+                {1e-200, 1e-150}, {2e-200, 2e-150},
+                {3e150, 3e-150}, {4e150, 4e-150}
+        });
+        assertEquals(MultivariateStatistics.correlation(batch)[0][1],
+                online.correlation()[0][1], 1e-12);
     }
 
     @Test
