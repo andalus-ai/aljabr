@@ -19,7 +19,7 @@ class GgufTensorPayloadTransformerRegistryTest {
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.F16));
         assertInstanceOf(F32ToQ4_0TensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.Q4_0));
-        assertInstanceOf(F32ToQ4_1TensorTransformer.class,
+        assertInstanceOf(F32ToQ4_KTensorTransformer.class,\n                GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {256}, GgmlType.F32, GgmlType.Q4_K));\n        assertInstanceOf(F32ToQ4_1TensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.Q4_1));
         assertInstanceOf(F32ToQ5_0TensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.Q5_0));
@@ -64,7 +64,7 @@ class GgufTensorPayloadTransformerRegistryTest {
     }
 
     @Test
-    void allowsMultipleCompleteQ6KRows() throws Exception {
+    void allowsMultipleCompleteQ4KRows() throws Exception {\n        var tensor = new TensorDescriptor("weight", "F32", List.of(256L, 2L), "contiguous", null, null);\n        assertInstanceOf(F32ToQ4_KTensorTransformer.class,\n                GgufTensorPayloadTransformerRegistry.resolve(\n                        tensor, new long[] {256, 2}, GgmlType.F32, GgmlType.Q4_K));\n    }\n\n    @Test\n    void allowsMultipleCompleteQ6KRows() throws Exception {
         var tensor = new TensorDescriptor("weight", "F32", List.of(256L, 2L), "contiguous", null, null);
         assertInstanceOf(F32ToQ6_KTensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(
