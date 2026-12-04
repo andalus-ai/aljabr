@@ -87,7 +87,7 @@ class GraphExecutorTest {
                 });
 
         Tensor[] gradients = OperationBackwardFunctions.forOperation(OpType.RELU)
-                .apply(output, gradient, List.of(tensor(new AtomicInteger())), new Object[0]);
+                .apply(output, gradient, List.of(gradient), new Object[0]);
 
         assertEquals(1, gradients.length);
         assertSame(result, gradients[0]);
