@@ -91,6 +91,29 @@ class StreamingPrincipalComponentAnalysisTest {
         assertTrue(empty.fit(1).totalExplainedVarianceRatio() >= 0.0);
     }
 
+    @Test
+    void preprocessingOptionsMatchBatchPca() {
+        double[][] values = {
+                {0.0, 0.0}, {1.0, 100.0}, {2.0, 0.0}, {3.0, -100.0},
+                {4.0, 50.0}, {5.0, -50.0}
+        };
+        Matrix observations = Matrix.of(values);
+        PrincipalComponentAnalysisOptions options =
+                PrincipalComponentAnalysisOptions.standardizedAndWhitened();
+        PrincipalComponentAnalysis batch = PrincipalComponentAnalysis.fit(observations, 2, options);
+        PrincipalComponentAnalysis streaming = new StreamingPrincipalComponentAnalysis(2)
+                .addAll(values).fit(2, options);
+
+        for (int i = 0; i < 2; i++) {
+            assertEquals(batch.explainedVarianceRatios()[i],
+                    streaming.explainedVarianceRatios()[i], 1e-10);
+        }
+        assertMatrixClose(batch.transform(observations),
+                streaming.transform(observations), 1e-9);
+        assertMatrixClose(observations,
+                streaming.inverseTransform(streaming.transform(observations)), 1e-9);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
