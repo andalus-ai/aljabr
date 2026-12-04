@@ -169,3 +169,18 @@ future batch planner rather than hidden in this single-sample planner.
 This increment stops at the audio convolution stem and `conv_out`. It does
 not yet implement sinusoidal positions, the 32 transformer layers, output
 LayerNorm/projection, or end-to-end audio encoder assembly.
+
+
+### Conv2D checkpoint mapping
+
+`Qwen3OmniMoeAudioConv2dCheckpointMapper` describes the seven audio-stem
+tensors under `thinker.audio_tower`: the three Conv2D weight/bias pairs and
+the bias-free `conv_out.weight`. It validates OIHW convolution shapes and the
+flattened channel/frequency projection shape, while leaving the 32 transformer
+layers and `ln_post/proj1/proj2` to their own components.
+
+`Qwen3OmniMoeAudioConv2dFrontendFactory` retains the named Aljabr parameter
+handles without copying checkpoint payloads. The factory keeps source-map
+ownership with the caller and gives the frontend independent retained handles.
+
+Reference implementation: [Hugging Face Qwen3-Omni audio encoder](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3_omni_moe/modular_qwen3_omni_moe.py).
