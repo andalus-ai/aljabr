@@ -410,8 +410,13 @@ public final class DefaultTensor implements Tensor {
                     backend.max(this, axis, keepDim));
         }
 
-        ComputeBackend.AxisMaxReductionResult reduction =
-                backend.maxWithIndex(this, axis, keepDim);
+        ComputeBackend.AxisMaxReductionResult reduction;
+        try {
+            reduction = backend.maxWithIndex(this, axis, keepDim);
+        } catch (UnsupportedOperationException unsupportedIndexing) {
+            return record(OpType.MAX, new Tensor[] { this }, new Object[] { axis, keepDim },
+                    backend.max(this, axis, keepDim));
+        }
         Tensor recorded = record(OpType.MAX, new Tensor[] { this },
                 new Object[] { axis, keepDim }, reduction.values());
         if (recorded instanceof DefaultTensor eagerResult && eagerResult.autogradNode != null) {
