@@ -6,6 +6,7 @@ import tech.kayys.aljabr.linalg.Matrix;
 import tech.kayys.aljabr.linalg.SingularValueDecomposition;
 import tech.kayys.aljabr.linalg.SymmetricEigenDecomposition;
 import tech.kayys.aljabr.linalg.Vector;
+import tech.kayys.aljabr.numerics.NumericalPrecision;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
@@ -19,17 +20,19 @@ public final class PrincipalComponentAnalysis {
     private final double[] explainedVarianceRatios;
     private final double[] featureScales;
     private final double[] whiteningScales;
+    private final PrincipalComponentAnalysisDiagnostics diagnostics;
     private final int featureCount;
 
     private PrincipalComponentAnalysis(Vector mean, Matrix components, double[] singularValues,
             double[] explainedVarianceRatios, double[] featureScales, double[] whiteningScales,
-            int featureCount) {
+            PrincipalComponentAnalysisDiagnostics diagnostics, int featureCount) {
         this.mean = mean;
         this.components = components;
         this.singularValues = singularValues.clone();
         this.explainedVarianceRatios = explainedVarianceRatios.clone();
         this.featureScales = featureScales.clone();
         this.whiteningScales = whiteningScales.clone();
+        this.diagnostics = Objects.requireNonNull(diagnostics, "diagnostics");
         this.featureCount = featureCount;
     }
 
@@ -85,8 +88,10 @@ public final class PrincipalComponentAnalysis {
             for (int j = 0; j < componentCount; j++) directions[i][j] = svd.v().get(i, j);
         }
         double[] whitening = whiteningScales(selected, samples, options.whiten());
+        PrincipalComponentAnalysisDiagnostics diagnostics = diagnostics(
+                allSingular, svd.rankThreshold(), Math.min(samples, features), componentCount);
         return new PrincipalComponentAnalysis(Vector.of(means), Matrix.of(directions),
-                selected, ratios, scales, whitening, features);
+                selected, ratios, scales, whitening, diagnostics, features);
     }
 
     /** Builds a fitted model from sample covariance without retaining observations. */
@@ -139,21 +144,29 @@ public final class PrincipalComponentAnalysis {
         double total = 0.0;
         if (maximum > 0.0) for (double value : eigenvalues) total += value / maximum;
 
+        double[] allSingular = new double[features];
+        for (int i = 0; i < features; i++) {
+            allSingular[i] = Math.sqrt(eigenvalues[i]) * Math.sqrt(sampleCount - 1.0);
+            if (!Double.isFinite(allSingular[i])) {
+                throw new ArithmeticException("PCA singular value exceeds the finite double range");
+            }
+        }
         double[] selected = new double[componentCount];
         double[] ratios = new double[componentCount];
         double[][] directions = new double[features][componentCount];
         for (int component = 0; component < componentCount; component++) {
-            selected[component] = Math.sqrt(eigenvalues[component]) * Math.sqrt(sampleCount - 1.0);
-            if (!Double.isFinite(selected[component])) {
-                throw new ArithmeticException("PCA singular value exceeds the finite double range");
-            }
+            selected[component] = allSingular[component];
             if (maximum > 0.0) ratios[component] = (eigenvalues[component] / maximum) / total;
             for (int feature = 0; feature < features; feature++) {
                 directions[feature][component] = eigen.eigenvectors().get(feature, component);
             }
         }
+        double rankThreshold = NumericalPrecision.FLOAT64.defaultFactorizationTolerance().relative()
+                * allSingular[0];
+        PrincipalComponentAnalysisDiagnostics diagnostics = diagnostics(
+                allSingular, rankThreshold, (int) Math.min(sampleCount, features), componentCount);
         return new PrincipalComponentAnalysis(mean, Matrix.of(directions), selected, ratios,
-                scales, whiteningScales(selected, sampleCount, options.whiten()), features);
+                scales, whiteningScales(selected, sampleCount, options.whiten()), diagnostics, features);
     }
 
     /** Projects observations into retained component space. */
@@ -210,6 +223,25 @@ public final class PrincipalComponentAnalysis {
     public boolean standardized() { return !allOne(featureScales); }
     /** True when component scores are whitened. */
     public boolean whitened() { return !allOne(whiteningScales); }
+    /** Numerical rank and condition estimates for the fitted preprocessed data. */
+    public PrincipalComponentAnalysisDiagnostics diagnostics() { return diagnostics; }
+
+    private static PrincipalComponentAnalysisDiagnostics diagnostics(
+            double[] spectrum, double threshold, int thinDimension, int retainedComponents) {
+        int rank = 0;
+        for (int i = 0; i < Math.min(spectrum.length, thinDimension); i++) {
+            if (spectrum[i] > threshold) rank++;
+        }
+        double condition = rank == thinDimension && thinDimension > 0
+                ? spectrum[thinDimension - 1] == 0.0
+                        ? Double.POSITIVE_INFINITY : spectrum[0] / spectrum[thinDimension - 1]
+                : Double.POSITIVE_INFINITY;
+        double effective = rank == 0
+                ? Double.POSITIVE_INFINITY
+                : spectrum[0] / spectrum[rank - 1];
+        return new PrincipalComponentAnalysisDiagnostics(rank, threshold, condition, effective,
+                retainedComponents, rank < thinDimension);
+    }
 
     private static double[] columnMeans(Matrix matrix) {
         int rows = matrix.rows(), columns = matrix.columns();

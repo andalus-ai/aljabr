@@ -23,6 +23,8 @@ class GgufTensorPayloadTransformerRegistryTest {
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.Q4_1));
         assertInstanceOf(F32ToQ5_0TensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.Q5_0));
+        assertInstanceOf(F32ToQ5_1TensorTransformer.class,
+                GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.Q5_1));
         assertInstanceOf(F32ToQ8_0TensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.Q8_0));
     }
@@ -47,6 +49,8 @@ class GgufTensorPayloadTransformerRegistryTest {
                 tensor, new long[] {16, 2}, GgmlType.F32, GgmlType.Q8_0));
         assertThrows(IOException.class, () -> GgufTensorPayloadTransformerRegistry.resolve(
                 tensor, new long[] {16, 2}, GgmlType.F32, GgmlType.Q5_0));
+        assertThrows(IOException.class, () -> GgufTensorPayloadTransformerRegistry.resolve(
+                tensor, new long[] {16, 2}, GgmlType.F32, GgmlType.Q5_1));
     }
 
     @Test
@@ -65,5 +69,8 @@ class GgufTensorPayloadTransformerRegistryTest {
         assertInstanceOf(F32ToQ5_0TensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32, 2},
                         GgmlType.F32, GgmlType.Q5_0));
+        assertInstanceOf(F32ToQ5_1TensorTransformer.class,
+                GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32, 2},
+                        GgmlType.F32, GgmlType.Q5_1));
     }
 }

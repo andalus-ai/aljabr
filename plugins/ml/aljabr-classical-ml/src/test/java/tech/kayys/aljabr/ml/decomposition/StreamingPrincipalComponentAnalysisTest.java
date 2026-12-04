@@ -114,6 +114,23 @@ class StreamingPrincipalComponentAnalysisTest {
                 streaming.inverseTransform(streaming.transform(observations)), 1e-9);
     }
 
+    @Test
+    void streamingDiagnosticsMatchBatchRankAndConditioning() {
+        double[][] values = {
+                {1.0, 2.0, 3.0}, {2.0, 4.0, 6.0}, {3.0, 6.0, 9.0},
+                {4.0, 8.0, 12.0}, {5.0, 10.0, 15.0}
+        };
+        PrincipalComponentAnalysis batch = PrincipalComponentAnalysis.fit(Matrix.of(values), 3);
+        PrincipalComponentAnalysis streaming = new StreamingPrincipalComponentAnalysis(3)
+                .addAll(values).fit(3);
+
+        assertEquals(batch.diagnostics().numericalRank(), streaming.diagnostics().numericalRank());
+        assertEquals(batch.diagnostics().rankDeficient(), streaming.diagnostics().rankDeficient());
+        assertEquals(batch.diagnostics().conditionNumber(), streaming.diagnostics().conditionNumber());
+        assertEquals(batch.diagnostics().effectiveConditionNumber(),
+                streaming.diagnostics().effectiveConditionNumber(), 1e-8);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());

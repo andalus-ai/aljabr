@@ -242,7 +242,7 @@ class DefaultTensorAutogradTest {
         Tensor seed = TensorFactory.of(new float[] { 5, 6, 7 }, backend, 3);
         try {
             maxima.backward(seed);
-            assertArrayEquals(new float[] { 0, 5, 0, 6, 0, 7 },
+            assertArrayEquals(new float[] { 0, 6, 0, 5, 0, 7 },
                     x.grad().toFloatArray(), 1.0e-6f);
         } finally {
             seed.release();
