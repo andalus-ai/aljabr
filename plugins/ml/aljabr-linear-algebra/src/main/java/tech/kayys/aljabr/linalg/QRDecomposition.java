@@ -197,7 +197,9 @@ public final class QRDecomposition {
                 double value = transformed[row][column];
                 for (int k = row + 1; k < columns; k++)
                     value = Math.fma(-qr[row][k], solution[k][column], value);
-                solution[row][column] = value / qr[row][row];
+                double solved = value / qr[row][row];
+                requireFiniteSolution(solved, row, column);
+                solution[row][column] = solved;
             }
         }
         return Matrix.of(solution);
@@ -215,8 +217,21 @@ public final class QRDecomposition {
                 throw new SingularMatrixException("matrix is rank-deficient at QR diagonal " + k);
             double value = y[k];
             for (int j = k + 1; j < columns; j++) value = Math.fma(-qr[k][j], x[j], value);
-            x[k] = value / qr[k][k];
+            double solved = value / qr[k][k];
+            requireFiniteSolution(solved, k);
+            x[k] = solved;
         }
         return Vector.of(x);
+    }
+
+    private static void requireFiniteSolution(double value, int row) {
+        if (!Double.isFinite(value))
+            throw new ArithmeticException("QR least-squares solution is non-finite at row " + row);
+    }
+
+    private static void requireFiniteSolution(double value, int row, int rightHandSideColumn) {
+        if (!Double.isFinite(value))
+            throw new ArithmeticException("QR least-squares solution is non-finite at row " + row
+                    + ", right-hand-side column " + rightHandSideColumn);
     }
 }
