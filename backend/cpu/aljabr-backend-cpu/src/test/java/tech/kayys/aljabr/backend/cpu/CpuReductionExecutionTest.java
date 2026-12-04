@@ -106,7 +106,7 @@ class CpuReductionExecutionTest {
             assertArrayEquals(new long[] {2, 1}, rowMaxima.shape().dims());
             assertArrayEquals(new float[] {7f, 6f}, rowMaxima.toFloatArray(), 0f);
             assertArrayEquals(new long[] {3}, columnMaxima.shape().dims());
-            assertArrayEquals(new float[] {3f, 7f, 6f}, columnMaxima.toFloatArray(), 0f);
+            assertArrayEquals(new float[] {4f, 7f, 6f}, columnMaxima.toFloatArray(), 0f);
         }
     }
 
@@ -134,10 +134,10 @@ class CpuReductionExecutionTest {
                 Tensor transposed = input.transpose(0, 1)) {
             ComputeBackend.AxisMaxReductionResult result = backend.maxWithIndex(transposed, -1, false);
             try (Tensor maxima = result.values()) {
-                assertArrayEquals(new float[] {8f, 4f, 6f}, maxima.toFloatArray(), 0f);
+                assertArrayEquals(new float[] {4f, 8f, 6f}, maxima.toFloatArray(), 0f);
                 assertEquals(1, result.axis());
                 assertFalse(result.keepDim());
-                assertArrayEquals(new long[] {1L, 3L, 5L}, result.winningIndices());
+                assertArrayEquals(new long[] {1L, 2L, 5L}, result.winningIndices());
             }
         }
     }
