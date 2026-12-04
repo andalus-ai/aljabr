@@ -33,6 +33,22 @@ class Qwen3OmniMoeAudioConv2dFrontendTest {
     }
 
     @Test
+    void factoryRetainsCheckpointStorageWithoutCopyingPayloads() {
+        CpuBackend backend = new CpuBackend();
+        var parameters = parameterMap(backend);
+        var frontend = Qwen3OmniMoeAudioConv2dFrontendFactory.from(config(), parameters);
+        parameters.values().forEach(Tensor::release);
+
+        try (Tensor input = TensorFactory.zeros(backend, 1, 1, 8, 16);
+             Tensor output = frontend.compute(input)) {
+            assertArrayEquals(new long[]{1, 2, 8}, output.shape().dims());
+        } finally {
+            frontend.close();
+            backend.close();
+        }
+    }
+
+    @Test
     void supportsShortPaddedChunkGeometry() {
         CpuBackend backend = new CpuBackend();
         var frontend = new Qwen3OmniMoeAudioConv2dFrontend(config(), weights(backend));
@@ -77,6 +93,19 @@ class Qwen3OmniMoeAudioConv2dFrontendTest {
         good.conv3Bias().release();
         wrongProjection.release();
         backend.close();
+    }
+
+    private static java.util.Map<String, Tensor> parameterMap(CpuBackend backend) {
+        var weights = weights(backend);
+        var result = new java.util.LinkedHashMap<String, Tensor>();
+        result.put("audio.conv1.weight", weights.conv1Weight());
+        result.put("audio.conv1.bias", weights.conv1Bias());
+        result.put("audio.conv2.weight", weights.conv2Weight());
+        result.put("audio.conv2.bias", weights.conv2Bias());
+        result.put("audio.conv3.weight", weights.conv3Weight());
+        result.put("audio.conv3.bias", weights.conv3Bias());
+        result.put("audio.projection.weight", weights.projectionWeight());
+        return result;
     }
 
     private static Qwen3OmniMoeAudioConv2dFrontend.Weights weights(CpuBackend backend) {
