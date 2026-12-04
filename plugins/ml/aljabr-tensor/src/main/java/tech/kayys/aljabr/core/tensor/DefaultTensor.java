@@ -404,13 +404,22 @@ public final class DefaultTensor implements Tensor {
     @Override
     public Tensor max(int dim, boolean keepDim) {
         ensureOpen();
-        if (requiresGrad()) {
-            throw new UnsupportedOperationException(
-                    "Axis-wise MAX autograd requires indexed reduction metadata and is not yet supported");
-        }
         int axis = TensorOperationValidator.validateReduction(shape, dim, true).axis();
-        return record(OpType.MAX, new Tensor[] { this }, new Object[] { axis, keepDim },
-                backend.max(this, axis, keepDim));
+        if (!AutogradContext.isRecordingEnabled() || !requiresGrad()) {
+            return record(OpType.MAX, new Tensor[] { this }, new Object[] { axis, keepDim },
+                    backend.max(this, axis, keepDim));
+        }
+
+        ComputeBackend.AxisMaxReductionResult reduction =
+                backend.maxWithIndex(this, axis, keepDim);
+        Tensor recorded = record(OpType.MAX, new Tensor[] { this },
+                new Object[] { axis, keepDim }, reduction.values());
+        if (recorded instanceof DefaultTensor eagerResult && eagerResult.autogradNode != null) {
+            eagerResult.autogradNode.setOperationMetadata(
+                    new tech.kayys.aljabr.core.tensor.lazy.GraphNode.AxisMaxReductionMetadata(
+                            reduction.axis(), reduction.keepDim(), reduction.winningIndices()));
+        }
+        return recorded;
     }
 
     @Override
