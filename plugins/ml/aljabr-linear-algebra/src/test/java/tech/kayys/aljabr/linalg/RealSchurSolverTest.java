@@ -41,6 +41,41 @@ class RealSchurSolverTest {
     }
 
     @Test
+    void isolatesLeadingAndTrailingEigenvalueBlocksBeforeSchurIteration() {
+        Matrix input = Matrix.of(new double[][]{
+                {2.0, 1.0, 3.0, 4.0},
+                {0.0, 4.0, 1.0, 2.0},
+                {0.0, 3.0, 4.0, 1.0},
+                {0.0, 0.0, 0.0, 7.0}
+        });
+
+        RealSchurSolver.Result result = RealSchurSolver.decompose(input, 2000, 1.0e-14);
+
+        assertTrue(result.converged(), "isolated blocks and active block should converge");
+        assertTrue(result.residualNorm() < 1.0e-10);
+        assertTrue(result.orthogonalityError() < 1.0e-12);
+        assertEquals(4, result.eigenvalues().size());
+        assertDoesNotThrow(result::asSchurForm);
+    }
+
+    @Test
+    void handlesMatrixWhoseEigenvaluesAreAllPermutationIsolated() {
+        Matrix input = Matrix.of(new double[][]{
+                {1.0, 0.0, 0.0},
+                {0.0, 2.0, 0.0},
+                {0.0, 0.0, 3.0}
+        });
+
+        RealSchurSolver.Result result = RealSchurSolver.decompose(input);
+
+        assertTrue(result.converged());
+        assertEquals(0, result.iterations());
+        assertTrue(result.residualNorm() < 1.0e-14);
+        assertTrue(result.orthogonalityError() < 1.0e-14);
+        assertEquals(3, result.eigenvalues().size());
+    }
+
+    @Test
     void reportsNonConvergenceWhenIterationBudgetIsZero() {
         Matrix input = Matrix.of(new double[][]{
                 {1.0, 2.0, 3.0},

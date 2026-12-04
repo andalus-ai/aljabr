@@ -40,6 +40,18 @@ public final class HessenbergDecomposition {
             }
             if (norm == 0.0) continue;
 
+            // If the column already has zeros below the first subdiagonal,
+            // no reflector is needed. Skipping it preserves an input that is
+            // already in Hessenberg form and avoids gratuitous sign changes.
+            boolean needsReduction = false;
+            for (int i = 1; i < length; i++) {
+                if (a[first + i][k] != 0.0) {
+                    needsReduction = true;
+                    break;
+                }
+            }
+            if (!needsReduction) continue;
+
             double x0 = a[first][k];
             double alpha = x0 >= 0.0 ? -norm : norm;
             // Normalize before subtracting x0-alpha to avoid overflow.

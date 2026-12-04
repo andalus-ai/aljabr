@@ -118,6 +118,53 @@ class PrincipalComponentAnalysisTest {
         }
     }
 
+    @Test
+    void standardizationMakesFeatureUnitsComparableAndHandlesConstantColumns() {
+        Matrix observations = Matrix.of(new double[][] {
+                {0.0, 0.0, 7.0}, {1.0, 1000.0, 7.0}, {2.0, 2000.0, 7.0},
+                {3.0, 3000.0, 7.0}, {4.0, 4000.0, 7.0}
+        });
+        PrincipalComponentAnalysis model = PrincipalComponentAnalysis.fit(
+                observations, 3, PrincipalComponentAnalysisOptions.standardized());
+        assertEquals(1.0, model.explainedVarianceRatios()[0], 1e-12);
+        assertMatrixClose(observations,
+                model.inverseTransform(model.transform(observations)), 1e-9);
+        assertTrue(model.standardized());
+    }
+
+    @Test
+    void whiteningProducesUnitSampleVarianceAndCanBeInverted() {
+        Matrix observations = Matrix.of(new double[][] {
+                {2.0, 0.0}, {-2.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}
+        });
+        PrincipalComponentAnalysis model = PrincipalComponentAnalysis.fit(
+                observations, 2, PrincipalComponentAnalysisOptions.whitened());
+        Matrix scores = model.transform(observations);
+        for (int column = 0; column < scores.columns(); column++) {
+            double mean = 0.0;
+            for (int row = 0; row < scores.rows(); row++) mean += scores.get(row, column) / scores.rows();
+            double variance = 0.0;
+            for (int row = 0; row < scores.rows(); row++) {
+                double delta = scores.get(row, column) - mean;
+                variance += delta * delta / (scores.rows() - 1.0);
+            }
+            assertEquals(1.0, variance, 1e-10);
+        }
+        assertTrue(model.whitened());
+        assertMatrixClose(observations, model.inverseTransform(scores), 1e-10);
+    }
+
+    @Test
+    void standardizedAndWhitenedOptionsCompose() {
+        Matrix observations = Matrix.of(new double[][] {
+                {0.0, 0.0}, {1.0, 100.0}, {2.0, 0.0}, {3.0, -100.0}
+        });
+        PrincipalComponentAnalysis model = PrincipalComponentAnalysis.fit(
+                observations, 2, PrincipalComponentAnalysisOptions.standardizedAndWhitened());
+        assertMatrixClose(observations,
+                model.inverseTransform(model.transform(observations)), 1e-9);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
