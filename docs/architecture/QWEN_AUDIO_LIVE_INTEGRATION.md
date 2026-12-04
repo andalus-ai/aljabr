@@ -1,0 +1,118 @@
+# Local Qwen audio model support
+
+## Scope
+
+This work targets local inference only. It does not integrate QwenCloud,
+DashScope, Alibaba Cloud Model Studio, hosted WebSocket endpoints, API keys,
+or remote session billing.
+
+## Model identity and feasibility
+
+The referenced Qwen-Audio-3.1-Live product is documented as a hosted service.
+Its service identifier is not evidence of a downloadable checkpoint or a
+locally executable architecture. Do not register it as a local model or claim
+compatibility with its proprietary full-duplex behavior without official
+weights, architecture/configuration, tokenizer/codec assets, and a reproducible
+local inference reference.
+
+Official product references:
+- https://docs.qwencloud.com/models/qwen-audio-3-1-live
+- https://docs.qwencloud.com/developer-guides/speech/qwen-audio-live
+
+The open-weight Qwen3-Omni family is a separate local model family and is the
+preferred implementation target:
+- Checkpoint: `Qwen/Qwen3-Omni-30B-A3B-Instruct`
+- Model card: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- Checkpoint configuration: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct/resolve/main/config.json
+- License: Apache-2.0
+
+The Instruct checkpoint contains both Thinker and Talker components, accepts
+text/audio/video input, and generates text/audio output. Its published
+architecture includes a 128-bin audio encoder, a MoE Thinker text backbone, a
+Talker, a code predictor, and a Code2Wav decoder. The model card demonstrates
+local inference and audio generation. It also describes low-latency streaming
+responses and natural turn-taking. These capabilities make it a substantially
+better local starting point, but they do not establish drop-in equivalence with
+the separate Qwen-Audio-3.1-Live service. Validate simultaneous input/output
+and interruption behavior independently before advertising full duplex.
+
+Do not conflate Qwen-Audio-3.1-Live with Qwen3-Omni.
+
+## Ownership
+
+- **Aljabr** owns local model architecture, tensor graph, model configuration,
+  weight loading/mapping, audio perception/generation components, tokenizer and
+  codec integration, and backend execution.
+- **AQLI** owns local inference orchestration, session lifecycle, streaming
+  input/output, scheduling, cancellation, buffering/backpressure, and serving.
+- **Tafkir** may later own fine-tuning, adaptation, datasets, and evaluation.
+- Aljabr must not depend on AQLI. AQLI consumes Aljabr's public model and audio
+  contracts.
+
+## Existing Aljabr components to audit and reuse
+
+- `spi/aljabr-spi-audio`: `AudioBuffer`, `AudioFormat`, `AudioSource`.
+- `spi/aljabr-spi-speech`: speech recognition/synthesis contracts.
+- `models/aljabr-model-qwen2-audio`: Qwen2-Audio model-family work.
+- `models/aljabr-model-qwen3-asr`: Qwen3-ASR architecture and audio encoder work.
+- `models/aljabr-model-qwen3-omni-moe`: model-family metadata plugin plus
+  the initial typed checkpoint architecture contract
+  (`Qwen3OmniMoeConfig`); executable multimodal/MoE runtime is still pending.
+
+Do not create a second PCM format, audio buffer, speech request, or generic
+streaming abstraction before auditing these existing contracts and their
+consumers.
+
+## Local implementation phases
+
+1. Establish the exact checkpoint/configuration and supported inference tasks.
+   Pin the model revision and retain source config fixtures for reproducibility.
+2. Map the checkpoint config into cohesive Java records for audio encoder,
+   Thinker, Talker, code predictor, and Code2Wav. The first typed contract is
+   `Qwen3OmniMoeConfig`; it accepts a decoded config map so the model module
+   does not own or introduce a JSON library. The initial contract includes
+   Thinker/Talker attention dimensions, audio encoder window geometry
+   (`n_window`, `n_window_infer`, `max_source_positions`), code predictor,
+   Code2Wav, and key token IDs. Keep this mapping pinned to the upstream config
+   revision and validate dimensions, token IDs, nested config invariants, and
+   checkpoint compatibility. Vision configuration remains a
+   separate follow-on component rather than being hidden in the audio path.
+3. Audit shared Aljabr tensor/model primitives for the required MoE routing,
+   audio encoder, multimodal position encoding, Talker/code predictor, and
+   codec operations. Extend reusable primitives rather than creating a
+   Qwen-only tensor stack.
+4. Implement local model components and weight mapping using Aljabr APIs and
+   existing backend SPI.
+5. Add checkpoint loading and conversion coverage without requiring
+   Python/PyTorch in the runtime.
+6. Add deterministic component tests and golden end-to-end fixtures against
+   trusted reference outputs.
+7. Add incremental/chunked speech output and session streaming only where
+   checkpoint behavior and causal dependencies support them. Validate live
+   microphone input, overlapping speech generation, interruption, and timing
+   separately before claiming full duplex.
+
+## Reusable audio contract requirements
+
+Audit before extending:
+- Explicit sample encoding, sample rate, channel count, and frame alignment.
+- Clear buffer ownership/lifetime and zero-copy semantics where genuinely
+  supported.
+- Frame/chunk boundaries and optional sequence/timestamp metadata.
+- Streaming interfaces that do not impose AQLI session semantics on Aljabr.
+- Conformance tests for PCM sizing, invalid alignment, ownership, ordering,
+  and bounded memory behavior.
+
+No cloud/provider/session/delegation concepts belong in Aljabr SPI.
+
+## Acceptance criteria
+
+- All inference executes locally with model weights on supported Aljabr
+  backends.
+- No Python, PyTorch, cloud API, or hosted provider is required at runtime.
+- Model identity and supported tasks match the actual checkpoint.
+- No claim of Qwen-Audio-3.1-Live equivalence without its local weights and
+  verified architecture.
+- Existing Qwen audio/Omni implementations are reused rather than duplicated.
+- CPU is the correctness baseline; Metal/CUDA acceleration is capability-
+  detected and tested independently.
