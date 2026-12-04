@@ -36,6 +36,41 @@ class LUDecompositionTest {
         assertEquals(0.0, decomposition.reciprocalConditionNumberInfinity());
     }
 
+    @Test void infinityNormConditionEstimatorTracksNonNormalAndPivotedSystems() {
+        Matrix nonNormal = Matrix.of(new double[][]{{1.0, 1.0}, {0.0, 1.0}});
+        Matrix pivoted = Matrix.of(new double[][]{{0.0, 2.0}, {1.0, 1.0}});
+        LUDecomposition nonNormalLu = LUDecomposition.factor(nonNormal);
+        LUDecomposition pivotedLu = LUDecomposition.factor(pivoted);
+
+        assertEquals(4.0, nonNormalLu.estimateConditionNumberInfinity(), 1.0e-12);
+        assertEquals(0.25, nonNormalLu.estimateReciprocalConditionNumberInfinity(), 1.0e-12);
+        assertTrue(pivotedLu.estimateConditionNumberInfinity() > 0.0);
+        assertTrue(pivotedLu.estimateConditionNumberInfinity()
+                <= pivotedLu.conditionNumberInfinity() * (1.0 + 1.0e-12));
+    }
+
+    @Test void infinityNormConditionEstimatorIsScaleInvariant() {
+        Matrix matrix = Matrix.of(new double[][]{{1.0, 1.0}, {0.0, 1.0}});
+        Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
+        double expected = LUDecomposition.factor(matrix).estimateConditionNumberInfinity();
+
+        assertEquals(expected,
+                LUDecomposition.factor(matrix.scale(1.0e-80), zeroTolerance)
+                        .estimateConditionNumberInfinity(), expected * 1.0e-12);
+        assertEquals(expected,
+                LUDecomposition.factor(matrix.scale(1.0e80), zeroTolerance)
+                        .estimateConditionNumberInfinity(), expected * 1.0e-12);
+    }
+
+    @Test void infinityNormConditionEstimatorReportsUnrepresentableResult() {
+        LUDecomposition decomposition = LUDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-308, 0.0}, {0.0, 1.0e308}}),
+                new Tolerance(0.0, 0.0));
+
+        assertEquals(Double.POSITIVE_INFINITY, decomposition.estimateConditionNumberInfinity());
+        assertEquals(0.0, decomposition.estimateReciprocalConditionNumberInfinity());
+    }
+
 
     @Test void pivotGrowthFactorIsOneForIdentityAndScaleInvariant() {
         Matrix identity = Matrix.identity(4);
