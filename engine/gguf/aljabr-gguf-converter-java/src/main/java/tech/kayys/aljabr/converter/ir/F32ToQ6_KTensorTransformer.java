@@ -87,7 +87,8 @@ final class F32ToQ6_KTensorTransformer implements GgufTensorPayloadTransformer {
                 for (int group = 0; group < groupScales.length; group++) {
                     float scale = storedSuperScale * scales[group];
                     if (scale == 0.0f) {
-                        for (int i = 0; i < 16; i++) quantized[group * 16 + i] = 32;
+                        // make_qx_quants leaves an all-zero group's levels at zero;
+                        // GGML skips the re-quantization loop for that group.
                         continue;
                     }
                     for (int i = 0; i < 16; i++) {
