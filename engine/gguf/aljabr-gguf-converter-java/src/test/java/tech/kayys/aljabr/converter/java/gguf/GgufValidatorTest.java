@@ -123,6 +123,52 @@ class GgufValidatorTest {
     }
 
     @Test
+    void acceptsNonLlamaArchitectureWithItsOwnDimensionMetadata() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("qwen2"));
+        model.addMeta("qwen2.block_count", GgufMetaValue.ofUInt32(32));
+        model.addMeta("qwen2.embedding_length", GgufMetaValue.ofUInt32(4096));
+        model.addMeta("qwen2.attention.head_count", GgufMetaValue.ofUInt32(32));
+        model.addMeta("qwen2.attention.head_count_kv", GgufMetaValue.ofUInt32(8));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "valid-qwen2-dimensions.gguf"));
+
+        assertTrue(result.valid(), result.errors().toString());
+    }
+
+    @Test
+    void rejectsInvalidPresentDimensionForNonLlamaArchitecture() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("gemma"));
+        model.addMeta("gemma.block_count", GgufMetaValue.ofUInt32(28));
+        model.addMeta("gemma.embedding_length", GgufMetaValue.ofFloat32(2048.5f));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "invalid-gemma-dimensions.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("gemma.embedding_length")
+                        && error.contains("positive integer")));
+    }
+
+    @Test
+    void doesNotRequireLlamaDimensionsForOtherArchitectures() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("mistral"));
+        model.addMeta("mistral.embedding_length", GgufMetaValue.ofUInt32(4096));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "minimal-mistral-metadata.gguf"));
+
+        assertTrue(result.valid(), result.errors().toString());
+    }
+
+    @Test
     void rejectsSpecialTokenIdOutsideVocabulary() throws Exception {
         GgufModel model = modelWithTensors(List.of());
         model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
