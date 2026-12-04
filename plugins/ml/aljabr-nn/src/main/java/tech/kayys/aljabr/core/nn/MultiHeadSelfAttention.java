@@ -24,6 +24,10 @@ public final class MultiHeadSelfAttention extends NNModule {
     private final int hiddenSize;
     private final int numberOfHeads;
     private final int headDimension;
+    private final Linear queryProjection;
+    private final Linear keyProjection;
+    private final Linear valueProjection;
+    private final Linear outputProjection;
 
     public MultiHeadSelfAttention(
             Tensor queryWeight, Tensor queryBias,
@@ -50,10 +54,10 @@ public final class MultiHeadSelfAttention extends NNModule {
         validateProjection("value", valueWeight, valueBias, hiddenSize, hiddenSize);
         validateProjection("output", outputWeight, outputBias, hiddenSize, hiddenSize);
 
-        registerModule("query", new Linear(queryWeight, queryBias));
-        registerModule("key", new Linear(keyWeight, keyBias));
-        registerModule("value", new Linear(valueWeight, valueBias));
-        registerModule("output", new Linear(outputWeight, outputBias));
+        queryProjection = registerModule("query", new Linear(queryWeight, queryBias));
+        keyProjection = registerModule("key", new Linear(keyWeight, keyBias));
+        valueProjection = registerModule("value", new Linear(valueWeight, valueBias));
+        outputProjection = registerModule("output", new Linear(outputWeight, outputBias));
     }
 
     @Override
@@ -79,14 +83,9 @@ public final class MultiHeadSelfAttention extends NNModule {
         validateInputBackend(input);
         validateInput(input, cumulativeSequenceLengths);
 
-        Linear query = (Linear) children().get("query");
-        Linear key = (Linear) children().get("key");
-        Linear value = (Linear) children().get("value");
-        Linear output = (Linear) children().get("output");
-
-        try (Tensor queries = query.forward(input);
-             Tensor keys = key.forward(input);
-             Tensor values = value.forward(input)) {
+        try (Tensor queries = queryProjection.forward(input);
+             Tensor keys = keyProjection.forward(input);
+             Tensor values = valueProjection.forward(input)) {
             List<Tensor> segments = new ArrayList<>(cumulativeSequenceLengths.length - 1);
             try {
                 for (int segment = 0; segment < cumulativeSequenceLengths.length - 1; segment++) {
@@ -107,7 +106,7 @@ public final class MultiHeadSelfAttention extends NNModule {
                     }
                 }
                 try (Tensor packedContext = Tensor.cat(segments, 0)) {
-                    return output.forward(packedContext);
+                    return outputProjection.forward(packedContext);
                 }
             } finally {
                 segments.forEach(Tensor::release);
