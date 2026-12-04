@@ -218,6 +218,50 @@ public final class LUDecomposition {
     }
 
     /**
+     * Computes the matrix infinity-norm condition number
+     * {@code ||A||_infinity * ||A^-1||_infinity}.
+     *
+     * <p>The inverse is not materialized. Rows of the inverse are obtained
+     * from solves against A-transpose, keeping this explicit diagnostic
+     * independent of an inverse matrix allocation. Returns positive
+     * infinity if an inverse row or either norm is not representable.</p>
+     */
+    public double conditionNumberInfinity() {
+        double matrixNormInfinity = 0.0;
+        for (int row = 0; row < size(); row++) {
+            double rowSum = 0.0;
+            for (int column = 0; column < size(); column++) {
+                rowSum += Math.abs(originalMatrix.get(row, column));
+                if (!Double.isFinite(rowSum)) return Double.POSITIVE_INFINITY;
+            }
+            matrixNormInfinity = Math.max(matrixNormInfinity, rowSum);
+        }
+
+        double inverseNormInfinity = 0.0;
+        for (int row = 0; row < size(); row++) {
+            double[] unit = new double[size()];
+            unit[row] = 1.0;
+            final Vector inverseRow;
+            try {
+                inverseRow = solveTranspose(Vector.of(unit));
+            } catch (ArithmeticException unrepresentable) {
+                return Double.POSITIVE_INFINITY;
+            }
+            double rowSum = oneNorm(inverseRow);
+            if (!Double.isFinite(rowSum)) return Double.POSITIVE_INFINITY;
+            inverseNormInfinity = Math.max(inverseNormInfinity, rowSum);
+        }
+        double condition = matrixNormInfinity * inverseNormInfinity;
+        return Double.isFinite(condition) ? condition : Double.POSITIVE_INFINITY;
+    }
+
+    /** Returns the reciprocal matrix infinity-norm condition number. */
+    public double reciprocalConditionNumberInfinity() {
+        double condition = conditionNumberInfinity();
+        return condition == Double.POSITIVE_INFINITY ? 0.0 : 1.0 / condition;
+    }
+
+    /**
      * Returns the reciprocal matrix 1-norm condition number.
      * A value near zero indicates an ill-conditioned system.
      */
