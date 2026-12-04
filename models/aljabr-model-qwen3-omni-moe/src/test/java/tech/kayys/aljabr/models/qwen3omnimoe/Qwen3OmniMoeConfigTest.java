@@ -36,6 +36,13 @@ class Qwen3OmniMoeConfigTest {
     }
 
     @Test
+    void rejectsMalformedNumericCheckpointValues() {
+        Map<String, Object> source = checkpointConfig();
+        source.put("user_token_id", 872.5);
+        assertThrows(IllegalArgumentException.class, () -> Qwen3OmniMoeConfig.from(source));
+    }
+
+    @Test
     void rejectsInvalidAudioEncoderHeadGeometry() {
         assertThrows(IllegalArgumentException.class, () ->
                 new Qwen3OmniMoeConfig.AudioEncoderConfig(
