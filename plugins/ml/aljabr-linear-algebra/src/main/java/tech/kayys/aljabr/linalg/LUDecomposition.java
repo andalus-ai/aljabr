@@ -42,7 +42,8 @@ public final class LUDecomposition {
             for (int j = 0; j < n; j++)
                 rowScales[i] = Math.max(rowScales[i], Math.abs(lu[i][j]));
         }
-        double threshold = tolerance.absolute() + matrix.scaledNormInfinity(tolerance.relative());
+        double threshold = Math.max(tolerance.absolute(),
+                matrix.scaledNormInfinity(tolerance.relative()));
         int sign = 1;
 
         for (int column = 0; column < n; column++) {

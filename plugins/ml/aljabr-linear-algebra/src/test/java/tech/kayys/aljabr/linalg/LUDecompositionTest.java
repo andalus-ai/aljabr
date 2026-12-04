@@ -461,6 +461,16 @@ class LUDecompositionTest {
         assertThrows(SingularMatrixException.class,
                 () -> LUDecomposition.factor(Matrix.of(new double[][]{{1, 0}, {0, 1e-9}}), new Tolerance(1e-8, 0)));
     }
+    @Test void combinesAbsoluteAndRelativePivotThresholdsUsingMaximum() {
+        Matrix matrix = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 1.5e-8}});
+        Tolerance tolerance = new Tolerance(1.0e-8, 1.0e-8);
+
+        LUDecomposition decomposition = LUDecomposition.factor(matrix, tolerance);
+
+        assertEquals(1.5e-8, decomposition.upperFactor().get(1, 1), 0.0,
+                "a pivot above max(absolute, relative * matrix scale) must be accepted");
+    }
+
     @Test void solvesWellConditionedSmallScaleSystemWithDefaultTolerance() {
         Matrix a = Matrix.of(new double[][]{{0, 2e-15}, {1e-15, 1e-15}});
         Vector b = Vector.of(4e-15, 3e-15);
