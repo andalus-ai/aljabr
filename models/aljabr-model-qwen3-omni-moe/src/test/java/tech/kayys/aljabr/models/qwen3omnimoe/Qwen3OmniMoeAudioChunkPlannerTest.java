@@ -56,7 +56,7 @@ class Qwen3OmniMoeAudioChunkPlannerTest {
         assertEquals(100, plan.chunks().get(1).paddedFrames());
         assertEquals(13, plan.paddedChunkTokens());
         assertArrayEquals(new int[] {13, 1}, plan.chunkTokenLengths());
-        assertArrayEquals(sequence(13, 26), plan.validTokenIndices());
+        assertArrayEquals(sequence(0, 14), plan.validTokenIndices());
     }
 
     @Test
