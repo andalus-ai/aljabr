@@ -19,6 +19,8 @@ class GgufTensorPayloadTransformerRegistryTest {
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.F16));
         assertInstanceOf(F32ToQ4_0TensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.Q4_0));
+        assertInstanceOf(F32ToQ4_1TensorTransformer.class,
+                GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.Q4_1));
         assertInstanceOf(F32ToQ5_0TensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32}, GgmlType.F32, GgmlType.Q5_0));
         assertInstanceOf(F32ToQ8_0TensorTransformer.class,
@@ -40,6 +42,8 @@ class GgufTensorPayloadTransformerRegistryTest {
         assertThrows(IOException.class, () -> GgufTensorPayloadTransformerRegistry.resolve(
                 tensor, new long[] {16, 2}, GgmlType.F32, GgmlType.Q4_0));
         assertThrows(IOException.class, () -> GgufTensorPayloadTransformerRegistry.resolve(
+                tensor, new long[] {16, 2}, GgmlType.F32, GgmlType.Q4_1));
+        assertThrows(IOException.class, () -> GgufTensorPayloadTransformerRegistry.resolve(
                 tensor, new long[] {16, 2}, GgmlType.F32, GgmlType.Q8_0));
         assertThrows(IOException.class, () -> GgufTensorPayloadTransformerRegistry.resolve(
                 tensor, new long[] {16, 2}, GgmlType.F32, GgmlType.Q5_0));
@@ -52,6 +56,9 @@ class GgufTensorPayloadTransformerRegistryTest {
         assertInstanceOf(F32ToQ4_0TensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32, 2},
                         GgmlType.F32, GgmlType.Q4_0));
+        assertInstanceOf(F32ToQ4_1TensorTransformer.class,
+                GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32, 2},
+                        GgmlType.F32, GgmlType.Q4_1));
         assertInstanceOf(F32ToQ8_0TensorTransformer.class,
                 GgufTensorPayloadTransformerRegistry.resolve(tensor, new long[] {32, 2},
                         GgmlType.F32, GgmlType.Q8_0));
