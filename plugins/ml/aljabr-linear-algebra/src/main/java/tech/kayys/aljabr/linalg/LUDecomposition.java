@@ -227,15 +227,8 @@ public final class LUDecomposition {
      * infinity if an inverse row or either norm is not representable.</p>
      */
     public double conditionNumberInfinity() {
-        double matrixNormInfinity = 0.0;
-        for (int row = 0; row < size(); row++) {
-            double rowSum = 0.0;
-            for (int column = 0; column < size(); column++) {
-                rowSum += Math.abs(originalMatrix.get(row, column));
-                if (!Double.isFinite(rowSum)) return Double.POSITIVE_INFINITY;
-            }
-            matrixNormInfinity = Math.max(matrixNormInfinity, rowSum);
-        }
+        double matrixNormInfinity = matrixNormInfinity();
+        if (!Double.isFinite(matrixNormInfinity)) return Double.POSITIVE_INFINITY;
 
         double inverseNormInfinity = 0.0;
         for (int row = 0; row < size(); row++) {
