@@ -84,7 +84,7 @@ public final class SchurPermutation {
         double[][] permuted = new double[n][n];
         double[][] orthogonal = new double[n][n];
         for (int row = 0; row < n; row++) {
-            orthogonal[row][permutation[row]] = 1.0;
+            orthogonal[permutation[row]][row] = 1.0;
             for (int column = 0; column < n; column++) {
                 permuted[row][column] = matrix.get(permutation[row], permutation[column]);
             }
