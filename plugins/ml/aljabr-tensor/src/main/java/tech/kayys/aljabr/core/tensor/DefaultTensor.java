@@ -386,9 +386,15 @@ public final class DefaultTensor implements Tensor {
         if (!AutogradContext.isRecordingEnabled() || !requiresGrad()) {
             return record(OpType.MAX, new Tensor[] { this }, new Object[0], backend.max(this));
         }
-        ComputeBackend.MaxReductionResult reduction = backend.maxWithIndex(this);
-        Tensor result = reduction.values();
-        Tensor recorded = record(OpType.MAX, new Tensor[] { this }, new Object[0], result);
+        ComputeBackend.MaxReductionResult reduction;
+        try {
+            reduction = backend.maxWithIndex(this);
+        } catch (UnsupportedOperationException unsupportedIndexing) {
+            // Preserve forward MAX on providers that have not implemented
+            // indexed reduction; backward will fail explicitly without metadata.
+            return record(OpType.MAX, new Tensor[] { this }, new Object[0], backend.max(this));
+        }
+        Tensor recorded = record(OpType.MAX, new Tensor[] { this }, new Object[0], reduction.values());
         if (recorded instanceof DefaultTensor eagerResult && eagerResult.autogradNode != null) {
             eagerResult.autogradNode.setMaxReductionIndex(reduction.index());
         }
