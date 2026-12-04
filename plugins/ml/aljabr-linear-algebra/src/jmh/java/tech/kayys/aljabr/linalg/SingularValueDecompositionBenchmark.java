@@ -40,11 +40,7 @@ public class SingularValueDecompositionBenchmark {
     @Param({"random", "graded", "ill-conditioned", "rank-deficient"})
     public String spectrum;
 
-    @Param({"1", "4", "16"})
-    public int rhsCount;
-
     private Matrix matrix;
-    private Matrix rightHandSides;
     private Vector rightHandSide;
     private SingularValueDecomposition decomposition;
 
@@ -61,7 +57,6 @@ public class SingularValueDecompositionBenchmark {
         matrix = "random".equals(spectrum)
                 ? randomMatrix(rows, columns, random)
                 : prescribedSpectrumMatrix(rows, columns, random, spectrum);
-        rightHandSides = randomMatrix(rows, rhsCount, new SplittableRandom(0x535644524853L));
         double[] vectorValues = new double[rows];
         SplittableRandom vectorRandom = new SplittableRandom(0x535644564543L);
         for (int row = 0; row < rows; row++) {
@@ -165,8 +160,30 @@ public class SingularValueDecompositionBenchmark {
 
     /** Measures the public multi-RHS least-squares API on a precomputed factorization. */
     @Benchmark
-    public void solve(Blackhole blackhole) {
-        blackhole.consume(decomposition.solve(rightHandSides));
+    public void solve(SolveState solveState, Blackhole blackhole) {
+        blackhole.consume(decomposition.solve(solveState.rightHandSides));
+    }
+
+    /**
+     * Keeps RHS-count parameterization local to multi-RHS solve. Other
+     * benchmark methods therefore run only once per matrix configuration.
+     */
+    @State(Scope.Thread)
+    public static class SolveState {
+        @Param({"1", "4", "16"})
+        public int rhsCount;
+
+        private Matrix rightHandSides;
+
+        @Setup(Level.Trial)
+        public void setUp(SingularValueDecompositionBenchmark benchmark) {
+            int rows = "wide".equals(benchmark.shape) ? benchmark.dimension : benchmark.dimension * 2;
+            if ("square".equals(benchmark.shape)) {
+                rows = benchmark.dimension;
+            }
+            rightHandSides = randomMatrix(
+                    rows, rhsCount, new SplittableRandom(0x535644524853L));
+        }
     }
 
     /** Measures the single-vector least-squares API without matrix residual diagnostics. */
