@@ -163,7 +163,7 @@ class DefaultTensorAutogradTest {
         }
     }
     @Test
-    void eagerUnsupportedOperationDoesNotSilentlyDetachGradientGraph() {
+    void eagerReluPropagatesGradientThroughTheActivationMask() {
         CpuBackend backend = new CpuBackend();
         Tensor x = TensorFactory.of(new float[] { -1.0f, 2.0f }, backend, 2);
         x.setRequiresGrad(true);
@@ -172,7 +172,10 @@ class DefaultTensorAutogradTest {
 
         try {
             assertEquals(true, loss.requiresGrad());
-            assertThrows(UnsupportedOperationException.class, loss::backward);
+            assertEquals(1.0f, loss.item(), 1.0e-6f);
+            loss.backward();
+            assertArrayEquals(new float[] { 0.0f, 0.5f },
+                    x.grad().toFloatArray(), 1.0e-6f);
         } finally {
             loss.release();
             activated.release();
