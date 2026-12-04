@@ -133,7 +133,7 @@ public class GraphExecutor {
                     Tensor[] inputGradients;
                     try {
                         inputGradients = node.getBackwardFunction().apply(
-                                node.getMaterializedData(), gradient, inputValues, node.getArgs());
+                                node.getMaterializedData(), gradient, inputValues, node.getBackwardArguments());
                     } catch (RuntimeException | Error failure) {
                         releaseAfterFailure(failure, gradient);
                         throw failure;
@@ -437,7 +437,18 @@ public class GraphExecutor {
                     yield backend.mean(inputs.get(0).getMaterializedData());
                 yield backend.mean(inputs.get(0).getMaterializedData(), (int) args[0], (boolean) args[1]);
             }
-            case MAX -> backend.max(inputs.get(0).getMaterializedData());
+            case MAX -> {
+                try {
+                    tech.kayys.aljabr.core.backend.ComputeBackend.MaxReductionResult reduction =
+                            backend.maxWithIndex(inputs.get(0).getMaterializedData());
+                    node.setOperationMetadata(new GraphNode.MaxReductionMetadata(reduction.index()));
+                    yield reduction.values();
+                } catch (UnsupportedOperationException unsupported) {
+                    // Preserve forward compatibility for providers that have
+                    // not implemented indexed maximum; their MAX VJP remains unavailable.
+                    yield backend.max(inputs.get(0).getMaterializedData());
+                }
+            }
 
             // Normalization
             case SOFTMAX -> {
