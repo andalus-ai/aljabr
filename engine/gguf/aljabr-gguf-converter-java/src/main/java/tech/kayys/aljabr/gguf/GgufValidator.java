@@ -54,12 +54,15 @@ public final class GgufValidator {
                 errors.add("Required metadata general.architecture must be a non-empty string");
             }
 
+            if (architecture != null) {
+                validatePresentArchitectureDimensions(metadata, architecture, errors);
+            }
             if ("llama".equals(architecture)) {
-                checkPositiveIntegerMetadata(metadata, "llama.block_count", errors);
-                checkPositiveIntegerMetadata(metadata, "llama.embedding_length", errors);
-                checkPositiveIntegerMetadata(metadata, "llama.feed_forward_length", errors);
-                checkPositiveIntegerMetadata(metadata, "llama.attention.head_count", errors);
-                checkPositiveIntegerMetadata(metadata, "llama.context_length", errors);
+                requireArchitectureMetadata(metadata, "llama.block_count", errors);
+                requireArchitectureMetadata(metadata, "llama.embedding_length", errors);
+                requireArchitectureMetadata(metadata, "llama.feed_forward_length", errors);
+                requireArchitectureMetadata(metadata, "llama.attention.head_count", errors);
+                requireArchitectureMetadata(metadata, "llama.context_length", errors);
             }
 
             long alignment = metadata.get("general.alignment") instanceof Number number
@@ -261,15 +264,48 @@ public final class GgufValidator {
         }
     }
 
+    private static final Set<String> POSITIVE_ARCHITECTURE_DIMENSIONS = Set.of(
+            "block_count",
+            "embedding_length",
+            "feed_forward_length",
+            "context_length",
+            "vocab_size",
+            "attention.head_count",
+            "attention.head_count_kv",
+            "attention.key_length",
+            "attention.value_length",
+            "rope.dimension_count",
+            "expert_count",
+            "expert_used_count");
+
+    private static void validatePresentArchitectureDimensions(
+            java.util.Map<String, Object> metadata,
+            String architecture,
+            List<String> errors) {
+        for (String dimension : POSITIVE_ARCHITECTURE_DIMENSIONS) {
+            String key = architecture + "." + dimension;
+            if (metadata.containsKey(key)) {
+                checkPositiveIntegerMetadata(metadata, key, errors);
+            }
+        }
+    }
+
+    private static void requireArchitectureMetadata(
+            java.util.Map<String, Object> metadata,
+            String key,
+            List<String> errors) {
+        if (!metadata.containsKey(key)) {
+            errors.add("Missing required metadata: " + key);
+        }
+    }
+
     private static void checkPositiveIntegerMetadata(
             java.util.Map<String, Object> metadata,
             String key,
             List<String> errors) {
         Object value = metadata.get(key);
         if (!(value instanceof Number number)) {
-            errors.add(metadata.containsKey(key)
-                    ? "Metadata " + key + " must be a positive integer"
-                    : "Missing required metadata: " + key);
+            errors.add("Metadata " + key + " must be a positive integer");
             return;
         }
         long integerValue = number.longValue();
