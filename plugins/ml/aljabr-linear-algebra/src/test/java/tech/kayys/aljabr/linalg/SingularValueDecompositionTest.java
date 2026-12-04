@@ -240,6 +240,51 @@ class SingularValueDecompositionTest {
         assertEquals(0.0, svd.finalMaxCorrelation(), 0.0);
         assertEquals(Math.max(1.0e-15, tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64
                 .defaultFactorizationTolerance().relative()), svd.convergenceTolerance(), 0.0);
+    @Test void materializesMoorePenroseInverseForTallFullRankMatrix() {
+        Matrix a = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 2.0}, {1.0, 1.0}});
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        Matrix inverse = svd.pseudoInverse();
+
+        assertEquals(2, inverse.rows());
+        assertEquals(3, inverse.columns());
+        assertMatrixClose(Matrix.identity(2), inverse.multiply(a), 1.0e-9);
+        assertMatrixClose(a, a.multiply(inverse).multiply(a), 1.0e-9);
+        assertMatrixClose(inverse, svd.pseudoInverse(), 0.0);
+        assertMatrixClose(svd.solve(Matrix.identity(3)), inverse, 1.0e-9);
+    }
+
+    @Test void materializesMoorePenroseInverseForWideFullRowRankMatrix() {
+        Matrix a = Matrix.of(new double[][]{{1.0, 0.0, 1.0}, {0.0, 1.0, 1.0}});
+        Matrix inverse = SingularValueDecomposition.factor(a).pseudoInverse();
+
+        assertEquals(3, inverse.rows());
+        assertEquals(2, inverse.columns());
+        assertMatrixClose(a.multiply(inverse), Matrix.identity(2), 1.0e-9);
+        assertMatrixClose(inverse.multiply(a).multiply(inverse), inverse, 1.0e-9);
+        assertMatrixClose(a, a.multiply(inverse).multiply(a), 1.0e-9);
+    }
+
+    @Test void materializesMoorePenroseInverseForRankDeficientMatrix() {
+        Matrix a = Matrix.of(new double[][]{{1.0, 2.0}, {2.0, 4.0}, {3.0, 6.0}});
+        Matrix inverse = SingularValueDecomposition.factor(a).pseudoInverse();
+
+        assertEquals(2, inverse.rows());
+        assertEquals(3, inverse.columns());
+        assertMatrixClose(a, a.multiply(inverse).multiply(a), 1.0e-9);
+        assertMatrixClose(inverse, inverse.multiply(a).multiply(inverse), 1.0e-9);
+        assertMatrixClose(a.multiply(inverse),
+                a.multiply(inverse).transpose(), 1.0e-9);
+        assertMatrixClose(inverse.multiply(a),
+                inverse.multiply(a).transpose(), 1.0e-9);
+    }
+
+    @Test void zeroMatrixHasZeroPseudoinverse() {
+        Matrix zero = Matrix.of(new double[][]{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+        Matrix inverse = SingularValueDecomposition.factor(zero).pseudoInverse();
+        assertEquals(3, inverse.rows());
+        assertEquals(2, inverse.columns());
+        assertMatrixClose(Matrix.of(new double[][]{{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}}),
+                inverse, 0.0);
     }
 
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {

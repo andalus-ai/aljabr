@@ -203,7 +203,7 @@ public final class LUDecomposition {
      *
      * <p>The estimate is intended for inexpensive diagnostics and may
      * underestimate the exact condition number. Its post-factorization cost
-     * is O(k*n^2), where k is bounded by eight estimator iterations.</p>
+     * is O((k+2)*n^2), where k is bounded by eight estimator iterations.</p>
      */
     public double estimateConditionNumber1() {
         if (!Double.isFinite(matrixNormOne)) return Double.POSITIVE_INFINITY;
@@ -262,6 +262,16 @@ public final class LUDecomposition {
         for (int i = 0; i < n; i++) {
             x[i] = (i % 2 == 0 ? 1.0 : -1.0) * (1.0 + (double) i / Math.max(1, n - 1));
             denominator += Math.abs(x[i]);
+        }
+        for (int i = 0; i < n; i++) x[i] /= denominator;
+        estimate = Math.max(estimate, oneNorm(solve(Vector.of(x))));
+
+        // A second, orthogonal sign pattern catches cancellation cases that
+        // can defeat both the positive Hager start and the alternating probe.
+        denominator = 0.0;
+        for (int i = 0; i < n; i++) {
+            x[i] = (Integer.bitCount(i) & 1) == 0 ? 1.0 : -1.0;
+            denominator += 1.0;
         }
         for (int i = 0; i < n; i++) x[i] /= denominator;
         estimate = Math.max(estimate, oneNorm(solve(Vector.of(x))));

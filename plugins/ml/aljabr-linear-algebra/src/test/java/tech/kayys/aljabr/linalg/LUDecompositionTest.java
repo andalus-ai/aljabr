@@ -138,6 +138,26 @@ class LUDecompositionTest {
         assertEquals(943656.0, decomposition.estimateConditionNumber1(), 1.0e-2);
     }
 
+    @Test void conditionEstimatorRetainsSignalForAdversarialCancellationMatrix() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {-1.0, -2.0, 0.0, 2.0, -3.0, -2.0},
+                {-3.0, 3.0, -3.0, 3.0, 1.0, -2.0},
+                {1.0, 3.0, 1.0, 2.0, -2.0, -3.0},
+                {3.0, -2.0, 2.0, -1.0, 0.0, -1.0},
+                {0.0, -1.0, 0.0, 2.0, -2.0, -2.0},
+                {1.0, -3.0, -1.0, 1.0, 0.0, -1.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+
+        double exact = decomposition.conditionNumber1();
+        double estimate = decomposition.estimateConditionNumber1();
+
+        assertEquals(157.705882352941, exact, 1.0e-9);
+        assertTrue(estimate <= exact * (1.0 + 1.0e-12));
+        assertTrue(estimate >= 0.2 * exact,
+                "orthogonal sign probe should avoid severe underestimation on this cancellation case");
+    }
+
     @Test void conditionEstimatorBoundsAnAdversarialTriangularMatrix() {
         LUDecomposition decomposition = LUDecomposition.factor(Matrix.of(new double[][]{
                 {1.0, 1.0, 1.0, 1.0},
