@@ -17,6 +17,22 @@ class PivotedQRDecompositionTest {
     }
 
     @Test
+    void rankThresholdUsesLargestOriginalColumnTwoNorm() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {3.0, 0.0},
+                {4.0, 0.0},
+                {0.0, 2.0}
+        });
+        Tolerance tolerance = Tolerance.relativeOnly(0.1);
+
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(matrix, tolerance);
+
+        assertEquals(0.5, decomposition.rankThreshold(), 1.0e-12);
+        assertNotEquals(tolerance.relative() * matrix.normInfinity(),
+                decomposition.rankThreshold(), 1.0e-12);
+    }
+
+    @Test
     void exposesNumericalRankDiagnostics() {
         Tolerance tolerance = Tolerance.relativeOnly(1.0e-10);
         Matrix fullRankMatrix = Matrix.of(new double[][]{
