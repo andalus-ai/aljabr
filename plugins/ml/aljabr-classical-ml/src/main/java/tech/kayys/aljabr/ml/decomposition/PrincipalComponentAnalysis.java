@@ -60,6 +60,41 @@ public final class PrincipalComponentAnalysis {
         return fitInternal(observations, componentCount, options, tolerance);
     }
 
+    /**
+     * Fits the smallest leading component set whose cumulative explained variance
+     * reaches the requested fraction. The full spectrum is decomposed only once.
+     *
+     * @param targetVariance cumulative explained-variance target in (0, 1]
+     */
+    public static PrincipalComponentAnalysis fitForExplainedVariance(
+            Matrix observations, double targetVariance) {
+        return fitForExplainedVariance(observations, targetVariance,
+                PrincipalComponentAnalysisOptions.defaults());
+    }
+
+    /** Fits variance-selected PCA with explicit preprocessing options. */
+    public static PrincipalComponentAnalysis fitForExplainedVariance(
+            Matrix observations, double targetVariance, PrincipalComponentAnalysisOptions options) {
+        Objects.requireNonNull(observations, "observations");
+        validateVarianceTarget(targetVariance);
+        PrincipalComponentAnalysis full = fit(observations,
+                Math.min(observations.rows(), observations.columns()), options);
+        return full.retainComponents(full.componentCountForExplainedVariance(targetVariance));
+    }
+
+    /** Fits variance-selected PCA with explicit preprocessing and decomposition tolerance. */
+    public static PrincipalComponentAnalysis fitForExplainedVariance(
+            Matrix observations, double targetVariance, PrincipalComponentAnalysisOptions options,
+            Tolerance tolerance) {
+        Objects.requireNonNull(observations, "observations");
+        Objects.requireNonNull(options, "options");
+        Objects.requireNonNull(tolerance, "tolerance");
+        validateVarianceTarget(targetVariance);
+        PrincipalComponentAnalysis full = fit(observations,
+                Math.min(observations.rows(), observations.columns()), options, tolerance);
+        return full.retainComponents(full.componentCountForExplainedVariance(targetVariance));
+    }
+
     private static PrincipalComponentAnalysis fitInternal(Matrix observations, int componentCount,
             PrincipalComponentAnalysisOptions options, Tolerance tolerance) {
         Objects.requireNonNull(observations, "observations");
@@ -223,6 +258,59 @@ public final class PrincipalComponentAnalysis {
     public boolean standardized() { return !allOne(featureScales); }
     /** True when component scores are whitened. */
     public boolean whitened() { return !allOne(whiteningScales); }
+
+    /** Cumulative explained-variance fractions for retained components (scree data). */
+    public double[] cumulativeExplainedVarianceRatios() {
+        double[] cumulative = new double[explainedVarianceRatios.length];
+        double total = 0.0;
+        for (int i = 0; i < cumulative.length; i++) {
+            total += explainedVarianceRatios[i];
+            cumulative[i] = Math.min(1.0, total);
+        }
+        return cumulative;
+    }
+
+    /** Returns the smallest retained component count meeting a cumulative variance target. */
+    public int componentCountForExplainedVariance(double targetVariance) {
+        validateVarianceTarget(targetVariance);
+        double[] cumulative = cumulativeExplainedVarianceRatios();
+        if (cumulative.length == 0 || cumulative[cumulative.length - 1] == 0.0) {
+            throw new IllegalStateException("cannot select components from zero-variance data");
+        }
+        if (targetVariance == 1.0) return cumulative.length;
+        for (int i = 0; i < cumulative.length; i++) {
+            if (cumulative[i] >= targetVariance) return i + 1;
+        }
+        return cumulative.length;
+    }
+
+    PrincipalComponentAnalysis retainComponents(int count) {
+        if (count < 1 || count > components.columns()) {
+            throw new IllegalArgumentException("retained component count is out of range");
+        }
+        if (count == components.columns()) return this;
+        double[][] directions = new double[featureCount][count];
+        for (int row = 0; row < featureCount; row++) {
+            for (int column = 0; column < count; column++) {
+                directions[row][column] = components.get(row, column);
+            }
+        }
+        double[] retainedSingular = java.util.Arrays.copyOf(singularValues, count);
+        double[] retainedRatios = java.util.Arrays.copyOf(explainedVarianceRatios, count);
+        double[] retainedWhitening = java.util.Arrays.copyOf(whiteningScales, count);
+        PrincipalComponentAnalysisDiagnostics retainedDiagnostics =
+                new PrincipalComponentAnalysisDiagnostics(diagnostics.numericalRank(),
+                        diagnostics.rankThreshold(), diagnostics.conditionNumber(),
+                        diagnostics.effectiveConditionNumber(), count, diagnostics.rankDeficient());
+        return new PrincipalComponentAnalysis(mean, Matrix.of(directions), retainedSingular,
+                retainedRatios, featureScales, retainedWhitening, retainedDiagnostics, featureCount);
+    }
+
+    private static void validateVarianceTarget(double targetVariance) {
+        if (!Double.isFinite(targetVariance) || targetVariance <= 0.0 || targetVariance > 1.0) {
+            throw new IllegalArgumentException("targetVariance must be finite and in (0, 1]");
+        }
+    }
     /** Numerical rank and condition estimates for the fitted preprocessed data. */
     public PrincipalComponentAnalysisDiagnostics diagnostics() { return diagnostics; }
 
