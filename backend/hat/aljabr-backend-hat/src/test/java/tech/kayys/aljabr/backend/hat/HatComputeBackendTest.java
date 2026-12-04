@@ -10,6 +10,7 @@ import tech.kayys.aljabr.core.tensor.DType;
 import tech.kayys.aljabr.core.tensor.Shape;
 import tech.kayys.aljabr.core.tensor.TensorLayout;
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
+import tech.kayys.aljabr.backend.testkit.AxisMaxBackendContract;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -90,6 +91,12 @@ public class HatComputeBackendTest {
                 assertArrayEquals(new long[] { 1L, 5L }, indexed.winningIndices());
             }
         }
+    }
+
+    @Test
+    public void testAxisMaximumSatisfiesSharedBackendContract() {
+        AxisMaxBackendContract.assertAxisMaxContract(
+                backend, AxisMaxBackendContract.ResultOwnership.CPU_FALLBACK);
     }
 
     @Test
