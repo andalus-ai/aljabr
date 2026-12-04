@@ -33,7 +33,7 @@ class GraphExecutorTest {
                 OpType.RESHAPE, OpType.SLICE, OpType.INDEX_SELECT, OpType.INDEX_ADD,
                 OpType.CAT, OpType.FLATTEN, OpType.UNSQUEEZE, OpType.SQUEEZE, OpType.TRANSPOSE,
                 OpType.MEAN, OpType.SUM,
-                OpType.RELU, OpType.SILU, OpType.SIGMOID, OpType.TANH, OpType.EXP, OpType.LOG, OpType.POW, OpType.SIGN, OpType.SQRT);
+                OpType.RELU, OpType.SILU, OpType.GELU, OpType.SIGMOID, OpType.TANH, OpType.EXP, OpType.LOG, OpType.POW, OpType.SIGN, OpType.SQRT);
         Set<OpType> registered = EnumSet.noneOf(OpType.class);
 
         for (OpType operation : OpType.values()) {
@@ -116,6 +116,24 @@ class GraphExecutorTest {
         assertSame(result, gradients[0]);
         assertEquals(6, releases.get(),
                 "sigmoid, zero base, ones, complement and output term are temporary");
+    }
+
+    @Test
+    void geluVjpUsesTanhApproximationAndReleasesEveryIntermediate() {
+        AtomicInteger created = new AtomicInteger();
+        AtomicInteger released = new AtomicInteger();
+        Tensor input = arithmeticTensor(created, released);
+        Tensor gradient = arithmeticTensor(created, released);
+
+        Tensor[] gradients = OperationBackwardFunctions.forOperation(OpType.GELU)
+                .apply(tensor(new AtomicInteger()), gradient, List.of(input), new Object[0]);
+
+        assertEquals(1, gradients.length);
+        assertEquals(created.get() - 1, released.get(),
+                "all intermediate tensors must be released while the returned gradient remains owned");
+        gradients[0].release();
+        assertEquals(created.get(), released.get(),
+                "the returned input gradient is independently caller-owned");
     }
 
     @Test
@@ -520,6 +538,26 @@ class GraphExecutorTest {
                     if (method.getName().equals("equals")) return proxy == args[0];
                     Tensor result = operations.get(method.getName());
                     if (result != null) return result;
+                    throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    private static Tensor arithmeticTensor(AtomicInteger created, AtomicInteger released) {
+        return (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> {
+                    if (method.getName().equals("release")) {
+                        released.incrementAndGet();
+                        return null;
+                    }
+                    if (method.getName().equals("toString")) return "GeluTrackingTensor";
+                    if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+                    if (method.getName().equals("equals")) return proxy == args[0];
+                    if (Tensor.class.isAssignableFrom(method.getReturnType())) {
+                        created.incrementAndGet();
+                        return arithmeticTensor(created, released);
+                    }
                     throw new UnsupportedOperationException(method.getName());
                 });
     }
