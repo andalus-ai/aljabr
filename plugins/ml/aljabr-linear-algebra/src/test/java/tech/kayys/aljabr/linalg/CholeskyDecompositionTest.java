@@ -108,4 +108,30 @@ class CholeskyDecompositionTest {
         assertEquals(2.0 * Math.log(1.0e-200), small.logDeterminant(), 1e-12);
         assertEquals(0.0, small.determinant());
     }
+
+    @Test void factorsAndSolvesAcrossExtremeDiagonalDynamicRange() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0e300, 0.0},
+                {0.0, 1.0e-300}
+        });
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(a);
+
+        Matrix expected = Matrix.of(new double[][]{
+                {2.0, -3.0},
+                {4.0, -5.0}
+        });
+        Matrix rightHandSides = a.multiply(expected);
+        Matrix actual = decomposition.solve(rightHandSides);
+
+        for (int row = 0; row < expected.rows(); row++) {
+            for (int column = 0; column < expected.columns(); column++) {
+                assertEquals(expected.get(row, column), actual.get(row, column), 1e-12);
+            }
+        }
+
+        assertEquals(0.0, decomposition.logDeterminant(), 1e-12);
+        assertTrue(Double.isFinite(decomposition.lower().get(0, 0)));
+        assertTrue(Double.isFinite(decomposition.lower().get(1, 1)));
+    }
+
 }
