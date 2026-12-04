@@ -252,43 +252,52 @@ public final class OperationBackwardFunctions {
     }
 
     /**
-     * Routes the scalar upstream gradient to the first logical maximum.
-     * The forward pass records the winning index; backward never recomputes
-     * the reduction and therefore preserves its deterministic tie policy.
+     * Global MAX routes the scalar upstream gradient to the backend-selected
+     * first winning logical element. The saved index is supplied by GraphNode
+     * metadata through the executor, not recomputed from potentially-mutated input.
      */
     private static Tensor[] max(
             Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
-        if (arguments.length == 0
-                || !(arguments[arguments.length - 1] instanceof GraphNode.MaxReductionMetadata metadata)) {
+        if (arguments.length == 0 || !(arguments[0] instanceof Long winningIndex)) {
             throw new UnsupportedOperationException(
-                    "MAX backward requires winning-index metadata from an indexed maximum backend");
+                    "MAX backward requires a recorded winning-index reduction result");
         }
         Tensor input = inputs.get(0);
-        if (metadata.winningIndex() >= input.numel()) {
-            throw new IllegalStateException("Recorded MAX winning index is outside the input tensor");
+        if (winningIndex >= input.numel()) {
+            throw new IllegalStateException("Recorded MAX index " + winningIndex
+                    + " is outside input element count " + input.numel());
         }
         int index;
         try {
-            index = Math.toIntExact(metadata.winningIndex());
+            index = Math.toIntExact(winningIndex);
         } catch (ArithmeticException tooLarge) {
             throw new UnsupportedOperationException(
-                    "MAX backward index exceeds the current I32 scatter-index capability", tooLarge);
+                    "MAX backward currently requires an I32-addressable winning index", tooLarge);
         }
 
-        Tensor zeros = input.zerosLike();
-        Tensor flattened = null;
-        Tensor indices = null;
+        Tensor indices = TensorFactory.of(new int[] { index }, input.backend(), 1);
+        Tensor zeroLike = null;
+        Tensor zeros = null;
         Tensor scattered = null;
         try {
-            flattened = zeros.flatten();
-            indices = TensorFactory.of(new int[] { index }, input.backend(), 1);
-            scattered = flattened.indexAdd(0, indices, gradient);
-            return new Tensor[] { scattered.reshape(input.shape().dims()) };
+            zeroLike = input.zerosLike();
+            zeros = zeroLike.reshape(input.numel());
+            scattered = zeros.indexAdd(0, indices, gradient);
+            Tensor inputGradient = scattered.reshape(input.shape().dims());
+            scattered.release();
+            scattered = null;
+            return new Tensor[] { inputGradient };
+        } catch (RuntimeException | Error failure) {
+            if (scattered != null) {
+                try { scattered.release(); } catch (RuntimeException | Error cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+            throw failure;
         } finally {
-            if (scattered != null) scattered.release();
-            if (indices != null) indices.release();
-            if (flattened != null) flattened.release();
-            zeros.release();
+            indices.release();
+            if (zeros != null) zeros.release();
+            if (zeroLike != null) zeroLike.release();
         }
     }
 
