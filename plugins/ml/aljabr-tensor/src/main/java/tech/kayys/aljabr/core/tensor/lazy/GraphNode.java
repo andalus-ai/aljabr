@@ -124,6 +124,10 @@ public final class GraphNode {
         this.operationMetadata = Objects.requireNonNull(operationMetadata, "operationMetadata");
     }
 
+    public Object getOperationMetadata() {
+        return operationMetadata;
+    }
+
     /**
      * Returns operation arguments with runtime metadata appended when present.
      * The returned array is always independent of the node's stored arguments.
@@ -136,6 +140,22 @@ public final class GraphNode {
         Object[] arguments = java.util.Arrays.copyOf(args, args.length + 1);
         arguments[args.length] = metadata;
         return arguments;
+    }
+
+    /** Per-output winner metadata for an axis-wise MAX reduction. */
+    public record AxisMaxReductionMetadata(int axis, boolean keepDim, long[] winningIndices) {
+        public AxisMaxReductionMetadata {
+            if (axis < 0) throw new IllegalArgumentException("Reduction axis must be non-negative");
+            winningIndices = Objects.requireNonNull(winningIndices, "winningIndices").clone();
+            for (long index : winningIndices) {
+                if (index < 0) throw new IllegalArgumentException("Winning indices must be non-negative");
+            }
+        }
+
+        @Override
+        public long[] winningIndices() {
+            return winningIndices.clone();
+        }
     }
 
     /** First-winner metadata for a global MAX reduction. */
@@ -197,6 +217,7 @@ public final class GraphNode {
         Tensor materialized = materializedData;
         materializedData = null;
         maxReductionIndex = null;
+        operationMetadata = null;
         return materialized;
     }
 
