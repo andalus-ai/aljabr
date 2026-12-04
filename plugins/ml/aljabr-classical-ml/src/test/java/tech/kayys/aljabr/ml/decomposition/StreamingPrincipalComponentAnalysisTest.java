@@ -131,6 +131,50 @@ class StreamingPrincipalComponentAnalysisTest {
                 streaming.diagnostics().effectiveConditionNumber(), 1e-8);
     }
 
+    @Test
+    void selectsComponentsByExplainedVarianceAndMatchesBatchPca() {
+        double[][] values = {
+                {2.0, 0.0}, {-2.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}
+        };
+        Matrix observations = Matrix.of(values);
+        PrincipalComponentAnalysis batch = PrincipalComponentAnalysis.fitForExplainedVariance(
+                observations, 0.75);
+        PrincipalComponentAnalysis streaming = new StreamingPrincipalComponentAnalysis(2)
+                .addAll(values).fitForExplainedVariance(0.75);
+        PrincipalComponentAnalysis streamingFull = new StreamingPrincipalComponentAnalysis(2)
+                .addAll(values).fitForExplainedVariance(1.0);
+
+        assertEquals(1, batch.components().columns());
+        assertEquals(batch.components().columns(), streaming.components().columns());
+        assertEquals(batch.totalExplainedVarianceRatio(),
+                streaming.totalExplainedVarianceRatio(), 1e-12);
+        assertEquals(2, streamingFull.components().columns());
+        assertMatrixClose(batch.transform(observations), streaming.transform(observations), 1e-10);
+    }
+
+    @Test
+    void varianceSelectionHonorsOptionsAndRejectsInvalidTargets() {
+        double[][] values = {
+                {0.0, 0.0}, {1.0, 100.0}, {2.0, 0.0}, {3.0, -100.0},
+                {4.0, 50.0}, {5.0, -50.0}
+        };
+        PrincipalComponentAnalysis selected = new StreamingPrincipalComponentAnalysis(2)
+                .addAll(values)
+                .fitForExplainedVariance(0.9, PrincipalComponentAnalysisOptions.standardizedAndWhitened());
+        assertTrue(selected.standardized());
+        assertTrue(selected.whitened());
+        assertTrue(selected.totalExplainedVarianceRatio() >= 0.9);
+
+        StreamingPrincipalComponentAnalysis invalid = new StreamingPrincipalComponentAnalysis(2)
+                .addAll(values);
+        assertThrows(IllegalArgumentException.class, () -> invalid.fitForExplainedVariance(1.1));
+        assertThrows(IllegalArgumentException.class, () -> invalid.fitForExplainedVariance(Double.NaN));
+        assertThrows(IllegalStateException.class,
+                () -> new StreamingPrincipalComponentAnalysis(2)
+                        .addAll(new double[][] {{1.0, 2.0}, {1.0, 2.0}})
+                        .fitForExplainedVariance(0.8));
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());

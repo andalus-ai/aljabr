@@ -156,6 +156,36 @@ class QRDecompositionTest {
                 () -> decomposition.applyQTranspose(Vector.of(1, 2)));
     }
 
+    @Test
+    void exposesRankThresholdAndDiagonalConditionIndicator() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {3.0, 0.0},
+                {0.0, 2.0},
+                {0.0, 0.0}
+        });
+        Tolerance tolerance = Tolerance.relativeOnly(1.0e-10);
+
+        QRDecomposition decomposition = QRDecomposition.factor(matrix, tolerance);
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(matrix, tolerance);
+
+        assertEquals(3.0e-10, decomposition.rankThreshold(), 1.0e-24);
+        assertEquals(1.5, decomposition.diagonalConditionEstimate(), 1.0e-12);
+        assertEquals(svd.conditionNumber(), decomposition.diagonalConditionEstimate(), 1.0e-12);
+    }
+
+    @Test
+    void diagonalConditionIndicatorReflectsTriangularDiagonalSpread() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e6, 0.0},
+                {0.0, 1.0},
+                {0.0, 0.0}
+        });
+
+        QRDecomposition decomposition = QRDecomposition.factor(matrix);
+
+        assertEquals(1.0e6, decomposition.diagonalConditionEstimate(), 1.0e-6);
+    }
+
     private static void assertVectorClose(Vector expected, Vector actual, double tolerance) {
         assertEquals(expected.size(), actual.size());
         for (int i = 0; i < expected.size(); i++)
