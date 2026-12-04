@@ -38,6 +38,7 @@ public final class OperationBackwardFunctions {
             case INDEX_ADD -> OperationBackwardFunctions::indexAdd;
             case CAT -> OperationBackwardFunctions::cat;
             case MEAN -> OperationBackwardFunctions::mean;
+            case MAX -> OperationBackwardFunctions::max;
             case SUM -> OperationBackwardFunctions::sum;
             case RELU -> OperationBackwardFunctions::relu;
             case SILU -> OperationBackwardFunctions::silu;
@@ -247,6 +248,53 @@ public final class OperationBackwardFunctions {
             leftTranspose.release();
             if (leftExpandedGradient != null) leftExpandedGradient.release();
             if (rightExpandedGradient != null) rightExpandedGradient.release();
+        }
+    }
+
+    /**
+     * Global MAX routes the scalar upstream gradient to the backend-selected
+     * first winning logical element. The saved index is supplied by GraphNode
+     * metadata through the executor, not recomputed from potentially-mutated input.
+     */
+    private static Tensor[] max(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        if (arguments.length == 0 || !(arguments[0] instanceof Long winningIndex)) {
+            throw new UnsupportedOperationException(
+                    "MAX backward requires a recorded winning-index reduction result");
+        }
+        Tensor input = inputs.get(0);
+        if (winningIndex >= input.numel()) {
+            throw new IllegalStateException("Recorded MAX index " + winningIndex
+                    + " is outside input element count " + input.numel());
+        }
+        int index;
+        try {
+            index = Math.toIntExact(winningIndex);
+        } catch (ArithmeticException tooLarge) {
+            throw new UnsupportedOperationException(
+                    "MAX backward currently requires an I32-addressable winning index", tooLarge);
+        }
+
+        Tensor indices = TensorFactory.of(new int[] { index }, input.backend(), 1);
+        Tensor zeros = null;
+        Tensor flattened = null;
+        Tensor scattered = null;
+        try {
+            zeros = TensorFactory.zeros(input.backend(), input.numel());
+            flattened = input.reshape(input.numel());
+            scattered = zeros.indexAdd(0, indices, gradient);
+            return new Tensor[] { scattered.reshape(input.shape().dims()) };
+        } catch (RuntimeException | Error failure) {
+            if (scattered != null) {
+                try { scattered.release(); } catch (RuntimeException | Error cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+            throw failure;
+        } finally {
+            indices.release();
+            if (zeros != null) zeros.release();
+            if (flattened != null) flattened.release();
         }
     }
 
