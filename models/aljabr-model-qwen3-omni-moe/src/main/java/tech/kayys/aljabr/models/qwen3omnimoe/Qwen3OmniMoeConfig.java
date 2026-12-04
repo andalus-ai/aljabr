@@ -145,12 +145,23 @@ public record Qwen3OmniMoeConfig(
             int melBins,
             int outputDimension,
             int downsampleHiddenSize,
-            int convolutionChunkSize) {
+            int convolutionChunkSize,
+            int windowSize,
+            int inferenceWindowSize,
+            int maximumSourcePositions,
+            double dropout) {
         public AudioEncoderConfig {
             requirePositive(modelDimension, layers, attentionHeads, feedForwardDimension,
-                    melBins, outputDimension, downsampleHiddenSize, convolutionChunkSize);
+                    melBins, outputDimension, downsampleHiddenSize, convolutionChunkSize,
+                    windowSize, inferenceWindowSize, maximumSourcePositions);
             if (modelDimension % attentionHeads != 0) {
                 throw new IllegalArgumentException("Audio model dimension must be divisible by attention heads");
+            }
+            if (!(dropout >= 0.0 && dropout < 1.0)) {
+                throw new IllegalArgumentException("Audio encoder dropout must be in [0, 1)");
+            }
+            if (inferenceWindowSize < windowSize) {
+                throw new IllegalArgumentException("Audio inference window must be >= its base window");
             }
         }
     }
@@ -231,7 +242,11 @@ public record Qwen3OmniMoeConfig(
                 integer(map, "num_mel_bins"),
                 integer(map, "output_dim"),
                 integer(map, "downsample_hidden_size"),
-                integer(map, "conv_chunksize"));
+                integer(map, "conv_chunksize"),
+                integer(map, "n_window"),
+                integer(map, "n_window_infer"),
+                integer(map, "max_source_positions"),
+                decimal(map, "dropout", 0.0));
     }
 
     private static CodePredictorConfig codePredictorConfig(Map<String, ?> map) {
