@@ -83,10 +83,12 @@ class F32ToQ4_1TensorTransformerTest {
         }
         assertThrows(IOException.class,
                 () -> new F32ToQ4_1TensorTransformer().outputLength(31L * Float.BYTES, 31L));
-        assertThrows(IOException.class,
-                () -> new F32ToQ4_1TensorTransformer().transform(
-                        FileChannel.open(source, StandardOpenOption.READ), 0,
-                        31L * Float.BYTES, FileChannel.open(target, StandardOpenOption.WRITE)));
+        try (FileChannel input = FileChannel.open(source, StandardOpenOption.READ);
+             FileChannel output = FileChannel.open(target, StandardOpenOption.WRITE)) {
+            assertThrows(IOException.class,
+                    () -> new F32ToQ4_1TensorTransformer().transform(
+                            input, 0, 31L * Float.BYTES, output));
+        }
     }
 
     private static byte[] ggmlQ4_1Reference(float[] values) {
