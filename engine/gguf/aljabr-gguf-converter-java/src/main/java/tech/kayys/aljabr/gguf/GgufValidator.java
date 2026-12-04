@@ -12,7 +12,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Validates GGUF structure and selected model metadata invariants.
@@ -33,6 +35,19 @@ public final class GgufValidator {
     }
 
     public static ValidationResult validate(Path path) throws IOException {
+        return validate(path, GgufArchitectureSchemaRegistry.defaults());
+    }
+
+    /**
+     * Validates a GGUF file using the supplied architecture metadata profiles.
+     * The registry supplements the common dimension checks; it does not replace
+     * structural or tokenizer validation.
+     */
+    public static ValidationResult validate(
+            Path path,
+            GgufArchitectureSchemaRegistry architectureSchemas) throws IOException {
+        Objects.requireNonNull(path, "path");
+        Objects.requireNonNull(architectureSchemas, "architectureSchemas");
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
 
@@ -55,14 +70,8 @@ public final class GgufValidator {
             }
 
             if (architecture != null) {
-                validatePresentArchitectureDimensions(metadata, architecture, errors);
-            }
-            if ("llama".equals(architecture)) {
-                requireArchitectureMetadata(metadata, "llama.block_count", errors);
-                requireArchitectureMetadata(metadata, "llama.embedding_length", errors);
-                requireArchitectureMetadata(metadata, "llama.feed_forward_length", errors);
-                requireArchitectureMetadata(metadata, "llama.attention.head_count", errors);
-                requireArchitectureMetadata(metadata, "llama.context_length", errors);
+                validateArchitectureMetadata(
+                        metadata, architecture, architectureSchemas.schemaFor(architecture).orElse(null), errors);
             }
 
             long alignment = metadata.get("general.alignment") instanceof Number number
@@ -278,24 +287,24 @@ public final class GgufValidator {
             "expert_count",
             "expert_used_count");
 
-    private static void validatePresentArchitectureDimensions(
+    private static void validateArchitectureMetadata(
             java.util.Map<String, Object> metadata,
             String architecture,
+            GgufArchitectureSchemaRegistry.ArchitectureSchema schema,
             List<String> errors) {
-        for (String dimension : POSITIVE_ARCHITECTURE_DIMENSIONS) {
+        Set<String> dimensions = new TreeSet<>(POSITIVE_ARCHITECTURE_DIMENSIONS);
+        Set<String> requiredFields = schema == null
+                ? Set.of()
+                : new TreeSet<>(schema.requiredPositiveIntegerFields());
+        dimensions.addAll(requiredFields);
+
+        for (String dimension : dimensions) {
             String key = architecture + "." + dimension;
             if (metadata.containsKey(key)) {
                 checkPositiveIntegerMetadata(metadata, key, errors);
+            } else if (requiredFields.contains(dimension)) {
+                errors.add("Missing required metadata: " + key);
             }
-        }
-    }
-
-    private static void requireArchitectureMetadata(
-            java.util.Map<String, Object> metadata,
-            String key,
-            List<String> errors) {
-        if (!metadata.containsKey(key)) {
-            errors.add("Missing required metadata: " + key);
         }
     }
 
