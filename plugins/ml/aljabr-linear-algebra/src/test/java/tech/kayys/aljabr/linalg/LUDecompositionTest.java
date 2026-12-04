@@ -148,6 +148,8 @@ class LUDecompositionTest {
             Matrix lower = decomposition.lowerFactor();
             Matrix upper = decomposition.upperFactor();
             int[] permutation = decomposition.permutation();
+            assertEquals(1, permutation[0],
+                    "the constructed input must exercise a first-step row pivot");
             Matrix permutedMatrix = Matrix.of(java.util.Arrays.stream(permutation)
                     .mapToObj(row -> permutedValues[row].clone())
                     .toArray(double[][]::new));
