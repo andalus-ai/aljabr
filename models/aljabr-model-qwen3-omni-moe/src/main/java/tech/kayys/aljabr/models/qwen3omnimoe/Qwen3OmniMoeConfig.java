@@ -125,12 +125,9 @@ public record Qwen3OmniMoeConfig(
         public TextConfig {
             requirePositive(hiddenSize, intermediateSize, layers, attentionHeads,
                     keyValueHeads, headDimension, vocabularySize, maximumPositions);
-            if (hiddenSize != attentionHeads * headDimension) {
-                throw new IllegalArgumentException("hiddenSize must equal attentionHeads * headDimension");
-            }
-            if (hiddenSize % keyValueHeads != 0) {
-                throw new IllegalArgumentException("hiddenSize must be divisible by keyValueHeads");
-            }
+            // Qwen3-Omni Talker uses a per-head projection dimension that
+            // is not necessarily hiddenSize / attentionHeads. Keep the
+            // checkpoint's explicit headDimension instead of assuming equality.
             if (experts < 0 || expertsPerToken < 0 || expertsPerToken > experts) {
                 throw new IllegalArgumentException("Invalid MoE expert configuration");
             }
@@ -170,12 +167,9 @@ public record Qwen3OmniMoeConfig(
         public CodePredictorConfig {
             requirePositive(hiddenSize, intermediateSize, layers, attentionHeads,
                     keyValueHeads, headDimension, codeGroups, vocabularySize);
-            if (hiddenSize != attentionHeads * headDimension) {
-                throw new IllegalArgumentException("Code predictor hidden/head dimensions are inconsistent");
-            }
-            if (hiddenSize % keyValueHeads != 0) {
-                throw new IllegalArgumentException("Code predictor hidden size must be divisible by KV heads");
-            }
+            // The checkpoint may project attention into a wider space than
+            // its residual hidden dimension; validate each dimension without
+            // imposing a false hiddenSize == heads * headDimension invariant.
         }
     }
 
