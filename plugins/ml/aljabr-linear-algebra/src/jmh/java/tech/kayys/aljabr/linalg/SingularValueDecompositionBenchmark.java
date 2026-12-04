@@ -15,6 +15,7 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.infra.Blackhole;
 
 /**
  * Reproducible baseline for the one-sided Jacobi SVD.
@@ -40,6 +41,8 @@ public class SingularValueDecompositionBenchmark {
     public String spectrum;
 
     private Matrix matrix;
+    private Matrix rightHandSides;
+    private SingularValueDecomposition decomposition;
 
     @Setup(Level.Trial)
     public void setUp() {
@@ -54,6 +57,10 @@ public class SingularValueDecompositionBenchmark {
         matrix = "random".equals(spectrum)
                 ? randomMatrix(rows, columns, random)
                 : prescribedSpectrumMatrix(rows, columns, random, spectrum);
+        rightHandSides = randomMatrix(rows, 4, new SplittableRandom(0x535644524853L));
+        // Pre-factor once for solve/pseudoinverse benchmarks so those methods
+        // measure the downstream operation rather than repeating factorization.
+        decomposition = SingularValueDecomposition.factor(matrix);
     }
 
     private static Matrix randomMatrix(int rows, int columns, SplittableRandom random) {
@@ -142,7 +149,19 @@ public class SingularValueDecompositionBenchmark {
     }
 
     @Benchmark
-    public int factor() {
-        return SingularValueDecomposition.factor(matrix).singularValues().length;
+    public void factor(Blackhole blackhole) {
+        blackhole.consume(SingularValueDecomposition.factor(matrix));
+    }
+
+    /** Measures the public multi-RHS least-squares API on a precomputed factorization. */
+    @Benchmark
+    public void solve(Blackhole blackhole) {
+        blackhole.consume(decomposition.solve(rightHandSides));
+    }
+
+    /** Measures materialization of the tolerance-truncated Moore-Penrose inverse. */
+    @Benchmark
+    public void pseudoInverse(Blackhole blackhole) {
+        blackhole.consume(decomposition.pseudoInverse());
     }
 }

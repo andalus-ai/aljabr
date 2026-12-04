@@ -56,13 +56,12 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
         if (!"file".equalsIgnoreCase(request.output().getScheme())) {
             throw new IOException("GGUF executor requires a file: output URI: " + request.output());
         }
-        if (!request.options().isEmpty()) {
-            throw new IOException("Unsupported GGUF conversion options: " + request.options().keySet());
-        }
+        GgufConversionOptions options = GgufConversionOptions.from(request);
 
         Path target = Path.of(request.output()).toAbsolutePath().normalize();
-        Map<String, GgufMetaValue> metadata = metadata(model);
         List<StreamingGgufWriter.TensorPayload> tensors = new ArrayList<>(model.tensors().size());
+        List<TensorDescriptor> tensorsWithPreservedTypeMetadata = new ArrayList<>();
+        List<TensorDescriptor> tensorsWithTransformedTypeMetadata = new ArrayList<>();
         long payloadBytes = 0L;
         for (TensorDescriptor tensor : model.tensors()) {
             PayloadReference payload = tensor.payload();
@@ -73,29 +72,52 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
             if (target.equals(source)) {
                 throw new IOException("Output must not replace a source tensor container: " + source);
             }
-            GgmlType type;
+            GgmlType sourceType;
             try {
-                type = GgmlType.fromLabel(tensor.dataType());
+                sourceType = GgmlType.fromLabel(tensor.dataType());
             } catch (IllegalArgumentException unsupported) {
                 throw new IOException("Tensor '" + tensor.name() + "' uses unsupported GGUF dtype '"
                         + tensor.dataType() + "'", unsupported);
             }
+            long[] shape = ggufShape(tensor, model.sourceFormat());
             long offset = absoluteOffset(payload, source, model.sourceFormat());
-            validatePayload(tensor, payload, source, offset, type);
+            validatePayload(tensor, payload, source, offset, sourceType);
+
+            GgmlType targetType = options.outputType().orElse(sourceType);
+            GgufTensorPayloadTransformer transformer = transformerFor(
+                    tensor, shape, sourceType, targetType);
+            long elements = elementCount(shape, tensor.name());
+            long outputLength = transformer == null
+                    ? payload.length()
+                    : transformer.outputLength(payload.length(), elements);
+            long expectedOutputLength;
             try {
-                payloadBytes = Math.addExact(payloadBytes, payload.length());
+                expectedOutputLength = targetType.bytesFor(elements);
+            } catch (IllegalArgumentException invalidLayout) {
+                throw new IOException("Tensor '" + tensor.name() + "' cannot be represented as "
+                        + targetType.label, invalidLayout);
+            }
+            if (outputLength != expectedOutputLength) {
+                throw new IOException("Tensor '" + tensor.name() + "' encoder produced an invalid "
+                        + targetType.label + " payload size");
+            }
+            try {
+                payloadBytes = Math.addExact(payloadBytes, outputLength);
             } catch (ArithmeticException overflow) {
                 throw new IOException("Total tensor payload size overflows long", overflow);
             }
             tensors.add(new StreamingGgufWriter.TensorPayload(
-                    tensor.name(),
-                    ggufShape(tensor, model.sourceFormat()),
-                    type,
-                    source,
-                    offset,
-                    payload.length()));
+                    tensor.name(), shape, targetType, source, offset,
+                    payload.length(), outputLength, transformer));
+            if (transformer == null) {
+                tensorsWithPreservedTypeMetadata.add(tensor);
+            } else {
+                tensorsWithTransformedTypeMetadata.add(tensor);
+            }
         }
 
+        Map<String, GgufMetaValue> metadata = metadata(
+                model, tensorsWithPreservedTypeMetadata, tensorsWithTransformedTypeMetadata);
         StreamingGgufWriter.WriteResult written = StreamingGgufWriter.write(
                 target, metadata, tensors, ggufAlignment(model));
         return new ConversionExecutionResult(
@@ -106,6 +128,35 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
                 payloadBytes,
                 plan.compatibility(),
                 untransferredKeys(model));
+    }
+
+    private static GgufTensorPayloadTransformer transformerFor(
+            TensorDescriptor tensor, long[] shape, GgmlType sourceType, GgmlType targetType) throws IOException {
+        if (sourceType == targetType) return null;
+        if (sourceType != GgmlType.F32) {
+            throw new IOException("GGUF output type '" + targetType.label + "' cannot be produced from "
+                    + sourceType.label + " for tensor '" + tensor.name() + "'");
+        }
+        if (targetType == GgmlType.F16) return new F32ToF16TensorTransformer();
+        if (targetType == GgmlType.Q8_0) {
+            if (shape.length == 0 || shape[0] % GgmlType.Q8_0.blockSize != 0) {
+                throw new IOException("Q8_0 tensor '" + tensor.name()
+                        + "' requires its fastest-changing dimension to be a multiple of 32");
+            }
+            return new F32ToQ8_0TensorTransformer();
+        }
+        throw new IOException("No Java GGUF conversion kernel is registered for "
+                + sourceType.label + " to " + targetType.label + " (tensor '" + tensor.name() + "')");
+    }
+
+    private static long elementCount(long[] shape, String tensorName) throws IOException {
+        try {
+            long elements = 1L;
+            for (long dimension : shape) elements = Math.multiplyExact(elements, dimension);
+            return elements;
+        } catch (ArithmeticException overflow) {
+            throw new IOException("Tensor element count overflows for '" + tensorName + "'", overflow);
+        }
     }
 
     private static void validatePlan(ModelDescriptor model, ConversionPlan plan, ConversionRequest request)
@@ -158,7 +209,10 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
         return (int) alignment;
     }
 
-    private static Map<String, GgufMetaValue> metadata(ModelDescriptor model) {
+    private static Map<String, GgufMetaValue> metadata(
+            ModelDescriptor model,
+            List<TensorDescriptor> tensorsWithPreservedTypeMetadata,
+            List<TensorDescriptor> tensorsWithTransformedTypeMetadata) {
         Map<String, GgufMetaValue> result = new LinkedHashMap<>();
         result.put("general.architecture", GgufMetaValue.ofString(model.architecture()));
         result.put("general.name", GgufMetaValue.ofString(model.identity().id()));
@@ -171,7 +225,12 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
                 putUnique(result, "aljabr.source.metadata." + key, GgufMetaValue.ofString(value)));
         model.extensions().forEach((key, value) ->
                 putUnique(result, "aljabr.source.extension." + key, GgufMetaValue.ofString(value)));
-        AmirTensorTypeCodec.encode(model.tensors()).forEach((key, value) ->
+        // A transformed tensor's source TensorType must not override the target dtype
+        // parsed from the GGUF tensor header. Preserve the rich envelope only for
+        // tensors whose storage representation was not changed.
+        AmirTensorTypeCodec.encode(tensorsWithPreservedTypeMetadata).forEach((key, value) ->
+                putUnique(result, key, GgufMetaValue.ofString(value)));
+        AmirTensorTypeCodec.encodeSourceTypes(tensorsWithTransformedTypeMetadata).forEach((key, value) ->
                 putUnique(result, key, GgufMetaValue.ofString(value)));
         for (TensorDescriptor tensor : model.tensors()) {
             tensor.extensions().forEach((key, value) ->

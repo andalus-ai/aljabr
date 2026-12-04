@@ -2,6 +2,7 @@ package tech.kayys.aljabr.linalg;
 
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalPrecision;
+import tech.kayys.aljabr.numerics.StableNorm;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
@@ -37,8 +38,9 @@ public final class QRDecomposition {
         double threshold = tolerance.absolute() + matrix.scaledNormInfinity(tolerance.relative());
 
         for (int k = 0; k < n; k++) {
-            double norm = 0.0;
-            for (int i = k; i < m; i++) norm = Math.hypot(norm, qr[i][k]);
+            StableNorm columnNorm = new StableNorm();
+            for (int i = k; i < m; i++) columnNorm.add(qr[i][k]);
+            double norm = columnNorm.value();
             if (!Double.isFinite(norm) || norm <= threshold)
                 throw new SingularMatrixException("matrix is rank-deficient at QR column " + k);
 

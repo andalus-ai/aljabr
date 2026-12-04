@@ -25,6 +25,41 @@ class CpuReductionExecutionTest {
     }
 
     @Test
+    void indexedMaximumUsesFirstLogicalIndexForTies() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1f, 7f, 3f, 7f}, backend, 2, 2)) {
+            var result = backend.maxWithIndex(input);
+            try (Tensor maximum = result.values()) {
+                assertArrayEquals(new long[] {1}, maximum.shape().dims());
+                assertArrayEquals(new float[] {7f}, maximum.toFloatArray(), 0f);
+                assertEquals(1L, result.index());
+            }
+        }
+    }
+
+    @Test
+    void indexedMaximumUsesLogicalOrderForTransposedViews() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1f, 4f, 3f, 2f}, backend, 2, 2);
+                Tensor transposed = input.transpose(0, 1)) {
+            var result = backend.maxWithIndex(transposed);
+            try (Tensor maximum = result.values()) {
+                assertArrayEquals(new float[] {4f}, maximum.toFloatArray(), 0f);
+                assertEquals(2L, result.index());
+            }
+        }
+    }
+
+    @Test
+    void indexedMaximumRejectsNaNValues() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1f, Float.NaN, 3f}, backend, 3)) {
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    IllegalArgumentException.class, () -> backend.maxWithIndex(input));
+        }
+    }
+
+    @Test
     void axisReductionsPreserveKeepDimensionAndNegativeAxisBehavior() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1f, 2f, 3f, 4f}, backend, 2, 2);
