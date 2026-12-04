@@ -20,7 +20,11 @@ public final class SymmetricEigenDecomposition {
     }
 
     public static SymmetricEigenDecomposition factor(Matrix matrix) {
+<<<<<<< HEAD
         return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
+=======
+        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     public static SymmetricEigenDecomposition factor(Matrix matrix, Tolerance tolerance) {

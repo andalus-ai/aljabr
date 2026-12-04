@@ -36,4 +36,51 @@ class LUDecompositionTest {
         assertThrows(SingularMatrixException.class,
                 () -> LUDecomposition.factor(Matrix.of(new double[][]{{1, 0}, {0, 1e-9}}), new Tolerance(1e-8, 0)));
     }
+<<<<<<< HEAD
+=======
+    @Test void solvesWellConditionedSmallScaleSystemWithDefaultTolerance() {
+        Matrix a = Matrix.of(new double[][]{{0, 2e-15}, {1e-15, 1e-15}});
+        Vector b = Vector.of(4e-15, 3e-15);
+        Vector x = LUDecomposition.factor(a).solve(b);
+        assertEquals(1.0, x.get(0), 1e-12);
+        assertEquals(2.0, x.get(1), 1e-12);
+    }
+
+
+    @Test void usesScaledPartialPivotingForRowsWithDifferentMagnitudes() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-4, 1.0e4}, {1.0e-5, 1.0}});
+        Vector expected = Vector.of(2.0, -3.0);
+        Vector rightHandSide = a.multiply(expected);
+
+        Vector actual = LUDecomposition.factor(a).solve(rightHandSide);
+        Vector residual = a.multiply(actual).subtract(rightHandSide);
+
+        assertEquals(expected.get(0), actual.get(0), 1.0e-8);
+        assertEquals(expected.get(1), actual.get(1), 1.0e-8);
+        assertTrue(residual.norm2() / rightHandSide.norm2() < 1.0e-12,
+                "scaled-pivoted LU should retain a small relative residual");
+    }
+
+    @Test void seededDiagonallyDominantSystemsHaveSmallSolveResiduals() {
+        java.util.Random random = new java.util.Random(0x4c554cL);
+        int size = 6;
+        double[][] values = new double[size][size];
+        for (int row = 0; row < size; row++) {
+            double offDiagonalSum = 0.0;
+            for (int column = 0; column < size; column++) {
+                if (row == column) continue;
+                values[row][column] = random.nextDouble() - 0.5;
+                offDiagonalSum += Math.abs(values[row][column]);
+            }
+            values[row][row] = offDiagonalSum + 1.0;
+        }
+        Matrix a = Matrix.of(values);
+        double[] expected = new double[size];
+        for (int i = 0; i < size; i++) expected[i] = random.nextDouble() - 0.5;
+        Vector x = LUDecomposition.factor(a).solve(a.multiply(Vector.of(expected)));
+        Vector residual = a.multiply(x).subtract(a.multiply(Vector.of(expected)));
+        assertTrue(residual.norm2() < 1e-10, "LU solve residual should remain small");
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

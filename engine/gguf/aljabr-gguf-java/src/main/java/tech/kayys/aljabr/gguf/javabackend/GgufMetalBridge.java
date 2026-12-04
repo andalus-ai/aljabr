@@ -8,8 +8,11 @@ import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.lang.invoke.MethodHandle;
+<<<<<<< HEAD
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -60,6 +63,7 @@ public final class GgufMetalBridge {
     // Thread-local or reusable buffers for inputs/outputs to prevent allocations in inner loop
     private static final ThreadLocal<MetalBufferCache> BUFFERS = ThreadLocal.withInitial(MetalBufferCache::new);
 
+<<<<<<< HEAD
     // Pre-loaded static norm buffers: layout [normSlot][layer * dim]
     // normSlot: 0=postAttn, 1=ffnNorm, 2=postFfn, 3=nextAttnNorm (= attnNorm of layer+1)
     // Populated once at model init via registerLayerNorms(). Avoids per-token MemorySegment.copy() for
@@ -453,6 +457,42 @@ public final class GgufMetalBridge {
         REGISTER_TOKEN_EMBD_MH = registerTokenEmbdHandle;
         DECODE_STEP_MH = decodeStepHandle;
         DECODE_STEP_TOKEN_MH = decodeStepTokenHandle;
+=======
+    // Owns the model-wide, preloaded normalization buffers used by fused decode operations.
+    private static final GgufMetalNormBufferStore NORM_BUFFERS = new GgufMetalNormBufferStore();
+
+    static {
+        GgufMetalBindingDiscovery.Result bindings = GgufMetalBindingDiscovery.discover(LOG);
+        METAL_ENABLED = bindings.enabled();
+        METAL_BINDING_INSTANCE = bindings.instance();
+        MATVEC_Q4K_MH = bindings.matrix().q4kHandle();
+        MATVEC_Q4K_SOFTCAP_MH = bindings.matrix().q4kSoftcapHandle();
+        MATVEC_Q6K_MH = bindings.matrix().q6kHandle();
+        MATVEC_Q6K_SOFTCAP_MH = bindings.matrix().q6kSoftcapHandle();
+        MATVEC_Q8_0_MH = bindings.matrix().q8_0Handle();
+        MATVEC_PAIR_MH = bindings.matrix().pairHandle();
+        MATVEC_TRIPLE_MH = bindings.matrix().tripleHandle();
+        MATVEC_BATCH_MH = bindings.matrix().batchHandle();
+        MATVEC_TRIPLE_BATCH_MH = bindings.matrix().tripleBatchHandle();
+        FFN_GATED_FUSED_MH = bindings.fused().ffnFusedHandle();
+        FFN_GATED_FUSED_BATCH_MH = bindings.fused().ffnFusedBatchHandle();
+        WO_FFN_FUSED_MH = bindings.fused().woFfnFusedHandle();
+        WO_FFN_FUSED_LAYER_BATCH_MH = bindings.fused().woFfnFusedLayerBatchHandle();
+        WO_FFN_NEXT_QKV_FUSED_MH = bindings.fused().woFfnNextQkvFusedHandle();
+        WO_FFN_LOGITS_FUSED_MH = bindings.fused().woFfnLogitsFusedHandle();
+        REGISTER_MODEL_BUFFER_MH = bindings.decode().registerModelBufferHandle();
+        SOFTCAP_MH = bindings.fused().softcapHandle();
+        FA4_ATTENTION_MH = bindings.attention().fa4Handle();
+        INIT_KV_CACHE_MH = bindings.decode().initKvCacheHandle();
+        SYNC_KV_CACHE_MH = bindings.decode().syncKvCacheHandle();
+        REGISTER_NORM_BUFFER_MH = bindings.decode().registerNormBufferHandle();
+        REGISTER_ROPE_FREQS_MH = bindings.decode().registerRopeFreqsHandle();
+        REGISTER_DECODE_LAYER_MH = bindings.decode().registerDecodeLayerHandle();
+        REGISTER_OUTPUT_MH = bindings.decode().registerOutputHandle();
+        REGISTER_TOKEN_EMBD_MH = bindings.decode().registerTokenEmbdHandle();
+        DECODE_STEP_MH = bindings.decode().decodeStepHandle();
+        DECODE_STEP_TOKEN_MH = bindings.decode().decodeStepTokenHandle();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     public static boolean isVerbose() {
@@ -632,6 +672,7 @@ public final class GgufMetalBridge {
             float[][] postFfnN, float[][] attnNormN,
             float[][] attnQNormN, float[][] attnKNormN) {
         if (!METAL_ENABLED) return;
+<<<<<<< HEAD
         // 6 slots: 0=postAttn, 1=ffnNorm, 2=postFfn, 3=attnNorm, 4=attnQNorm, 5=attnKNorm
         Arena arena = Arena.ofShared();
         MemorySegment[] segs = new MemorySegment[6];
@@ -665,6 +706,14 @@ public final class GgufMetalBridge {
 
         if (REGISTER_NORM_BUFFER_MH != null) {
             for (int slot = 0; slot < 6; slot++) {
+=======
+        MemorySegment[] segs = NORM_BUFFERS.register(
+                layers, dim, headDim, postAttnN, ffnNormN, postFfnN, attnNormN, attnQNormN, attnKNormN);
+        long[] slotBytes = NORM_BUFFERS.slotByteSizes(layers, dim, headDim);
+
+        if (REGISTER_NORM_BUFFER_MH != null) {
+            for (int slot = 0; slot < segs.length; slot++) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 try {
                     int rc = (int) REGISTER_NORM_BUFFER_MH.invokeExact(slot, segs[slot], slotBytes[slot]);
                     if (rc != 0) {
@@ -676,11 +725,16 @@ public final class GgufMetalBridge {
             }
         }
 
+<<<<<<< HEAD
+=======
+        int hDim = headDim > 0 ? headDim : 256;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         LOG.fine("[GgufMetalBridge] Pre-loaded norm buffers: " + layers + " layers × (4 slots × " + dim + " + 2 slots × " + hDim + ") floats");
     }
 
     /**
      * Returns a slice view into the pre-loaded norm buffer for {@code (slot, layerIdx)}.
+<<<<<<< HEAD
      * Returns {@link MemorySegment#NULL} if norms are not registered or the source array was null.
      *
      * @param slot     0=postAttn, 1=ffnNorm, 2=postFfn, 3=attnNorm
@@ -693,6 +747,13 @@ public final class GgufMetalBridge {
         }
         long byteOffset = (long) layerIdx * g_normDim * Float.BYTES;
         return segs[slot].asSlice(byteOffset, (long) g_normDim * Float.BYTES);
+=======
+     * Returns {@link MemorySegment#NULL} if buffers are not registered or the slot/layer is out of range.
+     * Missing source weights remain represented by zero-filled slices.
+     */
+    private static MemorySegment normSlice(int slot, int layerIdx) {
+        return NORM_BUFFERS.slice(slot, layerIdx);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**

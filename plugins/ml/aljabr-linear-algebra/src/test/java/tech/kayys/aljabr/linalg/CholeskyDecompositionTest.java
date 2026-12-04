@@ -24,4 +24,53 @@ class CholeskyDecompositionTest {
         assertThrows(SingularMatrixException.class,
                 () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1, 2}, {2, 1}})));
     }
+<<<<<<< HEAD
+=======
+    @Test void factorsWellConditionedSmallScalePositiveDefiniteMatrix() {
+        Matrix a = Matrix.of(new double[][]{{4e-30, 2e-30}, {2e-30, 3e-30}});
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(a);
+        Matrix reconstructed = decomposition.lower().multiply(decomposition.lower().transpose());
+        for (int row = 0; row < a.rows(); row++)
+            for (int column = 0; column < a.columns(); column++)
+                assertEquals(a.get(row, column), reconstructed.get(row, column), 1e-44);
+    }
+
+    @Test void seededPositiveDefiniteMatricesReconstructAndSolve() {
+        java.util.Random random = new java.util.Random(0x43484f4cL);
+        int size = 5;
+        double[][] values = new double[size][size];
+        for (int row = 0; row < size; row++)
+            for (int column = 0; column < size; column++)
+                values[row][column] = random.nextDouble() - 0.5;
+        Matrix b = Matrix.of(values);
+        Matrix a = b.transpose().multiply(b).add(Matrix.identity(size).scale(0.5));
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(a);
+        Matrix reconstructed = decomposition.lower().multiply(decomposition.lower().transpose());
+        for (int row = 0; row < size; row++)
+            for (int column = 0; column < size; column++)
+                assertEquals(a.get(row, column), reconstructed.get(row, column), 1e-10);
+        Vector expected = Vector.of(0.25, -0.5, 0.75, -1.0, 0.125);
+        Vector rightHandSide = a.multiply(expected);
+        assertTrue(a.multiply(decomposition.solve(rightHandSide)).subtract(rightHandSide).norm2() < 1e-10);
+    }
+
+    @Test void acceptsPositiveDefiniteMatrixWithSmallPositivePivot() {
+        Matrix a = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 1e-12}});
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(a);
+        Matrix reconstructed = decomposition.lower().multiply(decomposition.lower().transpose());
+        assertEquals(1.0, reconstructed.get(0, 0), 1e-15);
+        assertEquals(1e-12, reconstructed.get(1, 1), 1e-27);
+
+        Vector solution = decomposition.solve(Vector.of(1.0, 1e-12));
+        assertEquals(1.0, solution.get(0), 1e-12);
+        assertEquals(1.0, solution.get(1), 1e-12);
+    }
+
+    @Test void rejectsZeroAndNegativeCholeskyPivots() {
+        assertThrows(SingularMatrixException.class,
+                () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 0.0}})));
+        assertThrows(SingularMatrixException.class,
+                () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1.0, 0.0}, {0.0, -1e-12}})));
+    }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

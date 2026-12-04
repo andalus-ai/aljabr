@@ -71,4 +71,22 @@ class EmbeddingGemma2MultimodalInputAssemblerTest {
                         -1,
                         List.of()));
     }
+<<<<<<< HEAD
+=======
+    @Test
+    void replacesAudioPlaceholdersWithProjectedSoftTokens() {
+        float[][] text = {{1.0f, 2.0f}, {3.0f, 4.0f}, {5.0f, 6.0f}};
+        int[] ids = {7, 99, 99};
+        float[][] audio = {{0.25f, 0.5f}, {0.75f, 1.0f}};
+
+        float[][] result = EmbeddingGemma2MultimodalInputAssembler.replaceModalityPlaceholders(
+                text, ids, 99, java.util.Collections.singletonList(audio), "audio");
+
+        assertArrayEquals(text[0], result[0]);
+        assertArrayEquals(audio[0], result[1]);
+        assertArrayEquals(audio[1], result[2]);
+        assertArrayEquals(new float[]{3.0f, 4.0f}, text[1]);
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

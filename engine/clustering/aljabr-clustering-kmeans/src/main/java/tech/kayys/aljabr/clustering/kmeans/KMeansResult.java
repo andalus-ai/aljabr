@@ -35,11 +35,19 @@ final class KMeansResult implements ClusteringResult {
 
     @Override
     public long sampleCount() {
+<<<<<<< HEAD
+=======
+        ensureOpen();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return assignments.length;
     }
 
     @Override
     public int clusterCount() {
+<<<<<<< HEAD
+=======
+        ensureOpen();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return Math.toIntExact(centroids.shape().dim(0));
     }
 

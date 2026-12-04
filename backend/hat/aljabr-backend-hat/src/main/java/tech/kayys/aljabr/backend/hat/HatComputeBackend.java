@@ -37,6 +37,10 @@ import jdk.incubator.code.Reflect;
 public class HatComputeBackend implements ComputeBackend {
     private static final Logger LOG = Logger.getLogger(HatComputeBackend.class);
     private final CpuBackend cpuFallback;
+<<<<<<< HEAD
+=======
+    private final boolean ownsCpuFallback;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     /*
      * HAT's Java multi-threaded backend reuses mutable dispatch state, and
@@ -47,6 +51,7 @@ public class HatComputeBackend implements ComputeBackend {
     private final Object hatExecutionLock = new Object();
     private hat.Accelerator accelerator;
 
+<<<<<<< HEAD
     public HatComputeBackend() {
         this(new CpuBackend());
     }
@@ -62,6 +67,45 @@ public class HatComputeBackend implements ComputeBackend {
         LOG.info("HAT Compute Backend initialized successfully with CPU fallback.");
     }
 
+=======
+    /**
+     * Creates a HAT backend with a CPU fallback owned by this backend.
+     */
+    public HatComputeBackend() {
+        this(new CpuBackend(), true);
+    }
+
+    /**
+     * Creates a HAT backend using a caller-owned CPU fallback.
+     *
+     * <p>The caller remains responsible for closing the supplied fallback.
+     * Provider sessions may expose the same instance under its own backend id
+     * and close both session-owned backends independently.</p>
+     */
+    public HatComputeBackend(CpuBackend cpuFallback) {
+        this(cpuFallback, false);
+    }
+
+    private HatComputeBackend(CpuBackend cpuFallback, boolean ownsCpuFallback) {
+        LOG.info("Initializing HAT Compute Backend...");
+        this.cpuFallback = java.util.Objects.requireNonNull(cpuFallback, "cpuFallback");
+        this.ownsCpuFallback = ownsCpuFallback;
+        LOG.info("HAT Compute Backend initialized successfully with CPU fallback.");
+    }
+
+    /**
+     * Releases resources owned by this backend. The Babylon Accelerator has no
+     * upstream close contract; an internally-created CPU fallback is still
+     * closed here. Injected fallbacks remain owned by their caller.
+     */
+    @Override
+    public void close() {
+        if (ownsCpuFallback) {
+            cpuFallback.close();
+        }
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private UnsupportedOperationException unimplemented(String op) {
         return new UnsupportedOperationException("HAT backend does not yet implement: " + op);
     }
@@ -346,7 +390,14 @@ public class HatComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor dropout(Tensor input, float p, boolean training) {
+<<<<<<< HEAD
         return cpuFallback.dropout(input, p, training);
+=======
+        if (!training || p == 0f) {
+            return input;
+        }
+        return cpuFallback.dropout(input, p, true);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override

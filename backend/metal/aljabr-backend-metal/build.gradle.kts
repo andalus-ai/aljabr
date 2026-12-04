@@ -27,6 +27,15 @@ sourceSets {
             include("tech/kayys/aljabr/backend/metal/MetalFallbackPolicy.java")
             include("tech/kayys/aljabr/backend/metal/MetalExecutionEvent.java")
             include("tech/kayys/aljabr/backend/metal/MetalExecutionObserver.java")
+<<<<<<< HEAD
+=======
+            include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheStorage.java")
+            include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheBufferHandle.java")
+            include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheBufferAccess.java")
+            include("tech/kayys/aljabr/backend/metal/cache/MetalNativeKVCacheBufferTransferService.java")
+            include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheTransferCostProfile.java")
+            include("tech/kayys/aljabr/backend/metal/cache/MetalKVCacheAttentionConsumer.java")
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
         resources {
             // src/main/resources is already part of Gradle's default source set.
@@ -40,11 +49,19 @@ sourceSets {
 
 dependencies {
     api(project(":spi:aljabr-spi-compute"))
+<<<<<<< HEAD
+=======
+    api(project(":core:aljabr-core"))
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     implementation(project(":plugins:ml:aljabr-tensor"))
     implementation(project(":backend:cpu:aljabr-backend-cpu"))
     implementation("org.jboss.logging:jboss-logging:3.6.1.Final")
     implementation("jakarta.enterprise:jakarta.enterprise.cdi-api:4.1.0")
     testImplementation("org.junit.jupiter:junit-jupiter")
+<<<<<<< HEAD
+=======
+    testImplementation(testFixtures(project(":core:aljabr-core")))
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 

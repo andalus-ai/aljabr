@@ -247,6 +247,35 @@ class TensorOperationValidatorTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void matmulBroadcastPreservesZeroSizedBatchDimensions() {
+        TensorOperationValidator.MatmulPlan leftEmpty = TensorOperationValidator.validateMatmul(
+                new Shape(0, 3, 4), new Shape(1, 4, 5));
+        assertThat(leftEmpty.batchDimensions()).containsExactly(0);
+        assertThat(leftEmpty.outputDimensions()).containsExactly(0, 3, 5);
+
+        TensorOperationValidator.MatmulPlan rightEmpty = TensorOperationValidator.validateMatmul(
+                new Shape(1, 3, 4), new Shape(0, 4, 5));
+        assertThat(rightEmpty.batchDimensions()).containsExactly(0);
+        assertThat(rightEmpty.outputDimensions()).containsExactly(0, 3, 5);
+
+        TensorOperationValidator.MatmulPlan bothEmpty = TensorOperationValidator.validateMatmul(
+                new Shape(0, 3, 4), new Shape(0, 4, 5));
+        assertThat(bothEmpty.batchDimensions()).containsExactly(0);
+        assertThat(bothEmpty.outputDimensions()).containsExactly(0, 3, 5);
+    }
+
+    @Test
+    void elementwiseBroadcastPreservesZeroSizedDimensions() {
+        TensorOperationValidator.BroadcastPlan plan = TensorOperationValidator.validateBroadcast(
+                new Shape(0, 3), new Shape(1, 3));
+        assertThat(plan.outputDimensions()).containsExactly(0, 3);
+        assertThat(plan.outputElements()).isZero();
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void broadcastReportsIncompatibleTrailingDimension() {
         List<Diagnostic> diagnostics = new ArrayList<>();
 
@@ -317,6 +346,34 @@ class TensorOperationValidatorTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void indexAddNormalizesAxisAndPreservesDestinationShape() {
+        TensorOperationValidator.IndexAddPlan plan =
+                TensorOperationValidator.validateIndexAdd(
+                        new Shape(2, 3, 4), new Shape(5), new Shape(2, 5, 4), -2);
+        assertThat(plan.axis()).isEqualTo(1);
+        assertThat(plan.outputShape().dims()).containsExactly(2, 3, 4);
+    }
+
+    @Test
+    void indexAddRejectsInvalidRankAndSourceDimensions() {
+        assertThatThrownBy(() -> TensorOperationValidator.validateIndexAdd(
+                new Shape(), new Shape(1), new Shape(1), 0))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("out of range");
+        assertThatThrownBy(() -> TensorOperationValidator.validateIndexAdd(
+                new Shape(2, 3), new Shape(1, 1), new Shape(2, 1, 1), 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("index-add indices must be rank one; got rank 2");
+        assertThatThrownBy(() -> TensorOperationValidator.validateIndexAdd(
+                new Shape(2, 3), new Shape(1), new Shape(2, 2), 1))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("index-add source dimension 1");
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void splitNormalizesAxisAndProducesEqualOutputShapes() {
         TensorOperationValidator.SplitPlan plan =
                 TensorOperationValidator.validateSplit(new Shape(2, 12, 4), -2, 3);
@@ -324,6 +381,16 @@ class TensorOperationValidatorTest {
         assertThat(plan.parts()).isEqualTo(3);
         assertThat(plan.chunkSize()).isEqualTo(4);
         assertThat(plan.outputShape().dims()).containsExactly(2, 4, 4);
+<<<<<<< HEAD
+=======
+
+        TensorOperationValidator.SplitPlan empty =
+                TensorOperationValidator.validateSplit(new Shape(2, 0, 3), -2, 4);
+        assertThat(empty.axis()).isEqualTo(1);
+        assertThat(empty.parts()).isEqualTo(4);
+        assertThat(empty.chunkSize()).isZero();
+        assertThat(empty.outputShape().dims()).containsExactly(2, 0, 3);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Test
@@ -349,9 +416,12 @@ class TensorOperationValidatorTest {
         assertThatThrownBy(() -> TensorOperationValidator.validateSplit(new Shape(2, 3), 1, 2))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("axis size=3, parts=2");
+<<<<<<< HEAD
         assertThatThrownBy(() -> TensorOperationValidator.validateSplit(new Shape(2, 0, 3), 1, 1))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("axis size=0, parts=1");
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
 }

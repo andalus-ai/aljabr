@@ -22,6 +22,10 @@ public final class OperationBackwardFunctions {
 
     public static BackwardFunction forOperation(OpType operation) {
         return switch (operation) {
+<<<<<<< HEAD
+=======
+            case CONTIGUOUS -> OperationBackwardFunctions::contiguous;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             case ADD -> OperationBackwardFunctions::add;
             case SUB -> OperationBackwardFunctions::subtract;
             case MUL -> OperationBackwardFunctions::multiply;
@@ -33,6 +37,11 @@ public final class OperationBackwardFunctions {
             case RESHAPE, FLATTEN, UNSQUEEZE, SQUEEZE -> OperationBackwardFunctions::restoreInputShape;
             case TRANSPOSE -> OperationBackwardFunctions::transpose;
             case SLICE -> OperationBackwardFunctions::slice;
+<<<<<<< HEAD
+=======
+            case INDEX_SELECT -> OperationBackwardFunctions::indexSelect;
+            case INDEX_ADD -> OperationBackwardFunctions::indexAdd;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             case CAT -> OperationBackwardFunctions::cat;
             case MEAN -> OperationBackwardFunctions::mean;
             case SUM -> OperationBackwardFunctions::sum;
@@ -48,6 +57,19 @@ public final class OperationBackwardFunctions {
     }
 
     /**
+<<<<<<< HEAD
+=======
+     * Materialization changes storage layout, not mathematical values. Its
+     * vector-Jacobian product is therefore an identity copy of the upstream
+     * gradient, with independent ownership for the graph executor.
+     */
+    private static Tensor[] contiguous(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        return new Tensor[] { gradient.add(0.0f) };
+    }
+
+    /**
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
      * Reshape-like operations preserve element order, so their VJP restores
      * the exact shape of the original input. This also avoids squeeze's
      * all-singleton-dimensions behavior when undoing a single unsqueeze.
@@ -126,6 +148,42 @@ public final class OperationBackwardFunctions {
 
 
     /**
+<<<<<<< HEAD
+=======
+     * The VJP of indexSelect scatters the upstream slices back into the input
+     * domain. indexAdd deliberately accumulates duplicate indices.
+     */
+    private static Tensor[] indexSelect(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor input = inputs.get(0);
+        Tensor indices = inputs.get(1);
+        Tensor zeros = input.zerosLike();
+        try {
+            return new Tensor[] { zeros.indexAdd((int) arguments[0], indices, gradient), null };
+        } finally {
+            zeros.release();
+        }
+    }
+
+    /**
+     * The destination receives the upstream gradient unchanged; each source
+     * slice receives the upstream values selected at its corresponding index.
+     */
+    private static Tensor[] indexAdd(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor indices = inputs.get(1);
+        Tensor destinationGradient = gradient.add(0.0f);
+        try {
+            Tensor sourceGradient = gradient.indexSelect((int) arguments[0], indices);
+            return new Tensor[] { destinationGradient, null, sourceGradient };
+        } catch (RuntimeException | Error failure) {
+            destinationGradient.release();
+            throw failure;
+        }
+    }
+
+    /**
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
      * Routes each concatenated region of the upstream gradient to its source input.
      * The returned array follows the graph node's input order.
      */

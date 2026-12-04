@@ -49,6 +49,26 @@ public interface Tensor extends AutoCloseable {
         return TensorLayout.contiguous(shape());
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * Returns a newly owned tensor with canonical row-major layout and
+     * independent storage, preserving this tensor's logical values, shape,
+     * and dtype. The caller owns the returned tensor and must release it.
+     *
+     * <p>Unlike {@link #eval()}, this operation does not return a borrowed
+     * materialized value. Providers may reject dtypes or storage kinds for
+     * which they do not implement a correct logical copy.</p>
+     *
+     * @return an independently owned contiguous tensor
+     * @throws UnsupportedOperationException when the backend cannot
+     *         materialize this tensor's dtype or storage representation
+     */
+    default Tensor contiguous() {
+        return backend().contiguous(this);
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     DeviceType device();
 
     DType dtype();
@@ -107,12 +127,37 @@ public interface Tensor extends AutoCloseable {
      * Index order and duplicates are preserved; indices must be in
      * {@code [0, shape().dim(axis))}. Negative axes count from the end.
      *
+<<<<<<< HEAD
      * <p>The initial CPU implementation supports F32 source tensors. The
      * operation is currently forward-only; differentiable use is rejected
      * while the scatter-add VJP is being implemented.</p>
      */
     Tensor indexSelect(int axis, Tensor indices);
 
+=======
+     * <p>The CPU implementation preserves scalar, non-quantized dtypes
+     * (F32, F16, BF16, I32, I8, and INT8). Block-quantized tensors are not
+     * supported yet. Reverse-mode differentiation scatters gradients back
+     * with indexed addition, so repeated indices accumulate their
+     * contributions.</p>
+     */
+    Tensor indexSelect(int axis, Tensor indices);
+
+    /**
+     * Adds source slices into this tensor at the positions specified by a
+     * rank-one I32 index tensor. The source must have the same rank as this
+     * tensor, with its indexed dimension equal to the index count and all
+     * other dimensions equal to this tensor's. Indices must be in range.
+     * Repeated indices accumulate rather than overwrite. The operation
+     * returns a new tensor and does not mutate its inputs.
+     */
+    default Tensor indexAdd(int axis, Tensor indices, Tensor source) {
+        return backend().indexAdd(this, axis, indices, source);
+    }
+
+
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     Tensor pow(float exponent);
 
     Tensor mean();
@@ -269,6 +314,14 @@ public interface Tensor extends AutoCloseable {
     }
 
     /** Creates an I32 tensor from typed integer data using an explicit backend. */
+<<<<<<< HEAD
+=======
+    /** Creates a signed 8-bit integer tensor using I8 or INT8 storage. */
+    static Tensor of(byte[] data, ComputeBackend backend, DType dtype, long... shape) {
+        return TensorFactory.of(data, backend, dtype, shape);
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     static Tensor of(int[] data, ComputeBackend backend, long... shape) {
         return TensorFactory.of(data, backend, shape);
     }
@@ -331,12 +384,22 @@ public interface Tensor extends AutoCloseable {
     Tensor sum(int dim, boolean keepDim);
 
     /**
+<<<<<<< HEAD
      * Splits this tensor into {@code parts} equal, non-empty chunks along {@code axis}.
      *
      * <p>Negative axes count from the final dimension ({@code -1} is the last
      * axis). The axis size must be positive and evenly divisible by the positive
      * part count; requesting more parts than elements is invalid. The returned
      * tensors preserve chunk order.</p>
+=======
+     * Splits this tensor into {@code parts} equal-sized chunks along {@code axis}.
+     *
+     * <p>Negative axes count from the final dimension ({@code -1} is the last
+     * axis). The axis size must be evenly divisible by the positive part count.
+     * A zero-sized axis produces the requested number of empty chunks; for a
+     * positive axis size, requesting more parts than elements is invalid. The
+     * returned tensors preserve chunk order.</p>
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
      */
     java.util.List<Tensor> split(int axis, int parts);
 
@@ -384,6 +447,17 @@ public interface Tensor extends AutoCloseable {
     }
 
     /** Exports logical I32 values from host-accessible storage in row-major order. */
+<<<<<<< HEAD
+=======
+    /**
+     * Exports I8 or INT8 values in logical row-major order.
+     * Requires host-accessible storage.
+     */
+    default byte[] toByteArray() {
+        throw new UnsupportedOperationException("toByteArray is not supported by " + getClass().getName());
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     default int[] toIntArray() {
         throw new UnsupportedOperationException("Integer-array export is not supported by " + getClass().getSimpleName());
     }

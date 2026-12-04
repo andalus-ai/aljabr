@@ -57,6 +57,114 @@ class AmirGgufToSafetensorsConversionExecutorTest {
                 .get("aljabr.source.architecture").getAsString());
     }
 
+<<<<<<< HEAD
+=======
+
+    @Test
+    void executesCapabilityPlannedTensorAndMetadataRewrites() throws Exception {
+        byte[] values = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
+                .putFloat(1).putFloat(2).putFloat(3).putFloat(4).putFloat(5).putFloat(6).array();
+        Path source = writeContainer(values);
+        var tensor = tensor("weight", "F32", List.of(2L, 3L), source, 8L, values.length);
+        var model = model("planned-rewrite", "llama", List.of(tensor))
+                .withTypedMetadata(Map.of("general.alignment",
+                        new MetadataValue.Scalar(MetadataValue.Kind.UINT32, 32L)));
+        var capability = new SafetensorsTargetCapability();
+        var plan = new ConversionPlan(model.identity(), "gguf", "safetensors",
+                capability.assess(model), capability.planTransformations(model));
+        Path output = temporaryDirectory.resolve("planned-rewrite.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan, ConversionRequest.to(output.toUri()));
+
+        JsonObject header = header(Files.readAllBytes(output));
+        assertEquals(List.of(3, 2), header.getAsJsonObject("weight").getAsJsonArray("shape").asList().stream()
+                .map(value -> value.getAsInt()).toList());
+        JsonObject metadata = header.getAsJsonObject("__metadata__");
+        assertEquals("planned-rewrite", metadata.get("aljabr.source.metadata.general.name").getAsString());
+        assertTrue(metadata.keySet().stream().anyMatch(key -> key.startsWith(AmirTypedMetadataCodec.PREFIX)));
+    }
+
+    @Test
+    void dequantizesQ1_0BitsLeastSignificantFirstUsingFp16Scale() throws Exception {
+        byte[] block = new byte[18];
+        block[0] = 0x00;
+        block[1] = 0x3c; // FP16 scale = 1.0
+        for (int i = 2; i < block.length; i++) block[i] = (byte) 0xaa;
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "Q1_0", List.of(128L), source, 8L, block.length);
+        var model = model("q1_0", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("q1_0.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        assertEquals(128L * Float.BYTES, result.payloadBytes());
+        byte[] file = Files.readAllBytes(output);
+        assertEquals("F32", header(file).getAsJsonObject("weight").get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 128 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < 128; i++) {
+            assertEquals((i & 1) == 0 ? -1.0f : 1.0f,
+                    values.getFloat(i * Float.BYTES), 0.0f);
+        }
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, result.compatibility().fidelity());
+    }
+
+    @Test
+    void copiesF8E4M3PayloadLosslesslyIncludingEveryBitPattern() throws Exception {
+        byte[] values = new byte[256];
+        for (int i = 0; i < values.length; i++) {
+            values[i] = (byte) i;
+        }
+        Path source = writeContainer(values);
+        var tensor = tensor("weight", "F8_E4M3", List.of(256L), source, 8L, values.length);
+        var model = model("fp8-e4m3", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("fp8-e4m3.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.FULL),
+                ConversionRequest.to(output.toUri()));
+
+        assertEquals(256L, result.payloadBytes());
+        assertEquals(CompatibilityReport.ConversionFidelity.FULL, result.compatibility().fidelity());
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F8_E4M3", tensorHeader.get("dtype").getAsString());
+        assertEquals(List.of(256), tensorHeader.getAsJsonArray("shape").asList().stream()
+                .map(value -> value.getAsInt()).toList());
+        int dataStart = dataStart(file);
+        assertArrayEquals(values, java.util.Arrays.copyOfRange(file, dataStart, dataStart + values.length));
+    }
+
+    @Test
+    void copiesF8E5M2PayloadLosslesslyIncludingEveryBitPattern() throws Exception {
+        byte[] values = new byte[256];
+        for (int i = 0; i < values.length; i++) {
+            values[i] = (byte) i;
+        }
+        Path source = writeContainer(values);
+        var tensor = tensor("weight", "F8_E5M2", List.of(256L), source, 8L, values.length);
+        var model = model("fp8-e5m2", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("fp8-e5m2.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.FULL),
+                ConversionRequest.to(output.toUri()));
+
+        assertEquals(256L, result.payloadBytes());
+        assertEquals(CompatibilityReport.ConversionFidelity.FULL, result.compatibility().fidelity());
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F8_E5M2", tensorHeader.get("dtype").getAsString());
+        assertEquals(List.of(256), tensorHeader.getAsJsonArray("shape").asList().stream()
+                .map(value -> value.getAsInt()).toList());
+        int dataStart = dataStart(file);
+        assertArrayEquals(values, java.util.Arrays.copyOfRange(file, dataStart, dataStart + values.length));
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     @Test
     void reversesGgmlFastestFirstDimensionsWithoutReorderingPayload() throws Exception {
         byte[] values = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
@@ -103,6 +211,215 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void dequantizesNVFP4UsingFourUE4M3SubBlockScales() throws Exception {
+        byte[] block = new byte[36];
+        block[0] = 0x40; // UE4M3 2.0; GGML's half-scale convention gives 1.0
+        block[1] = 0x38; // UE4M3 1.0; GGML's half-scale convention gives 0.5
+        block[2] = 0x00; // zero scale
+        block[3] = 0x7f; // reserved NaN encoding maps to zero in GGML
+        for (int subBlock = 0; subBlock < 4; subBlock++) {
+            for (int lane = 0; lane < 8; lane++) {
+                block[4 + subBlock * 8 + lane] = (byte) (lane | ((lane + 8) << 4));
+            }
+        }
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "NVFP4", List.of(64L), source, 8L, block.length);
+        var model = model("nvfp4", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("nvfp4.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        assertEquals(64L * Float.BYTES, result.payloadBytes());
+        byte[] file = Files.readAllBytes(output);
+        assertEquals("F32", header(file).getAsJsonObject("weight").get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 64 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        float[] codebook = {0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12};
+        for (int subBlock = 0; subBlock < 4; subBlock++) {
+            float scale = switch (subBlock) {
+                case 0 -> 1.0f;
+                case 1 -> 0.5f;
+                default -> 0.0f;
+            };
+            for (int lane = 0; lane < 8; lane++) {
+                assertEquals(codebook[lane] * scale,
+                        values.getFloat((subBlock * 16 + lane) * Float.BYTES), 0.0f);
+                assertEquals(codebook[lane + 8] * scale,
+                        values.getFloat((subBlock * 16 + lane + 8) * Float.BYTES), 0.0f);
+            }
+        }
+    }
+
+    @Test
+    void dequantizesTQ1BlocksInReferenceBaseThreePlaneOrder() throws Exception {
+        byte[] block = new byte[54];
+        block[0] = 0x55; // packed base-3 digits: -1, +1, +1, +1, +1
+        block[53] = 0x3c; // fp16 scale = 1
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "TQ1_0", List.of(256L), source, 8L, block.length);
+        var model = model("tq1_0", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("tq1_0.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        assertEquals(256L * Float.BYTES, result.payloadBytes());
+        byte[] file = Files.readAllBytes(output);
+        assertEquals("F32", header(file).getAsJsonObject("weight").get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(-1.0f, values.getFloat(0), 0.0f);
+        assertEquals(1.0f, values.getFloat(32 * Float.BYTES), 0.0f);
+        assertEquals(1.0f, values.getFloat(64 * Float.BYTES), 0.0f);
+        assertEquals(1.0f, values.getFloat(96 * Float.BYTES), 0.0f);
+        assertEquals(1.0f, values.getFloat(128 * Float.BYTES), 0.0f);
+        for (int i = 1; i < 256; i++) {
+            if (i == 32 || i == 64 || i == 96 || i == 128) continue;
+            assertEquals(-1.0f, values.getFloat(i * Float.BYTES), 0.0f);
+        }
+    }
+
+    @Test
+    void dequantizesTQ2BlocksInReferenceBitPlaneOrder() throws Exception {
+        byte[] block = new byte[66];
+        block[1] = 0x3c; // fp16 scale = 1
+        block[2] = 0x03; // first lane in plane 0: 2; next lane: -1
+        block[3] = 0x01; // second lane in plane 0: 0
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "TQ2_0", List.of(256L), source, 8L, block.length);
+        var model = model("tq2_0", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("tq2_0.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        assertEquals(256L * Float.BYTES, result.payloadBytes());
+        byte[] file = Files.readAllBytes(output);
+        assertEquals("F32", header(file).getAsJsonObject("weight").get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(2.0f, values.getFloat(), 0.0f);
+        assertEquals(0.0f, values.getFloat(), 0.0f);
+        for (int i = 2; i < 256; i++) assertEquals(-1.0f, values.getFloat(), 0.0f);
+    }
+
+    @Test
+    void dequantizesMXFP4UsingE8M0ScaleAndBothE2M1Nibbles() throws Exception {
+        byte[] block = new byte[34];
+        block[0] = (byte) 128; // E8M0 / 2 = 1.0
+        block[17] = (byte) 127; // E8M0 / 2 = 0.5
+        for (int i = 0; i < 16; i++) {
+            block[i + 1] = (byte) (i | (i << 4));
+            block[i + 18] = (byte) (i | (i << 4));
+        }
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "MXFP4", List.of(64L), source, 8L, block.length);
+        var model = model("mxfp4", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("mxfp4.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        assertEquals(64L * Float.BYTES, result.payloadBytes());
+        byte[] file = Files.readAllBytes(output);
+        assertEquals("F32", header(file).getAsJsonObject("weight").get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 64 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        float[] codebook = {0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12};
+        for (int i = 0; i < 16; i++) {
+            assertEquals(codebook[i], values.getFloat(i * Float.BYTES), 0.0f);
+            assertEquals(codebook[i], values.getFloat((i + 16) * Float.BYTES), 0.0f);
+            assertEquals(codebook[i] * 0.5f, values.getFloat((i + 32) * Float.BYTES), 0.0f);
+            assertEquals(codebook[i] * 0.5f, values.getFloat((i + 48) * Float.BYTES), 0.0f);
+        }
+    }
+
+    @Test
+    void dequantizesIQ1MUsingSharedGridAndPackedMixedScales() throws Exception {
+        byte[] block = new byte[56];
+        block[48] = 0x08; // second scale of first sub-block is 3x
+        block[53] = (byte) 0xc0; // packed fp16 scale high nibble -> 0xC
+        block[55] = 0x30; // packed fp16 scale high nibble -> 0x3, giving fp16 1
+        block[32] = 0x09; // vector 0 grid index 256 and negative delta
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "IQ1_M", List.of(256L), source, 8L, block.length);
+        var model = model("iq1_m", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("iq1_m.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        assertEquals(256L * Float.BYTES, result.payloadBytes());
+        byte[] file = Files.readAllBytes(output);
+        assertEquals("F32", header(file).getAsJsonObject("weight").get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        float[] firstSubBlock = {
+                -1.125f, -0.125f, 0.875f, -0.125f, 0.875f, -1.125f, -0.125f, -1.125f,
+                -0.875f, -0.875f, -0.875f, -0.875f, -0.875f, -0.875f, -0.875f, -0.875f,
+                -2.625f, -2.625f, -2.625f, -2.625f, -2.625f, -2.625f, -2.625f, -2.625f,
+                -2.625f, -2.625f, -2.625f, -2.625f, -2.625f, -2.625f, -2.625f, -2.625f
+        };
+        for (float expected : firstSubBlock) assertEquals(expected, values.getFloat(), 0.0f);
+        for (int i = 32; i < 256; i++) assertEquals(-0.875f, values.getFloat(), 0.0f);
+    }
+
+    @Test
+    void dequantizesIQ1SBlocksUsingCanonicalGridAndPackedScaleAndSign() throws Exception {
+        byte[] block = new byte[50];
+        block[1] = 0x3c; // fp16 base scale = 1; zero qh selects scale 1 and positive delta
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "IQ1_S", List.of(256L), source, 8L, block.length);
+        var model = model("iq1_s", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("iq1_s.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        assertEquals(256L * Float.BYTES, result.payloadBytes());
+        byte[] file = Files.readAllBytes(output);
+        assertEquals("F32", header(file).getAsJsonObject("weight").get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < 256; i++) assertEquals(-0.875f, values.getFloat(), 0.0f);
+    }
+
+    @Test
+    void dequantizesIQ1SHighGridBitsScaleMultiplierAndNegativeDelta() throws Exception {
+        byte[] block = new byte[50];
+        block[1] = 0x3c; // fp16 base scale = 1
+        block[34] = 0x01; // first grid index high bits = 1
+        block[35] = (byte) 0x90; // scale multiplier = 3; negative delta
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "IQ1_S", List.of(256L), source, 8L, block.length);
+        var model = model("iq1_s-packed", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("iq1_s-packed.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        byte[] file = Files.readAllBytes(output);
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        float[] firstGrid = {-3.375f, -0.375f, 2.625f, -0.375f,
+                2.625f, -3.375f, -0.375f, -3.375f};
+        for (float expected : firstGrid) assertEquals(expected, values.getFloat(), 0.0f);
+        for (int i = 8; i < 32; i++) assertEquals(-3.375f, values.getFloat(), 0.0f);
+        for (int i = 32; i < 256; i++) assertEquals(-0.875f, values.getFloat(), 0.0f);
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void dequantizesQ4ZeroBlocksToF32InGgmlElementOrder() throws Exception {
         byte[] block = new byte[18];
         block[0] = 0;
@@ -128,6 +445,34 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void dequantizesQ2ZeroBlocksUsingTwoBitCodesInGgmlElementOrder() throws Exception {
+        byte[] block = new byte[18];
+        block[1] = 0x40; // fp16 scale = 2
+        java.util.Arrays.fill(block, 2, block.length, (byte) 0xe4);
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "Q2_0", List.of(64L), source, 8L, block.length);
+        var model = model("q2_0", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("q2_0.safetensors");
+
+        var result = new AmirGgufToSafetensorsConversionExecutor().execute(
+                model, plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        assertEquals(64L * Float.BYTES, result.payloadBytes());
+        byte[] file = Files.readAllBytes(output);
+        assertEquals("F32", header(file).getAsJsonObject("weight").get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 64 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        float[] expected = {-2.0f, 0.0f, 2.0f, 4.0f};
+        for (int i = 0; i < 64; i++) {
+            assertEquals(expected[i & 3], values.getFloat(), 0.0f);
+        }
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void dequantizesQ8ZeroBlocksToF32() throws Exception {
         byte[] block = new byte[34];
         block[0] = 0;
@@ -216,6 +561,10 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     void dequantizesQ2KBlockUsingFourBitPlanesAndPerGroupScaleAndMinimum() throws Exception {
         byte[] block = new byte[84];
         for (int i = 0; i < 16; i++) block[i] = (byte) ((i + 1) * 0x11);
+<<<<<<< HEAD
+=======
+        block[15] = 0x48; // final subgroup uses scale 8 and minimum 4 (both four-bit fields)
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         java.util.Arrays.fill(block, 16, 80, (byte) 0xe4); // packed 2-bit values: 0, 1, 2, 3
         block[81] = 0x3c; // fp16 d = 1
         block[83] = 0x40; // fp16 dmin = 2
@@ -283,6 +632,7 @@ class AmirGgufToSafetensorsConversionExecutorTest {
                 .slice().order(ByteOrder.LITTLE_ENDIAN);
 
         assertEquals(-4.0f, values.getFloat(0 * Float.BYTES), 0.0f);
+<<<<<<< HEAD
         assertEquals(1.0f, values.getFloat(1 * Float.BYTES), 0.0f);
         assertEquals(2.0f, values.getFloat(2 * Float.BYTES), 0.0f);
         assertEquals(3.0f, values.getFloat(3 * Float.BYTES), 0.0f);
@@ -294,6 +644,176 @@ class AmirGgufToSafetensorsConversionExecutorTest {
         assertEquals(9.0f, values.getFloat(129 * Float.BYTES), 0.0f);
         assertEquals(12.0f, values.getFloat(177 * Float.BYTES), 0.0f);
         assertEquals(16.0f, values.getFloat(241 * Float.BYTES), 0.0f);
+=======
+        assertEquals(0.0f, values.getFloat(1 * Float.BYTES), 0.0f);
+        assertEquals(3.0f, values.getFloat(32 * Float.BYTES), 0.0f);
+        assertEquals(4.0f, values.getFloat(48 * Float.BYTES), 0.0f);
+        assertEquals(10.0f, values.getFloat(64 * Float.BYTES), 0.0f);
+        assertEquals(12.0f, values.getFloat(80 * Float.BYTES), 0.0f);
+        assertEquals(21.0f, values.getFloat(96 * Float.BYTES), 0.0f);
+        assertEquals(24.0f, values.getFloat(112 * Float.BYTES), 0.0f);
+        assertEquals(0.0f, values.getFloat(128 * Float.BYTES), 0.0f);
+        assertEquals(11.0f, values.getFloat(160 * Float.BYTES), 0.0f);
+        assertEquals(12.0f, values.getFloat(176 * Float.BYTES), 0.0f);
+        assertEquals(26.0f, values.getFloat(192 * Float.BYTES), 0.0f);
+        assertEquals(28.0f, values.getFloat(208 * Float.BYTES), 0.0f);
+        assertEquals(45.0f, values.getFloat(224 * Float.BYTES), 0.0f);
+        assertEquals(0.0f, values.getFloat(240 * Float.BYTES), 0.0f);
+    }
+
+    @Test
+    void dequantizesIQ2XXSBlockUsingPackedGridSignsAndScale() throws Exception {
+        byte[] block = new byte[66];
+        block[1] = 0x3c; // fp16 scale = 1
+        block[2] = 0; // grid 0: eight values of 8
+        block[3] = 1; // grid 1: [43, 8, 8, 8, 8, 8, 8, 8]
+        block[6] = 1; // first seven-bit sign code expands to 0x81
+        block[9] = 0x10; // group scale nibble = 1 => d * 0.375
+
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "IQ2_XXS", List.of(256L), source, 8L, block.length);
+        var model = model("iq2_xxs", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("iq2_xxs.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+
+        float[] expected = {-3.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, -3.0f,
+                16.125f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f};
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(expected[i], values.getFloat(i * Float.BYTES), 0.0f);
+        }
+    }
+
+    @Test
+    void dequantizesIQ2SBlockUsingGridHighBitsSignsAndIndependentScaleNibbles() throws Exception {
+        byte[] block = new byte[82];
+        block[1] = 0x3c; // fp16 d = 1
+        // The low eight-bit grid indices are zero; qh selects 256/512/768/0.
+        block[66] = 0x39;
+        // Next 32-value group selects 0/256/512/768.
+        block[67] = (byte) 0xe4;
+        block[34] = (byte) 0x81; // first and eighth lanes negative
+        block[35] = (byte) 0x82; // second and eighth lanes negative
+        block[74] = 0x31; // first pair scale = 0.375, second pair = 0.875
+        block[75] = 0x20; // next group scale = 0.125 / 0.625
+
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "IQ2_S", List.of(256L), source, 8L, block.length);
+        var model = model("iq2_s", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("iq2_s.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+
+        int[][] grids = {
+                {25, 25, 25, 25, 25, 8, 25, 8},       // grid 256
+                {25, 25, 43, 8, 25, 8, 8, 25},        // grid 512
+                {8, 43, 8, 25, 8, 8, 43, 25},         // grid 768
+                {8, 8, 8, 8, 8, 8, 8, 8}              // grid 0
+        };
+        int[] signMasks = {0x81, 0x82, 0, 0};
+        float[] scales = {0.375f, 0.375f, 0.875f, 0.875f};
+        for (int vector = 0; vector < 4; vector++) {
+            for (int lane = 0; lane < 8; lane++) {
+                float sign = (signMasks[vector] & (1 << lane)) != 0 ? -1.0f : 1.0f;
+                assertEquals(scales[vector] * grids[vector][lane] * sign,
+                        values.getFloat((vector * 8 + lane) * Float.BYTES), 0.0f);
+            }
+        }
+
+        // The next 32 values exercise the second qh byte and the next scale byte.
+        int[][] secondGrids = {grids[3], grids[0], grids[1], grids[2]};
+        float[] secondScales = {0.125f, 0.125f, 0.625f, 0.625f};
+        for (int vector = 0; vector < 4; vector++) {
+            for (int lane = 0; lane < 8; lane++) {
+                assertEquals(secondScales[vector] * secondGrids[vector][lane],
+                        values.getFloat((32 + vector * 8 + lane) * Float.BYTES), 0.0f);
+            }
+        }
+    }
+
+    @Test
+    void dequantizesIQ3XXSBlockUsingPackedGridSignsAndScale() throws Exception {
+        byte[] block = new byte[98];
+        block[1] = 0x3c; // fp16 scale = 1
+        block[2] = 1; // grid 1 = [4, 4, 4, 20]
+        block[3] = 0; // grid 0 = [4, 4, 4, 4]
+        // aux32: sign codes in seven-bit fields; high nibble sets scale = 0.5.
+        // A single low sign bit yields parity-expanded mask 0x81.
+        block[66] = 1;
+        block[69] = 0x10; // group scale nibble = 1 => d * 0.75
+
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "IQ3_XXS", List.of(256L), source, 8L, block.length);
+        var model = model("iq3_xxs", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("iq3_xxs.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+
+        float[] expected = {-15.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, 3.0f, -3.0f};
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(expected[i], values.getFloat(i * Float.BYTES), 0.0f);
+        }
+        // The next 32-value group retains the default 0.5 multiplier.
+        assertEquals(1.0f, values.getFloat(32 * Float.BYTES), 0.0f);
+    }
+
+    @Test
+    void dequantizesIQ3SBlockUsingGridHighBitsPackedSignsAndGroupScales() throws Exception {
+        byte[] block = new byte[110];
+        block[1] = 0x3c; // fp16 scale = 1
+        block[2] = 1; // grid index 1: [3, 1, 1, 1]
+        block[3] = 0; // grid index 0: [1, 1, 1, 1]
+        block[67] = 1; // high bit selects grid index 256 for first grid in second 32-value half
+        block[74] = 1; // parity-expanded sign mask 0x81: first and eighth values negative
+        block[106] = 0x10; // first group scale = 1, second group scale = 3
+
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "IQ3_S", List.of(256L), source, 8L, block.length);
+        var model = model("iq3_s", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("iq3_s.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+
+        // The first eight values exercise the first grid, sign parity, and ordering.
+        float[] expected = {-3.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, -1.0f};
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(expected[i], values.getFloat(i * Float.BYTES), 0.0f);
+        }
+        // The next 32-value group uses the second packed scale nibble (3x).
+        assertEquals(21.0f, values.getFloat(32 * Float.BYTES), 0.0f); // grid[256][0] = 7, scaled by 3
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Test
@@ -495,6 +1015,33 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void dequantizesMultipleKQuantBlocksAtTheirCorrectOutputOffsets() throws Exception {
+        byte[] payload = new byte[84 * 2];
+        payload[84 + 81] = 0x3c; // second Q2_K block has fp16 d = 1
+
+        Path source = writeContainer(payload);
+        var tensor = tensor("weight", "Q2_K", List.of(512L), source, 8L, payload.length);
+        var model = model("q2_k_two_blocks", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("q2_k_two_blocks.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 512 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(0.0f, values.getFloat(0), 0.0f);
+        assertEquals(0.0f, values.getFloat(256 * Float.BYTES), 0.0f);
+        assertEquals(0.0f, values.getFloat(511 * Float.BYTES), 0.0f);
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void requiresAcknowledgementForLossyDequantization() throws Exception {
         byte[] block = new byte[18];
         Path source = writeContainer(block);
@@ -520,6 +1067,37 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void dequantizesIq2XsUsingCanonicalGridAndSubgroupScale() throws Exception {
+        byte[] block = new byte[74];
+        block[1] = 0x3c; // fp16 scale = 1
+        block[4] = 1; // second vector uses grid entry 1 (first lane = 43)
+        // All packed scale nibbles are zero: effective scale = 0.125.
+        Path source = writeContainer(block);
+        var tensor = tensor("weight", "IQ2_XS", List.of(256L), source, 8L, block.length);
+        var model = model("iq2_xs", "llama", List.of(tensor));
+        Path output = temporaryDirectory.resolve("iq2_xs.safetensors");
+
+        new AmirGgufToSafetensorsConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.PARTIAL),
+                new ConversionRequest(output.toUri(), true, Map.of()));
+
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 256 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(1.0f, values.getFloat(0), 0.0001f);
+        assertEquals(1.0f, values.getFloat(Float.BYTES), 0.0001f);
+        assertEquals(5.375f, values.getFloat(8 * Float.BYTES), 0.0001f);
+        for (int i = 1; i < 256; i++) {
+            if (i != 8) assertEquals(1.0f, values.getFloat(i * Float.BYTES), 0.0001f);
+        }
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsUnsupportedQuantizationWithoutCreatingOutput() throws Exception {
         byte[] payload = new byte[66];
         Path source = writeContainer(payload);
@@ -561,7 +1139,11 @@ class AmirGgufToSafetensorsConversionExecutorTest {
         ModelDescriptor restored = new AmirModelDescriptorReader().read(output);
         assertEquals(typed, restored.typedMetadata());
         assertEquals("llama", restored.architecture());
+<<<<<<< HEAD
         assertEquals("llama", restored.metadata().get("aljabr.source.metadata.general.architecture"));
+=======
+        assertEquals("llama", restored.metadata().get("general.architecture"));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         Path ggufOutput = temporaryDirectory.resolve("typed-metadata-roundtrip.gguf");
         var ggufPlan = new ConversionPlan(restored.identity(), "safetensors", "gguf",

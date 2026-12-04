@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.models.embeddinggemma2.attention;
 
+<<<<<<< HEAD
 /**
  * Float32 reference RoPE for EmbeddingGemma 2's per-layer attention geometry.
  *
@@ -9,6 +10,17 @@ package tech.kayys.aljabr.models.embeddinggemma2.attention;
  */
 public final class EmbeddingGemma2RotaryEmbedding {
 
+=======
+import tech.kayys.aljabr.models.common.transformer.RotaryPositionEmbeddingReference;
+
+/**
+ * Compatibility facade for the shared float32 reference RoPE operation.
+ *
+ * <p>Uses the split-half convention from the Hugging Face reference.
+ * Query and key are rotated; values are never passed to this operation.</p>
+ */
+public final class EmbeddingGemma2RotaryEmbedding {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private EmbeddingGemma2RotaryEmbedding() {
     }
 
@@ -23,6 +35,7 @@ public final class EmbeddingGemma2RotaryEmbedding {
      */
     public static float[][][] apply(float[][][] input, int[] positions,
             double theta, Double partialRotaryFactor) {
+<<<<<<< HEAD
         int sequence = requireShape(input);
         int heads = input[0].length;
         int headDim = input[0][0].length;
@@ -86,5 +99,15 @@ public final class EmbeddingGemma2RotaryEmbedding {
             }
         }
         return input.length;
+=======
+        if (positions != null) {
+            for (int position : positions) {
+                if (position < 0) {
+                    throw new IllegalArgumentException("position ids must not be negative");
+                }
+            }
+        }
+        return RotaryPositionEmbeddingReference.apply(input, positions, theta, partialRotaryFactor);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 }

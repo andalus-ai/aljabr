@@ -72,4 +72,138 @@ class EmbeddingGemma2AudioProcessorTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new EmbeddingGemma2AudioProcessor(withDither));
     }
+<<<<<<< HEAD
+=======
+    @Test
+    void capsWaveformAtConfiguredAudioSoftTokenBudgetBeforeFeatureExtraction() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+        var result = processor.process(new float[EmbeddingGemma2AudioProcessor.PUBLISHED_MAX_INPUT_SAMPLES], 1, 16_000);
+
+        assertTrue(result.truncated());
+        assertEquals(280 * 40 * 16, result.processedSampleCount());
+        assertEquals(280, processor.audioPlaceholderCount(result));
+    }
+
+    @Test
+    void derivesAudioPlaceholderCountFromTowerMaskAndExpandsOneMarker() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+        var processed = processor.process(new float[1_600], 1, 16_000);
+
+        assertEquals(3, processor.audioPlaceholderCount(processed));
+        assertArrayEquals(new int[]{11, 2, 1, 1, 1, 3, 12},
+                processor.expandAudioPlaceholders(new int[]{11, 1, 12}, processed));
+    }
+
+    @Test
+    void keepsSoftTokenCountAlignedWithReferenceFeatureMaskAtDurationBoundaries() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+
+        // Counts are derived from valid frames after the two stride-2
+        // subsampling stages, not a rounded duration-only estimate.
+        assertThrows(IllegalArgumentException.class,
+                () -> processor.audioPlaceholderCount(processor.process(new float[160], 1, 16_000)));
+        assertEquals(1, processor.audioPlaceholderCount(processor.process(new float[161], 1, 16_000)));
+        assertEquals(1, processor.audioPlaceholderCount(processor.process(new float[640], 1, 16_000)));
+        assertEquals(1, processor.audioPlaceholderCount(processor.process(new float[641], 1, 16_000)));
+        assertEquals(2, processor.audioPlaceholderCount(processor.process(new float[1_280], 1, 16_000)));
+        assertEquals(3, processor.audioPlaceholderCount(processor.process(new float[1_600], 1, 16_000)));
+    }
+
+    @Test
+    void derivesPlaceholderCountFromDownsampledFeatureMaskRatherThanDurationEstimate() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+        boolean[] frameMask = {
+                true, false, true, false, false, false, true, false, true
+        };
+        var features = new EmbeddingGemma2AudioFeatureExtractor.Features(
+                new float[frameMask.length][128], frameMask, 1_600, 1_600);
+        var processed = new EmbeddingGemma2AudioProcessor.ProcessedAudio(
+                features, 16_000, 1, 16_000, 1_600, false);
+
+        // The two stride-2 reductions select [0,2,4,6,8], then [0,2,4].
+        // Only the first and last selected positions are valid.
+        assertEquals(2, processor.audioPlaceholderCount(processed));
+    }
+
+    @Test
+    void rejectsFeatureMasksWithNoValidSoftTokenSlots() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+        boolean[] frameMask = new boolean[9];
+        var features = new EmbeddingGemma2AudioFeatureExtractor.Features(
+                new float[frameMask.length][128], frameMask, 1_600, 1_600);
+        var processed = new EmbeddingGemma2AudioProcessor.ProcessedAudio(
+                features, 16_000, 1, 16_000, 1_600, false);
+
+        assertThrows(IllegalArgumentException.class, () -> processor.audioPlaceholderCount(processed));
+    }
+
+    @Test
+    void capsAudioPlaceholderCountAtConfiguredSequenceLength() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+        // More than 280 valid tower positions after the two stride-2
+        // mask reductions; the configured sequence length must cap the result.
+        boolean[] frameMask = new boolean[1_124];
+        java.util.Arrays.fill(frameMask, true);
+        var features = new EmbeddingGemma2AudioFeatureExtractor.Features(
+                new float[frameMask.length][128], frameMask, 480_000, 480_000);
+        var thirtySeconds = new EmbeddingGemma2AudioProcessor.ProcessedAudio(
+                features, 16_000, 1, 16_000, 480_000, false);
+
+        assertEquals(280, processor.audioPlaceholderCount(thirtySeconds));
+    }
+
+    @Test
+    void requiresExactlyOneAudioMarkerForOneWaveform() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+        var processed = processor.process(new float[1_600], 1, 16_000);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> processor.expandAudioPlaceholders(new int[]{11, 12}, processed));
+        assertThrows(IllegalArgumentException.class,
+                () -> processor.expandAudioPlaceholders(new int[]{1, 1, 12}, processed));
+    }
+
+    @Test
+    void matchesTransformersMelFramingAndConvolutionLengthArithmeticAcrossBoundaries() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+        int[] sampleCounts = {
+                321, 322, 479, 480, 481, 639, 640, 641, 799, 800, 801,
+                959, 960, 961, 1_119, 1_120, 1_121, 1_279, 1_280, 1_281,
+                1_599, 1_600, 1_601, 3_199, 3_200, 3_201, 6_399, 6_400,
+                6_401, 11_199, 11_200, 11_201
+        };
+
+        for (int samples : sampleCounts) {
+            int melFrames = (samples + 160 - (320 + 1)) / 160 + 1;
+            int expectedTokens = Math.max(0, melFrames);
+            for (int layer = 0; layer < 2 && expectedTokens > 0; layer++) {
+                // Conv2d: kernel=3, stride=2, padding=1, dilation=1.
+                expectedTokens = (expectedTokens + 2 - 3) / 2 + 1;
+            }
+            expectedTokens = Math.min(config().audioSequenceLength(), expectedTokens);
+
+            var processed = processor.process(new float[samples], 1, 16_000);
+            assertEquals(expectedTokens, processor.audioPlaceholderCount(processed),
+                    "soft-token count for " + samples + " input samples");
+        }
+    }
+
+    @Test
+    void matchesPinnedTransformersAudioTokenCountsForNonRoundDurations() {
+        var processor = new EmbeddingGemma2AudioProcessor(config());
+        int[][] referenceCases = {
+                {38_560, 60},   // 2.41 seconds
+                {48_000, 75},   // 3.00 seconds
+                {48_800, 76},   // 3.05 seconds
+                {99_360, 155}   // 6.21 seconds
+        };
+
+        for (int[] referenceCase : referenceCases) {
+            var processed = processor.process(new float[referenceCase[0]], 1, 16_000);
+            assertEquals(referenceCase[1], processor.audioPlaceholderCount(processed),
+                    "reference soft-token count for " + referenceCase[0] + " samples");
+        }
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

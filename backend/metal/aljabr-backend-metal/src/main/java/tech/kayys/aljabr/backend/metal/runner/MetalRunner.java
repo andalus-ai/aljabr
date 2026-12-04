@@ -620,12 +620,33 @@ public class MetalRunner extends AbstractAljabrRunner {
     @Override
     public void close() {
         initialized = false;
+<<<<<<< HEAD
+=======
+        if (metal != null && metal.isNativeAvailable()) {
+            int resetStatus = metal.resetDecodeModel();
+            if (resetStatus != 0) {
+                log.warnf("[Metal] Native decode-state reset returned %d", resetStatus);
+            }
+        }
+        if (metal != null && metal.isNativeAvailable() && weightsMapped != null) {
+            int releaseStatus = metal.releaseModelBuffer(weightsMapped, weightsMapped.byteSize());
+            if (releaseStatus != 0) {
+                log.warnf("[Metal] Native model-buffer cache retirement returned %d", releaseStatus);
+            }
+        }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         if (weightsArena != null) {
             try {
                 weightsArena.close();
             } catch (Exception ignored) {
             }
         }
+<<<<<<< HEAD
+=======
+        weightsMapped = null;
+        layerSlices = null;
+        weightsArena = null;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         log.info("[Metal] Closed");
     }
 }

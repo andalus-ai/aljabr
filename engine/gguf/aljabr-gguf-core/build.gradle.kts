@@ -17,6 +17,10 @@ sourceSets {
                 "tech/kayys/aljabr/gguf/core/GgufExporter.java",
                 "tech/kayys/aljabr/gguf/core/GgufModel.java",
                 "tech/kayys/aljabr/gguf/loader/GGUFModel.java",
+<<<<<<< HEAD
+=======
+                "tech/kayys/aljabr/gguf/loader/GgufModelDescriptorAdapter.java",
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 "tech/kayys/aljabr/gguf/loader/GGUFTensorInfo.java",
                 "tech/kayys/aljabr/gguf/loader/GGUFParser.java",
                 "tech/kayys/aljabr/gguf/loader/GGUFReader.java",
@@ -37,6 +41,10 @@ sourceSets {
 }
 
 dependencies {
+<<<<<<< HEAD
+=======
+    api(project(":engine:gguf:aljabr-gguf-api"))
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     api(project(":core:aljabr-core"))
     api(project(":plugins:ml:aljabr-nn"))
     api(project(":plugins:ml:aljabr-tensor"))

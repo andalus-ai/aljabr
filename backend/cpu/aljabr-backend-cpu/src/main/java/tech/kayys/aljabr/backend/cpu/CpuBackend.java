@@ -3,6 +3,11 @@ package tech.kayys.aljabr.backend.cpu;
 import tech.kayys.aljabr.backend.cpu.ops.CpuOps;
 import tech.kayys.aljabr.backend.cpu.ops.MatmulCpu;
 import tech.kayys.aljabr.core.backend.ComputeBackend;
+<<<<<<< HEAD
+=======
+import tech.kayys.aljabr.cache.KVCacheSession;
+import tech.kayys.aljabr.cache.KVCacheAttentionBackend;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.core.tensor.*;
 import tech.kayys.aljabr.core.tensor.internal.TensorOperationValidator;
 import tech.kayys.aljabr.diagnostics.DiagnosticSink;
@@ -23,7 +28,11 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Incubator Vector API where available. An optional {@link OffHeapBufferPool}
  * recycles off-heap memory across execution steps.</p>
  */
+<<<<<<< HEAD
 public final class CpuBackend implements ComputeBackend {
+=======
+public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     /** Defines whether this backend is responsible for closing an injected pool. */
     public enum PoolOwnership { BORROWED, OWNED }
@@ -32,6 +41,15 @@ public final class CpuBackend implements ComputeBackend {
     private final PoolOwnership poolOwnership;
     private final TensorAllocator outputAllocator;
     private final AtomicBoolean closed = new AtomicBoolean();
+<<<<<<< HEAD
+=======
+    private final CpuAttentionExecution attentionExecution;
+    private final CpuSpatialExecution spatialExecution;
+    private final CpuReductionExecution reductionExecution;
+    private final CpuNormalizationExecution normalizationExecution;
+    private final CpuIndexSelectExecution indexSelectExecution;
+    private final CpuIndexAddExecution indexAddExecution;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     public CpuBackend() {
         this(null, PoolOwnership.BORROWED, null);
@@ -63,6 +81,15 @@ public final class CpuBackend implements ComputeBackend {
             throw new IllegalArgumentException("An owned pool must not be null");
         }
         this.outputAllocator = outputAllocator != null ? outputAllocator : this::allocate;
+<<<<<<< HEAD
+=======
+        this.attentionExecution = new CpuAttentionExecution(this, this::allocateOutput, this::out);
+        this.spatialExecution = new CpuSpatialExecution(this::allocateOutput, this::out);
+        this.reductionExecution = new CpuReductionExecution(this::allocateOutput, this::out);
+        this.normalizationExecution = new CpuNormalizationExecution(this::allocateOutput, this::out);
+        this.indexSelectExecution = new CpuIndexSelectExecution(this);
+        this.indexAddExecution = new CpuIndexAddExecution(this);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
@@ -80,7 +107,11 @@ public final class CpuBackend implements ComputeBackend {
      * CPU kernels currently require host-accessible segments; device-local
      * storage belongs to a different backend implementation.
      */
+<<<<<<< HEAD
     private HostAccessibleStorage allocateOutput(long byteSize) {
+=======
+    HostAccessibleStorage allocateOutput(long byteSize) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         if (closed.get()) {
             throw new IllegalStateException("CPU backend is closed");
         }
@@ -126,7 +157,15 @@ public final class CpuBackend implements ComputeBackend {
     }
 
     private DefaultTensor out(Shape shape, HostAccessibleStorage buf) {
+<<<<<<< HEAD
         return new DefaultTensor(shape, DType.F32, DeviceType.CPU, buf, this);
+=======
+        return out(shape, DType.F32, buf);
+    }
+
+    DefaultTensor out(Shape shape, DType dtype, HostAccessibleStorage buf) {
+        return new DefaultTensor(shape, dtype, DeviceType.CPU, buf, this);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
     // ── Arithmetic ────────────────────────────────────────────────────────────
 
@@ -357,6 +396,62 @@ public final class CpuBackend implements ComputeBackend {
         return MemorySegment.ofArray(packed);
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * Creates a storage-sharing shape view while balancing the retained storage
+     * reference if tensor construction fails.
+     */
+    private Tensor shapeView(Tensor input, Shape outputShape, long[] outputStrides) {
+        TensorStorage storage = input.storage();
+        storage.retain();
+        try {
+            return new DefaultTensor(
+                    outputShape, input.dtype(), input.device(), storage, this,
+                    new TensorLayout(outputShape, outputStrides, input.layout().storageOffset()));
+        } catch (RuntimeException | Error failure) {
+            storage.release();
+            throw failure;
+        }
+    }
+
+    /**
+     * Returns output strides when a reshape only inserts or removes singleton
+     * dimensions, or {@code null} when the non-singleton dimension sequence
+     * changes. Singleton strides are set to one because their coordinate is
+     * always zero and therefore cannot affect the addressed storage elements.
+     */
+    private long[] singletonDimensionReshapeStrides(
+            Shape inputShape, long[] inputStrides, Shape outputShape) {
+        long[] inputDims = inputShape.dims();
+        long[] outputDims = outputShape.dims();
+        int inputIndex = 0;
+        int outputIndex = 0;
+        long[] outputStrides = new long[outputDims.length];
+
+        while (outputIndex < outputDims.length) {
+            if (outputDims[outputIndex] == 1) {
+                outputStrides[outputIndex++] = 1;
+                continue;
+            }
+            while (inputIndex < inputDims.length && inputDims[inputIndex] == 1) {
+                inputIndex++;
+            }
+            if (inputIndex >= inputDims.length
+                    || inputDims[inputIndex] != outputDims[outputIndex]) {
+                return null;
+            }
+            outputStrides[outputIndex++] = inputStrides[inputIndex++];
+        }
+        while (inputIndex < inputDims.length) {
+            if (inputDims[inputIndex++] != 1) {
+                return null;
+            }
+        }
+        return outputStrides;
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     // ── Shape ops ────────────────────────────────────────────────────────────
 
     @Override
@@ -369,10 +464,37 @@ public final class CpuBackend implements ComputeBackend {
         }
 
         TensorLayout inputLayout = a.layout();
+<<<<<<< HEAD
         if (!inputLayout.isContiguous()) {
             throw new UnsupportedOperationException(
                     "CPU reshape of a non-contiguous tensor requires materialization; "
                             + "input layout=" + inputLayout);
+=======
+        // Reshaping to the identical logical shape cannot change element
+        // order, so preserve even a non-contiguous view and its storage offset.
+        if (a.shape().equals(outputShape)) {
+            return shapeView(a, outputShape, inputLayout.strides());
+        }
+        // Inserting or removing singleton dimensions does not change the
+        // logical coordinate sequence. Preserve the existing non-singleton
+        // strides instead of materializing an otherwise valid strided view.
+        if (!a.dtype().isQuantized()) {
+            long[] singletonReshapeStrides = singletonDimensionReshapeStrides(
+                    a.shape(), inputLayout.strides(), outputShape);
+            if (singletonReshapeStrides != null) {
+                return shapeView(a, outputShape, singletonReshapeStrides);
+            }
+        }
+        if (!inputLayout.isContiguous()) {
+            // Reshape preserves logical row-major order. Materialize only when
+            // the source layout cannot be represented by canonical output strides.
+            Tensor materialized = contiguous(a);
+            try {
+                return reshape(materialized, newShape);
+            } finally {
+                materialized.release();
+            }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
 
         // A contiguous tensor may still be a view with a non-zero storage
@@ -428,9 +550,20 @@ public final class CpuBackend implements ComputeBackend {
         // A slice is a logical sub-view of the input: preserve its physical
         // strides and advance the storage offset by the requested coordinates.
         // This works for contiguous, offset, and already-strided input tensors.
+<<<<<<< HEAD
         TensorLayout outputLayout = new TensorLayout(outShape, inputStrides, outputOffset);
         hostStorage(a); // Reject device-only storage at the CPU boundary.
         TensorStorage storage = a.storage();
+=======
+        HostAccessibleStorage storage = hostStorage(a); // Reject device-only storage at the CPU boundary.
+        if (outShape.numel() == 0) {
+            // Empty views address no elements. Clamp their otherwise-unused
+            // offset when multiple dimensions are sliced at their upper bound.
+            long storageElements = storage.sizeBytes() / a.dtype().blockByteSize();
+            outputOffset = Math.min(outputOffset, storageElements);
+        }
+        TensorLayout outputLayout = new TensorLayout(outShape, inputStrides, outputOffset);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         storage.retain();
         try {
             return new DefaultTensor(
@@ -468,6 +601,7 @@ public final class CpuBackend implements ComputeBackend {
     }
 
     @Override
+<<<<<<< HEAD
     public Tensor indexAdd(Tensor input, int axis, Tensor indices, Tensor source) {
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(indices, "indices");
@@ -630,26 +764,110 @@ public final class CpuBackend implements ComputeBackend {
             output.release();
             throw failure;
         }
+=======
+    public Tensor indexSelect(Tensor input, int axis, Tensor indices) {
+        return indexSelectExecution.indexSelect(input, axis, indices);
+    }
+
+    @Override
+    public Tensor indexAdd(Tensor input, int axis, Tensor indices, Tensor source) {
+        return indexAddExecution.indexAdd(input, axis, indices, source);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor flatten(Tensor a) {
         Objects.requireNonNull(a, "input");
         Shape outputShape = TensorOperationValidator.validateFlatten(a.shape());
+<<<<<<< HEAD
+=======
+
+        // Flattening is a view when all non-singleton dimensions form one
+        // constant-stride logical sequence. This includes gapped storage
+        // (for example [2, 3] with strides [6, 2]) but excludes transposes
+        // and layouts whose row boundaries introduce a different stride.
+        if (!a.dtype().isQuantized() && a.numel() > 1) {
+            long[] dimensions = a.shape().dims();
+            long[] strides = a.layout().strides();
+            long flattenedStride = -1L;
+            long innerElements = 1L;
+            boolean viewCompatible = true;
+            for (int axis = dimensions.length - 1; axis >= 0; axis--) {
+                if (dimensions[axis] <= 1) {
+                    continue;
+                }
+                if (flattenedStride < 0) {
+                    flattenedStride = strides[axis];
+                } else if (strides[axis]
+                        != Math.multiplyExact(flattenedStride, innerElements)) {
+                    viewCompatible = false;
+                    break;
+                }
+                innerElements = Math.multiplyExact(innerElements, dimensions[axis]);
+            }
+            if (viewCompatible && flattenedStride >= 0) {
+                return shapeView(a, outputShape, new long[] {flattenedStride});
+            }
+        }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return reshape(a, outputShape.dims());
     }
 
     @Override
     public Tensor unsqueeze(Tensor a, int dim) {
+<<<<<<< HEAD
         TensorOperationValidator.UnsqueezePlan plan =
                 TensorOperationValidator.validateUnsqueeze(a.shape(), dim);
         return reshape(a, plan.outputShape().dims());
+=======
+        Objects.requireNonNull(a, "input");
+        TensorOperationValidator.UnsqueezePlan plan =
+                TensorOperationValidator.validateUnsqueeze(a.shape(), dim);
+        if (a.dtype().isQuantized()) {
+            return reshape(a, plan.outputShape().dims());
+        }
+
+        int axis = plan.axis();
+        long[] inputStrides = a.layout().strides();
+        long[] outputStrides = new long[inputStrides.length + 1];
+        System.arraycopy(inputStrides, 0, outputStrides, 0, axis);
+        outputStrides[axis] = axis == inputStrides.length
+                ? 1L
+                : Math.multiplyExact(inputStrides[axis], a.shape().dim(axis));
+        System.arraycopy(inputStrides, axis, outputStrides, axis + 1,
+                inputStrides.length - axis);
+        return shapeView(a, plan.outputShape(), outputStrides);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor squeeze(Tensor a) {
+<<<<<<< HEAD
         Shape outputShape = TensorOperationValidator.validateSqueeze(a.shape());
         return reshape(a, outputShape.dims());
+=======
+        Objects.requireNonNull(a, "input");
+        Shape outputShape = TensorOperationValidator.validateSqueeze(a.shape());
+        if (a.dtype().isQuantized()) {
+            return reshape(a, outputShape.dims());
+        }
+
+        long[] inputDimensions = a.shape().dims();
+        long[] inputStrides = a.layout().strides();
+        long[] outputStrides = new long[outputShape.rank()];
+        int outputAxis = 0;
+        for (int axis = 0; axis < inputDimensions.length; axis++) {
+            if (inputDimensions[axis] != 1) {
+                outputStrides[outputAxis++] = inputStrides[axis];
+            }
+        }
+        // The tensor API represents scalar/all-singleton squeeze results as
+        // a one-element vector; its sole stride is immaterial to addressing.
+        if (outputAxis == 0) {
+            outputStrides[0] = 1L;
+        }
+        return shapeView(a, outputShape, outputStrides);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
@@ -667,6 +885,7 @@ public final class CpuBackend implements ComputeBackend {
                 TensorOperationValidator.validateTranspose(a.shape(), d0, d1);
         d0 = plan.axis0();
         d1 = plan.axis1();
+<<<<<<< HEAD
         if (a.dtype() != DType.F32) {
             throw new UnsupportedOperationException(
                     "CPU transpose currently supports F32 tensors only; actual dtype is " + a.dtype());
@@ -713,6 +932,31 @@ public final class CpuBackend implements ComputeBackend {
             return out(outShape, outBuf);
         } catch (RuntimeException | Error failure) {
             outBuf.release();
+=======
+        if (a.dtype().isQuantized()) {
+            throw new UnsupportedOperationException(
+                    "CPU transpose does not yet support block-quantized tensors; actual dtype is " + a.dtype());
+        }
+
+        // A transpose changes only logical dimension order. Preserve the
+        // backing allocation and express the operation through swapped
+        // element strides, including any existing storage offset.
+        Shape outShape = plan.outputShape();
+        TensorLayout inputLayout = a.layout();
+        long[] outputStrides = inputLayout.strides();
+        long stride = outputStrides[d0];
+        outputStrides[d0] = outputStrides[d1];
+        outputStrides[d1] = stride;
+
+        TensorStorage storage = a.storage();
+        storage.retain();
+        try {
+            return new DefaultTensor(
+                    outShape, a.dtype(), a.device(), storage, this,
+                    new TensorLayout(outShape, outputStrides, inputLayout.storageOffset()));
+        } catch (RuntimeException | Error failure) {
+            storage.release();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             throw failure;
         }
     }
@@ -786,17 +1030,26 @@ public final class CpuBackend implements ComputeBackend {
 
     @Override
     public Tensor softmax(Tensor a) {
+<<<<<<< HEAD
         Objects.requireNonNull(a, "tensor must not be null");
         return softmax(a, a.shape().rank() - 1);
+=======
+        return reductionExecution.softmax(a);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor softmax(Tensor a, int dim) {
+<<<<<<< HEAD
         return normalizeAlongSuffix(a, dim, false);
+=======
+        return reductionExecution.softmax(a, dim);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor logSoftmax(Tensor a, int dim) {
+<<<<<<< HEAD
         return normalizeAlongSuffix(a, dim, true);
     }
 
@@ -940,10 +1193,21 @@ public final class CpuBackend implements ComputeBackend {
             }
         }
         return out(shape, output);
+=======
+        return reductionExecution.logSoftmax(a, dim);
+    }
+
+    // ── Normalization ─────────────────────────────────────────────────────────
+
+    @Override
+    public Tensor layerNorm(Tensor input, long[] normalizedShape, Tensor weight, Tensor bias, float eps) {
+        return normalizationExecution.layerNorm(input, normalizedShape, weight, bias, eps);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor rmsNorm(Tensor input, Tensor weight, float eps) {
+<<<<<<< HEAD
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(weight, "weight");
         CpuTensorLayoutAccess.requireF32(input);
@@ -1004,6 +1268,9 @@ public final class CpuBackend implements ComputeBackend {
         if (!Float.isFinite(eps) || eps < 0f) {
             throw new IllegalArgumentException("Normalization epsilon must be finite and non-negative");
         }
+=======
+        return normalizationExecution.rmsNorm(input, weight, eps);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
@@ -1148,6 +1415,7 @@ public final class CpuBackend implements ComputeBackend {
     public Tensor batchNorm(Tensor input, Tensor weight, Tensor bias,
             Tensor runningMean, Tensor runningVar,
             boolean training, float momentum, float eps) {
+<<<<<<< HEAD
         Objects.requireNonNull(input, "input");
         CpuTensorLayoutAccess.requireF32(input);
         if (input.shape().rank() < 2) {
@@ -1252,6 +1520,10 @@ public final class CpuBackend implements ComputeBackend {
             }
         }
         return out(input.shape(), output);
+=======
+        return normalizationExecution.batchNorm(
+                input, weight, bias, runningMean, runningVar, training, momentum, eps);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     private static void copyLogicalToContiguous(
@@ -1264,6 +1536,7 @@ public final class CpuBackend implements ComputeBackend {
         }
     }
 
+<<<<<<< HEAD
     private static void validateBatchNormVector(Tensor tensor, long channels, String name) {
         if (tensor == null) return;
         CpuTensorLayoutAccess.requireF32(tensor);
@@ -1275,11 +1548,15 @@ public final class CpuBackend implements ComputeBackend {
             throw new IllegalArgumentException(name + " must use contiguous zero-offset storage");
         }
     }
+=======
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     // ── Reductions ────────────────────────────────────────────────────────────
 
     @Override
     public Tensor sum(Tensor a) {
+<<<<<<< HEAD
         Objects.requireNonNull(a, "tensor must not be null");
         CpuTensorLayoutAccess.requireF32(a);
         MemorySegment source = seg(a);
@@ -1297,15 +1574,23 @@ public final class CpuBackend implements ComputeBackend {
         HostAccessibleStorage o = allocateOutput(Float.BYTES);
         o.segment().set(ValueLayout.JAVA_FLOAT, 0, total);
         return out(new Shape(1), o);
+=======
+        return reductionExecution.sum(a);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor sum(Tensor a, int dim, boolean keepDim) {
+<<<<<<< HEAD
         return reduceAlongDim(a, dim, keepDim, true);
+=======
+        return reductionExecution.sum(a, dim, keepDim);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor mean(Tensor a) {
+<<<<<<< HEAD
         Objects.requireNonNull(a, "tensor must not be null");
         if (a.numel() == 0) {
             throw new IllegalArgumentException("Mean is undefined for an empty tensor");
@@ -1326,15 +1611,23 @@ public final class CpuBackend implements ComputeBackend {
         HostAccessibleStorage o = allocateOutput(Float.BYTES);
         o.segment().set(ValueLayout.JAVA_FLOAT, 0, total / a.numel());
         return out(new Shape(1), o);
+=======
+        return reductionExecution.mean(a);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor mean(Tensor a, int dim, boolean keepDim) {
+<<<<<<< HEAD
         return reduceAlongDim(a, dim, keepDim, false);
+=======
+        return reductionExecution.mean(a, dim, keepDim);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor max(Tensor a) {
+<<<<<<< HEAD
         Objects.requireNonNull(a, "tensor must not be null");
         CpuTensorLayoutAccess.requireF32(a);
         MemorySegment source = seg(a);
@@ -1419,6 +1712,9 @@ public final class CpuBackend implements ComputeBackend {
             }
         }
         return out(outShape, outBuf);
+=======
+        return reductionExecution.max(a);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     // ── Math ─────────────────────────────────────────────────────────────────
@@ -1512,7 +1808,25 @@ public final class CpuBackend implements ComputeBackend {
             tech.kayys.aljabr.backend.cpu.ops.DequantizeOps.dequantizeQ8_0(seg(a), outBuf.segment(), n);
         } else if (a.dtype() == DType.Q4_0 && dtype == DType.F32) {
             tech.kayys.aljabr.backend.cpu.ops.DequantizeOps.dequantizeQ4_0(seg(a), outBuf.segment(), n);
+<<<<<<< HEAD
         } else {
+=======
+        } else if (a.dtype() == DType.I32 && dtype == DType.F32) {
+            MemorySegment source = seg(a);
+            MemorySegment destination = outBuf.segment();
+            long[] dimensions = a.shape().dims();
+            TensorLayout layout = a.layout();
+            for (long index = 0; index < n; index++) {
+                long elementOffset = CpuTensorLayoutAccess.logicalElementOffset(
+                        dimensions, layout, index);
+                int value = source.get(ValueLayout.JAVA_INT,
+                        Math.multiplyExact(elementOffset, Integer.BYTES));
+                destination.set(ValueLayout.JAVA_FLOAT,
+                        Math.multiplyExact(index, Float.BYTES), value);
+            }
+        } else {
+            outBuf.release();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             throw new UnsupportedOperationException("cast from " + a.dtype() + " to " + dtype + " not supported yet");
         }
 
@@ -1647,11 +1961,16 @@ public final class CpuBackend implements ComputeBackend {
 
     @Override
     public Tensor attention(Tensor Q, Tensor K, Tensor V) {
+<<<<<<< HEAD
         return attention(Q, K, V, null, false);
+=======
+        return attentionExecution.attention(Q, K, V);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor attention(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
+<<<<<<< HEAD
         if (Q == null || K == null || V == null) throw new IllegalArgumentException("attention Q, K, and V must not be null");
         if (Q.backend() != this || K.backend() != this || V.backend() != this)
             throw new IllegalArgumentException("attention tensors must belong to this CPU backend instance");
@@ -1910,6 +2229,42 @@ public final class CpuBackend implements ComputeBackend {
                         (qBase + qi * dimension + d) * Float.BYTES, result);
             }
         }
+=======
+        return attentionExecution.attention(Q, K, V, additiveMask, causal);
+    }
+
+    @Override
+    public Tensor attentionGqa(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
+        return attentionExecution.attentionGqa(Q, K, V, additiveMask, causal);
+    }
+
+    /**
+     * Computes one CPU attention query head directly from a session-backed KV cache.
+     *
+     * <p>Unlike the tensor-based attention overloads, this path reads cache blocks
+     * incrementally and does not materialize dense K/V tensors. The cache session
+     * remains responsible for committed-prefix visibility and storage lifecycle.</p>
+     *
+     * @see CpuKVCacheStreamingAttention
+     */
+    @Override
+    public float[] attentionFromCache(
+            KVCacheSession session,
+            int layer,
+            float[] query,
+            int queryHeadIndex,
+            int queryHeadCount,
+            int queryPosition,
+            int firstKeyPosition,
+            int tokenCount,
+            boolean causal) {
+        if (closed.get()) {
+            throw new IllegalStateException("CPU backend is closed");
+        }
+        return CpuKVCacheStreamingAttention.compute(
+                session, layer, query, queryHeadIndex, queryHeadCount,
+                queryPosition, firstKeyPosition, tokenCount, causal);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     // ── Conv / Pool ───────────────────────────────────────────────────────────
@@ -1917,6 +2272,7 @@ public final class CpuBackend implements ComputeBackend {
     @Override
     public Tensor conv2d(Tensor input, Tensor weight, Tensor bias,
             int stride, int padding, int dilation, int groups) {
+<<<<<<< HEAD
         Objects.requireNonNull(input, "input");
         Objects.requireNonNull(weight, "weight");
         if (input.shape().rank() != 4 || weight.shape().rank() != 4) {
@@ -2022,10 +2378,14 @@ public final class CpuBackend implements ComputeBackend {
             }
         }
         return out(outputShape, output);
+=======
+        return spatialExecution.conv2d(input, weight, bias, stride, padding, dilation, groups);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor upsampleNearest2d(Tensor input, int outputH, int outputW) {
+<<<<<<< HEAD
         requireSpatialInput(input, "upsampleNearest2d");
         if (outputH <= 0 || outputW <= 0) {
             throw new IllegalArgumentException("output height and width must be positive");
@@ -2060,10 +2420,14 @@ public final class CpuBackend implements ComputeBackend {
             }
         }
         return out(outputShape, output);
+=======
+        return spatialExecution.upsampleNearest2d(input, outputH, outputW);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor maxPool2d(Tensor input, int kernelSize, int stride, int padding) {
+<<<<<<< HEAD
         requireSpatialInput(input, "maxPool2d");
         if (kernelSize <= 0 || stride <= 0 || padding < 0) {
             throw new IllegalArgumentException("kernel size and stride must be positive; padding must be non-negative");
@@ -2108,10 +2472,14 @@ public final class CpuBackend implements ComputeBackend {
             }
         }
         return out(outputShape, output);
+=======
+        return spatialExecution.maxPool2d(input, kernelSize, stride, padding);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor adaptiveAvgPool2d(Tensor input, int outputH, int outputW) {
+<<<<<<< HEAD
         requireSpatialInput(input, "adaptiveAvgPool2d");
         if (outputH <= 0 || outputW <= 0) {
             throw new IllegalArgumentException("output height and width must be positive");
@@ -2166,6 +2534,12 @@ public final class CpuBackend implements ComputeBackend {
         CpuTensorLayoutAccess.requireF32(input);
     }
 
+=======
+        return spatialExecution.adaptiveAvgPool2d(input, outputH, outputW);
+    }
+
+    
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     // ── Embedding ─────────────────────────────────────────────────────────────
 
     @Override
@@ -2240,6 +2614,22 @@ public final class CpuBackend implements ComputeBackend {
     // ── Misc ──────────────────────────────────────────────────────────────────
 
     @Override
+<<<<<<< HEAD
+=======
+    public Tensor contiguous(Tensor input) {
+        Objects.requireNonNull(input, "input must not be null");
+        long[] dimensions = input.shape().dims();
+        return switch (input.dtype()) {
+            case F32 -> TensorFactory.of(input.toFloatArray(), this, dimensions);
+            case I32 -> TensorFactory.of(input.toIntArray(), this, dimensions);
+            default -> throw new UnsupportedOperationException(
+                    "CPU contiguous materialization currently supports F32 and I32; actual dtype="
+                            + input.dtype());
+        };
+    }
+
+    @Override
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public long numel(Tensor a) {
         return a.numel();
     }

@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.core.memory;
 
+<<<<<<< HEAD
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
@@ -57,6 +58,23 @@ class TensorStorageOwnershipContractTest {
     }
 
     private List<Supplier<TensorStorage>> storageFactories() {
+=======
+import java.util.List;
+import java.util.function.Supplier;
+
+import tech.kayys.aljabr.testing.TensorStorageContract;
+
+/**
+ * Applies the shared ownership contract to the tensor module's arena storage
+ * and retained host-storage view implementations.
+ */
+class TensorStorageOwnershipContractTest extends TensorStorageContract {
+
+    private final ArenaTensorAllocator allocator = ArenaTensorAllocator.INSTANCE;
+
+    @Override
+    protected List<? extends Supplier<? extends TensorStorage>> storageFactories() {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return List.of(
                 () -> allocator.allocate(64L),
                 this::newViewWithTransferredParentOwnership);

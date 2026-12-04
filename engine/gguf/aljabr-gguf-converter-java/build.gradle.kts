@@ -3,7 +3,11 @@ plugins {
 }
 
 dependencies {
+<<<<<<< HEAD
     implementation(project(":engine:gguf:aljabr-gguf-converter"))
+=======
+    // Keep the AMIR converter independent of the legacy native GGUF converter.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     implementation(project(":engine:gguf:aljabr-gguf-core"))
     implementation(project(":core:aljabr-core"))
     api(project(":engine:safetensor:aljabr-safetensor-loader"))

@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.models;
 
+<<<<<<< HEAD
 import java.util.Objects;
 
 import tech.kayys.aljabr.core.backend.ComputeBackend;
@@ -19,12 +20,33 @@ import tech.kayys.aljabr.core.nn.Linear;
  * before cross-attention.</p>
  */
 public class SpatialTransformer extends NNModule {
+=======
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+import tech.kayys.aljabr.core.backend.ComputeBackend;
+import tech.kayys.aljabr.core.nn.Conv2d;
+import tech.kayys.aljabr.core.nn.GroupNorm;
+import tech.kayys.aljabr.core.tensor.Tensor;
+import tech.kayys.aljabr.models.diffusion.stable.StableDiffusionTransformerConfig;
+
+/**
+ * Spatial transformer for diffusion feature maps.
+ *
+ * <p>Spatial normalization and channel projections are composed here; the
+ * sequence-level self-attention, optional cross-attention and GEGLU residual
+ * blocks are delegated to reusable {@link BasicTransformerBlock} modules.</p>
+ */
+public class SpatialTransformer extends UNetAttentionBlock {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     private static final int NORM_GROUPS = 32;
 
     private final int inChannels;
     private final int innerDim;
     private final int contextDim;
+<<<<<<< HEAD
 
     private final GroupNorm norm;
     private final Conv2d projIn;
@@ -36,12 +58,22 @@ public class SpatialTransformer extends NNModule {
     private final LayerNorm norm3;
     private final Linear ff1;
     private final Linear ff2;
+=======
+    private final List<BasicTransformerBlock> transformerBlocks;
+
+    private final GroupNorm norm;
+    private final Conv2d projIn;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private final Conv2d projOut;
 
     /** @deprecated Use the constructor that accepts an explicit compute backend. */
     @Deprecated(since = "0.2.0", forRemoval = true)
     public SpatialTransformer(int inChannels, int numHeads, int headDim, int contextDim) {
+<<<<<<< HEAD
         this(null, inChannels, numHeads, headDim, contextDim);
+=======
+        this(null, inChannels, numHeads, headDim, contextDim, 1);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     public SpatialTransformer(
@@ -50,9 +82,47 @@ public class SpatialTransformer extends NNModule {
             int numHeads,
             int headDim,
             int contextDim) {
+<<<<<<< HEAD
         super(backend);
         if (inChannels <= 0 || numHeads <= 0 || headDim <= 0 || contextDim <= 0) {
             throw new IllegalArgumentException("channel and attention dimensions must be positive");
+=======
+        this(backend, inChannels, numHeads, headDim, contextDim, 1);
+    }
+
+    /**
+     * Creates a spatial transformer from a family-level sequential transformer configuration.
+     */
+    public SpatialTransformer(
+            ComputeBackend backend,
+            int inChannels,
+            StableDiffusionTransformerConfig config) {
+        this(
+                backend,
+                inChannels,
+                Objects.requireNonNull(config, "config must not be null").attentionHeads(),
+                config.attentionHeadDim(),
+                config.contextDim(),
+                config.transformerDepth());
+    }
+
+    /**
+     * Creates a spatial transformer with an explicit number of sequence blocks.
+     *
+     * @param transformerDepth number of sequential transformer blocks
+     */
+    public SpatialTransformer(
+            ComputeBackend backend,
+            int inChannels,
+            int numHeads,
+            int headDim,
+            int contextDim,
+            int transformerDepth) {
+        super(backend);
+        if (inChannels <= 0 || numHeads <= 0 || headDim <= 0 || contextDim <= 0
+                || transformerDepth <= 0) {
+            throw new IllegalArgumentException("channel, attention and transformer-depth dimensions must be positive");
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
         if (inChannels % NORM_GROUPS != 0) {
             throw new IllegalArgumentException(
@@ -62,6 +132,7 @@ public class SpatialTransformer extends NNModule {
         this.inChannels = inChannels;
         this.innerDim = Math.multiplyExact(numHeads, headDim);
         this.contextDim = contextDim;
+<<<<<<< HEAD
 
         this.norm = register("norm", new GroupNorm(backend, NORM_GROUPS, inChannels));
         this.projIn = register("proj_in", new Conv2d(backend, inChannels, innerDim, 1, 1, 0));
@@ -77,6 +148,19 @@ public class SpatialTransformer extends NNModule {
         this.ff1 = register("ff_net_primary", new Linear(backend, innerDim, innerDim * 4L));
         this.ff2 = register("ff_net_secondary", new Linear(backend, innerDim * 4L, innerDim));
 
+=======
+        this.norm = register("norm", new GroupNorm(backend, NORM_GROUPS, inChannels));
+        this.projIn = register("proj_in", new Conv2d(backend, inChannels, innerDim, 1, 1, 0));
+
+        List<BasicTransformerBlock> blocks = new ArrayList<>(transformerDepth);
+        for (int index = 0; index < transformerDepth; index++) {
+            BasicTransformerBlock block = register(
+                    "transformer_blocks." + index,
+                    new BasicTransformerBlock(backend, innerDim, numHeads, contextDim));
+            blocks.add(block);
+        }
+        this.transformerBlocks = List.copyOf(blocks);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         this.projOut = register("proj_out", new Conv2d(backend, innerDim, inChannels, 1, 1, 0));
     }
 
@@ -113,6 +197,7 @@ public class SpatialTransformer extends NNModule {
         int batch = Math.toIntExact(shape[0]);
         int height = Math.toIntExact(shape[2]);
         int width = Math.toIntExact(shape[3]);
+<<<<<<< HEAD
 
         Tensor x = norm.forward(input);
         x = projIn.forward(x);
@@ -150,6 +235,46 @@ public class SpatialTransformer extends NNModule {
         x = x.transpose().reshape(batch, innerDim, height, width);
         x = projOut.forward(x);
         return x.add(input);
+=======
+        int sequenceLength = Math.multiplyExact(height, width);
+
+        Tensor normalized = null;
+        Tensor projectedInput = null;
+        Tensor sequence = null;
+        Tensor spatial = null;
+        Tensor projectedOutput = null;
+        try {
+            normalized = norm.forward(input);
+            projectedInput = projIn.forward(normalized);
+            Tensor flattened = projectedInput.reshape(batch, innerDim, sequenceLength);
+            try {
+                sequence = flattened.transpose();
+            } finally {
+                flattened.release();
+            }
+
+            for (BasicTransformerBlock block : transformerBlocks) {
+                Tensor next = block.forward(sequence, context);
+                sequence.release();
+                sequence = next;
+            }
+
+            Tensor channelsFirst = sequence.transpose();
+            try {
+                spatial = channelsFirst.reshape(batch, innerDim, height, width);
+            } finally {
+                channelsFirst.release();
+            }
+            projectedOutput = projOut.forward(spatial);
+            return projectedOutput.add(input);
+        } finally {
+            if (projectedOutput != null) projectedOutput.release();
+            if (spatial != null) spatial.release();
+            if (sequence != null) sequence.release();
+            if (projectedInput != null) projectedInput.release();
+            if (normalized != null) normalized.release();
+        }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     public int inChannels() {
@@ -163,4 +288,15 @@ public class SpatialTransformer extends NNModule {
     public int contextDim() {
         return contextDim;
     }
+<<<<<<< HEAD
+=======
+
+    public int transformerDepth() {
+        return transformerBlocks.size();
+    }
+
+    public List<BasicTransformerBlock> transformerBlocks() {
+        return transformerBlocks;
+    }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

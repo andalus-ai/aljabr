@@ -8,6 +8,10 @@ package tech.kayys.aljabr.core.tensor.lazy;
 public enum OpType {
     // Structural
     CONSTANT,
+<<<<<<< HEAD
+=======
+    CONTIGUOUS,
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     // Arithmetic
     ADD,

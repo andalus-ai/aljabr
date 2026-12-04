@@ -362,15 +362,43 @@ public class LazyTensor implements Tensor {
         if (indices.requiresGrad()) {
             throw new IllegalArgumentException("index-select indices cannot require gradients");
         }
+<<<<<<< HEAD
         if (requiresGrad()) {
             throw new UnsupportedOperationException(
                     "indexSelect autograd is not available until scatter-add VJP support is implemented");
         }
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return op(OpType.INDEX_SELECT, List.of(this, indices),
                 new Object[] { plan.axis() }, plan.outputShape(), dtype());
     }
 
     @Override
+<<<<<<< HEAD
+=======
+    public Tensor indexAdd(int axis, Tensor indices, Tensor source) {
+        ensureOpen();
+        java.util.Objects.requireNonNull(indices, "indices");
+        java.util.Objects.requireNonNull(source, "source");
+        TensorOperationValidator.IndexAddPlan plan =
+                TensorOperationValidator.validateIndexAdd(shape(), indices.shape(), source.shape(), axis);
+        if (indices.dtype() != DType.I32) {
+            throw new IllegalArgumentException("index-add indices must use I32; actual dtype=" + indices.dtype());
+        }
+        if (source.dtype() != dtype()) {
+            throw new IllegalArgumentException(
+                    "index-add source dtype " + source.dtype()
+                            + " must match destination dtype " + dtype());
+        }
+        if (indices.requiresGrad()) {
+            throw new IllegalArgumentException("index-add indices cannot require gradients");
+        }
+        return op(OpType.INDEX_ADD, List.of(this, indices, source),
+                new Object[] { plan.axis() }, plan.outputShape(), dtype());
+    }
+
+    @Override
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public Tensor slice(long[] offsets, long[] sizes) {
         return op(OpType.SLICE, List.of(this), new Object[] { offsets, sizes }, new Shape(sizes), this.dtype());
     }

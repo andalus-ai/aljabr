@@ -5,7 +5,11 @@ import tech.kayys.aljabr.numerics.NumericalPrecision;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
+<<<<<<< HEAD
  * Dense LU factorization with partial pivoting (P*A = L*U).
+=======
+ * Dense LU factorization with scaled partial pivoting (P*A = L*U).
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  * This is a straightforward double-precision CPU reference implementation.
  */
 public final class LUDecomposition {
@@ -20,7 +24,11 @@ public final class LUDecomposition {
     }
 
     public static LUDecomposition factor(Matrix matrix) {
+<<<<<<< HEAD
         return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
+=======
+        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     public static LUDecomposition factor(Matrix matrix, Tolerance tolerance) {
@@ -30,23 +38,47 @@ public final class LUDecomposition {
         int n = matrix.rows();
         double[][] lu = matrix.toArray();
         int[] pivot = new int[n];
+<<<<<<< HEAD
         for (int i = 0; i < n; i++) pivot[i] = i;
+=======
+        double[] rowScales = new double[n];
+        for (int i = 0; i < n; i++) {
+            pivot[i] = i;
+            for (int j = 0; j < n; j++)
+                rowScales[i] = Math.max(rowScales[i], Math.abs(lu[i][j]));
+        }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         double threshold = tolerance.absolute() + tolerance.relative() * matrix.normInfinity();
         int sign = 1;
 
         for (int column = 0; column < n; column++) {
             int best = column;
+<<<<<<< HEAD
             double largest = Math.abs(lu[column][column]);
             for (int row = column + 1; row < n; row++) {
                 double candidate = Math.abs(lu[row][column]);
                 if (candidate > largest) { largest = candidate; best = row; }
             }
+=======
+            double bestRatio = rowScales[column] == 0.0
+                    ? 0.0 : Math.abs(lu[column][column]) / rowScales[column];
+            for (int row = column + 1; row < n; row++) {
+                double ratio = rowScales[row] == 0.0
+                        ? 0.0 : Math.abs(lu[row][column]) / rowScales[row];
+                if (ratio > bestRatio) { bestRatio = ratio; best = row; }
+            }
+            double largest = Math.abs(lu[best][column]);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             if (!Double.isFinite(largest) || largest <= threshold)
                 throw new SingularMatrixException("matrix is singular or numerically rank-deficient at column " + column);
 
             if (best != column) {
                 double[] row = lu[best]; lu[best] = lu[column]; lu[column] = row;
                 int p = pivot[best]; pivot[best] = pivot[column]; pivot[column] = p;
+<<<<<<< HEAD
+=======
+                double scale = rowScales[best]; rowScales[best] = rowScales[column]; rowScales[column] = scale;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 sign = -sign;
             }
 

@@ -392,6 +392,44 @@ class TensorFactoryTest {
         }
     }
 
+<<<<<<< HEAD
+=======
+    @Test
+    void retainedTensorHandleSharesStorageAndOutlivesOriginalHandle() {
+        ComputeBackend backend = cpuBackend();
+        Tensor source = TensorFactory.of(new float[] {1f, 2f, 3f, 4f}, backend, 2, 2);
+        Tensor retained = TensorOwnership.retain(source);
+        try {
+            assertNotSame(source, retained);
+            assertSame(source.storage(), retained.storage());
+            assertArrayEquals(new long[] {2, 2}, retained.shape().dims());
+            assertEquals(source.dtype(), retained.dtype());
+            assertSame(source.backend(), retained.backend());
+
+            source.release();
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f}, retained.toFloatArray(), 0f);
+        } finally {
+            retained.release();
+            backend.close();
+        }
+    }
+
+    @Test
+    void retainRejectsNullAndPropagatesUnsupportedStorage() {
+        assertThrows(NullPointerException.class, () -> TensorOwnership.retain(null));
+        Tensor noStorage = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] {Tensor.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("storage")) {
+                        throw new UnsupportedOperationException("storage is not exposed");
+                    }
+                    throw new UnsupportedOperationException("not needed by retain test");
+                });
+        assertThrows(UnsupportedOperationException.class, () -> TensorOwnership.retain(noStorage));
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static ComputeBackend cpuBackend() {
         try {
             return (ComputeBackend) Class.forName("tech.kayys.aljabr.backend.cpu.CpuBackend")

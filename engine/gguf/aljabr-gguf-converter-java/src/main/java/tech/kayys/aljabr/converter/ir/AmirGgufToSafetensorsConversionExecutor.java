@@ -1,7 +1,10 @@
 package tech.kayys.aljabr.converter.ir;
 
+<<<<<<< HEAD
 import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter;
 import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter.TensorSpec;
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ConversionExecutionResult;
 import tech.kayys.aljabr.spi.model.ir.ConversionPlan;
@@ -13,6 +16,7 @@ import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
 
 import java.io.IOException;
 import java.net.URI;
+<<<<<<< HEAD
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.channels.FileChannel;
@@ -28,30 +32,50 @@ import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+=======
+import java.nio.file.Path;
+import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter.TensorSpec;
+import java.util.ArrayList;
+import java.util.List;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import java.util.Map;
 import java.util.Objects;
 
 /**
  * Converts GGUF tensor payloads into Safetensors using bounded-memory streaming.
  *
+<<<<<<< HEAD
  * <p>F32/F16/BF16/F64 and integer scalar payloads are copied without changing
  * their representation. IQ4_NL, IQ4_XS, Q2_K, Q3_K, Q4_K, Q4_0, Q4_1, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0 are dequantized to F32. Other quantized
+=======
+ * <p>F8_E4M3/F8_E5M2, F32/F16/BF16/F64 and integer scalar payloads are copied without changing
+ * their representation. Q1_0, MXFP4, NVFP4, TQ1_0, TQ2_0, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_S, IQ3_XXS, IQ4_NL, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q4_0, Q4_1, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0 are dequantized to F32. Other quantized
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  * GGML encodings are rejected until a verified decoder is available.
  *
  * <p>GGUF scalar and array metadata is retained in a versioned, type-tagged
  * Safetensors metadata envelope. Opaque AMIR extensions are retained as
+<<<<<<< HEAD
  * namespaced strings. Typed graph, asset, and component layers are not
  * representable in the Safetensors file and are reported.
+=======
+ * namespaced strings. Versioned envelopes preserve typed assets and
+ * components without graph bindings; graph collections and graph-bound
+ * components remain explicitly reported.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  */
 public final class AmirGgufToSafetensorsConversionExecutor implements ModelConversionExecutor {
 
     private static final String SOURCE_FORMAT = "gguf";
     private static final String TARGET_FORMAT = "safetensors";
+<<<<<<< HEAD
     private static final int COPY_BUFFER_BYTES = 1024 * 1024;
     private static final int BLOCKS_PER_BATCH = 1024;
     private static final int[] IQ4_NL_VALUES = {
             -127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113
     };
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     @Override
     public boolean supports(String sourceFormat, String targetFormat) {
@@ -65,7 +89,11 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         Objects.requireNonNull(model, "model must not be null");
         Objects.requireNonNull(plan, "plan must not be null");
         Objects.requireNonNull(request, "request must not be null");
+<<<<<<< HEAD
         validatePlan(model, plan, request);
+=======
+        SafetensorsTransformationDispatcher.AppliedPlan transformations = validatePlan(model, plan, request);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         if (!"file".equalsIgnoreCase(request.output().getScheme())) {
             throw new IOException("Safetensors executor requires a file: output URI: " + request.output());
@@ -89,8 +117,22 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             if (target.equals(source)) {
                 throw new IOException("Output must not replace a source GGUF container: " + source);
             }
+<<<<<<< HEAD
             TensorEncoding encoding = encoding(tensor);
             validatePayload(tensor, payload, source, encoding);
+=======
+            String tensorPath = "/tensors/" + pointerSegment(tensor.name());
+            if (SafetensorsTensorPayloadWriter.isDequantizedType(tensor.dataType())) {
+                transformations.require(tensorPath + "/dataType", tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.DEQUANTIZE);
+            } else {
+                transformations.require(tensorPath + "/payload", tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.PRESERVE);
+            }
+            if (tensor.shape().size() > 1) {
+                transformations.require(tensorPath + "/shape", tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE);
+            }
+            SafetensorsTensorPayloadWriter.TensorEncoding encoding = SafetensorsTensorPayloadWriter.encoding(tensor);
+            SafetensorsTensorPayloadWriter.validatePayload(tensor, payload, source, encoding);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             try {
                 outputBytes = Math.addExact(outputBytes, encoding.outputBytes(tensor));
             } catch (ArithmeticException overflow) {
@@ -99,6 +141,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             specs.add(new TensorSpec(
                     tensor.name(),
                     encoding.safetensorsDtype(),
+<<<<<<< HEAD
                     safetensorsShape(tensor),
                     encoding.outputBytes(tensor),
                     channel -> writePayload(payload, source, tensor, encoding, channel)));
@@ -122,20 +165,36 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                 Files.deleteIfExists(temporary);
             }
         }
+=======
+                    safetensorsShape(tensor, transformations),
+                    encoding.outputBytes(tensor),
+                    channel -> SafetensorsTensorPayloadWriter.writePayload(payload, source, tensor, encoding, channel)));
+        }
+
+        Map<String, String> metadata = SafetensorsMetadataEncoder.encode(model, transformations);
+        SafetensorsFileWriter.writeAtomically(target, specs, metadata);
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         return new ConversionExecutionResult(
                 SOURCE_FORMAT, TARGET_FORMAT, target.toUri(), specs.size(), outputBytes,
                 plan.compatibility(), untransferredKeys(model));
     }
 
+<<<<<<< HEAD
     private static void validatePlan(ModelDescriptor model, ConversionPlan plan, ConversionRequest request)
             throws IOException {
+=======
+    private static SafetensorsTransformationDispatcher.AppliedPlan validatePlan(
+            ModelDescriptor model, ConversionPlan plan, ConversionRequest request) throws IOException {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         if (!SOURCE_FORMAT.equalsIgnoreCase(model.sourceFormat())
                 || !SOURCE_FORMAT.equalsIgnoreCase(plan.sourceFormat())
                 || !TARGET_FORMAT.equalsIgnoreCase(plan.targetFormat())
                 || !plan.sourceIdentity().equals(model.identity())) {
             throw new IOException("Conversion plan does not match this GGUF model and Safetensors target");
         }
+<<<<<<< HEAD
         CompatibilityReport.ConversionFidelity fidelity = plan.compatibility().fidelity();
         if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
             throw new IOException("Conversion plan is UNSUPPORTED: " + plan.compatibility().diagnostics());
@@ -149,10 +208,28 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                 || hasLossyQuantization || hasFlattenedLegacyMetadata;
         if (partial && fidelity != CompatibilityReport.ConversionFidelity.PARTIAL) {
             throw new IOException("Dequantization, legacy flattened metadata, or unrepresented AMIR layers require a PARTIAL plan");
+=======
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        if (!plan.transformations().isEmpty()
+                && !plan.transformations().equals(capability.planTransformations(model))) {
+            throw new IOException("Conversion plan transformations do not match the target capability strategy");
+        }
+        CompatibilityReport assessed = capability.assess(model);
+        CompatibilityReport.ConversionFidelity fidelity = plan.compatibility().fidelity();
+        if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.UNSUPPORTED
+                || fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
+            throw new IOException("Conversion plan is UNSUPPORTED: " + assessed.diagnostics());
+        }
+        if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.PARTIAL
+                && fidelity == CompatibilityReport.ConversionFidelity.FULL) {
+            throw new IOException("The target capability profile requires PARTIAL fidelity: "
+                    + assessed.diagnostics());
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
         if (fidelity == CompatibilityReport.ConversionFidelity.PARTIAL && !request.acknowledgePartial()) {
             throw new IOException("GGUF-to-Safetensors conversion is PARTIAL; explicit acknowledgement is required");
         }
+<<<<<<< HEAD
     }
 
     private static TensorEncoding encoding(TensorDescriptor tensor) throws IOException {
@@ -650,6 +727,17 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
      */
     private static List<Long> safetensorsShape(TensorDescriptor tensor) {
         if (tensor.shape().size() < 2) {
+=======
+        return SafetensorsTransformationDispatcher.dispatch(plan);
+    }
+
+    private static List<Long> safetensorsShape(
+            TensorDescriptor tensor, SafetensorsTransformationDispatcher.AppliedPlan transformations)
+            throws IOException {
+        if (tensor.shape().size() < 2
+                || !transformations.has("/tensors/" + pointerSegment(tensor.name()) + "/shape",
+                        tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE)) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             return tensor.shape();
         }
         List<Long> reversed = new ArrayList<>(tensor.shape());
@@ -657,6 +745,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         return List.copyOf(reversed);
     }
 
+<<<<<<< HEAD
     private static Map<String, String> metadata(ModelDescriptor model) {
         Map<String, String> values = new LinkedHashMap<>();
         values.put("aljabr.source.format", SOURCE_FORMAT);
@@ -702,6 +791,18 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                 .forEach(key -> keys.add("model:legacy-typed-metadata:"
                         + key.substring("gguf.metadata.".length())));
         return List.copyOf(keys);
+=======
+    private static String pointerSegment(String value) {
+        return value.replace("~", "~0").replace("/", "~1");
+    }
+
+    private static List<String> untransferredKeys(ModelDescriptor model) {
+        return model.extensions().keySet().stream()
+                .filter(key -> key.startsWith("gguf.metadata."))
+                .sorted()
+                .map(key -> "model:legacy-typed-metadata:" + key.substring("gguf.metadata.".length()))
+                .toList();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     private static Path filePath(URI source) throws IOException {
@@ -715,6 +816,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         }
     }
 
+<<<<<<< HEAD
     private record TensorEncoding(
             String ggmlType, String safetensorsDtype, int scalarBytes, boolean dequantized, int elementsPerBlock) {
         static TensorEncoding raw(String dtype, int scalarBytes) {
@@ -735,4 +837,6 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             return Math.multiplyExact(elements, dequantized ? Float.BYTES : scalarBytes);
         }
     }
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

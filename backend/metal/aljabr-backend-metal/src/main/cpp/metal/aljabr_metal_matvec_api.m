@@ -1298,12 +1298,50 @@ static size_t g_scratch_triple_C0_bytes = 0;
 static size_t g_scratch_triple_C1_bytes = 0;
 static size_t g_scratch_triple_C2_bytes = 0;
 
+<<<<<<< HEAD
 static inline id<MTLBuffer> ensure_shared_buf(id<MTLBuffer> __strong *slot,
                                               size_t *cap, size_t needed) {
   if (*slot == nil || *cap < needed) {
     size_t sz = (needed + 16383) & ~16383;
     *slot = [g_device newBufferWithLength:sz
                                   options:MTLResourceStorageModeShared];
+=======
+static BOOL checked_size_mul(size_t a, size_t b, size_t *result) {
+  if (result == NULL || (a != 0 && b > SIZE_MAX / a))
+    return NO;
+  *result = a * b;
+  return YES;
+}
+
+static BOOL checked_float_buffer_bytes(size_t rows, size_t columns,
+                                       size_t batch, size_t *result) {
+  size_t elements = 0;
+  return checked_size_mul(rows, columns, &elements) &&
+         checked_size_mul(elements, batch, &elements) &&
+         checked_size_mul(elements, sizeof(float), result);
+}
+
+static BOOL checked_aligned_buffer_length(size_t needed, size_t *result) {
+  if (result == NULL || needed > SIZE_MAX - 16383)
+    return NO;
+  *result = (needed + 16383) & ~(size_t)16383;
+  return *result >= needed;
+}
+
+static inline id<MTLBuffer> ensure_shared_buf(id<MTLBuffer> __strong *slot,
+                                              size_t *cap, size_t needed) {
+  if (slot == NULL || cap == NULL)
+    return nil;
+  if (*slot == nil || *cap < needed) {
+    size_t sz = 0;
+    if (!checked_aligned_buffer_length(needed, &sz))
+      return nil;
+    id<MTLBuffer> buffer =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    if (buffer == nil)
+      return nil;
+    *slot = buffer;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     *cap = sz;
   }
   return *slot;
@@ -1322,8 +1360,17 @@ int aljabr_metal_matvec_tb_batch(void *C, const void *A, const void *B, int K,
   AljabrMetalPipelines *pipelines = aljabr_metal_pipelines();
 
   @autoreleasepool {
+<<<<<<< HEAD
     size_t aBytes = (size_t)batchSize * (size_t)K * sizeof(float);
     size_t cBytes = (size_t)batchSize * (size_t)N * sizeof(float);
+=======
+    size_t aBytes = 0, cBytes = 0;
+    if (!checked_float_buffer_bytes((size_t)batchSize, (size_t)K, 1,
+                                    &aBytes) ||
+        !checked_float_buffer_bytes((size_t)batchSize, (size_t)N, 1,
+                                    &cBytes))
+      return -2;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     id<MTLBuffer> bufA = ensure_shared_buf(&g_scratch_single_A,
                                            &g_scratch_single_A_bytes, aBytes);
@@ -1375,8 +1422,17 @@ int aljabr_metal_matvec_tb_batch_q4k_dispatch_bench(
   @synchronized(matvec_scratch_lock()) {
   AljabrMetalPipelines *pipelines = aljabr_metal_pipelines();
   @autoreleasepool {
+<<<<<<< HEAD
     size_t aBytes = (size_t)batchSize * (size_t)K * sizeof(float);
     size_t cBytes = (size_t)batchSize * (size_t)N * sizeof(float);
+=======
+    size_t aBytes = 0, cBytes = 0;
+    if (!checked_float_buffer_bytes((size_t)batchSize, (size_t)K, 1,
+                                    &aBytes) ||
+        !checked_float_buffer_bytes((size_t)batchSize, (size_t)N, 1,
+                                    &cBytes))
+      return -2;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     id<MTLBuffer> bufA = ensure_shared_buf(&g_scratch_single_A,
                                            &g_scratch_single_A_bytes, aBytes);
     id<MTLBuffer> bufC = ensure_shared_buf(&g_scratch_single_C,
@@ -1475,10 +1531,19 @@ int aljabr_metal_matvec_tb_triple_batch(void *C0, void *C1, void *C2,
 
   @autoreleasepool {
     size_t bSz = (size_t)batchSize;
+<<<<<<< HEAD
     size_t aBytes = bSz * (size_t)K * sizeof(float);
     size_t c0Bytes = bSz * (size_t)N0 * sizeof(float);
     size_t c1Bytes = bSz * (size_t)N1 * sizeof(float);
     size_t c2Bytes = bSz * (size_t)N2 * sizeof(float);
+=======
+    size_t aBytes = 0, c0Bytes = 0, c1Bytes = 0, c2Bytes = 0;
+    if (!checked_float_buffer_bytes(bSz, (size_t)K, 1, &aBytes) ||
+        !checked_float_buffer_bytes(bSz, (size_t)N0, 1, &c0Bytes) ||
+        !checked_float_buffer_bytes(bSz, (size_t)N1, 1, &c1Bytes) ||
+        !checked_float_buffer_bytes(bSz, (size_t)N2, 1, &c2Bytes))
+      return -2;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     id<MTLBuffer> bufA = ensure_shared_buf(&g_scratch_triple_A,
                                            &g_scratch_triple_A_bytes, aBytes);
@@ -1581,9 +1646,19 @@ int aljabr_metal_ffn_gated_fused_batch(void *outDown, const void *inA,
   @autoreleasepool {
     uint64_t t0 = monotonic_nanos();
     size_t bSz = (size_t)batchSize;
+<<<<<<< HEAD
     size_t dimBytes = bSz * (size_t)dim * sizeof(float);
     if (g_scratch_inA == nil || g_scratch_dim_bytes < dimBytes) {
       size_t sz = (dimBytes + 16383) & ~16383;
+=======
+    size_t dimBytes = 0;
+    if (!checked_float_buffer_bytes(bSz, (size_t)dim, 1, &dimBytes))
+      return -2;
+    if (g_scratch_inA == nil || g_scratch_dim_bytes < dimBytes) {
+      size_t sz = 0;
+      if (!checked_aligned_buffer_length(dimBytes, &sz))
+        return -2;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
       g_scratch_inA =
           [g_device newBufferWithLength:sz
                                 options:MTLResourceStorageModeShared];
@@ -1597,9 +1672,19 @@ int aljabr_metal_ffn_gated_fused_batch(void *outDown, const void *inA,
 
     memcpy([g_scratch_inA contents], inA, dimBytes);
 
+<<<<<<< HEAD
     size_t needed = bSz * (size_t)ffnDim * sizeof(float);
     if (g_scratch_gate == nil || g_scratch_ffn_bytes < needed) {
       size_t sz = (needed + 16383) & ~16383;
+=======
+    size_t needed = 0;
+    if (!checked_float_buffer_bytes(bSz, (size_t)ffnDim, 1, &needed))
+      return -2;
+    if (g_scratch_gate == nil || g_scratch_ffn_bytes < needed) {
+      size_t sz = 0;
+      if (!checked_aligned_buffer_length(needed, &sz))
+        return -2;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
       g_scratch_gate =
           [g_device newBufferWithLength:sz
                                 options:MTLResourceStorageModePrivate];
@@ -2030,6 +2115,7 @@ static BOOL ensure_woff_next_qkv(size_t qBytes, size_t kBytes, size_t vBytes,
                                  size_t normBytes) {
   if (qBytes > g_woff_nextQ_cap) {
     size_t sz = (qBytes + 16383) & ~16383;
+<<<<<<< HEAD
     g_woff_nextQ = [g_device newBufferWithLength:sz
                                          options:MTLResourceStorageModeShared];
     g_woff_nextQ_cap = sz;
@@ -2059,6 +2145,41 @@ static BOOL ensure_woff_next_qkv(size_t qBytes, size_t kBytes, size_t vBytes,
     g_woff_nextAttnNormW_cap = sz;
     if (!g_woff_nextAttnNormW)
       return NO;
+=======
+    id<MTLBuffer> nextQ =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    if (!nextQ)
+      return NO;
+    g_woff_nextQ = nextQ;
+    g_woff_nextQ_cap = sz;
+  }
+  if (kBytes > g_woff_nextK_cap) {
+    size_t sz = (kBytes + 16383) & ~16383;
+    id<MTLBuffer> nextK =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    if (!nextK)
+      return NO;
+    g_woff_nextK = nextK;
+    g_woff_nextK_cap = sz;
+  }
+  if (vBytes > g_woff_nextV_cap) {
+    size_t sz = (vBytes + 16383) & ~16383;
+    id<MTLBuffer> nextV =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    if (!nextV)
+      return NO;
+    g_woff_nextV = nextV;
+    g_woff_nextV_cap = sz;
+  }
+  if (normBytes > g_woff_nextAttnNormW_cap) {
+    size_t sz = (normBytes + 16383) & ~16383;
+    id<MTLBuffer> nextNorm =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    if (!nextNorm)
+      return NO;
+    g_woff_nextAttnNormW = nextNorm;
+    g_woff_nextAttnNormW_cap = sz;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
   }
   return YES;
 }
@@ -2066,6 +2187,7 @@ static BOOL ensure_woff_next_qkv(size_t qBytes, size_t kBytes, size_t vBytes,
 static BOOL ensure_woff_dim_bufs(size_t attnKBytes, size_t dimBytes) {
   if (attnKBytes > g_woff_attnFull_cap) {
     size_t sz = (attnKBytes + 16383) & ~16383;
+<<<<<<< HEAD
     g_woff_attnFull =
         [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
     g_woff_attnFull_cap = sz;
@@ -2088,12 +2210,44 @@ static BOOL ensure_woff_dim_bufs(size_t attnKBytes, size_t dimBytes) {
     if (!g_woff_xb || !g_woff_x || !g_woff_normW1 || !g_woff_normW2 ||
         !g_woff_normW3)
       return NO;
+=======
+    id<MTLBuffer> attnFull =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    if (!attnFull)
+      return NO;
+    g_woff_attnFull = attnFull;
+    g_woff_attnFull_cap = sz;
+  }
+  if (dimBytes > g_woff_dim_cap) {
+    size_t sz = 0;
+    if (!checked_aligned_buffer_length(dimBytes, &sz))
+      return NO;
+    id<MTLBuffer> xb =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    id<MTLBuffer> x =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    id<MTLBuffer> normW1 =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    id<MTLBuffer> normW2 =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    id<MTLBuffer> normW3 =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    if (!xb || !x || !normW1 || !normW2 || !normW3)
+      return NO;
+    g_woff_xb = xb;
+    g_woff_x = x;
+    g_woff_normW1 = normW1;
+    g_woff_normW2 = normW2;
+    g_woff_normW3 = normW3;
+    g_woff_dim_cap = sz;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
   }
   return YES;
 }
 
 static BOOL ensure_woff_ffn_bufs(size_t ffnBytes) {
   if (ffnBytes > g_woff_ffn_cap) {
+<<<<<<< HEAD
     size_t sz = (ffnBytes + 16383) & ~16383;
     g_woff_ffn_gate =
         [g_device newBufferWithLength:sz options:MTLResourceStorageModePrivate];
@@ -2104,6 +2258,23 @@ static BOOL ensure_woff_ffn_bufs(size_t ffnBytes) {
     g_woff_ffn_cap = sz;
     if (!g_woff_ffn_gate || !g_woff_ffn_up || !g_woff_ffn_hb)
       return NO;
+=======
+    size_t sz = 0;
+    if (!checked_aligned_buffer_length(ffnBytes, &sz))
+      return NO;
+    id<MTLBuffer> gate =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModePrivate];
+    id<MTLBuffer> up =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModePrivate];
+    id<MTLBuffer> hb =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModePrivate];
+    if (!gate || !up || !hb)
+      return NO;
+    g_woff_ffn_gate = gate;
+    g_woff_ffn_up = up;
+    g_woff_ffn_hb = hb;
+    g_woff_ffn_cap = sz;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
   }
   return YES;
 }
@@ -2684,6 +2855,7 @@ static size_t g_woff_outputNormW_cap = 0;
 static BOOL ensure_woff_logits(size_t logitsBytes, size_t normBytes) {
   if (logitsBytes > g_woff_logits_cap) {
     size_t sz = (logitsBytes + 16383) & ~16383;
+<<<<<<< HEAD
     g_woff_logits = [g_device newBufferWithLength:sz
                                           options:MTLResourceStorageModeShared];
     g_woff_logits_cap = sz;
@@ -2697,6 +2869,23 @@ static BOOL ensure_woff_logits(size_t logitsBytes, size_t normBytes) {
     g_woff_outputNormW_cap = sz;
     if (!g_woff_outputNormW)
       return NO;
+=======
+    id<MTLBuffer> logits =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    if (!logits)
+      return NO;
+    g_woff_logits = logits;
+    g_woff_logits_cap = sz;
+  }
+  if (normBytes > g_woff_outputNormW_cap) {
+    size_t sz = (normBytes + 16383) & ~16383;
+    id<MTLBuffer> outputNormW =
+        [g_device newBufferWithLength:sz options:MTLResourceStorageModeShared];
+    if (!outputNormW)
+      return NO;
+    g_woff_outputNormW = outputNormW;
+    g_woff_outputNormW_cap = sz;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
   }
   return YES;
 }
@@ -3286,6 +3475,7 @@ int aljabr_metal_init_kv_cache(int nLayers, int maxSeq,
   if (g_device == nil || nLayers <= 0 || nLayers > MAX_DECODE_LAYERS ||
       maxSeq <= 0 || layerStrides == NULL)
     return -1;
+<<<<<<< HEAD
   g_kv_layers = nLayers;
   g_kv_max_seq = maxSeq;
   for (int i = 0; i < nLayers; i++) {
@@ -3300,17 +3490,71 @@ int aljabr_metal_init_kv_cache(int nLayers, int maxSeq,
     if (g_kv_k[i] == nil || g_kv_v[i] == nil)
       return -2;
   }
+=======
+
+  // Build the complete cache off to the side. A bad stride or allocation
+  // failure must not publish a partially initialized cache to decode calls.
+  id<MTLBuffer> __strong newK[MAX_DECODE_LAYERS] = { nil };
+  id<MTLBuffer> __strong newV[MAX_DECODE_LAYERS] = { nil };
+  uint32_t newStrides[MAX_DECODE_LAYERS] = { 0 };
+  for (int i = 0; i < nLayers; i++) {
+    if (layerStrides[i] <= 0)
+      return -1;
+    size_t bytes = 0;
+    size_t allocBytes = 0;
+    if (!checked_float_buffer_bytes((size_t)maxSeq,
+                                    (size_t)layerStrides[i], 1, &bytes) ||
+        !checked_aligned_buffer_length(bytes, &allocBytes))
+      return -1;
+    newK[i] = [g_device newBufferWithLength:allocBytes
+                                    options:MTLResourceStorageModeShared];
+    newV[i] = [g_device newBufferWithLength:allocBytes
+                                    options:MTLResourceStorageModeShared];
+    if (newK[i] == nil || newV[i] == nil)
+      return -2;
+    newStrides[i] = (uint32_t)layerStrides[i];
+  }
+
+  for (int i = 0; i < nLayers; i++) {
+    g_kv_k[i] = newK[i];
+    g_kv_v[i] = newV[i];
+    g_kv_stride[i] = newStrides[i];
+  }
+  for (int i = nLayers; i < g_kv_layers; i++) {
+    g_kv_k[i] = nil;
+    g_kv_v[i] = nil;
+    g_kv_stride[i] = 0;
+  }
+  g_kv_layers = nLayers;
+  g_kv_max_seq = maxSeq;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
   return 0;
 }
 
 int aljabr_metal_sync_kv_cache(int layer, int seqLen, const float *kData,
                                const float *vData) {
+<<<<<<< HEAD
   if (layer < 0 || layer >= g_kv_layers || seqLen <= 0 || seqLen > g_kv_max_seq)
     return -1;
   size_t bytes = (size_t)seqLen * g_kv_stride[layer] * sizeof(float);
   if (kData && g_kv_k[layer])
     memcpy([g_kv_k[layer] contents], kData, bytes);
   if (vData && g_kv_v[layer])
+=======
+  if (layer < 0 || layer >= g_kv_layers || seqLen <= 0 ||
+      seqLen > g_kv_max_seq || g_kv_stride[layer] == 0)
+    return -1;
+  size_t bytes = 0;
+  if (!checked_float_buffer_bytes((size_t)seqLen,
+                                  (size_t)g_kv_stride[layer], 1, &bytes))
+    return -1;
+  if ((kData && (g_kv_k[layer] == nil || g_kv_k[layer].length < bytes)) ||
+      (vData && (g_kv_v[layer] == nil || g_kv_v[layer].length < bytes)))
+    return -2;
+  if (kData)
+    memcpy([g_kv_k[layer] contents], kData, bytes);
+  if (vData)
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     memcpy([g_kv_v[layer] contents], vData, bytes);
   return 0;
 }
@@ -3345,6 +3589,37 @@ int aljabr_metal_register_rope_freqs(int layer, const float *freqData,
   return 0;
 }
 
+<<<<<<< HEAD
+=======
+static BOOL checked_decode_weight_bytes(int type, int rows, int columns,
+                                         size_t *bytes) {
+  if (bytes == NULL || rows <= 0 || columns <= 0)
+    return NO;
+  size_t elements = 0;
+  if (!checked_size_mul((size_t)rows, (size_t)columns, &elements))
+    return NO;
+  size_t blockElements = 1;
+  size_t blockBytes = sizeof(float);
+  if (type == 12) {
+    blockElements = 256;
+    blockBytes = 144;
+  } else if (type == 14) {
+    blockElements = 256;
+    blockBytes = 210;
+  } else if (type == 8) {
+    blockElements = 32;
+    blockBytes = 34;
+  } else if (type == 1 || type == 30 || type == 16) {
+    blockBytes = sizeof(uint16_t);
+  } else if (type != 0) {
+    return NO;
+  }
+  if (elements % blockElements != 0)
+    return NO;
+  return checked_size_mul(elements / blockElements, blockBytes, bytes);
+}
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 int aljabr_metal_register_decode_layer(
     int layer, int kvLayerIndex, const void *wQ, const void *wK, const void *wV,
     const void *wO, const void *gate, const void *up, const void *down,
@@ -3353,6 +3628,7 @@ int aljabr_metal_register_decode_layer(
     int nH, int nKVH, int headDim, int stride, float freqBase, int isSwa,
     float outScale, float attnScale, int hasPostAttnNorm,
     int hasPostFfnNorm, int hasQNorm, int hasKNorm, int hasUnitVNorm) {
+<<<<<<< HEAD
   if (layer < 0 || layer >= MAX_DECODE_LAYERS)
     return -1;
   if (kvLayerIndex < 0 || kvLayerIndex >= MAX_DECODE_LAYERS ||
@@ -3361,6 +3637,46 @@ int aljabr_metal_register_decode_layer(
   if (layer >= g_num_decode_layers)
     g_num_decode_layers = layer + 1;
   g_decode_geometry_ready = NO;
+=======
+  if (!g_initialized)
+    return -1;
+  if (layer < 0 || layer >= MAX_DECODE_LAYERS || kvLayerIndex < 0 ||
+      kvLayerIndex >= MAX_DECODE_LAYERS || kvLayerIndex > layer)
+    return -1;
+
+  size_t bytesWQ = 0, bytesWK = 0, bytesWV = 0, bytesWO = 0;
+  size_t bytesGate = 0, bytesUp = 0, bytesDown = 0;
+  if ((wQ && !checked_decode_weight_bytes(typeQ, n0, wO_N, &bytesWQ)) ||
+      (wK && !checked_decode_weight_bytes(typeK, n1, wO_N, &bytesWK)) ||
+      (wV && !checked_decode_weight_bytes(typeV, n2, wO_N, &bytesWV)) ||
+      (wO && !checked_decode_weight_bytes(typeWO, wO_N, wO_K, &bytesWO)) ||
+      (gate && !checked_decode_weight_bytes(typeGate, ffnDim, wO_N,
+                                            &bytesGate)) ||
+      (up && !checked_decode_weight_bytes(typeUp, ffnDim, wO_N, &bytesUp)) ||
+      (down && !checked_decode_weight_bytes(typeDown, wO_N, ffnDim,
+                                             &bytesDown)))
+    return -2;
+
+  size_t offWQ = 0, offWK = 0, offWV = 0, offWO = 0;
+  size_t offGate = 0, offUp = 0, offDown = 0;
+  id<MTLBuffer> bufWQ = wQ ? wrap_weight_ptr_offset(wQ, bytesWQ, &offWQ) : nil;
+  id<MTLBuffer> bufWK = wK ? wrap_weight_ptr_offset(wK, bytesWK, &offWK) : nil;
+  id<MTLBuffer> bufWV = wV ? wrap_weight_ptr_offset(wV, bytesWV, &offWV) : nil;
+  id<MTLBuffer> bufWO = wO ? wrap_weight_ptr_offset(wO, bytesWO, &offWO) : nil;
+  id<MTLBuffer> bufGate =
+      gate ? wrap_weight_ptr_offset(gate, bytesGate, &offGate) : nil;
+  id<MTLBuffer> bufUp = up ? wrap_weight_ptr_offset(up, bytesUp, &offUp) : nil;
+  id<MTLBuffer> bufDown =
+      down ? wrap_weight_ptr_offset(down, bytesDown, &offDown) : nil;
+
+  if ((wQ && bufWQ == nil) || (wK && bufWK == nil) ||
+      (wV && bufWV == nil) || (wO && bufWO == nil) ||
+      (gate && bufGate == nil) || (up && bufUp == nil) ||
+      (down && bufDown == nil))
+    return -3;
+
+  // Publish the layer only after every requested weight has a valid wrapper.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
   DecodeLayerConfig *cfg = &g_decode_layers[layer];
   cfg->kvLayerIndex = kvLayerIndex;
   cfg->wQ = wQ;
@@ -3389,9 +3705,12 @@ int aljabr_metal_register_decode_layer(
   cfg->stride = stride;
   cfg->freqBase = freqBase;
   cfg->isSwa = isSwa;
+<<<<<<< HEAD
   cfg->kvLayerIndex = (kvLayerIndex >= 0 && kvLayerIndex < MAX_DECODE_LAYERS)
                           ? kvLayerIndex
                           : layer;
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
   cfg->outScale = outScale;
   cfg->attnScale = attnScale;
   cfg->hasPostAttnNorm = hasPostAttnNorm;
@@ -3399,6 +3718,7 @@ int aljabr_metal_register_decode_layer(
   cfg->hasQNorm = hasQNorm;
   cfg->hasKNorm = hasKNorm;
   cfg->hasUnitVNorm = hasUnitVNorm;
+<<<<<<< HEAD
 
   if (wQ)
     cfg->bufWQ = wrap_weight_ptr_offset(
@@ -3421,6 +3741,25 @@ int aljabr_metal_register_decode_layer(
   if (down)
     cfg->bufDown = wrap_weight_ptr_offset(
         down, calc_matvec_weight_bytes(typeDown, wO_N, ffnDim), &cfg->offDown);
+=======
+  cfg->bufWQ = bufWQ;
+  cfg->bufWK = bufWK;
+  cfg->bufWV = bufWV;
+  cfg->bufWO = bufWO;
+  cfg->bufGate = bufGate;
+  cfg->bufUp = bufUp;
+  cfg->bufDown = bufDown;
+  cfg->offWQ = offWQ;
+  cfg->offWK = offWK;
+  cfg->offWV = offWV;
+  cfg->offWO = offWO;
+  cfg->offGate = offGate;
+  cfg->offUp = offUp;
+  cfg->offDown = offDown;
+  if (layer >= g_num_decode_layers)
+    g_num_decode_layers = layer + 1;
+  g_decode_geometry_ready = NO;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
   return 0;
 }
 
@@ -3571,6 +3910,57 @@ static float g_token_embd_scale = 1.0f;
 static id<MTLBuffer> g_token_embd_output = nil;
 static size_t g_token_embd_output_capacity = 0;
 
+<<<<<<< HEAD
+=======
+/* Clear model-specific decode registrations after inference has quiesced.
+   Device pipelines and reusable scratch allocations intentionally survive. */
+int aljabr_metal_reset_decode_model(void) {
+  if (!g_initialized)
+    return -1;
+
+  for (int i = 0; i < MAX_DECODE_LAYERS; i++) {
+    g_decode_layers[i] = (DecodeLayerConfig){0};
+    g_kv_k[i] = nil;
+    g_kv_v[i] = nil;
+    g_kv_stride[i] = 0;
+  }
+  g_num_decode_layers = 0;
+  g_kv_layers = 0;
+  g_kv_max_seq = 0;
+  g_decode_dimBytes = 0;
+  g_decode_maxAttnBytes = 0;
+  g_decode_maxFfnBytes = 0;
+  g_decode_maxQ = 0;
+  g_decode_maxK = 0;
+  g_decode_maxV = 0;
+  g_decode_maxHeadDim = 0;
+  g_decode_geometry_ready = NO;
+
+  for (int i = 0; i < 6; i++) {
+    g_norm_buffers[i] = nil;
+    g_norm_buffer_bytes[i] = 0;
+  }
+
+  g_output_norm_w = NULL;
+  g_output_w = NULL;
+  g_output_type_w = 0;
+  g_output_K = 0;
+  g_output_N = 0;
+  g_output_logit_cap = 0.0f;
+  g_buf_output_norm = nil;
+  g_off_output_norm = 0;
+  g_buf_output_w = nil;
+  g_off_output_w = 0;
+
+  g_token_embd_buffer = nil;
+  g_token_embd_offset = 0;
+  g_token_embd_dim = 0;
+  g_token_embd_vocab = 0;
+  g_token_embd_scale = 1.0f;
+  return 0;
+}
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 static int aljabr_metal_decode_step_internal(int pos, int slidingWindow, float eps,
                              const float *x_in, float *logits_out, int tokenId, BOOL useTokenEmbedding) {
   if (!g_initialized || g_device == nil || g_queue == nil ||
@@ -4225,9 +4615,17 @@ int aljabr_metal_wo_ffn_fused_layer_batch(
     uint32_t nDim = (uint32_t)cfg->wO_N;
     uint32_t nFfn = (uint32_t)cfg->ffnDim;
     uint32_t kDim = (uint32_t)cfg->wO_K;
+<<<<<<< HEAD
     size_t dimBytes = bSz * (size_t)nDim * sizeof(float);
     size_t attnBytes = bSz * (size_t)kDim * sizeof(float);
     size_t ffnBytes = bSz * (size_t)nFfn * sizeof(float);
+=======
+    size_t dimBytes = 0, attnBytes = 0, ffnBytes = 0;
+    if (!checked_float_buffer_bytes(bSz, (size_t)nDim, 1, &dimBytes) ||
+        !checked_float_buffer_bytes(bSz, (size_t)kDim, 1, &attnBytes) ||
+        !checked_float_buffer_bytes(bSz, (size_t)nFfn, 1, &ffnBytes))
+      return -2;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     id<MTLBuffer> bufX = ensure_shared_buf(&g_scratch_wo_ffn_x, &g_scratch_wo_ffn_x_bytes, dimBytes);
     id<MTLBuffer> bufAttn = ensure_shared_buf(&g_scratch_wo_ffn_attn, &g_scratch_wo_ffn_attn_bytes, attnBytes);
@@ -4238,7 +4636,13 @@ int aljabr_metal_wo_ffn_fused_layer_batch(
     }
 
     if (g_scratch_hb == nil || g_scratch_ffn_bytes < ffnBytes) {
+<<<<<<< HEAD
       size_t sz = (ffnBytes + 16383) & ~16383;
+=======
+      size_t sz = 0;
+      if (!checked_aligned_buffer_length(ffnBytes, &sz))
+        return -2;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
       g_scratch_hb = [g_device newBufferWithLength:sz options:MTLResourceStorageModePrivate];
       g_scratch_ffn_bytes = sz;
     }

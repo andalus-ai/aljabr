@@ -123,7 +123,12 @@ class JsonModelIrCodecTest {
                     "architectureDescriptor": null,
                     "graphCollection": null,
                     "assetCollection": null,
+<<<<<<< HEAD
                     "componentCollection": null
+=======
+                    "componentCollection": null,
+                    "typedMetadata": {}
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                   },
                   "extensions": {}
                 }

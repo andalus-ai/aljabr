@@ -79,11 +79,35 @@ public final class EmbeddingGemma2MultimodalInputAssembler {
             int[] inputIds,
             int imageTokenId,
             List<float[][]> imageFeatures) {
+<<<<<<< HEAD
         Objects.requireNonNull(textEmbeddings, "textEmbeddings must not be null");
         Objects.requireNonNull(inputIds, "inputIds must not be null");
         Objects.requireNonNull(imageFeatures, "imageFeatures must not be null");
         if (imageTokenId < 0) {
             throw new IllegalArgumentException("imageTokenId must be non-negative");
+=======
+        return replaceModalityPlaceholders(textEmbeddings, inputIds, imageTokenId, imageFeatures, "image");
+    }
+
+    /**
+     * Replaces ordered modality placeholder rows with projected text-space soft tokens.
+     * The modality label is used only for diagnostics; modality-specific processing
+     * and token policy remain outside this sequence assembly utility.
+     */
+    public static float[][] replaceModalityPlaceholders(
+            float[][] textEmbeddings,
+            int[] inputIds,
+            int placeholderTokenId,
+            List<float[][]> modalityFeatures,
+            String modality) {
+        Objects.requireNonNull(textEmbeddings, "textEmbeddings must not be null");
+        Objects.requireNonNull(inputIds, "inputIds must not be null");
+        Objects.requireNonNull(modalityFeatures, "modalityFeatures must not be null");
+        Objects.requireNonNull(modality, "modality must not be null");
+        if (modality.isBlank()) throw new IllegalArgumentException("modality must not be blank");
+        if (placeholderTokenId < 0) {
+            throw new IllegalArgumentException("placeholderTokenId must be non-negative");
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
         if (inputIds.length == 0 || textEmbeddings.length != inputIds.length) {
             throw new IllegalArgumentException("text embeddings and input IDs must have equal non-zero length");
@@ -104,6 +128,7 @@ public final class EmbeddingGemma2MultimodalInputAssembler {
                 }
             }
             output[token] = row.clone();
+<<<<<<< HEAD
             if (inputIds[token] == imageTokenId) placeholderCount++;
         }
 
@@ -112,22 +137,41 @@ public final class EmbeddingGemma2MultimodalInputAssembler {
             float[][] features = imageFeatures.get(image);
             if (features == null || features.length == 0) {
                 throw new IllegalArgumentException("image feature sequence " + image + " must be non-empty");
+=======
+            if (inputIds[token] == placeholderTokenId) placeholderCount++;
+        }
+
+        int featureCount = 0;
+        for (int sequence = 0; sequence < modalityFeatures.size(); sequence++) {
+            float[][] features = modalityFeatures.get(sequence);
+            if (features == null || features.length == 0) {
+                throw new IllegalArgumentException(modality + " feature sequence " + sequence + " must be non-empty");
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
             featureCount = Math.addExact(featureCount, features.length);
             for (int token = 0; token < features.length; token++) {
                 float[] row = features[token];
                 if (row == null || row.length != hiddenSize) {
+<<<<<<< HEAD
                     throw new IllegalArgumentException("image feature " + image + ":" + token
+=======
+                    throw new IllegalArgumentException(modality + " feature " + sequence + ":" + token
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                             + " must have text hidden size " + hiddenSize);
                 }
                 for (float value : row) {
                     if (!Float.isFinite(value)) {
+<<<<<<< HEAD
                         throw new IllegalArgumentException("image features must contain only finite values");
+=======
+                        throw new IllegalArgumentException(modality + " features must contain only finite values");
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     }
                 }
             }
         }
         if (placeholderCount != featureCount) {
+<<<<<<< HEAD
             throw new IllegalArgumentException("image placeholder count (" + placeholderCount
                     + ") must equal projected image soft-token count (" + featureCount + ")");
         }
@@ -142,6 +186,22 @@ public final class EmbeddingGemma2MultimodalInputAssembler {
                 imageTokenIndex = 0;
             }
             output[token] = imageFeatures.get(imageIndex)[imageTokenIndex++].clone();
+=======
+            throw new IllegalArgumentException("modality placeholder count (" + placeholderCount
+                    + ") must equal projected modality soft-token count (" + featureCount + ")");
+        }
+
+        int sequenceIndex = 0;
+        int sequenceTokenIndex = 0;
+        for (int token = 0; token < inputIds.length; token++) {
+            if (inputIds[token] != placeholderTokenId) continue;
+            while (sequenceIndex < modalityFeatures.size()
+                    && sequenceTokenIndex == modalityFeatures.get(sequenceIndex).length) {
+                sequenceIndex++;
+                sequenceTokenIndex = 0;
+            }
+            output[token] = modalityFeatures.get(sequenceIndex)[sequenceTokenIndex++].clone();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
         return output;
     }

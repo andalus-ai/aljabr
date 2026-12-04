@@ -91,11 +91,22 @@ public final class AmirModelDescriptorReader implements ModelDescriptorReader {
         }
 
         Map<String, String> metadata = new LinkedHashMap<>();
+<<<<<<< HEAD
         rawMetadata.forEach((key, value) -> {
             String rendered = rawTypedMetadata.containsKey(key)
                     ? renderGgufMetadata(rawTypedMetadata.get(key)) : renderMetadata(value);
             metadata.put(key, rendered);
         });
+=======
+        for (Map.Entry<String, Object> entry : rawMetadata.entrySet()) {
+            String key = entry.getKey();
+            Object value = entry.getValue();
+            String rendered = rawTypedMetadata.containsKey(key)
+                    ? renderGgufMetadata(rawTypedMetadata.get(key)) : renderMetadata(value);
+            metadata.put(key, rendered);
+        }
+        Map<String, String> modelLayerMetadata = new LinkedHashMap<>(metadata);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         ArchitectureDescriptor architectureDescriptor = decodeArchitectureDescriptor(metadata);
         List<TensorDescriptor> typedTensors = AmirTensorTypeCodec.restore(metadata, tensors);
         AmirSourceMetadataCodec.Decoded sourceAttributes =
@@ -111,8 +122,13 @@ public final class AmirModelDescriptorReader implements ModelDescriptorReader {
         });
         ModelDescriptor descriptor = new ModelDescriptor(ModelIdentity.of(name), architecture, GGUF,
                 metadata, sourceAttributes.extensions(), tensors).withTypedMetadata(typedMetadata);
+<<<<<<< HEAD
         return architectureDescriptor == null ? descriptor
                 : descriptor.withArchitectureDescriptor(architectureDescriptor);
+=======
+        if (architectureDescriptor != null) descriptor = descriptor.withArchitectureDescriptor(architectureDescriptor);
+        return AmirModelLayerCodec.restore(modelLayerMetadata, descriptor);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     private ModelDescriptor readSafetensors(Path file, String name) throws IOException {
@@ -151,6 +167,10 @@ public final class AmirModelDescriptorReader implements ModelDescriptorReader {
             throw new IOException("Invalid Safetensors model structure: " + file, e);
         }
 
+<<<<<<< HEAD
+=======
+        Map<String, String> modelLayerMetadata = new LinkedHashMap<>(storedMetadata);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         ArchitectureDescriptor architectureDescriptor = decodeArchitectureDescriptor(storedMetadata);
         List<TensorDescriptor> typedTensors = AmirTensorTypeCodec.restore(storedMetadata, tensors);
         AmirSourceMetadataCodec.Decoded sourceAttributes =
@@ -161,8 +181,13 @@ public final class AmirModelDescriptorReader implements ModelDescriptorReader {
                 metadata.getOrDefault("aljabr.source.architecture", "unknown"));
         ModelDescriptor descriptor = new ModelDescriptor(ModelIdentity.of(name), architecture, SAFETENSORS,
                 metadata, sourceAttributes.extensions(), tensors).withTypedMetadata(typedMetadata);
+<<<<<<< HEAD
         return architectureDescriptor == null ? descriptor
                 : descriptor.withArchitectureDescriptor(architectureDescriptor);
+=======
+        if (architectureDescriptor != null) descriptor = descriptor.withArchitectureDescriptor(architectureDescriptor);
+        return AmirModelLayerCodec.restore(modelLayerMetadata, descriptor);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     private static ArchitectureDescriptor decodeArchitectureDescriptor(Map<String, String> metadata) {

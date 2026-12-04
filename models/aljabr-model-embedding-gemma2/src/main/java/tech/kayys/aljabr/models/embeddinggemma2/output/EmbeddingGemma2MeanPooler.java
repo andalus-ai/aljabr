@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.models.embeddinggemma2.output;
 
+<<<<<<< HEAD
 /**
  * Float32 reference implementation of EmbeddingGemma 2 mask-aware mean pooling.
  *
@@ -61,5 +62,21 @@ public final class EmbeddingGemma2MeanPooler {
             pooled[dimension] = (float) (sums[dimension] / includedTokens);
         }
         return pooled;
+=======
+import tech.kayys.aljabr.models.embedding.common.MaskedMeanPooler;
+
+/**
+ * EmbeddingGemma 2 compatibility facade for the shared mask-aware mean pooler.
+ *
+ * @deprecated Use {@link MaskedMeanPooler} from the embedding-common module.
+ */
+@Deprecated(forRemoval = false)
+public final class EmbeddingGemma2MeanPooler {
+    private EmbeddingGemma2MeanPooler() {
+    }
+
+    public static float[] meanPool(float[][] tokenStates, boolean[] attentionMask) {
+        return MaskedMeanPooler.meanPool(tokenStates, attentionMask);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 }

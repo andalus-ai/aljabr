@@ -32,6 +32,28 @@ class CpuBatchedAttentionTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void groupedQueryAttentionSharesEachKeyValueHeadAcrossItsQueryHeads() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[2], backend, 1, 2, 1, 1);
+        Tensor key = TensorFactory.of(new float[2], backend, 1, 1, 2, 1);
+        Tensor value = TensorFactory.of(new float[] {2f, 8f}, backend, 1, 1, 2, 1);
+        Tensor output = null;
+        try {
+            output = backend.attentionGqa(query, key, value, null, false);
+            assertArrayEquals(new float[] {5f, 5f}, output.toFloatArray(), 1e-6f);
+        } finally {
+            if (output != null) output.release();
+            value.release();
+            key.release();
+            query.release();
+            backend.close();
+        }
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsIncompatibleBatchHeadAndFeatureDimensions() {
         CpuBackend backend = new CpuBackend();
         Tensor query = TensorFactory.of(new float[8], backend, 1, 2, 2, 2);
@@ -308,4 +330,33 @@ class CpuBatchedAttentionTest {
         }
     }
 
+<<<<<<< HEAD
+=======
+
+    @Test
+    void perExampleAdditiveMaskDoesNotLeakAcrossBatchItems() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[4], backend, 2, 1, 2, 1);
+        Tensor key = TensorFactory.of(new float[4], backend, 2, 1, 2, 1);
+        Tensor value = TensorFactory.of(new float[] {2f, 8f, 2f, 8f}, backend, 2, 1, 2, 1);
+        Tensor mask = TensorFactory.of(new float[] {
+                0f, Float.NEGATIVE_INFINITY, 0f, Float.NEGATIVE_INFINITY,
+                Float.NEGATIVE_INFINITY, 0f, Float.NEGATIVE_INFINITY, 0f
+        }, backend, 2, 2, 2);
+        Tensor output = null;
+        try {
+            output = backend.attention(query, key, value, mask, false);
+            assertArrayEquals(new float[] {2f, 2f, 8f, 8f},
+                    output.toFloatArray(), 1e-6f);
+        } finally {
+            if (output != null) output.release();
+            mask.release();
+            value.release();
+            key.release();
+            query.release();
+            backend.close();
+        }
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

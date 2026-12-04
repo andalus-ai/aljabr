@@ -36,6 +36,10 @@ sourceSets {
 }
 
 dependencies {
+<<<<<<< HEAD
+=======
+    implementation(project(":core:aljabr-core"))
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     implementation(project(":plugins:ml:aljabr-tensor"))
     implementation(project(":spi:aljabr-spi-compute"))
     implementation(project(":backend:cpu:aljabr-backend-cpu"))

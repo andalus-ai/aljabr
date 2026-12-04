@@ -12,12 +12,22 @@ import java.util.stream.Collectors;
  */
 public enum ModelFormat {
 
+<<<<<<< HEAD
         // Convertible formats (can be converted to GGUF)
         PYTORCH("pytorch", "PyTorch",
                         Set.of(".bin", ".pt", ".pth"),
                         Set.of("pytorch_model.bin", "model.safetensors"),
                         true,
                         "PyTorch"),
+=======
+        // Recognized legacy checkpoint format. It is deliberately not advertised as
+        // convertible until a safe Java-native PyTorch archive reader exists.
+        PYTORCH("pytorch", "PyTorch checkpoint (unsupported)",
+                        Set.of(".bin", ".pt", ".pth"),
+                        Set.of("pytorch_model.bin"),
+                        false,
+                        "Unsupported legacy checkpoint"),
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         SAFETENSORS("safetensors", "SafeTensors",
                         Set.of(".safetensors"),
@@ -187,7 +197,11 @@ public enum ModelFormat {
         }
 
         public static Set<ModelFormat> getNativeFormats() {
+<<<<<<< HEAD
                 return Arrays.stream(values()).filter(f -> !f.requiresConversion && f != UNKNOWN)
+=======
+                return Arrays.stream(values()).filter(f -> !f.requiresConversion && f != UNKNOWN && f != PYTORCH)
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                                 .collect(Collectors.toUnmodifiableSet());
         }
 

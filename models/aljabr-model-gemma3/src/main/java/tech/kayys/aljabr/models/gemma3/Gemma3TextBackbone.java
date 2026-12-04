@@ -110,6 +110,18 @@ public final class Gemma3TextBackbone {
         private final int maximumPositions = config.maxPositionEmbeddings();
         private final KVCacheStorage cacheStorage;
         private final KVCacheSession cacheSession;
+<<<<<<< HEAD
+=======
+        // Decode sessions are sequence-confined, so these per-layer workspaces
+        // can be reused safely across token steps instead of allocated per token.
+        private final float[][] currentKeys;
+        private final float[][] currentValues;
+        private final float[][] attendedVectors;
+        private final float[][] afterAttentionVectors;
+        private final float[][] visibleKeys;
+        private final float[][] visibleValues;
+        private final double[][] attentionScores;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         private boolean closed;
 
         private DecodeSession() {
@@ -127,6 +139,17 @@ public final class Gemma3TextBackbone {
                         "KV cache storage factory returned storage with incompatible geometry");
             }
             cacheSession = new KVCacheSession(cacheStorage);
+<<<<<<< HEAD
+=======
+            int layerCount = weights.layers().size();
+            currentKeys = new float[layerCount][cacheWidth];
+            currentValues = new float[layerCount][cacheWidth];
+            attendedVectors = new float[layerCount][hidden];
+            afterAttentionVectors = new float[layerCount][hidden];
+            visibleKeys = new float[layerCount][];
+            visibleValues = new float[layerCount][];
+            attentionScores = new double[layerCount][];
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
 
         /** Processes a prompt on a fresh session and returns logits for every prompt token. */
@@ -195,9 +218,15 @@ public final class Gemma3TextBackbone {
 
             float scale = (float) Math.sqrt(hidden) * config.resolvedEmbeddingMultiplier();
             float[][] embeddingTable = weights.tokenEmbeddings();
+<<<<<<< HEAD
             float[][] state = new float[1][hidden];
             for (int dimension = 0; dimension < hidden; dimension++) {
                 state[0][dimension] = embeddingTable[tokenId][dimension] * scale;
+=======
+            float[] state = new float[hidden];
+            for (int dimension = 0; dimension < hidden; dimension++) {
+                state[dimension] = embeddingTable[tokenId][dimension] * scale;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
 
             for (int layerIndex = 0; layerIndex < weights.layers().size(); layerIndex++) {
@@ -205,12 +234,21 @@ public final class Gemma3TextBackbone {
                         state, weights.layers().get(layerIndex), layerIndex, position());
             }
 
+<<<<<<< HEAD
             float[][] normalized = rmsNorm(state, weights.finalNorm());
             float[][] logits = linear(normalized, weights.languageModelHead());
             float softcap = config.finalLogitSoftcapping() == null
                     ? 0.0f : config.finalLogitSoftcapping().floatValue();
             float lmScale = config.resolvedLmHeadMultiplier();
             float[] result = logits[0];
+=======
+            float[] normalized = rmsNormVector(state, weights.finalNorm());
+            float[] logits = linearVector(normalized, weights.languageModelHead());
+            float softcap = config.finalLogitSoftcapping() == null
+                    ? 0.0f : config.finalLogitSoftcapping().floatValue();
+            float lmScale = config.resolvedLmHeadMultiplier();
+            float[] result = logits;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             for (int vocab = 0; vocab < result.length; vocab++) {
                 float value = result[vocab] * lmScale;
                 result[vocab] = softcap > 0.0f
@@ -239,6 +277,34 @@ public final class Gemma3TextBackbone {
             if (closed) throw new IllegalStateException("decode session is closed");
         }
 
+<<<<<<< HEAD
+=======
+        private void ensureAttentionWorkspace(int layerIndex, int requiredPositions) {
+            int currentCapacity = visibleKeys[layerIndex] == null
+                    ? 0 : visibleKeys[layerIndex].length / cacheWidth;
+            if (currentCapacity < requiredPositions) {
+                int doubled = currentCapacity == 0 ? 1
+                        : currentCapacity > maximumPositions / 2
+                                ? maximumPositions : currentCapacity * 2;
+                int nextCapacity = Math.min(maximumPositions,
+                        Math.max(requiredPositions, doubled));
+                int elements = Math.multiplyExact(nextCapacity, cacheWidth);
+                visibleKeys[layerIndex] = new float[elements];
+                visibleValues[layerIndex] = new float[elements];
+            }
+            if (attentionScores[layerIndex] == null
+                    || attentionScores[layerIndex].length < requiredPositions) {
+                int currentScores = attentionScores[layerIndex] == null
+                        ? 0 : attentionScores[layerIndex].length;
+                int doubled = currentScores == 0 ? 1
+                        : currentScores > maximumPositions / 2
+                                ? maximumPositions : currentScores * 2;
+                attentionScores[layerIndex] = new double[Math.min(maximumPositions,
+                        Math.max(requiredPositions, doubled))];
+            }
+        }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         private float[][] forwardPrefillLayer(
                 float[][] input,
                 Gemma3TextCheckpointMapper.LayerWeights layer,
@@ -265,7 +331,12 @@ public final class Gemma3TextBackbone {
             // KVCacheSession owns sequence visibility; this bulk write remains
             // uncommitted until every layer has completed the prefill.
             cacheSession.writeRange(
+<<<<<<< HEAD
                     layerIndex, 0, input.length, flatten(key), 0, valueFlat, 0);
+=======
+                    layerIndex, 0, input.length, flattenTokens(flatten(key)), 0,
+                    flattenTokens(flatten(value)), 0);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
             float[][][] attended = causalAttention(query, key, value, layerIndex);
             float[][] attentionOutput = linear(flatten(attended), layer.attentionOutput());
@@ -285,6 +356,7 @@ public final class Gemma3TextBackbone {
             return add(afterAttention, feedForward);
         }
 
+<<<<<<< HEAD
         private float[][] forwardIncrementalLayer(
                 float[][] input,
                 Gemma3TextCheckpointMapper.LayerWeights layer,
@@ -314,6 +386,39 @@ public final class Gemma3TextBackbone {
                     currentKey, 0, currentValue, 0);
 
             float[][][] attended = new float[1][queryHeads][headDim];
+=======
+        private float[] forwardIncrementalLayer(
+                float[] input,
+                Gemma3TextCheckpointMapper.LayerWeights layer,
+                int layerIndex,
+                int absolutePosition) {
+            // Incremental decode handles exactly one token. Keep its projections
+            // as vectors instead of allocating one-row sequence tensors.
+            float[] normalizedVector = rmsNormVector(input, layer.attentionNorm());
+            // Keep Q/K as flat projection vectors; head geometry is represented
+            // by offsets, avoiding per-head arrays and reshape copies.
+            float[] query = linearVector(normalizedVector, layer.query());
+            float[] key = linearVector(normalizedVector, layer.key());
+            float[] valueVector = linearVector(normalizedVector, layer.value());
+            headRmsNormFlatInPlace(key, kvHeads, layer.keyNorm());
+            headRmsNormFlatInPlace(query, queryHeads, layer.queryNorm());
+            applyRopeAtPositionFlatInPlace(query, queryHeads, headDim, absolutePosition,
+                    config.ropeThetaForLayer(layerIndex),
+                    config.partialRotaryFactorForLayer(layerIndex));
+            applyRopeAtPositionFlatInPlace(key, kvHeads, headDim, absolutePosition,
+                    config.ropeThetaForLayer(layerIndex),
+                    config.partialRotaryFactorForLayer(layerIndex));
+
+            float[] currentKey = currentKeys[layerIndex];
+            float[] currentValue = currentValues[layerIndex];
+            System.arraycopy(key, 0, currentKey, 0, cacheWidth);
+            System.arraycopy(valueVector, 0, currentValue, 0, cacheWidth);
+            cacheSession.write(layerIndex, absolutePosition,
+                    currentKey, 0, currentValue, 0);
+
+            float[] attended = attendedVectors[layerIndex];
+            Arrays.fill(attended, 0.0f);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             int groups = queryHeads / kvHeads;
             int firstVisible = config.isSlidingAttentionLayer(layerIndex)
                     ? Math.max(0, absolutePosition - config.slidingWindowSize() + 1) : 0;
@@ -321,6 +426,7 @@ public final class Gemma3TextBackbone {
             Double configuredSoftcap = config.attnLogitSoftcapping();
             double softcap = configuredSoftcap == null ? 0.0d : configuredSoftcap;
             int visibleTokenCount = absolutePosition - firstVisible + 1;
+<<<<<<< HEAD
             float[] visibleKeys = new float[Math.multiplyExact(visibleTokenCount, cacheWidth)];
             float[] visibleValues = new float[visibleKeys.length];
             cacheSession.readKeyRangeForAttention(
@@ -331,12 +437,30 @@ public final class Gemma3TextBackbone {
                 int kvHead = head / groups;
                 double maximum = Double.NEGATIVE_INFINITY;
                 double[] scores = new double[visibleTokenCount];
+=======
+            ensureAttentionWorkspace(layerIndex, visibleTokenCount);
+            float[] layerVisibleKeys = visibleKeys[layerIndex];
+            float[] layerVisibleValues = visibleValues[layerIndex];
+            double[] scores = attentionScores[layerIndex];
+            cacheSession.readKeyRangeForAttention(
+                    layerIndex, firstVisible, visibleTokenCount, layerVisibleKeys, 0);
+            cacheSession.readValueRangeForAttention(
+                    layerIndex, firstVisible, visibleTokenCount, layerVisibleValues, 0);
+            for (int head = 0; head < queryHeads; head++) {
+                int kvHead = head / groups;
+                double maximum = Double.NEGATIVE_INFINITY;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 for (int source = firstVisible; source <= absolutePosition; source++) {
                     int sourceOffset = (source - firstVisible) * cacheWidth + kvHead * headDim;
                     double dot = 0.0d;
                     for (int dimension = 0; dimension < headDim; dimension++) {
+<<<<<<< HEAD
                         dot += (double) query[0][head][dimension]
                                 * visibleKeys[sourceOffset + dimension];
+=======
+                        dot += (double) query[head * headDim + dimension]
+                                * layerVisibleKeys[sourceOffset + dimension];
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     }
                     double score = dot * scoreScale;
                     if (softcap > 0.0d) score = Math.tanh(score / softcap) * softcap;
@@ -344,17 +468,29 @@ public final class Gemma3TextBackbone {
                     maximum = Math.max(maximum, score);
                 }
                 double denominator = 0.0d;
+<<<<<<< HEAD
                 for (double score : scores) denominator += Math.exp(score - maximum);
+=======
+                for (int index = 0; index < visibleTokenCount; index++) {
+                    denominator += Math.exp(scores[index] - maximum);
+                }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 for (int source = firstVisible; source <= absolutePosition; source++) {
                     int sourceOffset = (source - firstVisible) * cacheWidth + kvHead * headDim;
                     double probability = Math.exp(scores[source - firstVisible] - maximum) / denominator;
                     for (int dimension = 0; dimension < headDim; dimension++) {
+<<<<<<< HEAD
                         attended[0][head][dimension] +=
                                 (float) (probability * visibleValues[sourceOffset + dimension]);
+=======
+                        attended[head * headDim + dimension] +=
+                                (float) (probability * layerVisibleValues[sourceOffset + dimension]);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     }
                 }
             }
 
+<<<<<<< HEAD
             float[][] attentionOutput = linear(flatten(attended), layer.attentionOutput());
             attentionOutput = rmsNorm(attentionOutput, layer.postAttentionNorm());
             float[][] afterAttention = add(input, attentionOutput);
@@ -367,6 +503,22 @@ public final class Gemma3TextBackbone {
             float[][] feedForward = linear(gate, layer.feedForwardDown());
             feedForward = rmsNorm(feedForward, layer.postFeedForwardNorm());
             return add(afterAttention, feedForward);
+=======
+            float[] attentionOutput = linearVector(attended, layer.attentionOutput());
+            rmsNormVectorInPlace(attentionOutput, layer.postAttentionNorm());
+            float[] afterAttention = afterAttentionVectors[layerIndex];
+            for (int dimension = 0; dimension < hidden; dimension++) {
+                afterAttention[dimension] = input[dimension] + attentionOutput[dimension];
+            }
+            float[] normalizedFeedForward = rmsNormVector(
+                    afterAttention, layer.preFeedForwardNorm());
+            float[] gated = gatedGeluProjection(
+                    normalizedFeedForward, layer.feedForwardGate(), layer.feedForwardUp());
+            float[] feedForward = linearVector(gated, layer.feedForwardDown());
+            rmsNormVectorInPlace(feedForward, layer.postFeedForwardNorm());
+            addVectorInPlace(feedForward, afterAttention);
+            return feedForward;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
     }
 
@@ -465,6 +617,35 @@ public final class Gemma3TextBackbone {
         return output;
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * Applies RMS normalization to a freshly produced single-token vector.
+     * The caller must own the vector; this method mutates it to avoid allocating
+     * a second vector for the normalized result.
+     */
+    private void rmsNormVectorInPlace(float[] input, float[] scale) {
+        double squareSum = 0.0d;
+        for (float value : input) squareSum += (double) value * value;
+        double inverse = 1.0d / Math.sqrt(squareSum / hidden + epsilon);
+        for (int dimension = 0; dimension < hidden; dimension++) {
+            input[dimension] = (float) (input[dimension] * inverse * (scale[dimension] + 1.0f));
+        }
+    }
+
+    /** Computes RMS normalization for a single token without a sequence wrapper. */
+    private float[] rmsNormVector(float[] input, float[] scale) {
+        double squareSum = 0.0d;
+        for (float value : input) squareSum += (double) value * value;
+        double inverse = 1.0d / Math.sqrt(squareSum / hidden + epsilon);
+        float[] output = new float[hidden];
+        for (int dimension = 0; dimension < hidden; dimension++) {
+            output[dimension] = (float) (input[dimension] * inverse * (scale[dimension] + 1.0f));
+        }
+        return output;
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private float[][] rmsNorm(float[][] input, float[] scale) {
         float[][] output = new float[input.length][hidden];
         for (int token = 0; token < input.length; token++) {
@@ -493,6 +674,66 @@ public final class Gemma3TextBackbone {
         return output;
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * Normalizes newly projected per-token query/key heads in place.
+     *
+     * <p>The incremental path owns these reshaped projection arrays, so it can
+     * safely avoid allocating a second three-dimensional tensor. The prefill
+     * path keeps the non-mutating reference helper.</p>
+     */
+    private void headRmsNormFlatInPlace(float[] input, int heads, float[] scale) {
+        int expected = Math.multiplyExact(heads, headDim);
+        if (input.length != expected || scale.length != headDim) {
+            throw new IllegalArgumentException("projection width does not match attention head geometry");
+        }
+        for (int head = 0; head < heads; head++) {
+            int offset = head * headDim;
+            double squareSum = 0.0d;
+            for (int dimension = 0; dimension < headDim; dimension++) {
+                double value = input[offset + dimension];
+                squareSum += value * value;
+            }
+            double inverse = 1.0d / Math.sqrt(squareSum / headDim + epsilon);
+            for (int dimension = 0; dimension < headDim; dimension++) {
+                int index = offset + dimension;
+                input[index] = (float) (input[index] * inverse * (scale[dimension] + 1.0f));
+            }
+        }
+    }
+
+    /**
+     * Applies one decode position's RoPE directly to flat, owned Q/K projection vectors.
+     */
+    private static void applyRopeAtPositionFlatInPlace(
+            float[] input, int heads, int headDim, int position, double theta, double factor) {
+        int expected = Math.multiplyExact(heads, headDim);
+        if (input.length != expected) {
+            throw new IllegalArgumentException("projection width does not match attention head geometry");
+        }
+        int rotaryDimension = ((int) Math.floor(headDim * factor)) & ~1;
+        if (rotaryDimension <= 0) {
+            throw new IllegalArgumentException("Gemma 3 rotary dimension must be positive");
+        }
+        int half = rotaryDimension / 2;
+        for (int head = 0; head < heads; head++) {
+            int offset = head * headDim;
+            for (int dimension = 0; dimension < half; dimension++) {
+                double inverseFrequency = 1.0d
+                        / Math.pow(theta, (2.0d * dimension) / rotaryDimension);
+                double angle = position * inverseFrequency;
+                double cosine = Math.cos(angle);
+                double sine = Math.sin(angle);
+                double first = input[offset + dimension];
+                double second = input[offset + dimension + half];
+                input[offset + dimension] = (float) (first * cosine - second * sine);
+                input[offset + dimension + half] = (float) (second * cosine + first * sine);
+            }
+        }
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static float[][][] applyRope(float[][][] input, int[] positions, double theta, double factor) {
         int sequence = input.length;
         int heads = input[0].length;
@@ -546,6 +787,78 @@ public final class Gemma3TextBackbone {
         return output;
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * Packs position-major token vectors into the contiguous layout required by
+     * {@link tech.kayys.aljabr.cache.KVCacheStorage#writeRange}.
+     */
+    private static float[] flattenTokens(float[][] input) {
+        if (input.length == 0) {
+            return new float[0];
+        }
+        int width = input[0].length;
+        float[] output = new float[Math.multiplyExact(input.length, width)];
+        for (int token = 0; token < input.length; token++) {
+            if (input[token].length != width) {
+                throw new IllegalArgumentException("token vectors must have a consistent width");
+            }
+            System.arraycopy(input[token], 0, output, token * width, width);
+        }
+        return output;
+    }
+
+    /**
+     * Computes the gated GELU feed-forward projection for one token.
+     *
+     * <p>The two independent matrix-vector products retain the same per-output
+     * accumulation order and float conversion as separate {@code linearVector}
+     * calls, but their temporary result vectors are not materialized.</p>
+     */
+    private static float[] gatedGeluProjection(
+            float[] input, float[][] gateWeight, float[][] upWeight) {
+        if (gateWeight.length != upWeight.length) {
+            throw new IllegalArgumentException("gate and up projections must have the same output width");
+        }
+        float[] output = new float[gateWeight.length];
+        for (int out = 0; out < output.length; out++) {
+            double gateSum = 0.0d;
+            double upSum = 0.0d;
+            for (int in = 0; in < input.length; in++) {
+                gateSum += (double) gateWeight[out][in] * input[in];
+                upSum += (double) upWeight[out][in] * input[in];
+            }
+            float gate = (float) gateSum;
+            float up = (float) upSum;
+            output[out] = geluTanh(gate) * up;
+        }
+        return output;
+    }
+
+    /** Adds a residual into a freshly allocated vector owned by the caller. */
+    private static void addVectorInPlace(float[] target, float[] residual) {
+        if (target.length != residual.length) {
+            throw new IllegalArgumentException("residual width must match target width");
+        }
+        for (int dimension = 0; dimension < target.length; dimension++) {
+            target[dimension] = residual[dimension] + target[dimension];
+        }
+    }
+
+    /** Projects one token vector without wrapping it in a temporary sequence tensor. */
+    private static float[] linearVector(float[] input, float[][] weight) {
+        float[] output = new float[weight.length];
+        for (int out = 0; out < weight.length; out++) {
+            double sum = 0.0d;
+            for (int in = 0; in < input.length; in++) {
+                sum += (double) weight[out][in] * input[in];
+            }
+            output[out] = (float) sum;
+        }
+        return output;
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static float[][] linear(float[][] input, float[][] weight) {
         int outputSize = weight.length;
         int inputSize = weight[0].length;

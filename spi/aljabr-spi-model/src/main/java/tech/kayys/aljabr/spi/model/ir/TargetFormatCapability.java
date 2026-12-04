@@ -16,4 +16,18 @@ public interface TargetFormatCapability {
      * every known loss, unsupported feature, or required transformation.
      */
     CompatibilityReport assess(ModelDescriptor source);
+<<<<<<< HEAD
+=======
+
+    /**
+     * Describes the concrete representation changes selected by this target.
+     * Implementations must remain metadata-only and must not inspect payload bytes.
+     *
+     * <p>The default keeps existing third-party providers source-compatible.
+     */
+    default java.util.List<TransformationStep> planTransformations(ModelDescriptor source) {
+        java.util.Objects.requireNonNull(source, "source must not be null");
+        return java.util.List.of();
+    }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

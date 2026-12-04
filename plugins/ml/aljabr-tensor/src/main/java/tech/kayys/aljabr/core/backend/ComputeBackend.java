@@ -171,6 +171,24 @@ public interface ComputeBackend extends AutoCloseable {
         return DeviceType.CPU;
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * Creates an independently owned canonical row-major copy of the input's
+     * logical values. Implementations must honor the input layout rather than
+     * copying its physical storage range verbatim.
+     *
+     * <p>The returned tensor must preserve shape and dtype, use storage offset
+     * zero and canonical contiguous strides, and not alias the input storage.
+     * The default is unsupported so providers cannot accidentally expose an
+     * incorrect raw-storage copy as a materialization implementation.</p>
+     */
+    default Tensor contiguous(Tensor input) {
+        throw new UnsupportedOperationException(
+                "Contiguous materialization is not supported by backend " + getClass().getName());
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     // ── Element-wise binary ───────────────────────────────────────────
     Tensor add(Tensor a, Tensor b);
 
@@ -266,6 +284,10 @@ public interface ComputeBackend extends AutoCloseable {
                 "Index addition is not supported by backend " + getClass().getName());
     }
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     /**
      * Returns equal, non-empty slices along an axis. Negative axes count from
      * the final dimension; the axis size must be evenly divisible by parts.
@@ -430,8 +452,14 @@ public interface ComputeBackend extends AutoCloseable {
     }
 
     /**
+<<<<<<< HEAD
      * Attention with an optional additive [queryLength, keyLength] mask.
      * Negative infinity suppresses a key. Causal mode permits keyIndex <= queryIndex.
+=======
+     * Attention with an optional additive [queryLength, keyLength] shared mask
+     * or [batch, queryLength, keyLength] per-example mask. Negative infinity
+     * suppresses a key. Causal mode permits keyIndex <= queryIndex.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
      * Backends without masked attention support must fail explicitly.
      */
     default Tensor attention(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {

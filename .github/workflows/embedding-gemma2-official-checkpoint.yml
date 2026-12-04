@@ -8,6 +8,24 @@ on:
         required: false
         type: boolean
         default: false
+<<<<<<< HEAD
+=======
+      run_parity:
+        description: "Generate Hugging Face reference features and compare every Java image feature"
+        required: false
+        type: boolean
+        default: false
+      run_audio_forward:
+        description: "Run the published audio tower on a deterministic waveform"
+        required: false
+        type: boolean
+        default: false
+      run_audio_parity:
+        description: "Generate Hugging Face audio reference and compare every Java audio feature"
+        required: false
+        type: boolean
+        default: false
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 permissions:
   contents: read
@@ -20,7 +38,11 @@ jobs:
   official-checkpoint:
     name: Verify google/embeddinggemma-2 (Java 25)
     runs-on: ubuntu-latest
+<<<<<<< HEAD
     timeout-minutes: 90
+=======
+    timeout-minutes: 180
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     steps:
       - name: Checkout Aljabr
@@ -33,6 +55,7 @@ jobs:
           java-version: "25"
           cache: gradle
 
+<<<<<<< HEAD
       - name: Download, verify, and map official checkpoint
         shell: bash
         env:
@@ -40,6 +63,40 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "${{ inputs.run_forward }}" == "true" ]]; then
+=======
+      - name: Set up Python for optional Hugging Face reference
+        if: ${{ inputs.run_parity || inputs.run_audio_parity }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install optional Hugging Face reference dependencies
+        if: ${{ inputs.run_parity || inputs.run_audio_parity }}
+        run: python -m pip install --upgrade torch transformers pillow numpy
+
+      - name: Generate Hugging Face reference features
+        if: ${{ inputs.run_parity }}
+        run: python tools/reference/embeddinggemma2/export_vision_reference.py --output .cache/embeddinggemma2/vision-reference.json
+      - name: Generate Hugging Face audio reference features
+        if: ${{ inputs.run_audio_parity }}
+        run: python tools/reference/embeddinggemma2/export_audio_reference.py --output .cache/embeddinggemma2/audio-reference.json
+
+      - name: Download, verify, and run official checkpoint validation
+        shell: bash
+        env:
+          GRADLE_OPTS: -Xmx1G
+          ALJABR_EMBEDDING_GEMMA2_REFERENCE: .cache/embeddinggemma2/vision-reference.json
+          ALJABR_EMBEDDING_GEMMA2_AUDIO_REFERENCE: .cache/embeddinggemma2/audio-reference.json
+        run: |
+          set -euo pipefail
+          if [[ "${{ inputs.run_audio_parity }}" == "true" ]]; then
+            bash scripts/test-embeddinggemma2-official-checkpoint.sh --audio-parity
+          elif [[ "${{ inputs.run_audio_forward }}" == "true" ]]; then
+            bash scripts/test-embeddinggemma2-official-checkpoint.sh --audio-forward
+          elif [[ "${{ inputs.run_parity }}" == "true" ]]; then
+            bash scripts/test-embeddinggemma2-official-checkpoint.sh --parity
+          elif [[ "${{ inputs.run_forward }}" == "true" ]]; then
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             bash scripts/test-embeddinggemma2-official-checkpoint.sh --forward
           else
             bash scripts/test-embeddinggemma2-official-checkpoint.sh
@@ -54,3 +111,8 @@ jobs:
           path: |
             engine/safetensor/aljabr-safetensor-embedding-gemma2/build/test-results/test/**
             engine/safetensor/aljabr-safetensor-embedding-gemma2/build/reports/tests/test/**
+<<<<<<< HEAD
+=======
+            .cache/embeddinggemma2/vision-reference.json
+            .cache/embeddinggemma2/audio-reference.json
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563

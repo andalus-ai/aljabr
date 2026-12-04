@@ -31,10 +31,16 @@ import java.util.Objects;
 /**
  * Executes AMIR conversions to GGUF without materializing tensor payloads.
  *
+<<<<<<< HEAD
  * <p>Source metadata and opaque model/tensor extensions are carried as
  * namespaced GGUF string metadata. Typed graph, asset, and component layers
  * have no GGUF representation in this writer and therefore require an
  * explicitly acknowledged PARTIAL conversion plan.
+=======
+ * <p>Source metadata, opaque model/tensor extensions, and versioned AMIR
+ * graph, asset, and component envelopes are carried as GGUF metadata. Fidelity
+ * requirements are evaluated from the shared target-format capability profile.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  */
 public final class AmirGgufConversionExecutor implements ModelConversionExecutor {
 
@@ -90,7 +96,11 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
             }
             tensors.add(new StreamingGgufWriter.TensorPayload(
                     tensor.name(),
+<<<<<<< HEAD
                     tensor.shape().stream().mapToLong(Long::longValue).toArray(),
+=======
+                    ggufShape(tensor),
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     type,
                     source,
                     offset,
@@ -124,12 +134,29 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
         if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
             throw new IOException("Conversion plan is UNSUPPORTED: " + plan.compatibility().diagnostics());
         }
+<<<<<<< HEAD
         boolean hasUnrepresentableLayers = "unknown".equalsIgnoreCase(model.architecture())
                 || model.graphCollection().isPresent()
                 || model.assetCollection().isPresent()
                 || model.componentCollection().isPresent();
         if (hasUnrepresentableLayers && fidelity != CompatibilityReport.ConversionFidelity.PARTIAL) {
             throw new IOException("Typed architecture, graph, asset, or component layers require a PARTIAL plan");
+=======
+        GgufTargetCapability capability = new GgufTargetCapability();
+        if (!plan.transformations().isEmpty()
+                && !plan.transformations().equals(capability.planTransformations(model))) {
+            throw new IOException("Conversion plan transformations do not match the target capability strategy");
+        }
+        CompatibilityReport assessed = capability.assess(model);
+        if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
+            throw new IOException("GGUF target capability assessment is UNSUPPORTED: "
+                    + assessed.diagnostics());
+        }
+        if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.PARTIAL
+                && fidelity == CompatibilityReport.ConversionFidelity.FULL) {
+            throw new IOException("The target capability profile requires PARTIAL fidelity: "
+                    + assessed.diagnostics());
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
         if (fidelity == CompatibilityReport.ConversionFidelity.PARTIAL && !request.acknowledgePartial()) {
             throw new IOException("GGUF conversion is PARTIAL; explicit acknowledgement is required: "
@@ -175,6 +202,11 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
         model.architectureDescriptor().ifPresent(descriptor ->
                 putUnique(result, AmirArchitectureDescriptorCodec.KEY,
                         GgufMetaValue.ofString(AmirArchitectureDescriptorCodec.encode(descriptor))));
+<<<<<<< HEAD
+=======
+        AmirModelLayerCodec.encode(model).forEach((key, value) ->
+                putUnique(result, key, GgufMetaValue.ofString(value)));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return result;
     }
 
@@ -218,9 +250,12 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
 
     private static List<String> untransferredKeys(ModelDescriptor model) {
         List<String> keys = new ArrayList<>();
+<<<<<<< HEAD
         model.graphCollection().ifPresent(ignored -> keys.add("model:graphCollection"));
         model.assetCollection().ifPresent(ignored -> keys.add("model:assetCollection"));
         model.componentCollection().ifPresent(ignored -> keys.add("model:componentCollection"));
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return List.copyOf(keys);
     }
 
@@ -266,6 +301,19 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
         }
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * GGUF represents scalar tensors as a one-element, one-dimensional tensor.
+     * AMIR keeps the source scalar shape empty; normalize only at this format boundary.
+     */
+    private static long[] ggufShape(TensorDescriptor tensor) {
+        return tensor.shape().isEmpty()
+                ? new long[] {1L}
+                : tensor.shape().stream().mapToLong(Long::longValue).toArray();
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static void validatePayload(
             TensorDescriptor tensor, PayloadReference payload, Path source, long absoluteOffset, GgmlType type)
             throws IOException {
@@ -274,7 +322,11 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
             for (long dimension : tensor.shape()) {
                 elements = Math.multiplyExact(elements, dimension);
             }
+<<<<<<< HEAD
             if (tensor.shape().isEmpty() || tensor.shape().size() > 4
+=======
+            if (tensor.shape().size() > 4
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     || tensor.shape().stream().anyMatch(dimension -> dimension <= 0L)) {
                 throw new IOException("GGUF tensors require one to four positive dimensions: " + tensor.name());
             }
