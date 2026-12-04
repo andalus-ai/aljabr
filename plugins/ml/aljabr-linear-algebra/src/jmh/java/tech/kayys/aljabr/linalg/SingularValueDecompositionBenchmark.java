@@ -15,6 +15,7 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.infra.Blackhole;
 
 /**
  * Reproducible baseline for the one-sided Jacobi SVD.
@@ -142,7 +143,7 @@ public class SingularValueDecompositionBenchmark {
     }
 
     @Benchmark
-    public int factor() {
-        return SingularValueDecomposition.factor(matrix).singularValues().length;
+    public void factor(Blackhole blackhole) {
+        blackhole.consume(SingularValueDecomposition.factor(matrix));
     }
 }
