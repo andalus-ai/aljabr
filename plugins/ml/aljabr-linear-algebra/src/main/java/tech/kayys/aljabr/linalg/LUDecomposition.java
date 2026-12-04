@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.linalg;
 
+import java.math.BigDecimal;
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalPrecision;
 import tech.kayys.aljabr.numerics.Tolerance;
@@ -667,20 +668,21 @@ public final class LUDecomposition {
             throw new IllegalArgumentException("right-hand side and solution sizes must equal matrix size");
         double[] values = new double[size()];
         for (int row = 0; row < size(); row++) {
-            double sum = rightHandSide.get(row);
+            double rhsValue = rightHandSide.get(row);
+            requireFinite(rhsValue, "LU refinement right-hand side at row " + row);
+            for (int column = 0; column < size(); column++)
+                requireFinite(solution.get(column), "LU refinement solution at column " + column);
+
+            double sum = rhsValue;
             double correction = 0.0;
+            boolean exactFallbackRequired = false;
             for (int column = 0; column < size(); column++) {
                 double matrixValue = originalMatrix.get(row, column);
                 double solutionValue = solution.get(column);
                 double product = matrixValue * solutionValue;
                 if (!Double.isFinite(product)) {
-                    // FMA can still produce a representable result when the
-                    // rounded product overflows but cancellation occurs with sum.
-                    sum += correction;
-                    correction = 0.0;
-                    sum = Math.fma(-matrixValue, solutionValue, sum);
-                    requireFinite(sum, "LU refinement residual at row " + row);
-                    continue;
+                    exactFallbackRequired = true;
+                    break;
                 }
 
                 // Recover the product rounding error, then use Neumaier
@@ -688,18 +690,45 @@ public final class LUDecomposition {
                 double productError = Math.fma(matrixValue, solutionValue, -product);
                 double term = -product;
                 double next = sum + term;
+                if (!Double.isFinite(next)) {
+                    exactFallbackRequired = true;
+                    break;
+                }
                 if (Math.abs(sum) >= Math.abs(term))
                     correction += (sum - next) + term;
                 else
                     correction += (term - next) + sum;
                 correction -= productError;
+                if (!Double.isFinite(correction)) {
+                    exactFallbackRequired = true;
+                    break;
+                }
                 sum = next;
-                requireFinite(correction, "LU refinement residual compensation at row " + row);
             }
-            values[row] = sum + correction;
+
+            if (exactFallbackRequired) {
+                // Recompute the entire row exactly from the binary-double inputs.
+                // This rare path preserves cancellation across individually
+                // unrepresentable products and overflowing compensation terms.
+                values[row] = exactResidualComponent(row, rhsValue, solution);
+            } else {
+                values[row] = sum + correction;
+                if (!Double.isFinite(values[row]))
+                    values[row] = exactResidualComponent(row, rhsValue, solution);
+            }
             requireFinite(values[row], "LU refinement residual at row " + row);
         }
         return Vector.of(values);
+    }
+
+    private double exactResidualComponent(int row, double rightHandSide, Vector solution) {
+        BigDecimal exact = new BigDecimal(rightHandSide);
+        for (int column = 0; column < size(); column++) {
+            BigDecimal matrixValue = new BigDecimal(originalMatrix.get(row, column));
+            BigDecimal solutionValue = new BigDecimal(solution.get(column));
+            exact = exact.subtract(matrixValue.multiply(solutionValue));
+        }
+        return exact.doubleValue();
     }
 
     /**
