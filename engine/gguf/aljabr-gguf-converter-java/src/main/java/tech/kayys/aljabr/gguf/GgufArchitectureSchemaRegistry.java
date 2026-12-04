@@ -1,0 +1,83 @@
+package tech.kayys.aljabr.converter.java.gguf;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Immutable registry of architecture-specific GGUF metadata requirements.
+ *
+ * <p>Field names are architecture-relative metadata suffixes. Every required
+ * field is validated as a positive integer when the corresponding architecture
+ * is checked by {@link GgufValidator}.
+ */
+public final class GgufArchitectureSchemaRegistry {
+
+    private static final GgufArchitectureSchemaRegistry DEFAULTS = builder()
+            .register("llama", List.of(
+                    "block_count",
+                    "embedding_length",
+                    "feed_forward_length",
+                    "attention.head_count",
+                    "context_length"))
+            .build();
+
+    private final Map<String, ArchitectureSchema> schemas;
+
+    private GgufArchitectureSchemaRegistry(Map<String, ArchitectureSchema> schemas) {
+        this.schemas = Map.copyOf(schemas);
+    }
+
+    /**
+     * Returns the built-in schemas. The default registry currently keeps the
+     * established Llama required-field profile without imposing it on other
+     * architectures.
+     */
+    public static GgufArchitectureSchemaRegistry defaults() {
+        return DEFAULTS;
+    }
+
+    public static Builder builder() {
+        return new Builder();
+    }
+
+    public Optional<ArchitectureSchema> schemaFor(String architecture) {
+        if (architecture == null || architecture.isBlank()) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(schemas.get(architecture));
+    }
+
+    public record ArchitectureSchema(List<String> requiredPositiveIntegerFields) {
+        public ArchitectureSchema {
+            requiredPositiveIntegerFields = List.copyOf(requiredPositiveIntegerFields);
+            if (requiredPositiveIntegerFields.stream().anyMatch(
+                    field -> field == null || field.isBlank())) {
+                throw new IllegalArgumentException("Required metadata field names must be non-blank");
+            }
+        }
+    }
+
+    public static final class Builder {
+        private final Map<String, ArchitectureSchema> schemas = new LinkedHashMap<>();
+
+        private Builder() {
+        }
+
+        public Builder register(String architecture, List<String> requiredPositiveIntegerFields) {
+            if (architecture == null || architecture.isBlank()) {
+                throw new IllegalArgumentException("Architecture name must be non-blank");
+            }
+            ArchitectureSchema schema = new ArchitectureSchema(requiredPositiveIntegerFields);
+            if (schemas.putIfAbsent(architecture, schema) != null) {
+                throw new IllegalArgumentException("Architecture schema already registered: " + architecture);
+            }
+            return this;
+        }
+
+        public GgufArchitectureSchemaRegistry build() {
+            return new GgufArchitectureSchemaRegistry(schemas);
+        }
+    }
+}
