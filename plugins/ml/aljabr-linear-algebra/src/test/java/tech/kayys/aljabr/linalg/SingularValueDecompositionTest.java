@@ -240,6 +240,8 @@ class SingularValueDecompositionTest {
         assertEquals(0.0, svd.finalMaxCorrelation(), 0.0);
         assertEquals(Math.max(1.0e-15, tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64
                 .defaultFactorizationTolerance().relative()), svd.convergenceTolerance(), 0.0);
+    }
+
     @Test void materializesMoorePenroseInverseForTallFullRankMatrix() {
         Matrix a = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 2.0}, {1.0, 1.0}});
         SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
