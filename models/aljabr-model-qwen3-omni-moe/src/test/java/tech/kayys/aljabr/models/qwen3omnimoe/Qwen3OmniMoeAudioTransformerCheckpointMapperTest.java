@@ -54,7 +54,7 @@ class Qwen3OmniMoeAudioTransformerCheckpointMapperTest {
         assertThrows(IllegalArgumentException.class, () -> mapper.mapMetadata(config(), metadata));
 
         metadata.put("thinker.audio_tower.layers.7.fc2.bias",
-                new Qwen3OmniMoeAudioConv2dCheckpointMapper.TensorMetadata("F16", new long[]{1280}));
+                new Qwen3OmniMoeAudioConv2dCheckpointMapper.TensorMetadata("F16", new long[]{1279}));
         assertThrows(IllegalArgumentException.class, () -> mapper.mapMetadata(config(), metadata));
     }
 

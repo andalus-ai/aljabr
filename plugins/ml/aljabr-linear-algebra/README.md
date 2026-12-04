@@ -35,4 +35,4 @@ Hessenberg reduction returns orthogonal Q and H satisfying `H = Q^T * A * Q`; re
 
 Condition number is positive infinity when the matrix is numerically rank deficient under the supplied tolerance. Rectangular matrices are supported; full rank means rank equals `min(rows, columns)`.
 
-The module depends only on `:core:aljabr-numerics`. These are transparent CPU reference algorithms, not optimized BLAS/LAPACK replacements. General real Schur iteration, sparse matrix storage/solvers, pivoted QR and iterative Krylov methods remain future milestones.
+The module depends only on `:plugins:ml:aljabr-numerics`. These are transparent CPU reference algorithms, not optimized BLAS/LAPACK replacements. General real Schur iteration, sparse matrix storage/solvers, pivoted QR and iterative Krylov methods remain future milestones.

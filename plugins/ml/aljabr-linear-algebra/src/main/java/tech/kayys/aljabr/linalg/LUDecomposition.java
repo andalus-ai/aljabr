@@ -95,6 +95,37 @@ public final class LUDecomposition {
                     + "the factorization is not representable in double precision");
     }
 
+
+    /**
+     * Returns the element growth factor of this LU factorization,
+     * {@code max(1, max(abs(U)) / max(abs(A)))}.
+     *
+     * <p>The upper triangle of the packed factorization stores U, whose
+     * entries are the Schur-complement values produced during elimination.
+     * A large growth factor can indicate amplification of rounding errors
+     * by the elimination process; it is distinct from the condition number,
+     * which describes sensitivity of the mathematical problem.</p>
+     *
+     * <p>The ratio is scale invariant. Positive infinity is returned if the
+     * ratio is not representable as a finite {@code double}.</p>
+     */
+    public double pivotGrowthFactor() {
+        double maximumOriginal = 0.0;
+        double maximumUpper = 0.0;
+        for (int row = 0; row < size(); row++) {
+            for (int column = 0; column < size(); column++) {
+                maximumOriginal = Math.max(maximumOriginal,
+                        Math.abs(originalMatrix.get(row, column)));
+                if (row <= column) {
+                    maximumUpper = Math.max(maximumUpper, Math.abs(lu[row][column]));
+                }
+            }
+        }
+        if (maximumOriginal == 0.0) return Double.POSITIVE_INFINITY;
+        double ratio = maximumUpper / maximumOriginal;
+        return Double.isFinite(ratio) ? Math.max(1.0, ratio) : Double.POSITIVE_INFINITY;
+    }
+
     public int size() { return pivot.length; }
 
     /**
@@ -187,6 +218,50 @@ public final class LUDecomposition {
     }
 
     /**
+     * Computes the matrix infinity-norm condition number
+     * {@code ||A||_infinity * ||A^-1||_infinity}.
+     *
+     * <p>The inverse is not materialized. Rows of the inverse are obtained
+     * from solves against A-transpose, keeping this explicit diagnostic
+     * independent of an inverse matrix allocation. Returns positive
+     * infinity if an inverse row or either norm is not representable.</p>
+     */
+    public double conditionNumberInfinity() {
+        double matrixNormInfinity = 0.0;
+        for (int row = 0; row < size(); row++) {
+            double rowSum = 0.0;
+            for (int column = 0; column < size(); column++) {
+                rowSum += Math.abs(originalMatrix.get(row, column));
+                if (!Double.isFinite(rowSum)) return Double.POSITIVE_INFINITY;
+            }
+            matrixNormInfinity = Math.max(matrixNormInfinity, rowSum);
+        }
+
+        double inverseNormInfinity = 0.0;
+        for (int row = 0; row < size(); row++) {
+            double[] unit = new double[size()];
+            unit[row] = 1.0;
+            final Vector inverseRow;
+            try {
+                inverseRow = solveTranspose(Vector.of(unit));
+            } catch (ArithmeticException unrepresentable) {
+                return Double.POSITIVE_INFINITY;
+            }
+            double rowSum = oneNorm(inverseRow);
+            if (!Double.isFinite(rowSum)) return Double.POSITIVE_INFINITY;
+            inverseNormInfinity = Math.max(inverseNormInfinity, rowSum);
+        }
+        double condition = matrixNormInfinity * inverseNormInfinity;
+        return Double.isFinite(condition) ? condition : Double.POSITIVE_INFINITY;
+    }
+
+    /** Returns the reciprocal matrix infinity-norm condition number. */
+    public double reciprocalConditionNumberInfinity() {
+        double condition = conditionNumberInfinity();
+        return condition == Double.POSITIVE_INFINITY ? 0.0 : 1.0 / condition;
+    }
+
+    /**
      * Returns the reciprocal matrix 1-norm condition number.
      * A value near zero indicates an ill-conditioned system.
      */
@@ -203,7 +278,7 @@ public final class LUDecomposition {
      *
      * <p>The estimate is intended for inexpensive diagnostics and may
      * underestimate the exact condition number. Its post-factorization cost
-     * is O(k*n^2), where k is bounded by eight estimator iterations.</p>
+     * is O((k+2)*n^2), where k is bounded by eight estimator iterations.</p>
      */
     public double estimateConditionNumber1() {
         if (!Double.isFinite(matrixNormOne)) return Double.POSITIVE_INFINITY;
@@ -262,6 +337,16 @@ public final class LUDecomposition {
         for (int i = 0; i < n; i++) {
             x[i] = (i % 2 == 0 ? 1.0 : -1.0) * (1.0 + (double) i / Math.max(1, n - 1));
             denominator += Math.abs(x[i]);
+        }
+        for (int i = 0; i < n; i++) x[i] /= denominator;
+        estimate = Math.max(estimate, oneNorm(solve(Vector.of(x))));
+
+        // A second, orthogonal sign pattern catches cancellation cases that
+        // can defeat both the positive Hager start and the alternating probe.
+        denominator = 0.0;
+        for (int i = 0; i < n; i++) {
+            x[i] = (Integer.bitCount(i) & 1) == 0 ? 1.0 : -1.0;
+            denominator += 1.0;
         }
         for (int i = 0; i < n; i++) x[i] /= denominator;
         estimate = Math.max(estimate, oneNorm(solve(Vector.of(x))));
@@ -339,15 +424,12 @@ public final class LUDecomposition {
     }
 
     /**
-     * Solves the system and applies iterative refinement using residuals
-     * computed from the immutable original matrix. The returned diagnostics
-     * report normwise backward error before and after refinement.
+     * Refines an LU solve and reports why the refinement process terminated.
      *
-     * @param rightHandSide right-hand side vector
-     * @param maxIterations maximum correction steps (zero returns the initial solve)
-     * @param relativeTolerance stopping threshold for normwise backward error
+     * <p>The legacy {@link #solveRefined(Vector, int, double)} method delegates
+     * to this method and returns only its result, preserving its existing API.</p>
      */
-    public IterativeRefinementResult solveRefined(
+    public IterativeRefinementOutcome solveRefinedWithDiagnostics(
             Vector rightHandSide, int maxIterations, double relativeTolerance) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
         if (maxIterations < 0) throw new IllegalArgumentException("maxIterations must be non-negative");
@@ -362,6 +444,7 @@ public final class LUDecomposition {
         double currentError = initialError;
         double currentComponentwiseError = initialComponentwiseError;
         int iterations = 0;
+        boolean stagnated = false;
         while (iterations < maxIterations
                 && (currentError > relativeTolerance || currentComponentwiseError > relativeTolerance)) {
             Vector residual = residual(rightHandSide, solution);
@@ -376,15 +459,35 @@ public final class LUDecomposition {
             double candidateComponentwiseError = componentwiseBackwardError(rightHandSide, candidate);
             iterations++;
             if (!isRefinementCandidateAcceptable(currentError, currentComponentwiseError,
-                    candidateError, candidateComponentwiseError, relativeTolerance)) break;
+                    candidateError, candidateComponentwiseError, relativeTolerance)) {
+                stagnated = true;
+                break;
+            }
             solution = candidate;
             currentError = candidateError;
             currentComponentwiseError = candidateComponentwiseError;
         }
         boolean converged = currentError <= relativeTolerance
                 && currentComponentwiseError <= relativeTolerance;
-        return new IterativeRefinementResult(solution, iterations, initialError,
+        IterativeRefinementResult result = new IterativeRefinementResult(solution, iterations, initialError,
                 currentError, initialComponentwiseError, currentComponentwiseError, converged);
+        IterativeRefinementTermination termination = converged
+                ? IterativeRefinementTermination.CONVERGED
+                : stagnated ? IterativeRefinementTermination.STAGNATED
+                : IterativeRefinementTermination.ITERATION_LIMIT;
+        return new IterativeRefinementOutcome(result, termination);
+    }
+
+    /**
+     * Refines a solve and returns the legacy result shape.
+     *
+     * @param rightHandSide right-hand side vector
+     * @param maxIterations maximum correction attempts (zero returns the initial solve)
+     * @param relativeTolerance stopping threshold for normwise and componentwise backward error
+     */
+    public IterativeRefinementResult solveRefined(
+            Vector rightHandSide, int maxIterations, double relativeTolerance) {
+        return solveRefinedWithDiagnostics(rightHandSide, maxIterations, relativeTolerance).result();
     }
 
     /**

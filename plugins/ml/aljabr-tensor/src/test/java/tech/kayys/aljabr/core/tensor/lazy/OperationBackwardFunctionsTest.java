@@ -2,6 +2,7 @@ package tech.kayys.aljabr.core.tensor.lazy;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 
@@ -105,6 +106,37 @@ class OperationBackwardFunctionsTest {
             release(add);
             release(multiply);
             release(divide);
+            gradient.release();
+            backend.close();
+        }
+    }
+
+    @Test
+    void maxRoutesGradientToFirstWinningLogicalIndex() {
+        Tensor input = tensor(1f, 9f, 9f, 2f);
+        Tensor gradient = tensor(3f);
+        Tensor[] result = null;
+        try {
+            result = OperationBackwardFunctions.forOperation(OpType.MAX)
+                    .apply(null, gradient, List.of(input), new Object[] { 1L });
+            assertGradient(result[0], 0f, 3f, 0f, 0f);
+        } finally {
+            release(result);
+            input.release();
+            gradient.release();
+        }
+    }
+
+    @Test
+    void maxRejectsMissingWinningIndexMetadata() {
+        Tensor input = tensor(1f, 9f, 2f);
+        Tensor gradient = tensor(3f);
+        try {
+            assertThrows(UnsupportedOperationException.class,
+                    () -> OperationBackwardFunctions.forOperation(OpType.MAX)
+                            .apply(null, gradient, List.of(input), new Object[0]));
+        } finally {
+            input.release();
             gradient.release();
             backend.close();
         }

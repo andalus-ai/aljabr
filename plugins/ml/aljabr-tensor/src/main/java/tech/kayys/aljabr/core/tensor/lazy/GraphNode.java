@@ -25,6 +25,8 @@ public final class GraphNode {
     private final DType outputDType;
     private final BackwardFunction backwardFunction;
     private volatile Tensor materializedData;
+    private volatile Object operationMetadata;
+    private volatile Long maxReductionIndex;
     private int materializationLeaseCount;
 
     public GraphNode(OpType op, List<GraphNode> inputs, Object[] args, Shape outputShape, DType outputDType) {
@@ -84,8 +86,65 @@ public final class GraphNode {
         return materializedData;
     }
 
+    /**
+     * Returns the first winning logical flat index recorded by a global MAX
+     * reduction, or {@code null} when this node has no indexed reduction result.
+     */
+    public Long getMaxReductionIndex() {
+        return maxReductionIndex;
+    }
+
+    /**
+     * Records backend-produced MAX metadata on its owning graph node.
+     * The index is graph metadata, not a tensor input or caller-owned resource.
+     */
+    public synchronized void setMaxReductionIndex(long index) {
+        if (op != OpType.MAX) {
+            throw new IllegalStateException("Winning-index metadata is only valid for MAX nodes");
+        }
+        if (index < 0) {
+            throw new IllegalArgumentException("Maximum index must be non-negative");
+        }
+        if (maxReductionIndex != null && maxReductionIndex.longValue() != index) {
+            throw new IllegalStateException("MAX winning index is already recorded");
+        }
+        maxReductionIndex = index;
+    }
+
     public void setMaterializedData(Tensor materializedData) {
         this.materializedData = Objects.requireNonNull(materializedData, "materializedData");
+    }
+
+    /**
+     * Attaches non-tensor runtime metadata produced by forward execution and
+     * consumed by the operation's VJP. Metadata is immutable by convention
+     * and is not part of tensor/storage ownership.
+     */
+    public void setOperationMetadata(Object operationMetadata) {
+        this.operationMetadata = Objects.requireNonNull(operationMetadata, "operationMetadata");
+    }
+
+    /**
+     * Returns operation arguments with runtime metadata appended when present.
+     * The returned array is always independent of the node's stored arguments.
+     */
+    public Object[] getBackwardArguments() {
+        Object metadata = operationMetadata;
+        if (metadata == null) {
+            return getArgs();
+        }
+        Object[] arguments = java.util.Arrays.copyOf(args, args.length + 1);
+        arguments[args.length] = metadata;
+        return arguments;
+    }
+
+    /** First-winner metadata for a global MAX reduction. */
+    public record MaxReductionMetadata(long winningIndex) {
+        public MaxReductionMetadata {
+            if (winningIndex < 0) {
+                throw new IllegalArgumentException("Maximum index must be non-negative");
+            }
+        }
     }
 
     /**
@@ -103,6 +162,7 @@ public final class GraphNode {
                 return false;
             }
             materializedData = null;
+            operationMetadata = null;
             return true;
         }
     }
@@ -136,6 +196,7 @@ public final class GraphNode {
         }
         Tensor materialized = materializedData;
         materializedData = null;
+        maxReductionIndex = null;
         return materialized;
     }
 
