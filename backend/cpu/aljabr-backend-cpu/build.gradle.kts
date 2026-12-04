@@ -7,6 +7,7 @@ dependencies {
     api(project(":core:aljabr-core"))
     api(project(":spi:aljabr-spi-compute"))
     testImplementation(project(":spi:aljabr-spi-testkit"))
+    testImplementation(testFixtures(project(":backend:testing:aljabr-backend-testkit")))
     testImplementation(testFixtures(project(":plugins:ml:aljabr-tensor")))
     testImplementation(platform("org.junit:junit-bom:5.10.0"))
     testImplementation("org.junit.jupiter:junit-jupiter")
