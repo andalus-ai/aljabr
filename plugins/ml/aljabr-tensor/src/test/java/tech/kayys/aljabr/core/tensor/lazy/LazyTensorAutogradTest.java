@@ -52,6 +52,28 @@ class LazyTensorAutogradTest {
     }
 
     @Test
+    void axisWiseMaxBackwardRoutesEachOutputToItsSavedWinner() {
+        CpuBackend backend = new CpuBackend();
+        Tensor leafValue = TensorFactory.of(
+                new float[] { 1, 7, 7, 4, 2, 6 }, backend, 2, 3);
+        leafValue.setRequiresGrad(true);
+        LazyTensor leaf = LazyTensor.of(leafValue);
+        Tensor maxima = leaf.max(1, true);
+        Tensor seed = TensorFactory.of(new float[] { 3, 4 }, backend, 2, 1);
+        try {
+            assertArrayEquals(new float[] { 7, 6 }, maxima.toFloatArray(), 1.0e-6f);
+            maxima.backward(seed);
+            assertArrayEquals(new float[] { 0, 3, 0, 0, 0, 4 },
+                    leaf.grad().toFloatArray(), 1.0e-6f);
+        } finally {
+            seed.release();
+            maxima.release();
+            leafValue.release();
+            backend.close();
+        }
+    }
+
+    @Test
     void implicitBackwardRequiresScalarOutput() {
         CpuBackend backend = new CpuBackend();
         Tensor leafValue = TensorFactory.of(new float[] { 1.0f, 2.0f }, backend, 2);
