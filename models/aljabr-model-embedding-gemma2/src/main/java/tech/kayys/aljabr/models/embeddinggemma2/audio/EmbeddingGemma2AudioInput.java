@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.models.embeddinggemma2.audio;
 
 import java.util.Objects;
+<<<<<<< HEAD
 
 /**
  * Pure-Java PCM preparation for the EmbeddingGemma 2 audio frontend.
@@ -24,6 +25,29 @@ public final class EmbeddingGemma2AudioInput {
      * @param sourceSampleRate input sample rate in Hz
      * @param targetSampleRate desired output sample rate in Hz
      * @return mono PCM at targetSampleRate
+=======
+import tech.kayys.aljabr.audio.HeapAudioBuffer;
+import tech.kayys.aljabr.audio.PcmChannelMixer;
+import tech.kayys.aljabr.audio.WindowedSincPcmResampler;
+import tech.kayys.aljabr.spi.audio.AudioFormat;
+
+/**
+ * EmbeddingGemma 2 PCM adapter over Aljabr's reusable audio engine.
+ *
+ * <p>It retains the model's published Blackman-windowed sinc parameters and
+ * amplitude-preserving channel average. Container decoding, channel-layout
+ * interpretation, and amplitude normalization remain caller responsibilities.</p>
+ */
+public final class EmbeddingGemma2AudioInput {
+    private static final WindowedSincPcmResampler.Options RESAMPLER_OPTIONS =
+            WindowedSincPcmResampler.Options.blackmanReference();
+
+    private EmbeddingGemma2AudioInput() { }
+
+    /**
+     * Downmixes interleaved PCM to mono and resamples it to the target rate.
+     * The source array is copied into an owned AudioBuffer and is never mutated.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
      */
     public static MonoPcm prepare(
             float[] interleavedPcm, int channels, int sourceSampleRate, int targetSampleRate) {
@@ -39,6 +63,7 @@ public final class EmbeddingGemma2AudioInput {
         }
 
         int inputFrames = interleavedPcm.length / channels;
+<<<<<<< HEAD
         float[] mono = new float[inputFrames];
         for (int frame = 0; frame < inputFrames; frame++) {
             double sum = 0.0;
@@ -105,6 +130,25 @@ public final class EmbeddingGemma2AudioInput {
         }
         double x = Math.PI * value;
         return Math.sin(x) / x;
+=======
+        AudioFormat inputFormat = new AudioFormat(sourceSampleRate, channels, AudioFormat.ChannelLayout.UNKNOWN);
+        try (HeapAudioBuffer input = HeapAudioBuffer.copyOf(inputFormat, interleavedPcm);
+             HeapAudioBuffer mono = PcmChannelMixer.downmixToMono(
+                     input, PcmChannelMixer.ClippingPolicy.PRESERVE);
+             HeapAudioBuffer resampled = sourceSampleRate == targetSampleRate
+                     ? HeapAudioBuffer.copyOf(mono.format(), readSamples(mono))
+                     : WindowedSincPcmResampler.resample(mono, targetSampleRate, RESAMPLER_OPTIONS)) {
+            float[] samples = readSamples(resampled);
+            return new MonoPcm(samples, targetSampleRate, channels, inputFrames);
+        }
+    }
+
+    private static float[] readSamples(HeapAudioBuffer audio) {
+        var samples = audio.samples();
+        float[] result = new float[samples.remaining()];
+        samples.get(result);
+        return result;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /** Immutable mono waveform result. */

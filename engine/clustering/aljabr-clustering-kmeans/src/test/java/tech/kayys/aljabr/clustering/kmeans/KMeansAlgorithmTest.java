@@ -31,6 +31,10 @@ class KMeansAlgorithmTest {
             assertThat(result.clusterOf(0)).isNotEqualTo(result.clusterOf(2));
             assertThat(result.metrics().objectiveName()).isEqualTo("sum_squared_euclidean");
             assertThat(result.metrics().objectiveValue()).isLessThan(0.02);
+<<<<<<< HEAD
+=======
+            assertObjectiveMatchesFinalAssignments(result, vectors, false);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             assertThat(result.metadata().algorithmId()).isEqualTo("kmeans");
             assertThat(result.metadata().iterations()).isGreaterThan(0);
             assertThat(result.centroids().shape().dims()).containsExactly(2, 2);
@@ -76,6 +80,10 @@ class KMeansAlgorithmTest {
                 assertThat(result.clusterOf(2)).isEqualTo(result.clusterOf(3));
                 assertThat(result.clusterOf(0)).isNotEqualTo(result.clusterOf(2));
                 assertThat(result.metrics().objectiveName()).isEqualTo("sum_cosine_distance");
+<<<<<<< HEAD
+=======
+                assertObjectiveMatchesFinalAssignments(result, vectors, true);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
         } finally {
             vectors.close();
@@ -116,6 +124,64 @@ class KMeansAlgorithmTest {
         }
     }
 
+<<<<<<< HEAD
+=======
+    @Test
+    void everyAccessorRejectsUseAfterCloseAndCloseIsIdempotent() {
+        Tensor vectors = tensor(new float[] { 0, 0, 1, 1 }, 2, 2);
+        ClusteringResult result = algorithm.fit(
+                new ClusteringDataset(vectors), KMeansConfig.defaults(1, 3L));
+        try {
+            result.close();
+            result.close();
+
+            assertThatThrownBy(result::centroids).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::sampleCount).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::clusterCount).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> result.clusterOf(0)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::metrics).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::metadata).isInstanceOf(IllegalStateException.class);
+        } finally {
+            vectors.close();
+        }
+    }
+
+    private static void assertObjectiveMatchesFinalAssignments(
+            ClusteringResult result, Tensor vectors, boolean cosine) {
+        float[] samples = vectors.toFloatArray();
+        float[] centers = result.centroids().toFloatArray();
+        int dimensions = Math.toIntExact(vectors.shape().dim(1));
+        double objective = 0.0;
+        for (int sample = 0; sample < result.sampleCount(); sample++) {
+            int sampleOffset = sample * dimensions;
+            int centerOffset = result.clusterOf(sample) * dimensions;
+            if (cosine) {
+                double dot = 0.0;
+                double sampleNorm = 0.0;
+                double centerNorm = 0.0;
+                for (int d = 0; d < dimensions; d++) {
+                    double a = samples[sampleOffset + d];
+                    double b = centers[centerOffset + d];
+                    dot += a * b;
+                    sampleNorm += a * a;
+                    centerNorm += b * b;
+                }
+                objective += sampleNorm == 0.0 || centerNorm == 0.0
+                        ? (sampleNorm == 0.0 && centerNorm == 0.0 ? 0.0 : 1.0)
+                        : 1.0 - Math.max(-1.0, Math.min(1.0,
+                                dot / Math.sqrt(sampleNorm * centerNorm)));
+            } else {
+                for (int d = 0; d < dimensions; d++) {
+                    double difference = samples[sampleOffset + d] - centers[centerOffset + d];
+                    objective += difference * difference;
+                }
+            }
+        }
+        assertThat(result.metrics().objectiveValue()).isCloseTo(objective,
+                org.assertj.core.data.Offset.offset(1.0e-5));
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private Tensor tensor(float[] values, long... shape) {
         return TensorFactory.of(values, backend, shape);
     }

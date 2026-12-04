@@ -44,6 +44,27 @@ public final class ManagedArena implements AutoCloseable {
         this.arena = Objects.requireNonNull(arena, "arena must not be null");
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * Creates a new managed arena backed by a shared arena.
+     *
+     * <p>Compatibility factory retained for callers of the original core API.
+     */
+    public static ManagedArena create() {
+        return ofShared();
+    }
+
+    /**
+     * Wraps an existing arena. The arena is closed when the final reference is released.
+     *
+     * <p>Compatibility factory retained for callers of the original core API.
+     */
+    public static ManagedArena wrap(Arena arena) {
+        return new ManagedArena(arena);
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     /** Creates a new shared (thread-safe) arena with ref-count 1. */
     public static ManagedArena ofShared() {
         return new ManagedArena(Arena.ofShared());
@@ -72,6 +93,18 @@ public final class ManagedArena implements AutoCloseable {
         return arena;
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * Returns the underlying Java arena.
+     *
+     * <p>Alias retained for compatibility with the original core API.
+     */
+    public Arena raw() {
+        return arena;
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     // ── Reference counting ────────────────────────────────────────────────────
 
     /**
@@ -112,20 +145,51 @@ public final class ManagedArena implements AutoCloseable {
             int next = current - 1;
             if (refCount.compareAndSet(current, next)) {
                 if (next == 0) {
+<<<<<<< HEAD
                     arena.close();
+=======
+                    closeArenaIfAlive();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 }
                 return;
             }
         }
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * Closes the arena unless a caller that supplied it through {@link #wrap(Arena)}
+     * has already closed it independently.
+     */
+    private void closeArenaIfAlive() {
+        if (!arena.scope().isAlive()) {
+            return;
+        }
+        try {
+            arena.close();
+        } catch (IllegalStateException exception) {
+            // An externally owned arena may be closed concurrently after isAlive().
+            if (arena.scope().isAlive()) {
+                throw exception;
+            }
+        }
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     /** Returns the current reference count (for diagnostics / tests). */
     public int refCount() {
         return refCount.get();
     }
 
+<<<<<<< HEAD
     /** {@code true} if the underlying arena is still open. */
     public boolean isOpen() {
         return refCount.get() > 0;
+=======
+    /** {@code true} if the reference count and underlying arena scope are still open. */
+    public boolean isOpen() {
+        return refCount.get() > 0 && arena.scope().isAlive();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 }

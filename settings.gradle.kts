@@ -51,10 +51,33 @@ fun includeDirectProjectsUnder(
 val withLegacyPluginCore = providers.gradleProperty("withLegacyPluginCore")
     .map(String::toBoolean)
     .getOrElse(false)
+<<<<<<< HEAD
 includeDirectProjectsUnder(
     "core",
     excludedRelativePaths = if (withLegacyPluginCore) emptySet() else setOf("aljabr-plugin-core")
 )
+=======
+// Storage adapters are optional capabilities, not foundational core dependencies.
+// RocksDB provides durable key-value storage. The off-heap provider is ephemeral
+// in-process FFM memory; the HelixDB-named module is only a deprecated adapter.
+// Include providers only when explicitly requested.
+val withRocksDb = providers.gradleProperty("withRocksDb")
+   .map(String::toBoolean)
+   .getOrElse(false)
+val withOffHeapStore = providers.gradleProperty("withOffHeapStore")
+   .map(String::toBoolean)
+   .getOrElse(false)
+val withHelixDb = providers.gradleProperty("withHelixDb")
+   .map(String::toBoolean)
+   .getOrElse(false)
+val excludedCoreProjects = buildSet {
+   if (!withLegacyPluginCore) add("aljabr-plugin-core")
+   if (!withRocksDb) add("aljabr-rocksdb")
+   if (!withOffHeapStore && !withHelixDb) add("aljabr-offheap")
+   if (!withHelixDb) add("aljabr-helixdb")
+}
+includeDirectProjectsUnder("core", excludedRelativePaths = excludedCoreProjects)
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 includeDirectProjectsUnder("spi")
 
 // Format engines and independently installable scientific/ML extensions.

@@ -15,6 +15,18 @@ public enum NumericalPrecision {
         return defaultTolerance;
     }
 
+<<<<<<< HEAD
+=======
+    /**
+     * Default scale-aware tolerance for numerical factorization and rank tests.
+     * Unlike {@link #defaultTolerance()}, this has no fixed absolute floor, so
+     * uniformly scaling a well-conditioned matrix does not change its rank.
+     */
+    public Tolerance defaultFactorizationTolerance() {
+        return Tolerance.relativeOnly(defaultTolerance.relative());
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public int bits() {
         return this == FLOAT32 ? Float.SIZE : Double.SIZE;
     }

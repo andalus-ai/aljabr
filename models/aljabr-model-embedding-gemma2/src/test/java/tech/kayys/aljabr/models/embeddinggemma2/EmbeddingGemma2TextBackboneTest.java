@@ -41,6 +41,23 @@ class EmbeddingGemma2TextBackboneTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void validatesSequenceMetadataBeforeMultimodalExecution() throws Exception {
+        EmbeddingGemma2TextBackbone backbone = new EmbeddingGemma2TextBackbone(config(), weights());
+        backbone.validateSequenceMetadata(2, new boolean[] {true, false}, new int[] {0, 1});
+        assertThrows(IllegalArgumentException.class,
+                () -> backbone.validateSequenceMetadata(2, new boolean[] {true}, new int[] {0, 1}));
+        assertThrows(IllegalArgumentException.class,
+                () -> backbone.validateSequenceMetadata(2, null, new int[] {0}));
+        assertThrows(IllegalArgumentException.class,
+                () -> backbone.validateSequenceMetadata(2, null, new int[] {0, 8192}));
+        assertThrows(IllegalArgumentException.class,
+                () -> backbone.validateSequenceMetadata(0, null, new int[0]));
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsPositionLengthMismatch() throws Exception {
         EmbeddingGemma2TextBackbone backbone = new EmbeddingGemma2TextBackbone(config(), weights());
         assertThrows(IllegalArgumentException.class,

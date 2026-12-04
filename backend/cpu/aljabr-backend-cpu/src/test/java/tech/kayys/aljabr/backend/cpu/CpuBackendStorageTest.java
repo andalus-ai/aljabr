@@ -116,6 +116,82 @@ class CpuBackendStorageTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void flattenPreservesRegularGappedStrideSequenceAsView() {
+        HostStorage storage = new HostStorage(
+                99f, 1f, 0f, 2f, 0f, 3f, 0f, 4f, 0f, 5f, 0f, 6f, 88f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 3), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 3), new long[] {6, 2}, 1));
+        Tensor flattened = null;
+        try {
+            flattened = backend.flatten(input);
+            assertArrayEquals(new long[] {6}, flattened.shape().dims());
+            assertArrayEquals(new long[] {2}, flattened.layout().strides());
+            assertEquals(1, flattened.layout().storageOffset());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f, 5f, 6f},
+                    flattened.toFloatArray(), 0f);
+            assertSame(storage, flattened.storage());
+            assertEquals(2, storage.references());
+        } finally {
+            if (flattened != null) flattened.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+    void flattenRegularStrideViewIgnoresInterleavedSingletonAxes() {
+        HostStorage storage = new HostStorage(
+                99f, 1f, 0f, 2f, 0f, 3f, 0f, 4f, 0f, 5f, 0f, 6f, 88f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 1, 3), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 1, 3), new long[] {6, 91, 2}, 1));
+        Tensor flattened = null;
+        try {
+            flattened = backend.flatten(input);
+            assertArrayEquals(new long[] {6}, flattened.shape().dims());
+            assertArrayEquals(new long[] {2}, flattened.layout().strides());
+            assertEquals(1, flattened.layout().storageOffset());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f, 5f, 6f},
+                    flattened.toFloatArray(), 0f);
+            assertSame(storage, flattened.storage());
+            assertEquals(2, storage.references());
+        } finally {
+            if (flattened != null) flattened.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+    void flattenPreservesSingleAxisStrideAndStorageOffsetWithoutMaterializing() {
+        HostStorage storage = new HostStorage(99f, 1f, 99f, 2f, 99f, 3f, 99f, 4f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(1, 4, 1), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(1, 4, 1), new long[] {8, 2, 1}, 1));
+        Tensor flattened = null;
+        try {
+            flattened = backend.flatten(input);
+            assertArrayEquals(new long[] {4}, flattened.shape().dims());
+            assertArrayEquals(new long[] {2}, flattened.layout().strides());
+            assertEquals(1, flattened.layout().storageOffset());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f}, flattened.toFloatArray(), 0f);
+            assertSame(storage, flattened.storage());
+            assertEquals(2, storage.references());
+        } finally {
+            if (flattened != null) flattened.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void broadcastOperationsReadStridedOperandsWithStorageOffsets() {
         HostStorage leftStorage = new HostStorage(99f, 1f, 99f, 2f);
         HostStorage rightStorage = new HostStorage(99f, 10f, 20f);
@@ -213,6 +289,71 @@ class CpuBackendStorageTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void catHandlesEmptyInputsAtBothBoundariesAndAllEmptyInputs() {
+        HostStorage leadingStorage = new HostStorage();
+        HostStorage valuesStorage = new HostStorage(1f, 2f, 3f, 4f);
+        HostStorage trailingStorage = new HostStorage();
+        DefaultTensor leading = tensor(leadingStorage, 2, 0);
+        DefaultTensor values = tensor(valuesStorage, 2, 2);
+        DefaultTensor trailing = tensor(trailingStorage, 2, 0);
+        Tensor concatenated = null;
+        try {
+            concatenated = backend.cat(List.of(leading, values, trailing), 1);
+            assertArrayEquals(new long[] {2, 2}, concatenated.shape().dims());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f}, concatenated.toFloatArray(), 0f);
+        } finally {
+            if (concatenated != null) concatenated.release();
+            trailing.release();
+            values.release();
+            leading.release();
+        }
+        assertEquals(0, leadingStorage.references());
+        assertEquals(0, valuesStorage.references());
+        assertEquals(0, trailingStorage.references());
+
+        HostStorage firstEmptyStorage = new HostStorage();
+        HostStorage secondEmptyStorage = new HostStorage();
+        DefaultTensor firstEmpty = tensor(firstEmptyStorage, 2, 0);
+        DefaultTensor secondEmpty = tensor(secondEmptyStorage, 2, 0);
+        Tensor emptyResult = null;
+        try {
+            emptyResult = backend.cat(List.of(firstEmpty, secondEmpty), 1);
+            assertArrayEquals(new long[] {2, 0}, emptyResult.shape().dims());
+            assertEquals(0, emptyResult.numel());
+            assertArrayEquals(new float[0], emptyResult.toFloatArray(), 0f);
+        } finally {
+            if (emptyResult != null) emptyResult.release();
+            secondEmpty.release();
+            firstEmpty.release();
+        }
+        assertEquals(0, firstEmptyStorage.references());
+        assertEquals(0, secondEmptyStorage.references());
+    }
+
+    @Test
+    void catSkipsEmptyInputsWhenConcatenatingAlongAnAxis() {
+        HostStorage emptyStorage = new HostStorage();
+        HostStorage valuesStorage = new HostStorage(1f, 2f, 3f, 4f);
+        DefaultTensor empty = tensor(emptyStorage, 2, 0);
+        DefaultTensor values = tensor(valuesStorage, 2, 2);
+        Tensor concatenated = null;
+        try {
+            concatenated = backend.cat(List.of(empty, values), 1);
+            assertArrayEquals(new long[] {2, 2}, concatenated.shape().dims());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f}, concatenated.toFloatArray(), 0f);
+        } finally {
+            if (concatenated != null) concatenated.release();
+            values.release();
+            empty.release();
+        }
+        assertEquals(0, emptyStorage.references());
+        assertEquals(0, valuesStorage.references());
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void catReadsStridedInputsWhenConcatenatingAlongInnerAxis() {
         HostStorage firstStorage = new HostStorage(99f, 1f, 99f, 2f);
         HostStorage secondStorage = new HostStorage(3f, 99f, 4f);
@@ -388,6 +529,31 @@ class CpuBackendStorageTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void emptySliceAtMultipleDimensionBoundariesClampsOffsetToStorageCapacity() {
+        HostStorage storage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 3), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend);
+        Tensor empty = null;
+        try {
+            empty = backend.slice(input, new long[] { 2, 3 }, new long[] { 0, 0 });
+
+            assertArrayEquals(new long[] { 0, 0 }, empty.shape().dims());
+            assertArrayEquals(new long[] { 3, 1 }, empty.layout().strides());
+            assertEquals(6, empty.layout().storageOffset());
+            assertArrayEquals(new float[0], empty.toFloatArray(), 0f);
+            assertSame(storage, empty.storage());
+            assertEquals(2, storage.references());
+        } finally {
+            if (empty != null) empty.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void bufferBackedContiguousSliceKeepsLegacyBufferAccessorWorking() {
         CpuBuffer buffer = new CpuBuffer(4L * Float.BYTES);
         for (int i = 0; i < 4; i++) {
@@ -700,6 +866,34 @@ class CpuBackendStorageTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void transposeCreatesStrideSwappedViewAndRetainsOffsetStorage() {
+        HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 3), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 3), new long[] {1, 2}, 1));
+        Tensor transposed = null;
+        try {
+            transposed = backend.transpose(input, 0, 1);
+
+            assertArrayEquals(new long[] {3, 2}, transposed.shape().dims());
+            assertArrayEquals(new long[] {2, 1}, transposed.layout().strides());
+            assertEquals(1, transposed.layout().storageOffset());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f, 5f, 6f},
+                    transposed.toFloatArray(), 0f);
+            assertSame(storage, transposed.storage());
+            assertEquals(2, storage.references());
+        } finally {
+            if (transposed != null) transposed.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void transposeRejectsInvalidAxesBeforeAllocatingOutput() {
         HostStorage storage = new HostStorage(1f, 2f, 3f, 4f);
         DefaultTensor input = tensor(storage, 2, 2);
@@ -746,6 +940,41 @@ class CpuBackendStorageTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void squeezeAndUnsqueezePreserveStridesOffsetsAndSharedStorage() {
+        HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f, 88f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(1, 2, 2), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(1, 2, 2), new long[] {6, 3, 1}, 1));
+        Tensor squeezed = null;
+        Tensor expanded = null;
+        try {
+            squeezed = backend.squeeze(input);
+            expanded = backend.unsqueeze(squeezed, 1);
+
+            assertArrayEquals(new long[] {2, 2}, squeezed.shape().dims());
+            assertArrayEquals(new long[] {3, 1}, squeezed.layout().strides());
+            assertArrayEquals(new long[] {2, 1, 2}, expanded.shape().dims());
+            assertArrayEquals(new long[] {3, 2, 1}, expanded.layout().strides());
+            assertEquals(1, squeezed.layout().storageOffset());
+            assertEquals(1, expanded.layout().storageOffset());
+            assertArrayEquals(new float[] {1f, 2f, 4f, 5f}, squeezed.toFloatArray(), 0f);
+            assertArrayEquals(new float[] {1f, 2f, 4f, 5f}, expanded.toFloatArray(), 0f);
+            assertSame(storage, squeezed.storage());
+            assertSame(storage, expanded.storage());
+            assertEquals(3, storage.references());
+        } finally {
+            if (expanded != null) expanded.release();
+            if (squeezed != null) squeezed.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void squeezeRetainsOneElementVectorForAllSingletonAndScalarInputs() {
         HostStorage singletonStorage = new HostStorage(9f);
         DefaultTensor singletonInput = tensor(singletonStorage, 1, 1);
@@ -1312,6 +1541,51 @@ class CpuBackendStorageTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void splitEmptyAxisReturnsEmptyViewsAndReleasesSharedStorage() {
+        HostStorage storage = new HostStorage();
+        DefaultTensor input = tensor(storage, 2, 0);
+        List<Tensor> chunks = List.of();
+        try {
+            chunks = backend.split(input, -1, 3);
+            assertEquals(3, chunks.size());
+            for (Tensor chunk : chunks) {
+                assertArrayEquals(new long[] {2, 0}, chunk.shape().dims());
+                assertEquals(0, chunk.numel());
+                assertArrayEquals(new float[0], chunk.toFloatArray(), 0f);
+            }
+            assertEquals(4, storage.references());
+        } finally {
+            for (Tensor chunk : chunks) chunk.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+    void splitPreservesEmptyChunksWhenAnotherDimensionIsEmpty() {
+        HostStorage storage = new HostStorage();
+        DefaultTensor input = tensor(storage, 2, 0);
+        List<Tensor> chunks = List.of();
+        try {
+            chunks = backend.split(input, 0, 2);
+            assertEquals(2, chunks.size());
+            for (Tensor chunk : chunks) {
+                assertArrayEquals(new long[] {1, 0}, chunk.shape().dims());
+                assertEquals(0, chunk.numel());
+                assertArrayEquals(new float[0], chunk.toFloatArray(), 0f);
+            }
+            assertEquals(3, storage.references());
+        } finally {
+            for (Tensor chunk : chunks) chunk.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void splitNormalizesNegativeAxisAndPreservesNonContiguousLogicalOrder() {
         HostStorage storage = new HostStorage(1f, 5f, 2f, 6f, 3f, 7f, 4f, 8f);
         DefaultTensor input = new DefaultTensor(
@@ -1367,6 +1641,33 @@ class CpuBackendStorageTest {
 
 
     @Test
+<<<<<<< HEAD
+=======
+    void indexSelectPreservesDuplicateIndicesAndRequestedOrderWithNegativeAxis() {
+        HostStorage sourceStorage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
+        HostStorage indexStorage = new HostStorage(0f, 0f, 0f);
+        indexStorage.segment().set(java.lang.foreign.ValueLayout.JAVA_INT, 0, 2);
+        indexStorage.segment().set(java.lang.foreign.ValueLayout.JAVA_INT, 4, 2);
+        indexStorage.segment().set(java.lang.foreign.ValueLayout.JAVA_INT, 8, 0);
+        DefaultTensor source = tensor(sourceStorage, 2, 3);
+        DefaultTensor indices = new DefaultTensor(
+                new Shape(3), DType.I32, DeviceType.CPU, (TensorStorage) indexStorage, backend);
+        Tensor selected = null;
+        try {
+            selected = backend.indexSelect(source, -1, indices);
+            assertArrayEquals(new long[] {2, 3}, selected.shape().dims());
+            assertArrayEquals(new float[] {3f, 3f, 1f, 6f, 6f, 4f}, selected.toFloatArray(), 0f);
+        } finally {
+            if (selected != null) selected.release();
+            indices.release();
+            source.release();
+        }
+        assertEquals(0, sourceStorage.references());
+        assertEquals(0, indexStorage.references());
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void indexAddAccumulatesRepeatedIndicesAndReadsOffsetStridedInputs() {
         HostStorage destinationStorage = new HostStorage(99f, 10f, 20f, 30f, 40f, 50f, 60f);
         HostStorage sourceStorage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f);
@@ -1406,4 +1707,163 @@ class CpuBackendStorageTest {
         assertEquals(0, indexStorage.references());
     }
 
+<<<<<<< HEAD
+=======
+
+    @Test
+    void matmulSupportsZeroRowsAndColumns() {
+        HostStorage emptyRowsStorage = new HostStorage();
+        HostStorage rightStorage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor emptyRows = tensor(emptyRowsStorage, 0, 2);
+        DefaultTensor right = tensor(rightStorage, 2, 3);
+        Tensor noRows = null;
+
+        HostStorage leftStorage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
+        HostStorage emptyColumnsStorage = new HostStorage();
+        DefaultTensor left = tensor(leftStorage, 2, 3);
+        DefaultTensor emptyColumns = tensor(emptyColumnsStorage, 3, 0);
+        Tensor noColumns = null;
+        try {
+            noRows = backend.matmul(emptyRows, right);
+            assertArrayEquals(new long[] {0, 3}, noRows.shape().dims());
+            assertEquals(0, noRows.numel());
+            assertArrayEquals(new float[0], noRows.toFloatArray(), 0f);
+
+            noColumns = backend.matmul(left, emptyColumns);
+            assertArrayEquals(new long[] {2, 0}, noColumns.shape().dims());
+            assertEquals(0, noColumns.numel());
+            assertArrayEquals(new float[0], noColumns.toFloatArray(), 0f);
+        } finally {
+            if (noColumns != null) noColumns.release();
+            if (noRows != null) noRows.release();
+            emptyColumns.release();
+            left.release();
+            right.release();
+            emptyRows.release();
+        }
+        assertEquals(0, emptyRowsStorage.references());
+        assertEquals(0, rightStorage.references());
+        assertEquals(0, leftStorage.references());
+        assertEquals(0, emptyColumnsStorage.references());
+    }
+
+    @Test
+    void matmulWithZeroInnerDimensionProducesZeroFilledOutput() {
+        HostStorage leftStorage = new HostStorage();
+        HostStorage rightStorage = new HostStorage();
+        DefaultTensor left = tensor(leftStorage, 2, 0);
+        DefaultTensor right = tensor(rightStorage, 0, 3);
+        Tensor result = null;
+        try {
+            result = backend.matmul(left, right);
+            assertArrayEquals(new long[] {2, 3}, result.shape().dims());
+            assertArrayEquals(new float[] {0f, 0f, 0f, 0f, 0f, 0f}, result.toFloatArray(), 0f);
+        } finally {
+            if (result != null) result.release();
+            right.release();
+            left.release();
+        }
+        assertEquals(0, leftStorage.references());
+        assertEquals(0, rightStorage.references());
+    }
+
+
+    @Test
+    void catReadsOffsetAndStridedInputsInLogicalOrderAndDoesNotRetainInputStorage() {
+        HostStorage leftStorage = new HostStorage(99f, 1f, 99f, 2f, 99f, 3f, 99f, 4f);
+        HostStorage rightStorage = new HostStorage(99f, 5f, 99f, 6f, 99f, 7f, 99f, 8f);
+        DefaultTensor left = new DefaultTensor(
+                new Shape(2, 2), DType.F32, DeviceType.CPU, (TensorStorage) leftStorage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 2), new long[] {4, 2}, 1));
+        DefaultTensor right = new DefaultTensor(
+                new Shape(2, 2), DType.F32, DeviceType.CPU, (TensorStorage) rightStorage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 2), new long[] {4, 2}, 1));
+        Tensor concatenated = null;
+        try {
+            concatenated = backend.cat(List.of(left, right), -1);
+            assertArrayEquals(new long[] {2, 4}, concatenated.shape().dims());
+            assertArrayEquals(
+                    new float[] {1f, 2f, 5f, 6f, 3f, 4f, 7f, 8f},
+                    concatenated.toFloatArray(), 0f);
+            assertEquals(1, leftStorage.references());
+            assertEquals(1, rightStorage.references());
+        } finally {
+            if (concatenated != null) concatenated.release();
+            right.release();
+            left.release();
+        }
+        assertEquals(0, leftStorage.references());
+        assertEquals(0, rightStorage.references());
+    }
+
+    @Test
+    void reshapeToIdenticalShapePreservesNonContiguousLayoutAndStorage() {
+        HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 3), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 3), new long[] {1, 2}, 1));
+        Tensor reshaped = null;
+        try {
+            reshaped = backend.reshape(input, 2, 3);
+            assertArrayEquals(new long[] {2, 3}, reshaped.shape().dims());
+            assertArrayEquals(new long[] {1, 2}, reshaped.layout().strides());
+            assertEquals(1, reshaped.layout().storageOffset());
+            assertArrayEquals(new float[] {1f, 3f, 5f, 2f, 4f, 6f}, reshaped.toFloatArray(), 0f);
+            assertSame(storage, reshaped.storage());
+            assertEquals(2, storage.references());
+        } finally {
+            if (reshaped != null) reshaped.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+    void reshapeOnlyChangingSingletonDimensionsPreservesStridedStorage() {
+        HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 3), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 3), new long[] {1, 2}, 1));
+        Tensor reshaped = null;
+        try {
+            reshaped = backend.reshape(input, 1, 2, 3, 1);
+            assertArrayEquals(new long[] {1, 2, 3, 1}, reshaped.shape().dims());
+            assertArrayEquals(new long[] {1, 1, 2, 1}, reshaped.layout().strides());
+            assertEquals(1, reshaped.layout().storageOffset());
+            assertArrayEquals(new float[] {1f, 3f, 5f, 2f, 4f, 6f}, reshaped.toFloatArray(), 0f);
+            assertSame(storage, reshaped.storage());
+            assertEquals(2, storage.references());
+        } finally {
+            if (reshaped != null) reshaped.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+    void reshapeMaterializesNonContiguousInputInLogicalOrder() {
+        HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 3), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 3), new long[] {1, 2}, 1));
+        Tensor reshaped = null;
+        try {
+            reshaped = backend.reshape(input, 3, 2);
+            assertArrayEquals(new long[] {3, 2}, reshaped.shape().dims());
+            assertArrayEquals(new float[] {1f, 3f, 5f, 2f, 4f, 6f}, reshaped.toFloatArray(), 0f);
+            assertNotSame(storage, reshaped.storage());
+            assertEquals(1, storage.references());
+        } finally {
+            if (reshaped != null) reshaped.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

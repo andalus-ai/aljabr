@@ -115,7 +115,13 @@ public final class TensorOperationValidator {
                                 "leftDimension", Long.toString(dimA),
                                 "rightDimension", Long.toString(dimB)));
             }
+<<<<<<< HEAD
             batchDims[axis] = Math.max(dimA, dimB);
+=======
+            // A singleton expands to the other dimension, including zero.
+            // Math.max is incorrect for the valid (0, 1) broadcast pair.
+            batchDims[axis] = dimA == 1 ? dimB : dimA;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
         long[] outputDims = java.util.Arrays.copyOf(batchDims, batchRank + 2);
         outputDims[batchRank] = m;
@@ -200,9 +206,15 @@ public final class TensorOperationValidator {
         }
         int axis = (int) normalized;
         long axisSize = input.dim(axis);
+<<<<<<< HEAD
         if (axisSize <= 0 || parts > axisSize || axisSize % parts != 0) {
             throw new IllegalArgumentException(
                     "split requires a positive axis size evenly divisible by parts; axis size="
+=======
+        if ((axisSize > 0 && parts > axisSize) || axisSize % parts != 0) {
+            throw new IllegalArgumentException(
+                    "split requires an axis size evenly divisible by parts; axis size="
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                             + axisSize + ", parts=" + parts);
         }
         long chunkSize = axisSize / parts;

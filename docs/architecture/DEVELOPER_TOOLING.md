@@ -496,3 +496,78 @@ Probe context contains only a generated correlation ID, operation/component iden
 ### Validation status
 
 Tests cover successful probe ordering relative to model loading and failed-probe privacy. CI must validate compilation and the selection/fallback behavior; no passing validation is claimed until the workflow completes.
+<<<<<<< HEAD
+=======
+
+
+## 21. GGUF engine shutdown cleanup reliability — implementation slice 8
+
+Engine shutdown now detaches the loaded-backend registry and marks the engine uninitialized before invoking backend cleanup. It then attempts every captured backend, regardless of earlier close failures.
+
+### Behavior
+
+- Each backend receives its own `gguf.model.unload` lifecycle scope when execution observation is enabled.
+- A backend close failure is retained as the primary failure, but does not prevent later backends from being closed or observed.
+- Additional cleanup failures are attached to the primary failure as suppressed exceptions.
+- The original RuntimeException or Error type is rethrown after all cleanup attempts.
+- The no-op observer path uses direct backend close calls but follows the same best-effort cleanup semantics.
+- Repeated `close()` calls are harmless after the backend registry has been detached.
+
+### Validation
+
+Tests cover an early backend failure followed by a successful cleanup, lifecycle STARTED/FAILED/SUCCEEDED outcomes, repeated close, and the no-op observer path. CI remains the authority for compile and test validation.
+
+
+## 22. GGUF asynchronous inference lifecycle semantics — implementation slice 9
+
+The GGUF `infer(...)` and `executeAsync(...)` methods schedule the existing synchronous `execute(...)` operation on Mutiny's worker pool. They do not introduce a separate model-execution boundary.
+
+### Behavior
+
+- The async `Uni` remains lazy: backend execution and the `gguf.infer` lifecycle scope begin only when a subscriber triggers execution.
+- The synchronous execution boundary emits the single STARTED and terminal event pair. The async adapter must not create a duplicate scope or correlation ID.
+- The lifecycle duration describes the backend execution performed by `execute(...)`, not time spent waiting in the worker-pool queue.
+- Cancelling the async subscription is not currently a guarantee that an in-progress backend call is interrupted. Therefore the adapter must not report ABANDONED as if the backend operation had stopped; the synchronous operation records its eventual success or failure.
+- A future cancellable async backend contract may add true cancellation observation, but it must preserve exactly-once terminal and active-accounting semantics.
+
+### Validation
+
+A delegation test verifies that async inference is lazy and emits exactly one correlated `gguf.infer` STARTED/SUCCEEDED pair. CI must validate the test on the supported JDK baseline.
+
+## 23. GGUF model registration ownership — implementation slice 10
+
+A model ID is a unique live registration key within one `GgufInferenceEngine`.
+
+### Behavior
+
+- `loadModel` rejects null or blank model IDs and rejects an ID that is already registered.
+- Duplicate detection occurs before provider selection, readiness probing, backend creation or lifecycle observation.
+- Duplicate registration never silently replaces or closes the currently registered backend.
+- Callers must explicitly call `unloadModel(modelId)` before loading another backend under the same ID.
+- The existing backend remains registered and usable after a rejected duplicate load.
+- This slice deliberately does not add implicit hot replacement or claim safe concurrent unload while inference is in flight. A future replacement API must define draining/reference ownership before it can close an active backend.
+
+### Validation
+
+A focused test verifies that duplicate registration is rejected before provider creation, produces no model-load lifecycle event, preserves the original backend for inference, and closes it only on explicit unload. CI must validate the supported JDK baseline.
+
+
+## GGUF backend-use leases and draining
+
+A GGUF backend registration owns the backend resource independently from the engine's model-ID lookup. Each active backend operation acquires a short-lived lease. Synchronous execution releases its lease in `finally`; reactive streaming and embedding acquire on subscription and release on every terminal path, including cancellation.
+
+Unloading or shutting down first detaches registrations from the lookup table. This rejects subsequent operations immediately without invalidating operations already in flight. The backend is closed exactly once after retirement and the final lease release. Shutdown does not wait for a potentially unbounded stream to terminate.
+
+The registration monitor protects only lease accounting and retirement state. Provider callbacks and backend cleanup run outside that monitor. Tests must cover concurrent inference/unload and inference/shutdown, and reactive completion, failure and cancellation. Deferred cleanup failures must remain observable at the release boundary while accounting remains consistent.
+
+
+## SafeTensors cache resource leases
+
+The SafeTensors load cache owns one session reference for each cached result. New consumers should call `SafetensorLoaderFacade.acquireCached(path)` and close the returned lease after all tensor views have finished being used.
+
+Eviction, TTL expiry, explicit invalidation and application shutdown detach and retire the cache owner. They do not close the mapped arena while a caller lease remains active. The final caller lease release closes the underlying single-file session and releases mapped memory. The disabled-cache path follows the same ownership contract: each load is returned through a lease and is released when that lease closes.
+
+The legacy `loadCached(path)` / `getOrLoad(path, loader)` bare-result methods remain temporarily for source compatibility. They do not protect consumers against concurrent eviction and must not be used for new code. Migrate consumers to the lease API before removing the compatibility methods.
+
+Regression coverage verifies that eviction, invalidation and shutdown preserve active tensor reads, and that final lease release closes the result. Cache locks protect lookup and detachment only; mapped-resource cleanup happens after leaving the cache monitor.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563

@@ -33,6 +33,52 @@ class GGUFParserTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void rejectsNegativeHeaderCounts() {
+        ByteBuffer buffer = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));
+        buffer.putInt(3);
+        buffer.putLong(-1);
+        buffer.putLong(0);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new GGUFParser().parse(MemorySegment.ofBuffer(buffer.flip()), null));
+    }
+
+    @Test
+    void rejectsInvalidTensorDimensions() {
+        ByteBuffer buffer = ByteBuffer.allocate(128).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));
+        buffer.putInt(3);
+        buffer.putLong(1);
+        buffer.putLong(0);
+        putString(buffer, "invalid");
+        buffer.putInt(0);
+        buffer.flip();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new GGUFParser().parse(MemorySegment.ofBuffer(buffer), null));
+    }
+
+    @Test
+    void rejectsNonPowerOfTwoAlignment() {
+        ByteBuffer buffer = ByteBuffer.allocate(128).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));
+        buffer.putInt(3);
+        buffer.putLong(0);
+        buffer.putLong(1);
+        putString(buffer, "general.alignment");
+        buffer.putInt(4); // UINT32
+        buffer.putInt(48);
+        buffer.flip();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new GGUFParser().parse(MemorySegment.ofBuffer(buffer), null));
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void preservesOriginalScalarAndArrayMetadataTypes() {
         ByteBuffer buffer = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN);
         buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));
@@ -51,7 +97,11 @@ class GGUFParserTest {
         buffer.putInt(8); // STRING array
         buffer.putLong(2);
         putString(buffer, "alpha");
+<<<<<<< HEAD
         putString(buffer, "beta");
+=======
+        putString(buffer, "café");
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         putString(buffer, "dimensions");
         buffer.putInt(9);
         buffer.putInt(2); // UINT16 array
@@ -74,7 +124,11 @@ class GGUFParserTest {
         var labels = assertInstanceOf(tech.kayys.aljabr.gguf.core.GgufMetaValue.ArrayVal.class,
                 model.typedMetadata().get("labels"));
         assertEquals(tech.kayys.aljabr.gguf.core.GgufMetaType.STRING, labels.elementType());
+<<<<<<< HEAD
         assertEquals("beta", ((tech.kayys.aljabr.gguf.core.GgufMetaValue.StringVal)
+=======
+        assertEquals("café", ((tech.kayys.aljabr.gguf.core.GgufMetaValue.StringVal)
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 labels.elements().get(1)).value());
         var dimensions = assertInstanceOf(tech.kayys.aljabr.gguf.core.GgufMetaValue.ArrayVal.class,
                 model.typedMetadata().get("dimensions"));

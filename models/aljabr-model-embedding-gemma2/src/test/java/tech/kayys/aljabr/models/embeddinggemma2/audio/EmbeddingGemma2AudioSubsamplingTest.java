@@ -56,6 +56,39 @@ class EmbeddingGemma2AudioSubsamplingTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void reappliesDownsampledMaskBeforeSecondConvolution() {
+        float[][][] features = new float[1][4][4];
+        features[0][1][0] = 1f;
+        boolean[][] mask = {{true, true, false, true}};
+
+        float[][][][] layer0Kernel = new float[2][1][3][3];
+        layer0Kernel[0][0][0][1] = 1f;
+        float[][][][] layer1Kernel = new float[2][2][3][3];
+        // The second convolution's first output reads only the masked second
+        // time position from the first convolution.
+        layer1Kernel[0][0][2][1] = 1f;
+        var weights = new EmbeddingGemma2AudioSubsampling.Weights(
+                new EmbeddingGemma2AudioSubsampling.ConvLayerWeights(
+                        layer0Kernel, new float[]{1f, 1f}),
+                new EmbeddingGemma2AudioSubsampling.ConvLayerWeights(
+                        layer1Kernel, new float[]{1f, 1f}),
+                new float[][]{{1f, 0f}, {0f, 0f}, {0f, 0f}});
+
+        var subsampling = new EmbeddingGemma2AudioSubsampling(config(), weights);
+        var masked = subsampling.compute(features, mask);
+        var unmasked = subsampling.compute(features, null);
+
+        assertEquals(0f, masked.hiddenStates()[0][0][0], 1e-6f,
+                "a masked intermediate frame must not leak through the second convolution");
+        assertTrue(unmasked.hiddenStates()[0][0][0] > 0.1f,
+                "fixture must detect the contribution when the intermediate mask is absent");
+        assertArrayEquals(new boolean[]{true}, masked.mask()[0]);
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsMalformedCheckpointKernelShape() {
         var malformed = new EmbeddingGemma2AudioSubsampling.Weights(
                 new EmbeddingGemma2AudioSubsampling.ConvLayerWeights(

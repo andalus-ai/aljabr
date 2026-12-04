@@ -86,7 +86,13 @@ subprojects {
         ":engine:gguf:aljabr-gguf-core",
         ":engine:safetensor:aljabr-safetensor-core",
         // Model-common tests execute Whisper through the CPU backend, which uses Vector API.
+<<<<<<< HEAD
         ":models:aljabr-model-common"
+=======
+        ":models:aljabr-model-common",
+        // BERT tests execute CPU tensor operations through the backend dependency.
+        ":models:aljabr-model-bert"
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     )
 
     // Configure Javadoc task

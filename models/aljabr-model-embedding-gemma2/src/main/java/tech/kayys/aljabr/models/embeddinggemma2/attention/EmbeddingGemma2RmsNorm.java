@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.models.embeddinggemma2.attention;
 
+<<<<<<< HEAD
 /**
  * Float32 reference RMSNorm used by EmbeddingGemma 2 attention and encoder blocks.
  *
@@ -9,11 +10,23 @@ package tech.kayys.aljabr.models.embeddinggemma2.attention;
  */
 public final class EmbeddingGemma2RmsNorm {
 
+=======
+import tech.kayys.aljabr.models.common.transformer.RmsNormReference;
+
+/**
+ * Compatibility facade for the shared float32 transformer RMSNorm reference.
+ *
+ * <p>The scale is optional: query/key norms have learned scales, while the
+ * value norm is unscaled.</p>
+ */
+public final class EmbeddingGemma2RmsNorm {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private EmbeddingGemma2RmsNorm() {
     }
 
     /** Normalizes [sequence][heads][headDim], returning a new tensor. */
     public static float[][][] apply(float[][][] input, float[] scale, float epsilon) {
+<<<<<<< HEAD
         int sequence = requireShape(input);
         int heads = input[0].length;
         int dimensions = input[0][0].length;
@@ -68,5 +81,8 @@ public final class EmbeddingGemma2RmsNorm {
                 throw new IllegalArgumentException(name + " must contain only finite values");
             }
         }
+=======
+        return RmsNormReference.apply(input, scale, epsilon);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 }

@@ -4,8 +4,17 @@ plugins {
 
 dependencies {
     implementation(project(":plugins:ml:aljabr-tensor"))
+<<<<<<< HEAD
     api(project(":spi:aljabr-spi-compute"))
     testImplementation(project(":spi:aljabr-spi-testkit"))
+=======
+    api(project(":core:aljabr-core"))
+    api(project(":spi:aljabr-spi-compute"))
+    testImplementation(project(":spi:aljabr-spi-testkit"))
+    testImplementation(testFixtures(project(":plugins:ml:aljabr-tensor")))
+    testImplementation(platform("org.junit:junit-bom:5.10.0"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }
 
 val jmh by sourceSets.creating {

@@ -4,7 +4,11 @@ import tech.kayys.aljabr.core.tool.ToolCall;
 import tech.kayys.aljabr.core.tool.ToolCallParseDiagnostic;
 import tech.kayys.aljabr.core.tool.ToolCallParseResult;
 import tech.kayys.aljabr.core.tool.ToolCallParser;
+<<<<<<< HEAD
 import tech.kayys.aljabr.core.tool.ToolCallProtocolDescriptor;
+=======
+import tech.kayys.aljabr.spi.inference.ToolCallProtocolDescriptor;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 import java.math.BigDecimal;
 import java.util.ArrayList;

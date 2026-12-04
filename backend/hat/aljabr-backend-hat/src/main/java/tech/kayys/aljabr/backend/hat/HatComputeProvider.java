@@ -216,8 +216,12 @@ public final class HatComputeProvider implements ComputeProvider {
             }
 
             if (CPU_DTYPE_PRESERVING_OPERATIONS.contains(operationId)) {
+<<<<<<< HEAD
                 return new OperationSupportDescriptor(
                         operationId, OperationSupport.DELEGATED, CPU_FALLBACK_BACKEND_ID);
+=======
+                return contiguousShapeOperationSupport(operationId, constraints);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
 
             if ("tensor.rope".equals(operationId)) {
@@ -267,6 +271,7 @@ public final class HatComputeProvider implements ComputeProvider {
                 } catch (NumberFormatException invalidRank) {
                     return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
                 }
+<<<<<<< HEAD
                 String runningMeanDtype = constraints.get("running_mean_dtype");
                 String runningVarDtype = constraints.get("running_var_dtype");
                 if (runningMeanDtype == null || runningVarDtype == null) {
@@ -275,6 +280,47 @@ public final class HatComputeProvider implements ComputeProvider {
                 if (!isF32(runningMeanDtype) || !isF32(runningVarDtype)) {
                     return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
                 }
+=======
+                OperationSupport momentumSupport = finiteFloatRangeConstraint(
+                        constraints, "momentum", 0.0f, 1.0f);
+                if (momentumSupport != OperationSupport.DELEGATED) {
+                    return new OperationSupportDescriptor(operationId, momentumSupport, null);
+                }
+                String runningStatsPresent = constraints.get("running_stats_present");
+                String runningMeanDtype = constraints.get("running_mean_dtype");
+                String runningVarDtype = constraints.get("running_var_dtype");
+                if (runningStatsPresent != null
+                        && !"true".equalsIgnoreCase(runningStatsPresent)
+                        && !"false".equalsIgnoreCase(runningStatsPresent)) {
+                    return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
+                }
+                if ("false".equalsIgnoreCase(runningStatsPresent)) {
+                    if (runningMeanDtype != null || runningVarDtype != null) {
+                        return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
+                    }
+                } else {
+                    // An omitted presence flag retains the legacy requirement that
+                    // both running-stat dtypes be supplied before support is claimed.
+                    if (runningMeanDtype == null || runningVarDtype == null) {
+                        return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
+                    }
+                    if (!isF32(runningMeanDtype) || !isF32(runningVarDtype)) {
+                        return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
+                    }
+                }
+                OperationSupport runningMeanLayout = optionalNormalizationParameterLayoutSupport(
+                        constraints, "running_mean", "channels");
+                OperationSupport runningVarLayout = optionalNormalizationParameterLayoutSupport(
+                        constraints, "running_var", "channels");
+                if (runningMeanLayout == OperationSupport.UNSUPPORTED
+                        || runningVarLayout == OperationSupport.UNSUPPORTED) {
+                    return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
+                }
+                if (runningMeanLayout == OperationSupport.UNKNOWN
+                        || runningVarLayout == OperationSupport.UNKNOWN) {
+                    return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
+                }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 return normalizationSupport(operationId, constraints, false, false, true);
             }
 
@@ -364,6 +410,29 @@ public final class HatComputeProvider implements ComputeProvider {
         }
 
         /**
+<<<<<<< HEAD
+=======
+         * CPU reshape and its shape-only wrappers preserve dtype, but currently
+         * require a contiguous input layout. Missing layout metadata must not
+         * cause the planner to assume that a non-contiguous view is executable.
+         */
+        private OperationSupportDescriptor contiguousShapeOperationSupport(
+                String operationId, Map<String, String> constraints) {
+            String contiguous = constraints.get("contiguous");
+            if (contiguous == null
+                    || (!"true".equalsIgnoreCase(contiguous)
+                    && !"false".equalsIgnoreCase(contiguous))) {
+                return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
+            }
+            if (!Boolean.parseBoolean(contiguous)) {
+                return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
+            }
+            return new OperationSupportDescriptor(
+                    operationId, OperationSupport.DELEGATED, CPU_FALLBACK_BACKEND_ID);
+        }
+
+        /**
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
          * CpuBackend attention fallback supports matching F32 Q/K/V ranks:
          * rank-2 for unmasked, non-causal attention and rank-4 for the
          * batched/head-aware path. Shape compatibility is validated by the
@@ -770,6 +839,14 @@ public final class HatComputeProvider implements ComputeProvider {
                 return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
             }
 
+<<<<<<< HEAD
+=======
+            OperationSupport epsilonSupport = nonNegativeFiniteFloatConstraint(constraints, "eps");
+            if (epsilonSupport != OperationSupport.DELEGATED) {
+                return new OperationSupportDescriptor(operationId, epsilonSupport, null);
+            }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             OperationSupport weightSupport = optionalNormalizationTensorSupport(
                     constraints, "weight", weightRequired);
             OperationSupport biasSupport = checkBias
@@ -782,10 +859,78 @@ public final class HatComputeProvider implements ComputeProvider {
             if (weightSupport == OperationSupport.UNKNOWN || biasSupport == OperationSupport.UNKNOWN) {
                 return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
             }
+<<<<<<< HEAD
+=======
+
+            String expectedElementsKey = switch (operationId) {
+                case "tensor.layer_norm" -> "normalized_numel";
+                case "tensor.rms_norm" -> "last_dim";
+                case "tensor.batch_norm" -> "channels";
+                default -> null;
+            };
+            OperationSupport weightLayout = optionalNormalizationParameterLayoutSupport(
+                    constraints, "weight", expectedElementsKey);
+            OperationSupport biasLayout = checkBias
+                    ? optionalNormalizationParameterLayoutSupport(constraints, "bias", expectedElementsKey)
+                    : OperationSupport.DELEGATED;
+            if (weightLayout == OperationSupport.UNSUPPORTED || biasLayout == OperationSupport.UNSUPPORTED) {
+                return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
+            }
+            if (weightLayout == OperationSupport.UNKNOWN || biasLayout == OperationSupport.UNKNOWN) {
+                return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
+            }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             return new OperationSupportDescriptor(
                     operationId, OperationSupport.DELEGATED, CPU_FALLBACK_BACKEND_ID);
         }
 
+<<<<<<< HEAD
+=======
+        /**
+         * Validates optional shape/layout metadata when the caller has it.
+         * Missing metadata remains compatible with existing callers; supplied
+         * metadata must be sufficient and consistent before fallback is advertised.
+         */
+        private OperationSupport optionalNormalizationParameterLayoutSupport(
+                Map<String, String> constraints, String tensorName, String expectedElementsKey) {
+            String present = constraints.get(tensorName + "_present");
+            if ("false".equalsIgnoreCase(present)) return OperationSupport.DELEGATED;
+            if (present != null && !"true".equalsIgnoreCase(present)) return OperationSupport.UNKNOWN;
+
+            String numelValue = constraints.get(tensorName + "_numel");
+            String expectedValue = expectedElementsKey == null ? null : constraints.get(expectedElementsKey);
+            Long expected = null;
+            if (expectedValue != null) {
+                expected = parseLong(expectedValue);
+                if (expected == null) return OperationSupport.UNKNOWN;
+                if (expected <= 0) return OperationSupport.UNSUPPORTED;
+            }
+            if (numelValue != null) {
+                Long numel = parseLong(numelValue);
+                if (numel == null) return OperationSupport.UNKNOWN;
+                if (numel <= 0) return OperationSupport.UNSUPPORTED;
+                if (expected == null) return OperationSupport.UNKNOWN;
+                if (!numel.equals(expected)) return OperationSupport.UNSUPPORTED;
+            }
+
+            String contiguous = constraints.get(tensorName + "_contiguous");
+            if (contiguous != null) {
+                if (!"true".equalsIgnoreCase(contiguous) && !"false".equalsIgnoreCase(contiguous)) {
+                    return OperationSupport.UNKNOWN;
+                }
+                if ("false".equalsIgnoreCase(contiguous)) return OperationSupport.UNSUPPORTED;
+            }
+
+            String offsetValue = constraints.get(tensorName + "_storage_offset");
+            if (offsetValue != null) {
+                Long offset = parseLong(offsetValue);
+                if (offset == null) return OperationSupport.UNKNOWN;
+                if (offset != 0) return OperationSupport.UNSUPPORTED;
+            }
+            return OperationSupport.DELEGATED;
+        }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         private OperationSupport optionalNormalizationTensorSupport(
                 Map<String, String> constraints, String tensorName, boolean required) {
             String present = constraints.get(tensorName + "_present");
@@ -812,6 +957,7 @@ public final class HatComputeProvider implements ComputeProvider {
             String weightDtype = constraints.get("weight_dtype");
             if (weightDtype == null) return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
             if (!isF32(weightDtype)) return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
+<<<<<<< HEAD
             String groups = constraints.get("groups");
             if (groups == null) return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
             try {
@@ -819,6 +965,9 @@ public final class HatComputeProvider implements ComputeProvider {
             } catch (NumberFormatException invalidGroups) {
                 return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
             }
+=======
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             OperationSupport bias = optionalNormalizationTensorSupport(constraints, "bias", false);
             if (bias != OperationSupport.DELEGATED) return new OperationSupportDescriptor(operationId, bias, null);
             for (String key : new String[]{"stride", "dilation"}) {
@@ -827,6 +976,24 @@ public final class HatComputeProvider implements ComputeProvider {
             }
             OperationSupport padding = nonNegativeIntegerConstraint(constraints, "padding");
             if (padding != OperationSupport.DELEGATED) return new OperationSupportDescriptor(operationId, padding, null);
+<<<<<<< HEAD
+=======
+
+            Long groups = parseLong(constraints.get("groups"));
+            Long inputChannels = parseLong(constraints.get("input_channels"));
+            Long outputChannels = parseLong(constraints.get("output_channels"));
+            Long weightInputChannels = parseLong(constraints.get("weight_input_channels"));
+            if (groups == null || inputChannels == null || outputChannels == null || weightInputChannels == null) {
+                return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
+            }
+            if (groups <= 0 || inputChannels <= 0 || outputChannels <= 0 || weightInputChannels <= 0) {
+                return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
+            }
+            if (inputChannels % groups != 0 || outputChannels % groups != 0
+                    || weightInputChannels != inputChannels / groups) {
+                return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
+            }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             return new OperationSupportDescriptor(operationId, OperationSupport.DELEGATED, CPU_FALLBACK_BACKEND_ID);
         }
 
@@ -834,6 +1001,10 @@ public final class HatComputeProvider implements ComputeProvider {
                 String firstKey, String secondKey, String nonNegativeKey) {
             OperationSupportDescriptor input = floatInputSupport(operationId, constraints, 4);
             if (input.support() != OperationSupport.DELEGATED) return input;
+<<<<<<< HEAD
+=======
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             OperationSupport first = positiveIntegerConstraint(constraints, firstKey);
             if (first != OperationSupport.DELEGATED) return new OperationSupportDescriptor(operationId, first, null);
             OperationSupport second = positiveIntegerConstraint(constraints, secondKey);
@@ -842,9 +1013,51 @@ public final class HatComputeProvider implements ComputeProvider {
                 OperationSupport padding = nonNegativeIntegerConstraint(constraints, nonNegativeKey);
                 if (padding != OperationSupport.DELEGATED) return new OperationSupportDescriptor(operationId, padding, null);
             }
+<<<<<<< HEAD
             return new OperationSupportDescriptor(operationId, OperationSupport.DELEGATED, CPU_FALLBACK_BACKEND_ID);
         }
 
+=======
+
+            Long inputHeight = parseLong(constraints.get("input_height"));
+            Long inputWidth = parseLong(constraints.get("input_width"));
+            if (inputHeight == null || inputWidth == null) {
+                return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
+            }
+            if (inputHeight <= 0 || inputWidth <= 0) {
+                return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
+            }
+
+            if ("tensor.max_pool2d".equals(operationId)) {
+                long kernel = Long.parseLong(constraints.get(firstKey));
+                long stride = Long.parseLong(constraints.get(secondKey));
+                long padding = Long.parseLong(constraints.get(nonNegativeKey));
+                try {
+                    long paddedHeight = Math.addExact(inputHeight, Math.multiplyExact(2L, padding));
+                    long paddedWidth = Math.addExact(inputWidth, Math.multiplyExact(2L, padding));
+                    long outputHeight = (paddedHeight - kernel) / stride + 1;
+                    long outputWidth = (paddedWidth - kernel) / stride + 1;
+                    if (outputHeight <= 0 || outputWidth <= 0) {
+                        return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
+                    }
+                } catch (ArithmeticException overflow) {
+                    return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
+                }
+            }
+
+            return new OperationSupportDescriptor(operationId, OperationSupport.DELEGATED, CPU_FALLBACK_BACKEND_ID);
+        }
+
+        private Long parseLong(String value) {
+            if (value == null) return null;
+            try {
+                return Long.valueOf(value);
+            } catch (NumberFormatException invalid) {
+                return null;
+            }
+        }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         private OperationSupportDescriptor floatInputSupport(String operationId, Map<String, String> constraints, int requiredRank) {
             String dtype = constraints.get("dtype"), rank = constraints.get("rank");
             if (dtype == null || rank == null) return new OperationSupportDescriptor(operationId, OperationSupport.UNKNOWN, null);
@@ -1020,7 +1233,13 @@ public final class HatComputeProvider implements ComputeProvider {
                 return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
             }
             if (!Boolean.parseBoolean(training) || p == 0f) {
+<<<<<<< HEAD
                 return new OperationSupportDescriptor(operationId, OperationSupport.DELEGATED, CPU_FALLBACK_BACKEND_ID);
+=======
+                // Identity dropout is handled by the selected backend without
+                // executing a CPU kernel or changing tensor ownership.
+                return new OperationSupportDescriptor(operationId, OperationSupport.NATIVE, null);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
             if (p == 1f) {
                 return new OperationSupportDescriptor(operationId, OperationSupport.UNSUPPORTED, null);
@@ -1031,6 +1250,36 @@ public final class HatComputeProvider implements ComputeProvider {
             return new OperationSupportDescriptor(operationId, OperationSupport.DELEGATED, CPU_FALLBACK_BACKEND_ID);
         }
 
+<<<<<<< HEAD
+=======
+        private OperationSupport nonNegativeFiniteFloatConstraint(
+                Map<String, String> constraints, String key) {
+            String value = constraints.get(key);
+            if (value == null) return OperationSupport.DELEGATED;
+            try {
+                float parsed = Float.parseFloat(value);
+                return Float.isFinite(parsed) && parsed >= 0.0f
+                        ? OperationSupport.DELEGATED : OperationSupport.UNSUPPORTED;
+            } catch (NumberFormatException invalid) {
+                return OperationSupport.UNKNOWN;
+            }
+        }
+
+        private OperationSupport finiteFloatRangeConstraint(
+                Map<String, String> constraints, String key, float minimum, float maximum) {
+            String value = constraints.get(key);
+            if (value == null) return OperationSupport.DELEGATED;
+            try {
+                float parsed = Float.parseFloat(value);
+                if (!Float.isFinite(parsed)) return OperationSupport.UNSUPPORTED;
+                return parsed >= minimum && parsed <= maximum
+                        ? OperationSupport.DELEGATED : OperationSupport.UNSUPPORTED;
+            } catch (NumberFormatException invalid) {
+                return OperationSupport.UNKNOWN;
+            }
+        }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         private static boolean isF32(String dtype) {
             return "F32".equalsIgnoreCase(dtype);
         }

@@ -56,7 +56,18 @@ public final class ModelConversionPlanner {
                     "target capability provider returned a null compatibility report");
         }
 
+<<<<<<< HEAD
         return new ConversionPlan(source.identity(), source.sourceFormat(), target, report);
+=======
+        java.util.List<TransformationStep> transformations = capability == null
+                ? java.util.List.of()
+                : java.util.List.copyOf(Objects.requireNonNull(
+                        capability.planTransformations(source),
+                        "target capability provider returned null transformations"));
+
+        return new ConversionPlan(
+                source.identity(), source.sourceFormat(), target, report, transformations);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     public boolean supportsTarget(String targetFormat) {

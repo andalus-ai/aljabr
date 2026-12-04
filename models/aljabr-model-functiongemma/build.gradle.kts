@@ -20,6 +20,10 @@ repositories {
 dependencies {
     api(project(":core:aljabr-core"))
     api(project(":spi:aljabr-spi-model"))
+<<<<<<< HEAD
+=======
+    api(project(":spi:aljabr-spi-inference"))
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     api(project(":models:aljabr-model-gemma3"))
     implementation(project(":spi:aljabr-spi-tokenizer"))
     api(project(":engine:safetensor:aljabr-safetensor-loader"))

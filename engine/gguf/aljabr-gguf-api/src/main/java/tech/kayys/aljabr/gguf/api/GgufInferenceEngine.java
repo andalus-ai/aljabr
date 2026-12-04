@@ -39,7 +39,11 @@ import java.util.concurrent.Callable;
  */
 public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable {
 
+<<<<<<< HEAD
     private final Map<String, GgufBackend> backends = new ConcurrentHashMap<>();
+=======
+    private final Map<String, GgufBackendRegistration> backends = new ConcurrentHashMap<>();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private final List<GgufBackendProvider> providers;
     private final ProviderDecisionObserver decisionObserver;
     private final ExecutionObserver executionObserver;
@@ -92,16 +96,50 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
     }
 
     public synchronized GgufBackend loadModel(String modelId, Path modelPath, Map<String, Object> config) throws Exception {
+<<<<<<< HEAD
         GgufBackendSelection selection = GgufBackendSelection.resolve(config);
         GgufBackendProvider provider = selectProvider(modelPath, selection);
         if (executionObserver == ExecutionObserver.NOOP) {
             GgufBackend backend = provider.create(modelPath, config);
             backends.put(modelId, backend);
+=======
+        return loadModel(modelId, modelPath, config, null);
+    }
+
+    /**
+     * Load a model while requiring the selected provider to implement the
+     * supplied modalities and tasks. A null requirement preserves legacy
+     * generation-only provider selection.
+     */
+    public synchronized GgufBackend loadModel(
+            String modelId,
+            Path modelPath,
+            Map<String, Object> config,
+            GgufCapabilitySet requiredCapabilities) throws Exception {
+        Objects.requireNonNull(modelId, "modelId");
+        if (modelId.isBlank()) {
+            throw new IllegalArgumentException("modelId must not be blank");
+        }
+        if (backends.containsKey(modelId)) {
+            throw new IllegalStateException(
+                    "A GGUF backend is already registered for model ID '" + modelId
+                            + "'; unload it before loading a replacement");
+        }
+        GgufBackendSelection selection = GgufBackendSelection.resolve(config);
+        GgufBackendProvider provider = selectProvider(modelPath, selection, requiredCapabilities);
+        if (executionObserver == ExecutionObserver.NOOP) {
+            GgufBackend backend = provider.create(modelPath, config);
+            backends.put(modelId, registrationFor(backend));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             return backend;
         }
         return observeLifecycle("gguf.model.load", provider.id(), () -> {
             GgufBackend backend = provider.create(modelPath, config);
+<<<<<<< HEAD
             backends.put(modelId, backend);
+=======
+            backends.put(modelId, registrationFor(backend));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             return backend;
         });
     }
@@ -157,6 +195,7 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
     }
 
     public synchronized void unloadModel(String modelId) {
+<<<<<<< HEAD
         GgufBackend removed = backends.remove(modelId);
         if (removed != null) {
             if (executionObserver == ExecutionObserver.NOOP) {
@@ -165,6 +204,19 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                 observeLifecycleUnchecked("gguf.model.unload", removed.name(), removed::close);
             }
         }
+=======
+        GgufBackendRegistration removed = backends.remove(modelId);
+        if (removed != null) removed.retire();
+    }
+
+    private GgufBackendRegistration registrationFor(GgufBackend backend) {
+        return new GgufBackendRegistration(backend, () -> closeBackend(backend));
+    }
+
+    private void closeBackend(GgufBackend backend) {
+        if (executionObserver == ExecutionObserver.NOOP) backend.close();
+        else observeLifecycleUnchecked("gguf.model.unload", backend.name(), backend::close);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
@@ -184,7 +236,13 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
         activeCount.incrementAndGet();
         totalCount.incrementAndGet();
         try {
+<<<<<<< HEAD
             return executeObserved(backendFor(modelId), request, null);
+=======
+            try (GgufBackendRegistration.Lease lease = leaseFor(modelId)) {
+                return executeObserved(lease.backend(), request, null);
+            }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         } catch (Exception error) {
             failedCount.incrementAndGet();
             if (error instanceof InferenceException inferenceException) {
@@ -246,7 +304,13 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
         activeCount.incrementAndGet();
         totalCount.incrementAndGet();
         try {
+<<<<<<< HEAD
             return executeObserved(backendFor(modelId), request, context);
+=======
+            try (GgufBackendRegistration.Lease lease = leaseFor(modelId)) {
+                return executeObserved(lease.backend(), request, context);
+            }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         } catch (Exception error) {
             failedCount.incrementAndGet();
             if (error instanceof InferenceException inferenceException) {
@@ -277,15 +341,24 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
             activeCount.incrementAndGet();
             totalCount.incrementAndGet();
             try {
+<<<<<<< HEAD
                 GgufBackend backend = backendFor(modelId);
                 return observeStream(backend, () -> backend.stream(request));
+=======
+                GgufBackendRegistration.Lease lease = leaseFor(modelId);
+                GgufBackend backend = lease.backend();
+                return observeStream(lease, () -> backend.stream(request));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             } catch (Exception error) {
                 failedCount.incrementAndGet();
                 activeCount.decrementAndGet();
                 return Multi.createFrom().failure(error);
+<<<<<<< HEAD
             } catch (Error fatal) {
                 activeCount.decrementAndGet();
                 throw fatal;
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
         });
     }
@@ -298,8 +371,14 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
             activeCount.incrementAndGet();
             totalCount.incrementAndGet();
             try {
+<<<<<<< HEAD
                 GgufBackend backend = backendFor(modelId);
                 return observeStream(backend, () -> backend.stream(request, context));
+=======
+                GgufBackendRegistration.Lease lease = leaseFor(modelId);
+                GgufBackend backend = lease.backend();
+                return observeStream(lease, () -> backend.stream(request, context));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             } catch (Exception error) {
                 failedCount.incrementAndGet();
                 activeCount.decrementAndGet();
@@ -314,8 +393,14 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
      * assembled. Completion, failure and cancellation have distinct outcomes.
      */
     private Multi<StreamingInferenceChunk> observeStream(
+<<<<<<< HEAD
             GgufBackend backend,
             Supplier<Multi<StreamingInferenceChunk>> streamSupplier) {
+=======
+            GgufBackendRegistration.Lease lease,
+            Supplier<Multi<StreamingInferenceChunk>> streamSupplier) {
+        GgufBackend backend = lease.backend();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         ExecutionScope scope = null;
         if (executionObserver != ExecutionObserver.NOOP) {
             DiagnosticContext context = DiagnosticContext.builder()
@@ -333,7 +418,11 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
             if (activeScope == null) {
                 return stream
                         .onFailure().invoke(failure -> failedCount.incrementAndGet())
+<<<<<<< HEAD
                         .onTermination().invoke(() -> activeCount.decrementAndGet());
+=======
+                        .onTermination().invoke(() -> { activeCount.decrementAndGet(); lease.close(); });
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
             return stream
                     .onFailure().invoke(failure -> {
@@ -347,6 +436,10 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                             executionObserverFailureCount.incrementAndGet();
                         }
                         activeCount.decrementAndGet();
+<<<<<<< HEAD
+=======
+                        lease.close();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     });
         } catch (RuntimeException failure) {
             failedCount.incrementAndGet();
@@ -359,8 +452,25 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                 }
             } finally {
                 activeCount.decrementAndGet();
+<<<<<<< HEAD
             }
             return Multi.createFrom().failure(failure);
+=======
+                lease.close();
+            }
+            return Multi.createFrom().failure(failure);
+        } catch (Error fatal) {
+            try {
+                if (activeScope != null) activeScope.fail(fatal);
+                if (activeScope != null && activeScope.observerFailure().isPresent()) {
+                    executionObserverFailureCount.incrementAndGet();
+                }
+            } finally {
+                activeCount.decrementAndGet();
+                lease.close();
+            }
+            throw fatal;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
     }
 
@@ -370,6 +480,7 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
             activeCount.incrementAndGet();
             totalCount.incrementAndGet();
             try {
+<<<<<<< HEAD
                 GgufBackend backend = backendFor(modelId);
                 if (executionObserver == ExecutionObserver.NOOP) {
                     return backend.embed(request)
@@ -377,6 +488,21 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                             .onTermination().invoke(() -> activeCount.decrementAndGet());
                 }
                 return observeEmbedding(backend, () -> backend.embed(request));
+=======
+                GgufBackendRegistration.Lease lease = leaseFor(modelId);
+                GgufBackend backend = lease.backend();
+                if (executionObserver == ExecutionObserver.NOOP) {
+                    try {
+                        return backend.embed(request)
+                                .onFailure().invoke(failure -> failedCount.incrementAndGet())
+                                .onTermination().invoke(() -> { activeCount.decrementAndGet(); lease.close(); });
+                    } catch (RuntimeException | Error failure) {
+                        lease.close();
+                        throw failure;
+                    }
+                }
+                return observeEmbedding(lease, () -> backend.embed(request));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             } catch (Exception error) {
                 failedCount.incrementAndGet();
                 activeCount.decrementAndGet();
@@ -393,8 +519,14 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
      * supplier is invoked only after subscription to the deferred Uni.
      */
     private Uni<EmbeddingResponse> observeEmbedding(
+<<<<<<< HEAD
             GgufBackend backend,
             Supplier<Uni<EmbeddingResponse>> embeddingSupplier) {
+=======
+            GgufBackendRegistration.Lease lease,
+            Supplier<Uni<EmbeddingResponse>> embeddingSupplier) {
+        GgufBackend backend = lease.backend();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         ExecutionScope scope = null;
         if (executionObserver != ExecutionObserver.NOOP) {
             DiagnosticContext context = DiagnosticContext.builder()
@@ -412,7 +544,11 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
             if (activeScope == null) {
                 return embedding
                         .onFailure().invoke(failure -> failedCount.incrementAndGet())
+<<<<<<< HEAD
                         .onTermination().invoke(() -> activeCount.decrementAndGet());
+=======
+                        .onTermination().invoke(() -> { activeCount.decrementAndGet(); lease.close(); });
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
             return embedding
                     .onItem().invoke(item -> activeScope.succeed())
@@ -426,6 +562,10 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                             executionObserverFailureCount.incrementAndGet();
                         }
                         activeCount.decrementAndGet();
+<<<<<<< HEAD
+=======
+                        lease.close();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     });
         } catch (RuntimeException failure) {
             failedCount.incrementAndGet();
@@ -436,6 +576,10 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                 }
             } finally {
                 activeCount.decrementAndGet();
+<<<<<<< HEAD
+=======
+                lease.close();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
             return Uni.createFrom().failure(failure);
         } catch (Error fatal) {
@@ -443,6 +587,10 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
             if (activeScope.observerFailure().isPresent()) {
                 executionObserverFailureCount.incrementAndGet();
             }
+<<<<<<< HEAD
+=======
+            lease.close();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             throw fatal;
         }
     }
@@ -485,6 +633,7 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
     }
 
     @Override
+<<<<<<< HEAD
     public void close() {
         if (executionObserver == ExecutionObserver.NOOP) {
             backends.values().forEach(GgufBackend::close);
@@ -508,6 +657,45 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                     "No GGUF model loaded with id: " + modelId + ". Loaded models: " + backends.keySet());
         }
         return backend;
+=======
+    public synchronized void close() {
+        // Detach the complete set before invoking provider code. This makes
+        // shutdown idempotent and prevents a failing close from leaving models
+        // registered or causing already-attempted backends to be closed twice.
+        List<GgufBackendRegistration> closing = new ArrayList<>(backends.values());
+        backends.clear();
+        initialized = false;
+
+        Throwable firstFailure = null;
+        for (GgufBackendRegistration registration : closing) {
+            try {
+                registration.retire();
+            } catch (RuntimeException | Error failure) {
+                if (firstFailure == null) {
+                    firstFailure = failure;
+                } else if (firstFailure != failure) {
+                    firstFailure.addSuppressed(failure);
+                }
+            }
+        }
+
+        if (firstFailure instanceof RuntimeException runtimeFailure) {
+            throw runtimeFailure;
+        }
+        if (firstFailure instanceof Error fatalFailure) {
+            throw fatalFailure;
+        }
+    }
+
+    private synchronized GgufBackendRegistration.Lease leaseFor(String modelId) {
+        GgufBackendRegistration registration = backends.get(modelId);
+        if (registration == null) {
+            if (backends.size() == 1) registration = backends.values().iterator().next();
+            else throw new InferenceException(
+                    "No GGUF model loaded with id: " + modelId + ". Loaded models: " + backends.keySet());
+        }
+        return registration.acquire();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**
@@ -543,7 +731,12 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
         }
     }
 
+<<<<<<< HEAD
     private GgufBackendProvider selectProvider(Path modelPath, GgufBackendSelection selection) {
+=======
+    private GgufBackendProvider selectProvider(
+            Path modelPath, GgufBackendSelection selection, GgufCapabilitySet requiredCapabilities) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         if (selection.explicit()) {
             for (GgufBackendProvider provider : providers) {
                 if (!matches(provider, selection.normalizedValue())) {
@@ -557,9 +750,41 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                             "Requested GGUF backend '" + selection.requestedValue()
                                     + "' is not available. Available: " + availableIds());
                 }
+<<<<<<< HEAD
                 observe(provider, ProviderDecisionEvent.Decision.SELECTED,
                         "explicit provider selection; readiness probe intentionally bypassed",
                         ProviderDecisionEvent.SelectionMode.EXPLICIT);
+=======
+                if (requiredCapabilities != null) {
+                    try {
+                        GgufBackendCapability capability = probeProvider(provider, modelPath);
+                        String incompatibility = incompatibilityReason(capability, requiredCapabilities);
+                        if (incompatibility != null) {
+                            observe(provider, ProviderDecisionEvent.Decision.NOT_READY,
+                                    incompatibility, ProviderDecisionEvent.SelectionMode.EXPLICIT);
+                            throw new InferenceException(
+                                    "Explicitly requested GGUF backend '" + provider.id()
+                                            + "' does not satisfy required capabilities: " + incompatibility);
+                        }
+                    } catch (InferenceException failure) {
+                        throw failure;
+                    } catch (Exception failure) {
+                        observe(provider, ProviderDecisionEvent.Decision.PROBE_FAILED,
+                                "required-capability probe failed: " + failure.getClass().getSimpleName(),
+                                ProviderDecisionEvent.SelectionMode.EXPLICIT);
+                        throw new InferenceException(
+                                "Could not verify required capabilities for explicitly requested GGUF backend '"
+                                        + provider.id() + "'", failure);
+                    }
+                    observe(provider, ProviderDecisionEvent.Decision.SELECTED,
+                            "explicit provider selection satisfies required GGUF capabilities",
+                            ProviderDecisionEvent.SelectionMode.EXPLICIT);
+                } else {
+                    observe(provider, ProviderDecisionEvent.Decision.SELECTED,
+                            "explicit provider selection; readiness probe intentionally bypassed",
+                            ProviderDecisionEvent.SelectionMode.EXPLICIT);
+                }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 return provider;
             }
             observe(selection.normalizedValue(), 0, ProviderDecisionEvent.Decision.REJECTED,
@@ -581,16 +806,27 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                 continue;
             }
             try {
+<<<<<<< HEAD
                 GgufBackendCapability capability = provider.probe(modelPath);
                 if (capability != null && capability.generationReady()) {
                     String reason = skipped == 0
                             ? "provider is generation-ready and has the highest available priority"
                             : "provider is generation-ready; selected after " + skipped
                                     + " higher-priority candidate(s) were skipped";
+=======
+                GgufBackendCapability capability = probeProvider(provider, modelPath);
+                String incompatibility = incompatibilityReason(capability, requiredCapabilities);
+                if (capability != null && capability.generationReady() && incompatibility == null) {
+                    String reason = skipped == 0
+                            ? "provider is ready and satisfies required GGUF capabilities"
+                            : "provider is ready and satisfies required GGUF capabilities after "
+                                    + skipped + " higher-priority candidate(s) were skipped";
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     observe(provider, ProviderDecisionEvent.Decision.SELECTED,
                             reason, ProviderDecisionEvent.SelectionMode.AUTO);
                     return provider;
                 }
+<<<<<<< HEAD
                 String reason = capability == null
                         ? "probe returned no capability"
                         : capability.reason() == null || capability.reason().isBlank()
@@ -599,6 +835,18 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                 readiness.add(provider.id() + ": " + reason);
                 observe(provider, ProviderDecisionEvent.Decision.NOT_READY,
                         "provider is not generation-ready", ProviderDecisionEvent.SelectionMode.AUTO);
+=======
+                String reason = incompatibility != null
+                        ? incompatibility
+                        : capability == null
+                                ? "probe returned no capability"
+                                : capability.reason() == null || capability.reason().isBlank()
+                                        ? "generation is not ready"
+                                        : capability.reason();
+                readiness.add(provider.id() + ": " + reason);
+                observe(provider, ProviderDecisionEvent.Decision.NOT_READY,
+                        reason, ProviderDecisionEvent.SelectionMode.AUTO);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 skipped++;
             } catch (Exception error) {
                 readiness.add(provider.id() + ": probe failed (" + error.getClass().getSimpleName() + ")");
@@ -615,6 +863,27 @@ public final class GgufInferenceEngine implements InferenceEngine, AutoCloseable
                         + ". Select a provider explicitly only for deliberate testing, or install a compatible backend.");
     }
 
+<<<<<<< HEAD
+=======
+    private static String incompatibilityReason(
+            GgufBackendCapability capability, GgufCapabilitySet requiredCapabilities) {
+        if (capability == null) {
+            return "provider probe returned no capability";
+        }
+        if (!capability.generationReady()) {
+            return capability.reason() == null || capability.reason().isBlank()
+                    ? "provider is not generation-ready"
+                    : capability.reason();
+        }
+        if (requiredCapabilities == null) {
+            return null;
+        }
+        GgufCapabilityMatch match = GgufCapabilityMatcher.match(
+                requiredCapabilities, capability.capabilities());
+        return match.compatible() ? null : match.diagnostic();
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private void observe(
             GgufBackendProvider provider,
             ProviderDecisionEvent.Decision decision,

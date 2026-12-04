@@ -60,6 +60,7 @@ public final class EmbeddingGemma2AudioSubsampling {
         float[][][][] hidden = new float[batch][1][time][this.inputFeatures];
         for (int b = 0; b < batch; b++) {
             for (int t = 0; t < time; t++) {
+<<<<<<< HEAD
                 if (inputFeaturesMask == null || inputFeaturesMask[b][t]) {
                     System.arraycopy(inputFeatures[b][t], 0, hidden[b][0][t], 0, this.inputFeatures);
                 }
@@ -70,6 +71,20 @@ public final class EmbeddingGemma2AudioSubsampling {
         hidden = applyLayer(hidden, weights.layer0(), 1, firstChannels);
         mask = downsampleMask(mask);
         hidden = applyLayer(hidden, weights.layer1(), firstChannels, secondChannels);
+=======
+                System.arraycopy(inputFeatures[b][t], 0, hidden[b][0][t], 0, this.inputFeatures);
+            }
+        }
+
+        // Gemma4 applies the current time mask immediately before each Conv2d.
+        // The first convolution can produce non-zero values at masked output
+        // positions from neighboring valid frames, so the downsampled mask
+        // must be applied again before the second convolution.
+        boolean[][] mask = copyMask(inputFeaturesMask);
+        hidden = applyLayer(hidden, weights.layer0(), 1, firstChannels, mask);
+        mask = downsampleMask(mask);
+        hidden = applyLayer(hidden, weights.layer1(), firstChannels, secondChannels, mask);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         mask = downsampleMask(mask);
 
         int outputTime = hidden[0][0].length;
@@ -94,7 +109,15 @@ public final class EmbeddingGemma2AudioSubsampling {
     }
 
     private float[][][][] applyLayer(
+<<<<<<< HEAD
             float[][][][] input, ConvLayerWeights layer, int inputChannels, int outputChannels) {
+=======
+            float[][][][] input,
+            ConvLayerWeights layer,
+            int inputChannels,
+            int outputChannels,
+            boolean[][] inputMask) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         int batch = input.length;
         int inputTime = input[0][0].length;
         int inputFrequency = input[0][0][0].length;
@@ -111,6 +134,10 @@ public final class EmbeddingGemma2AudioSubsampling {
                             for (int ky = 0; ky < KERNEL; ky++) {
                                 int iy = oy * STRIDE + ky - PADDING;
                                 if (iy < 0 || iy >= inputTime) continue;
+<<<<<<< HEAD
+=======
+                                if (inputMask != null && !inputMask[b][iy]) continue;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                                 for (int kx = 0; kx < KERNEL; kx++) {
                                     int ix = ox * STRIDE + kx - PADDING;
                                     if (ix >= 0 && ix < inputFrequency) {

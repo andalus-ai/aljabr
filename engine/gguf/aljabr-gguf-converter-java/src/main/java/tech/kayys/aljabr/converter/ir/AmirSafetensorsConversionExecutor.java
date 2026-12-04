@@ -34,9 +34,15 @@ import java.util.Objects;
  * Safetensors. Tensor payloads are copied directly from their referenced
  * source ranges in bounded chunks; no tensor is materialized as a heap array.
  *
+<<<<<<< HEAD
  * <p>Opaque AMIR extensions cannot be represented in a Safetensors file.
  * A PARTIAL plan therefore requires explicit acknowledgement, and the result
  * reports exactly which extension keys were not transferred.
+=======
+ * <p>Versioned metadata envelopes preserve typed tensors, graph collections,
+ * assets, and components. Opaque model/tensor extensions that have no
+ * Safetensors representation are reported by the shared fidelity evaluator.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  */
 public final class AmirSafetensorsConversionExecutor implements ModelConversionExecutor {
 
@@ -124,7 +130,12 @@ public final class AmirSafetensorsConversionExecutor implements ModelConversionE
             String outputKey = key.startsWith("safetensors.")
                     ? key.substring("safetensors.".length()) : key;
             if (outputKey.startsWith(AmirTypedMetadataCodec.PREFIX)
+<<<<<<< HEAD
                     || AmirTensorTypeCodec.isEncodedKey(outputKey)) {
+=======
+                    || AmirTensorTypeCodec.isEncodedKey(outputKey)
+                    || AmirModelLayerCodec.isEncodedKey(outputKey)) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 throw new IOException("Source metadata key uses a reserved AMIR envelope namespace: " + outputKey);
             }
             String previous = metadata.putIfAbsent(outputKey, entry.getValue());
@@ -134,6 +145,7 @@ public final class AmirSafetensorsConversionExecutor implements ModelConversionE
             }
         }
 
+<<<<<<< HEAD
         AmirTypedMetadataCodec.encode(model.typedMetadata()).forEach((key, value) ->
                 putUniqueMetadata(metadata, key, value));
         AmirTensorTypeCodec.encode(model.tensors()).forEach((key, value) ->
@@ -141,6 +153,24 @@ public final class AmirSafetensorsConversionExecutor implements ModelConversionE
         model.architectureDescriptor().ifPresent(descriptor ->
                 putUniqueMetadata(metadata, AmirArchitectureDescriptorCodec.KEY,
                         AmirArchitectureDescriptorCodec.encode(descriptor)));
+=======
+        for (Map.Entry<String, String> entry
+                : AmirTypedMetadataCodec.encode(model.typedMetadata()).entrySet()) {
+            putUniqueMetadata(metadata, entry.getKey(), entry.getValue());
+        }
+        for (Map.Entry<String, String> entry
+                : AmirTensorTypeCodec.encode(model.tensors()).entrySet()) {
+            putUniqueMetadata(metadata, entry.getKey(), entry.getValue());
+        }
+        if (model.architectureDescriptor().isPresent()) {
+            putUniqueMetadata(metadata, AmirArchitectureDescriptorCodec.KEY,
+                    AmirArchitectureDescriptorCodec.encode(model.architectureDescriptor().orElseThrow()));
+        }
+        for (Map.Entry<String, String> entry
+                : AmirModelLayerCodec.encode(model).entrySet()) {
+            putUniqueMetadata(metadata, entry.getKey(), entry.getValue());
+        }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         Path parent = target.getParent();
         Files.createDirectories(parent);
@@ -195,10 +225,27 @@ public final class AmirSafetensorsConversionExecutor implements ModelConversionE
         if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
             throw new IOException("Conversion plan is UNSUPPORTED: " + plan.compatibility().diagnostics());
         }
+<<<<<<< HEAD
         if (hasUntransferredExtensions(model)
                 && fidelity != CompatibilityReport.ConversionFidelity.PARTIAL) {
             throw new IOException("AMIR model or tensor extensions cannot be silently omitted; "
                     + "the plan must be PARTIAL");
+=======
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        if (!plan.transformations().isEmpty()
+                && !plan.transformations().equals(capability.planTransformations(model))) {
+            throw new IOException("Conversion plan transformations do not match the target capability strategy");
+        }
+        CompatibilityReport assessed = capability.assess(model);
+        if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
+            throw new IOException("Safetensors target capability assessment is UNSUPPORTED: "
+                    + assessed.diagnostics());
+        }
+        if (assessed.fidelity() == CompatibilityReport.ConversionFidelity.PARTIAL
+                && fidelity == CompatibilityReport.ConversionFidelity.FULL) {
+            throw new IOException("The target capability profile requires PARTIAL fidelity: "
+                    + assessed.diagnostics());
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
         if (fidelity == CompatibilityReport.ConversionFidelity.PARTIAL && !acknowledgePartial) {
             throw new IOException("Conversion plan is PARTIAL; explicit acknowledgement is required: "
@@ -206,11 +253,14 @@ public final class AmirSafetensorsConversionExecutor implements ModelConversionE
         }
     }
 
+<<<<<<< HEAD
     private static boolean hasUntransferredExtensions(ModelDescriptor model) {
         return !model.extensions().isEmpty()
                 || model.tensors().stream().anyMatch(tensor -> !tensor.extensions().isEmpty());
     }
 
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static List<String> untransferredExtensionKeys(ModelDescriptor model) {
         List<String> keys = new ArrayList<>();
         model.extensions().keySet().forEach(key -> keys.add("model:" + key));

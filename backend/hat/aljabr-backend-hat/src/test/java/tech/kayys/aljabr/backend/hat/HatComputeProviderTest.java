@@ -110,6 +110,7 @@ class HatComputeProviderTest {
             }
             assertInstanceOf(CpuBackend.class,
                     session.computeBackends().get(HatComputeProvider.CPU_FALLBACK_BACKEND_ID));
+<<<<<<< HEAD
             assertEquals(OperationSupport.DELEGATED,
                     session.operationSupport("tensor.reshape", Map.of()).support());
             assertEquals(OperationSupport.DELEGATED,
@@ -120,6 +121,22 @@ class HatComputeProviderTest {
                     session.operationSupport("tensor.unsqueeze", Map.of()).support());
             assertEquals(OperationSupport.DELEGATED,
                     session.operationSupport("tensor.squeeze", Map.of()).support());
+=======
+            for (String operation : Set.of(
+                    "tensor.reshape", "tensor.flatten", "tensor.unsqueeze", "tensor.squeeze")) {
+                assertEquals(OperationSupport.UNKNOWN,
+                        session.operationSupport(operation, Map.of()).support(), operation);
+                assertEquals(OperationSupport.UNKNOWN,
+                        session.operationSupport(operation, Map.of("contiguous", "maybe")).support(), operation);
+                assertEquals(OperationSupport.DELEGATED,
+                        session.operationSupport(operation, Map.of("contiguous", "true")).support(), operation);
+                assertEquals(HatComputeProvider.CPU_FALLBACK_BACKEND_ID,
+                        session.operationSupport(operation, Map.of("contiguous", "true")).effectiveBackendId(),
+                        operation);
+                assertEquals(OperationSupport.UNSUPPORTED,
+                        session.operationSupport(operation, Map.of("contiguous", "false")).support(), operation);
+            }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             assertEquals(OperationSupport.UNKNOWN,
                     session.operationSupport("tensor.slice", Map.of()).support());
             assertEquals(OperationSupport.UNSUPPORTED,
@@ -212,6 +229,10 @@ class HatComputeProviderTest {
             assertEquals(OperationSupport.DELEGATED,
                     session.operationSupport("tensor.conv2d", Map.of(
                             "dtype", "F32", "rank", "4", "weight_dtype", "F32", "groups", "1",
+<<<<<<< HEAD
+=======
+                            "input_channels", "4", "output_channels", "8", "weight_input_channels", "4",
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                             "bias_present", "false", "stride", "1", "dilation", "1", "padding", "0")).support());
             assertEquals(OperationSupport.UNKNOWN,
                     session.operationSupport("tensor.conv2d", Map.of(
@@ -221,13 +242,38 @@ class HatComputeProviderTest {
                     session.operationSupport("tensor.conv2d", Map.of(
                             "dtype", "F32", "rank", "4", "weight_dtype", "F16", "groups", "1",
                             "bias_present", "false", "stride", "1", "dilation", "1", "padding", "0")).support());
+<<<<<<< HEAD
             assertEquals(OperationSupport.UNSUPPORTED,
+=======
+            assertEquals(OperationSupport.UNKNOWN,
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     session.operationSupport("tensor.conv2d", Map.of(
                             "dtype", "F32", "rank", "4", "weight_dtype", "F32", "groups", "2",
                             "bias_present", "false", "stride", "1", "dilation", "1", "padding", "0")).support());
             assertEquals(OperationSupport.DELEGATED,
+<<<<<<< HEAD
                     session.operationSupport("tensor.max_pool2d", Map.of(
                             "dtype", "F32", "rank", "4", "kernel_size", "2", "stride", "2", "padding", "0")).support());
+=======
+                    session.operationSupport("tensor.conv2d", Map.of(
+                            "dtype", "F32", "rank", "4", "weight_dtype", "F32", "groups", "2",
+                            "input_channels", "4", "output_channels", "8", "weight_input_channels", "2",
+                            "bias_present", "false", "stride", "1", "dilation", "1", "padding", "0")).support());
+            assertEquals(OperationSupport.UNSUPPORTED,
+                    session.operationSupport("tensor.conv2d", Map.of(
+                            "dtype", "F32", "rank", "4", "weight_dtype", "F32", "groups", "2",
+                            "input_channels", "4", "output_channels", "7", "weight_input_channels", "2",
+                            "bias_present", "false", "stride", "1", "dilation", "1", "padding", "0")).support());
+            assertEquals(OperationSupport.UNSUPPORTED,
+                    session.operationSupport("tensor.conv2d", Map.of(
+                            "dtype", "F32", "rank", "4", "weight_dtype", "F32", "groups", "2",
+                            "input_channels", "4", "output_channels", "8", "weight_input_channels", "4",
+                            "bias_present", "false", "stride", "1", "dilation", "1", "padding", "0")).support());
+            assertEquals(OperationSupport.DELEGATED,
+                    session.operationSupport("tensor.max_pool2d", Map.of(
+                            "dtype", "F32", "rank", "4", "input_height", "4", "input_width", "4",
+                            "kernel_size", "2", "stride", "2", "padding", "0")).support());
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             assertEquals(OperationSupport.UNSUPPORTED,
                     session.operationSupport("tensor.max_pool2d", Map.of(
                             "dtype", "F32", "rank", "3", "kernel_size", "2", "stride", "2", "padding", "0")).support());
@@ -235,7 +281,12 @@ class HatComputeProviderTest {
                     session.operationSupport("tensor.max_pool2d", Map.of("dtype", "F32", "rank", "4")).support());
             assertEquals(OperationSupport.DELEGATED,
                     session.operationSupport("tensor.adaptive_avg_pool2d", Map.of(
+<<<<<<< HEAD
                             "dtype", "F32", "rank", "4", "output_h", "1", "output_w", "1")).support());
+=======
+                            "dtype", "F32", "rank", "4", "input_height", "4", "input_width", "4",
+                            "output_h", "1", "output_w", "1")).support());
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             assertEquals(OperationSupport.UNSUPPORTED,
                     session.operationSupport("tensor.adaptive_avg_pool2d", Map.of(
                             "dtype", "F32", "rank", "4", "output_h", "0", "output_w", "1")).support());
@@ -308,10 +359,20 @@ class HatComputeProviderTest {
                     session.operationSupport("tensor.dropout", Map.of()).support());
             assertEquals(OperationSupport.UNKNOWN,
                     session.operationSupport("tensor.dropout", Map.of("training", "true", "p", "0.25")).support());
+<<<<<<< HEAD
             assertEquals(OperationSupport.DELEGATED,
                     session.operationSupport("tensor.dropout", Map.of(
                             "training", "false", "p", "0.25", "dtype", "Q4_0")).support());
             assertEquals(OperationSupport.DELEGATED,
+=======
+            assertEquals(OperationSupport.NATIVE,
+                    session.operationSupport("tensor.dropout", Map.of(
+                            "training", "false", "p", "0.25", "dtype", "Q4_0")).support());
+            assertEquals(null,
+                    session.operationSupport("tensor.dropout", Map.of(
+                            "training", "false", "p", "0.25", "dtype", "Q4_0")).effectiveBackendId());
+            assertEquals(OperationSupport.NATIVE,
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     session.operationSupport("tensor.dropout", Map.of(
                             "training", "true", "p", "0", "dtype", "Q4_0")).support());
             assertEquals(OperationSupport.DELEGATED,
@@ -829,6 +890,48 @@ class HatComputeProviderTest {
         }
     }
     @Test
+<<<<<<< HEAD
+=======
+    void poolingCapabilitiesRequireValidInputSpatialDimensions() throws Exception {
+        HatComputeProvider provider = new HatComputeProvider();
+        provider.initialize(new ProviderContext("test", Map.of()));
+        try (ProviderSession session = provider.openSession(provider.devices().get(0))) {
+            assertEquals(OperationSupport.UNKNOWN,
+                    session.operationSupport("tensor.max_pool2d", Map.of(
+                            "dtype", "F32", "rank", "4",
+                            "kernel_size", "2", "stride", "2", "padding", "0")).support());
+            assertEquals(OperationSupport.UNKNOWN,
+                    session.operationSupport("tensor.adaptive_avg_pool2d", Map.of(
+                            "dtype", "F32", "rank", "4", "output_h", "1", "output_w", "1")).support());
+
+            assertEquals(OperationSupport.DELEGATED,
+                    session.operationSupport("tensor.max_pool2d", Map.of(
+                            "dtype", "F32", "rank", "4", "input_height", "4", "input_width", "4",
+                            "kernel_size", "2", "stride", "2", "padding", "0")).support());
+            assertEquals(OperationSupport.UNSUPPORTED,
+                    session.operationSupport("tensor.max_pool2d", Map.of(
+                            "dtype", "F32", "rank", "4", "input_height", "1", "input_width", "1",
+                            "kernel_size", "3", "stride", "1", "padding", "0")).support());
+            assertEquals(OperationSupport.UNSUPPORTED,
+                    session.operationSupport("tensor.max_pool2d", Map.of(
+                            "dtype", "F32", "rank", "4", "input_height", "0", "input_width", "4",
+                            "kernel_size", "2", "stride", "2", "padding", "0")).support());
+
+            assertEquals(OperationSupport.DELEGATED,
+                    session.operationSupport("tensor.adaptive_avg_pool2d", Map.of(
+                            "dtype", "F32", "rank", "4", "input_height", "4", "input_width", "4",
+                            "output_h", "1", "output_w", "1")).support());
+            assertEquals(OperationSupport.UNSUPPORTED,
+                    session.operationSupport("tensor.adaptive_avg_pool2d", Map.of(
+                            "dtype", "F32", "rank", "4", "input_height", "4", "input_width", "0",
+                            "output_h", "1", "output_w", "1")).support());
+        } finally {
+            provider.close();
+        }
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void castAndDeviceIdentityPreserveHatOwnershipWithoutUnsafeCpuFallback() {
         CpuBackend cpu = new CpuBackend();
         HatComputeBackend hat = new HatComputeBackend(cpu);

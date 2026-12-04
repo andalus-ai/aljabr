@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.core.memory.helixdb;
 
+<<<<<<< HEAD
 import tech.kayys.aljabr.core.memory.ManagedArena;
 import tech.kayys.aljabr.core.memory.UnifiedMemoryStore;
 
@@ -305,6 +306,30 @@ public final class HelixDbMemoryStore implements UnifiedMemoryStore {
             public Config build() {
                 return new Config(maxStorageMiB);
             }
+=======
+import tech.kayys.aljabr.core.memory.offheap.OffHeapMemoryStore;
+
+/**
+ * @deprecated This historical HelixDB name is an ephemeral in-process FFM
+ * store, not a HelixDB integration. Use {@link OffHeapMemoryStore}.
+ */
+@Deprecated(forRemoval = true)
+public final class HelixDbMemoryStore extends OffHeapMemoryStore {
+    public HelixDbMemoryStore(String ignoredPath) { super(); }
+    public HelixDbMemoryStore(String ignoredPath, Config config) {
+        super(new OffHeapMemoryStore.Config(config.maxStorageMiB()));
+    }
+    /** @deprecated use {@link OffHeapMemoryStore.Config}. */
+    @Deprecated(forRemoval = true)
+    public record Config(long maxStorageMiB) {
+        public static Config defaults() { return new Config(512L); }
+        public static Config forTest() { return new Config(32L); }
+        public static Builder builder() { return new Builder(); }
+        public static final class Builder {
+            private long maxStorageMiB = 512L;
+            public Builder maxStorageMiB(long value) { this.maxStorageMiB = value; return this; }
+            public Config build() { return new Config(maxStorageMiB); }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
     }
 }

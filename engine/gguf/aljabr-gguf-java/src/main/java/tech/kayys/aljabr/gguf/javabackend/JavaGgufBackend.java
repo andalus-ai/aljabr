@@ -70,6 +70,7 @@ final class JavaGgufBackend implements GgufBackend {
     private final Object promptCacheLock = new Object();
     private PromptCacheEntry cachedPrompt = null;
 
+<<<<<<< HEAD
     /**
      * Tracks whether the native Metal KV buffers already hold the correct K/V
      * data for the first {@link #metalKvPrefixTokenCount} tokens of the cached
@@ -86,6 +87,8 @@ final class JavaGgufBackend implements GgufBackend {
     private volatile boolean metalKvPrefixValid = false;
     private volatile int     metalKvPrefixTokenCount = 0;
 
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private KVCache createKVCache() {
         if (cfg.nKVHeadsPerLayer() != null && cfg.headDimPerLayer() != null) {
             return new KVCache(cfg.nLayers(), cfg.contextLength(), cfg.nKVHeadsPerLayer(), cfg.headDimPerLayer());
@@ -154,7 +157,11 @@ final class JavaGgufBackend implements GgufBackend {
     }
 
     @Override
+<<<<<<< HEAD
     public InferenceResponse execute(InferenceRequest request) {
+=======
+    public synchronized InferenceResponse execute(InferenceRequest request) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         try {
             String prompt = extractPrompt(request);
             if (prompt == null || prompt.isBlank()) {
@@ -178,6 +185,10 @@ final class JavaGgufBackend implements GgufBackend {
 
             long startNanos = System.nanoTime();
             KVCache cache;
+<<<<<<< HEAD
+=======
+            GgufDecodeSession decodeSession;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             Sampler sampler = new Sampler(
                     sampling.temperature(), sampling.topK(), sampling.topP(), sampling.repeatPenalty());
 
@@ -224,6 +235,7 @@ final class JavaGgufBackend implements GgufBackend {
                         System.arraycopy(hit.v[l], 0, cache.vLayer(l), 0, count);
                     }
                     cache.advance(tokenIds.length);
+<<<<<<< HEAD
                     // If the Metal-side KV buffers already hold the correct prefix
                     // data for this exact prompt (positions 0..T-1 are valid from the
                     // previous prefill/decode and were never overwritten), skip the
@@ -236,10 +248,14 @@ final class JavaGgufBackend implements GgufBackend {
                         metalKvPrefixValid = true;
                         metalKvPrefixTokenCount = tokenIds.length;
                     }
+=======
+                    decodeSession = new GgufDecodeSession(cache);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     logits = hit.logits.clone();
                     pos = tokenIds.length;
                     prefillMs = Math.max(1, System.currentTimeMillis() - t0);
                     if (isVerbose()) {
+<<<<<<< HEAD
                         System.err.printf("[java-engine] Prompt prefix cache %s: %d tokens restored in %d ms (Metal sync: %s)%n",
                                 fromDisk ? "DISK-HIT" : "MEMORY-HIT",
                                 tokenIds.length, prefillMs, skipSync ? "SKIPPED" : "done");
@@ -254,6 +270,19 @@ final class JavaGgufBackend implements GgufBackend {
                     // Prefill just wrote positions 0..T-1 into Metal KV buffers.
                     metalKvPrefixValid = true;
                     metalKvPrefixTokenCount = tokenIds.length;
+=======
+                        System.err.printf("[java-engine] Prompt prefix cache %s: %d tokens restored in %d ms%n",
+                                fromDisk ? "DISK-HIT" : "MEMORY-HIT",
+                                tokenIds.length, prefillMs);
+                    }
+                } else {
+                    cache = sharedCache;
+                    cache.resetFast();
+                    decodeSession = new GgufDecodeSession(cache);
+                    logits = decodeStep.prefill(tokenIds, decodeSession);
+                    pos = tokenIds.length;
+                    prefillMs = Math.max(1, System.currentTimeMillis() - t0);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
                     try {
                         int nLayers = cfg.nLayers();
@@ -286,6 +315,10 @@ final class JavaGgufBackend implements GgufBackend {
             } else {
                 cache = sharedCache;
                 cache.resetFast();
+<<<<<<< HEAD
+=======
+                decodeSession = new GgufDecodeSession(cache);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
 
             InferenceResponse.FinishReason finishReason = InferenceResponse.FinishReason.LENGTH;
@@ -293,7 +326,10 @@ final class JavaGgufBackend implements GgufBackend {
                 System.err.println("[java-engine] Generating tokens...");
             }
             long genStart = System.currentTimeMillis();
+<<<<<<< HEAD
             boolean isGreedy = (sampling.temperature() <= 0.0f);
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             int nextToken = -1;
             boolean hasNextToken = false;
 
@@ -318,6 +354,7 @@ final class JavaGgufBackend implements GgufBackend {
                     break;
                 }
 
+<<<<<<< HEAD
                 // The native argmax path does not apply Sampler's repetition penalty.
                 // Keep greedy requests with a configured penalty on the regular sampler path.
                 if (canUseMetalGreedy(isGreedy, sampling.repeatPenalty(), decodeStep.canUseMetalGreedy())) {
@@ -331,6 +368,12 @@ final class JavaGgufBackend implements GgufBackend {
                 }
 
                 logits = decodeStep.forward(nextToken, pos, cache, true);
+=======
+                // The request-scoped host session is the authoritative sequence state.
+                // Native greedy decode is bypassed until native KV state participates
+                // in the same session lifecycle.
+                logits = decodeStep.forward(nextToken, pos, decodeSession, true);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 pos++;
             }
             long genElapsed = System.currentTimeMillis() - genStart;
@@ -369,10 +412,15 @@ final class JavaGgufBackend implements GgufBackend {
                     finishReason,
                     request != null && request.getSessionId().isPresent() ? request.getSessionId().get() : null);
         } catch (InferenceException ie) {
+<<<<<<< HEAD
             metalKvPrefixValid = false; // Metal state unknown after error
             throw ie;
         } catch (Exception e) {
             metalKvPrefixValid = false; // Metal state unknown after error
+=======
+            throw ie;
+        } catch (Exception e) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             e.printStackTrace();
             throw new InferenceException("Java GGUF generation failed: " + e.getClass().getSimpleName() + ": " + e.getMessage(), e);
         }

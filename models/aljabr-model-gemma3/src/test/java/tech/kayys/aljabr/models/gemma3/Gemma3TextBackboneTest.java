@@ -104,6 +104,25 @@ class Gemma3TextBackboneTest {
             assertEquals(3, session.position());
         }
 
+<<<<<<< HEAD
+=======
+        // Reused score buffers grow geometrically; only the visible prefix may
+        // contribute to softmax after the buffer capacity exceeds that prefix.
+        int[] incrementalTokens = new int[12];
+        for (int index = 0; index < incrementalTokens.length; index++) {
+            incrementalTokens[index] = index % config.vocabSize();
+        }
+        try (Gemma3TextBackbone.DecodeSession incremental = backbone.newDecodeSession()) {
+            assertArrayEquals(backbone.forward(new int[] {incrementalTokens[0]})[0],
+                    incremental.decode(incrementalTokens[0]), 1.0e-5f);
+            for (int index = 1; index < incrementalTokens.length; index++) {
+                int[] prefix = java.util.Arrays.copyOf(incrementalTokens, index + 1);
+                assertArrayEquals(backbone.forward(prefix)[index],
+                        incremental.decode(incrementalTokens[index]), 1.0e-5f);
+            }
+        }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         int[] longerPrompt = new int[20];
         for (int index = 0; index < longerPrompt.length; index++) {
             longerPrompt[index] = index % config.vocabSize();
@@ -127,6 +146,45 @@ class Gemma3TextBackboneTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void slidingWindowPrefillAndIncrementalDecodeMatchFullForward() throws Exception {
+        ModelConfig config = slidingWindowConfig();
+        Gemma3TextFamily architecture = new Gemma3TextFamily();
+        Map<String, Gemma3TextCheckpointMapper.CheckpointTensor> tensors = new LinkedHashMap<>();
+        putPatternMatrix(tensors, architecture.embedTokensWeight(), 5, 4);
+        putVector(tensors, architecture.finalNormWeight(), 4, 0.0f);
+        putMatrix(tensors, architecture.layerQueryWeight(0), 4, 4, 0.02f);
+        putMatrix(tensors, architecture.layerKeyWeight(0), 2, 4, 0.015f);
+        putMatrix(tensors, architecture.layerValueWeight(0), 2, 4, 0.03f);
+        putMatrix(tensors, architecture.layerOutputWeight(0), 4, 4, 0.025f);
+        putVector(tensors, architecture.layerAttentionNormWeight(0), 4, 0.0f);
+        putVector(tensors, architecture.layerPostAttnNormWeight(0), 4, 0.0f);
+        putVector(tensors, architecture.layerPreFfnNormWeight(0), 4, 0.0f);
+        putVector(tensors, architecture.layerPostFfnNormWeight(0), 4, 0.0f);
+        putVector(tensors, architecture.layerQueryNormWeight(0), 2, 0.0f);
+        putVector(tensors, architecture.layerKeyNormWeight(0), 2, 0.0f);
+        putMatrix(tensors, architecture.layerFfnGateWeight(0), 6, 4, 0.01f);
+        putMatrix(tensors, architecture.layerFfnUpWeight(0), 6, 4, 0.012f);
+        putMatrix(tensors, architecture.layerFfnDownWeight(0), 4, 6, 0.008f);
+        Gemma3TextBackbone backbone = new Gemma3TextBackbone(
+                config, Gemma3TextCheckpointMapper.map(config, architecture, tensors));
+
+        int[] prompt = {0, 1, 2, 3, 4};
+        float[][] expected = backbone.forward(prompt);
+        try (Gemma3TextBackbone.DecodeSession session = backbone.newDecodeSession()) {
+            float[][] prefill = session.prefill(new int[] {0, 1, 2, 3});
+            assertEquals(4, session.position());
+            for (int index = 0; index < prefill.length; index++) {
+                assertArrayEquals(expected[index], prefill[index], 1.0e-5f);
+            }
+            assertArrayEquals(expected[4], session.decode(4), 1.0e-5f);
+            assertEquals(prompt.length, session.position());
+        }
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void prefillValidatesTheEntirePromptBeforeMutatingDecodeState() throws Exception {
         Gemma3TextBackbone backbone = new Gemma3TextBackbone(config(), emptyMappedWeights());
         try (Gemma3TextBackbone.DecodeSession session = backbone.newDecodeSession()) {
@@ -173,6 +231,31 @@ class Gemma3TextBackboneTest {
         return Gemma3TextCheckpointMapper.map(config, architecture, tensors);
     }
 
+<<<<<<< HEAD
+=======
+    private ModelConfig slidingWindowConfig() throws Exception {
+        Path path = temporaryDirectory.resolve("gemma3-sliding-config.json");
+        Files.writeString(path, """
+                {
+                  "model_type": "gemma3_text",
+                  "architectures": ["Gemma3ForCausalLM"],
+                  "hidden_size": 4,
+                  "num_hidden_layers": 1,
+                  "num_attention_heads": 2,
+                  "num_key_value_heads": 1,
+                  "head_dim": 2,
+                  "intermediate_size": 6,
+                  "vocab_size": 5,
+                  "max_position_embeddings": 32,
+                  "tie_word_embeddings": true,
+                  "layer_types": ["sliding_attention"],
+                  "sliding_window": 2
+                }
+                """);
+        return ModelConfig.load(path, new ObjectMapper());
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private ModelConfig config() throws Exception {
         Path path = temporaryDirectory.resolve("gemma3-config.json");
         Files.writeString(path, """

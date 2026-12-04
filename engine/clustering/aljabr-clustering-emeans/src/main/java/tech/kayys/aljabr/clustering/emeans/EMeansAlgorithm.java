@@ -372,6 +372,10 @@ public final class EMeansAlgorithm implements ClusteringAlgorithm<EMeansConfig> 
 
         @Override
         public long sampleCount() {
+<<<<<<< HEAD
+=======
+            ensureOpen();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             return assignments.length;
         }
 

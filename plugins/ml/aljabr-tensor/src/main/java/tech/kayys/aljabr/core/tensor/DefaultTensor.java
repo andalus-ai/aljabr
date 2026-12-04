@@ -186,6 +186,15 @@ public final class DefaultTensor implements Tensor {
     }
 
     @Override
+<<<<<<< HEAD
+=======
+    public Tensor contiguous() {
+        ensureOpen();
+        return record(OpType.CONTIGUOUS, new Tensor[] { this }, new Object[0], backend.contiguous(this));
+    }
+
+    @Override
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public Tensor eval() {
         return this;
     }
@@ -323,6 +332,7 @@ public final class DefaultTensor implements Tensor {
         if (indices.requiresGrad()) {
             throw new IllegalArgumentException("index-select indices cannot require gradients");
         }
+<<<<<<< HEAD
         if (requiresGrad()) {
             throw new UnsupportedOperationException(
                     "indexSelect autograd is not available until scatter-add VJP support is implemented");
@@ -331,6 +341,37 @@ public final class DefaultTensor implements Tensor {
     }
 
     @Override
+=======
+        return record(OpType.INDEX_SELECT, new Tensor[] { this, indices },
+                new Object[] { plan.axis() }, backend.indexSelect(this, plan.axis(), indices));
+    }
+
+    @Override
+    public Tensor indexAdd(int axis, Tensor indices, Tensor source) {
+        ensureOpen();
+        Objects.requireNonNull(indices, "indices");
+        Objects.requireNonNull(source, "source");
+        TensorOperationValidator.IndexAddPlan plan =
+                TensorOperationValidator.validateIndexAdd(shape, indices.shape(), source.shape(), axis);
+        if (indices.dtype() != DType.I32) {
+            throw new IllegalArgumentException(
+                    "index-add indices must use I32; actual dtype=" + indices.dtype());
+        }
+        if (source.dtype() != dtype()) {
+            throw new IllegalArgumentException(
+                    "index-add source dtype " + source.dtype()
+                            + " must match destination dtype " + dtype());
+        }
+        if (indices.requiresGrad()) {
+            throw new IllegalArgumentException("index-add indices cannot require gradients");
+        }
+        return record(OpType.INDEX_ADD, new Tensor[] { this, indices, source },
+                new Object[] { plan.axis() }, backend.indexAdd(this, plan.axis(), indices, source));
+    }
+
+
+    @Override
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public Tensor slice(long[] offsets, long[] sizes) {
         TensorOperationValidator.validateSlice(shape, offsets, sizes);
         return record(OpType.SLICE, new Tensor[] { this }, new Object[] { offsets.clone(), sizes.clone() }, backend.slice(this, offsets, sizes));
@@ -677,6 +718,36 @@ public final class DefaultTensor implements Tensor {
     }
 
     @Override
+<<<<<<< HEAD
+=======
+    public byte[] toByteArray() {
+        ensureOpen();
+        if (dtype != DType.I8 && dtype != DType.INT8) {
+            throw new UnsupportedOperationException(
+                    "toByteArray requires I8 or INT8 tensors; actual dtype is " + dtype);
+        }
+        int length = Math.toIntExact(numel());
+        byte[] values = new byte[length];
+        if (length == 0) {
+            return values;
+        }
+
+        MemorySegment segment = requireHostSegment("toByteArray");
+        long[] strides = layout.strides();
+        if (layout.isContiguous()) {
+            long byteOffset = layout.storageOffset();
+            return segment.asSlice(byteOffset, length).toArray(java.lang.foreign.ValueLayout.JAVA_BYTE);
+        }
+
+        for (int linearIndex = 0; linearIndex < length; linearIndex++) {
+            long elementOffset = elementOffsetForLinearIndex(linearIndex, strides);
+            values[linearIndex] = segment.get(java.lang.foreign.ValueLayout.JAVA_BYTE, elementOffset);
+        }
+        return values;
+    }
+
+    @Override
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public int[] toIntArray() {
         ensureOpen();
         if (dtype != DType.I32) {
@@ -813,7 +884,11 @@ public final class DefaultTensor implements Tensor {
      * Callers must not release it.
      */
     @Override
+<<<<<<< HEAD
     public Tensor grad() {
+=======
+    public synchronized Tensor grad() {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return grad;
     }
 
@@ -823,6 +898,7 @@ public final class DefaultTensor implements Tensor {
      */
     @Override
     public void setGrad(Tensor g) {
+<<<<<<< HEAD
         ensureOpen();
         if (g == this) {
             throw new IllegalArgumentException("A tensor cannot own itself as its gradient");
@@ -832,6 +908,22 @@ public final class DefaultTensor implements Tensor {
             return;
         }
         this.grad = g;
+=======
+        final Tensor previous;
+        synchronized (this) {
+            ensureOpen();
+            if (g == this) {
+                throw new IllegalArgumentException("A tensor cannot own itself as its gradient");
+            }
+            previous = this.grad;
+            if (previous == g) {
+                return;
+            }
+            this.grad = g;
+        }
+        // Cleanup runs outside this tensor's monitor to avoid lock-order
+        // deadlocks when gradients themselves own other tensors.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         if (previous != null) {
             previous.release();
         }
@@ -843,7 +935,12 @@ public final class DefaultTensor implements Tensor {
     }
 
     @Override
+<<<<<<< HEAD
     public void setRequiresGrad(boolean r) {
+=======
+    public synchronized void setRequiresGrad(boolean r) {
+        ensureOpen();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         if (autogradNode != null && autogradNode.getOp() != OpType.CONSTANT) {
             throw new IllegalStateException("requiresGrad can only be set on a leaf tensor");
         }
@@ -858,8 +955,16 @@ public final class DefaultTensor implements Tensor {
     @Override
     public void release() {
         if (released.compareAndSet(false, true)) {
+<<<<<<< HEAD
             Tensor ownedGradient = grad;
             grad = null;
+=======
+            final Tensor ownedGradient;
+            synchronized (this) {
+                ownedGradient = grad;
+                grad = null;
+            }
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
             RuntimeException runtimeFailure = null;
             Error errorFailure = null;

@@ -333,6 +333,11 @@ public class GraphExecutor {
             case SLICE -> backend.slice(inputs.get(0).getMaterializedData(), (long[]) args[0], (long[]) args[1]);
             case INDEX_SELECT -> backend.indexSelect(inputs.get(0).getMaterializedData(), (int) args[0],
                     inputs.get(1).getMaterializedData());
+<<<<<<< HEAD
+=======
+            case INDEX_ADD -> backend.indexAdd(inputs.get(0).getMaterializedData(), (int) args[0],
+                    inputs.get(1).getMaterializedData(), inputs.get(2).getMaterializedData());
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             case CAT -> backend.cat(inputs.stream().map(GraphNode::getMaterializedData).toList(),
                     (int) args[0]);
             case FLATTEN -> backend.flatten(inputs.get(0).getMaterializedData());

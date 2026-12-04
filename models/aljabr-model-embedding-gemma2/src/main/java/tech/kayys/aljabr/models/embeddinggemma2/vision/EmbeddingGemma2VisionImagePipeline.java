@@ -99,7 +99,16 @@ public final class EmbeddingGemma2VisionImagePipeline {
      * preserved; padded tokens are removed by the vision tower.
      */
     public List<float[][]> encodeBatch(List<EmbeddingGemma2VisionImageProcessor.RgbImage> images) {
+<<<<<<< HEAD
         EmbeddingGemma2VisionProcessorOutput processorOutput = imageProcessor.process(images);
+=======
+        return encodeBatch(imageProcessor.process(images));
+    }
+
+    /** Executes already-preprocessed image inputs without repeating image processing. */
+    public List<float[][]> encodeBatch(EmbeddingGemma2VisionProcessorOutput processorOutput) {
+        Objects.requireNonNull(processorOutput, "processorOutput must not be null");
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return visionTower.encodeAndProject(processorOutput);
     }
 

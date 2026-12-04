@@ -20,6 +20,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+<<<<<<< HEAD
+=======
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.CompletableFuture;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -27,6 +33,42 @@ import static org.junit.jupiter.api.Assertions.*;
 class GgufInferenceEngineDelegationTest {
 
     @Test
+<<<<<<< HEAD
+=======
+    void asyncInferenceUsesOneDeferredSynchronousLifecycleScope() throws Exception {
+        Path model = Files.createTempFile("gguf-async-infer-lifecycle", ".gguf");
+        List<ExecutionEvent> events = new java.util.concurrent.CopyOnWriteArrayList<>();
+        AtomicBoolean executeCalled = new AtomicBoolean();
+        GgufBackend backend = new TestBackend() {
+            @Override
+            public InferenceResponse execute(InferenceRequest request) {
+                executeCalled.set(true);
+                return response("async");
+            }
+        };
+
+        try (GgufInferenceEngine engine = engine(model, backend, events::add)) {
+            Uni<InferenceResponse> inference = engine.executeAsync("model", request());
+
+            assertTrue(events.isEmpty(), "async inference must remain lazy until subscription");
+            assertFalse(executeCalled.get());
+
+            InferenceResponse result = inference.await().indefinitely();
+
+            assertTrue(executeCalled.get());
+            assertEquals("async", result.getContent());
+            assertEquals(2, events.size(), "the async adapter must not add a duplicate lifecycle scope");
+            assertEquals(ExecutionEvent.Type.STARTED, events.get(0).type());
+            assertEquals(ExecutionEvent.Type.SUCCEEDED, events.get(1).type());
+            assertEquals("gguf.infer", events.get(1).context().operation());
+            assertEquals(events.get(0).context().correlationId(), events.get(1).context().correlationId());
+        } finally {
+            Files.deleteIfExists(model);
+        }
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void delegatesStreamingToBackend() throws Exception {
         Path model = Files.createTempFile("gguf-stream", ".gguf");
         AtomicBoolean streamCalled = new AtomicBoolean();
@@ -465,6 +507,46 @@ class GgufInferenceEngineDelegationTest {
     }
 
     @Test
+<<<<<<< HEAD
+=======
+    void duplicateModelIdIsRejectedWithoutReplacingOrClosingRegisteredBackend() throws Exception {
+        Path model = Files.createTempFile("gguf-duplicate-model-id", ".gguf");
+        List<ExecutionEvent> events = new java.util.concurrent.CopyOnWriteArrayList<>();
+        AtomicBoolean closed = new AtomicBoolean();
+        AtomicBoolean replacementCreated = new AtomicBoolean();
+        GgufBackend original = new TestBackend() {
+            @Override public InferenceResponse execute(InferenceRequest request) {
+                return response("original");
+            }
+            @Override public void close() { closed.set(true); }
+        };
+        GgufBackendProvider provider = provider((path, config) -> {
+            if (replacementCreated.getAndSet(true)) {
+                throw new AssertionError("duplicate registration must be rejected before provider creation");
+            }
+            return original;
+        });
+        try (GgufInferenceEngine engine = new GgufInferenceEngine(
+                List.of(provider), tech.kayys.aljabr.diagnostics.ProviderDecisionObserver.NOOP, events::add)) {
+            assertSame(original, engine.loadModel("model", model, Map.of("gguf.backend", "test")));
+            events.clear();
+
+            assertThrows(IllegalStateException.class,
+                    () -> engine.loadModel("model", model, Map.of("gguf.backend", "test")));
+
+            assertFalse(closed.get(), "the registered backend must remain usable");
+            assertTrue(events.isEmpty(), "rejected duplicate registration must not start a load lifecycle");
+            assertEquals("original", engine.execute("model", request()).getContent());
+
+            engine.unloadModel("model");
+            assertTrue(closed.get(), "the original backend must close when explicitly unloaded");
+        } finally {
+            Files.deleteIfExists(model);
+        }
+    }
+
+    @Test
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void modelLoadEmitsLifecycleEventsWithoutModelPathMetadata() throws Exception {
         Path model = Files.createTempFile("gguf-model-load", ".gguf");
         List<ExecutionEvent> events = new java.util.ArrayList<>();
@@ -529,6 +611,285 @@ class GgufInferenceEngineDelegationTest {
         }
     }
 
+<<<<<<< HEAD
+=======
+    @Test
+    void closeAttemptsEveryBackendAndPreservesFailuresAndUnloadEvents() throws Exception {
+        Path firstModel = Files.createTempFile("gguf-close-first", ".gguf");
+        Path secondModel = Files.createTempFile("gguf-close-second", ".gguf");
+        Path thirdModel = Files.createTempFile("gguf-close-third", ".gguf");
+        List<ExecutionEvent> events = new java.util.concurrent.CopyOnWriteArrayList<>();
+        AtomicBoolean firstClosed = new AtomicBoolean();
+        AtomicBoolean secondClosed = new AtomicBoolean();
+        AtomicBoolean thirdClosed = new AtomicBoolean();
+        GgufBackendProvider provider = new GgufBackendProvider() {
+            @Override public String id() { return "test"; }
+            @Override public boolean isAvailable() { return true; }
+            @Override public GgufBackendCapability probe(Path path) {
+                return GgufBackendCapability.ready("test", Set.of(), Map.of());
+            }
+            @Override public GgufBackend create(Path path, Map<String, Object> config) {
+                if (path.equals(firstModel)) {
+                    return new TestBackend() {
+                        @Override public String name() { return "first"; }
+                        @Override public void close() {
+                            firstClosed.set(true);
+                            throw new IllegalStateException("first close failed");
+                        }
+                    };
+                }
+                if (path.equals(secondModel)) {
+                    return new TestBackend() {
+                        @Override public String name() { return "second"; }
+                        @Override public void close() {
+                            secondClosed.set(true);
+                            throw new IllegalArgumentException("second close failed");
+                        }
+                    };
+                }
+                return new TestBackend() {
+                    @Override public String name() { return "third"; }
+                    @Override public void close() { thirdClosed.set(true); }
+                };
+            }
+        };
+        GgufInferenceEngine engine = new GgufInferenceEngine(
+                List.of(provider), tech.kayys.aljabr.diagnostics.ProviderDecisionObserver.NOOP, events::add);
+        try {
+            engine.loadModel("first", firstModel, Map.of("gguf.backend", "test"));
+            engine.loadModel("second", secondModel, Map.of("gguf.backend", "test"));
+            engine.loadModel("third", thirdModel, Map.of("gguf.backend", "test"));
+            events.clear();
+
+            RuntimeException failure = assertThrows(RuntimeException.class, engine::close);
+
+            assertTrue(failure instanceof IllegalStateException || failure instanceof IllegalArgumentException);
+            assertEquals(1, failure.getSuppressed().length);
+            assertTrue(failure.getSuppressed()[0] instanceof IllegalStateException
+                    || failure.getSuppressed()[0] instanceof IllegalArgumentException);
+            assertTrue(firstClosed.get());
+            assertTrue(secondClosed.get(), "a second failing backend must still be attempted");
+            assertTrue(thirdClosed.get(), "a failing backend must not prevent later backend cleanup");
+            assertEquals(6, events.size(), "all three unload scopes must emit STARTED and a terminal event");
+            assertEquals(3, events.stream()
+                    .filter(event -> event.context().operation().equals("gguf.model.unload")
+                            && event.type() == ExecutionEvent.Type.STARTED).count());
+            assertEquals(2, events.stream()
+                    .filter(event -> event.context().operation().equals("gguf.model.unload")
+                            && event.type() == ExecutionEvent.Type.FAILED).count());
+            assertEquals(1, events.stream()
+                    .filter(event -> event.context().operation().equals("gguf.model.unload")
+                            && event.type() == ExecutionEvent.Type.SUCCEEDED).count());
+            assertEquals(0, engine.getStats().activeInferences());
+            assertThrows(tech.kayys.aljabr.spi.exception.InferenceException.class,
+                    () -> engine.execute("first", request()));
+            assertDoesNotThrow(engine::close, "a second close must be harmless after cleanup was attempted");
+        } finally {
+            Files.deleteIfExists(firstModel);
+            Files.deleteIfExists(secondModel);
+            Files.deleteIfExists(thirdModel);
+        }
+    }
+
+    @Test
+    void closeWithoutObserverStillClosesRemainingBackendsAfterFailure() throws Exception {
+        Path firstModel = Files.createTempFile("gguf-close-noop-first", ".gguf");
+        Path secondModel = Files.createTempFile("gguf-close-noop-second", ".gguf");
+        AtomicBoolean secondClosed = new AtomicBoolean();
+        GgufBackendProvider provider = new GgufBackendProvider() {
+            @Override public String id() { return "test"; }
+            @Override public boolean isAvailable() { return true; }
+            @Override public GgufBackendCapability probe(Path path) {
+                return GgufBackendCapability.ready("test", Set.of(), Map.of());
+            }
+            @Override public GgufBackend create(Path path, Map<String, Object> config) {
+                if (path.equals(firstModel)) {
+                    return new TestBackend() {
+                        @Override public void close() { throw new IllegalArgumentException("close failure"); }
+                    };
+                }
+                return new TestBackend() {
+                    @Override public void close() { secondClosed.set(true); }
+                };
+            }
+        };
+        GgufInferenceEngine engine = new GgufInferenceEngine(List.of(provider));
+        try {
+            engine.loadModel("first", firstModel, Map.of("gguf.backend", "test"));
+            engine.loadModel("second", secondModel, Map.of("gguf.backend", "test"));
+
+            assertThrows(IllegalArgumentException.class, engine::close);
+            assertTrue(secondClosed.get());
+            assertDoesNotThrow(engine::close);
+        } finally {
+            Files.deleteIfExists(firstModel);
+            Files.deleteIfExists(secondModel);
+        }
+    }
+
+
+    @Test
+    void unloadDefersBackendCloseUntilSynchronousInferenceReleasesLease() throws Exception {
+        Path model = Files.createTempFile("gguf-unload-active-inference", ".gguf");
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicBoolean closed = new AtomicBoolean();
+        GgufBackend backend = new TestBackend() {
+            @Override
+            public InferenceResponse execute(InferenceRequest request) {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("test timed out waiting to release inference");
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+                return response("leased");
+            }
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+
+        try (GgufInferenceEngine engine = engine(model, backend)) {
+            CompletableFuture<InferenceResponse> running =
+                    CompletableFuture.supplyAsync(() -> engine.execute("model", request()));
+            assertTrue(entered.await(5, TimeUnit.SECONDS), "inference should enter the backend");
+
+            engine.unloadModel("model");
+
+            assertFalse(closed.get(), "unload must not close a backend with an active lease");
+            assertThrows(tech.kayys.aljabr.spi.exception.InferenceException.class,
+                    () -> engine.execute("model", request()));
+
+            release.countDown();
+            assertEquals("leased", running.get(5, TimeUnit.SECONDS).getContent());
+            assertTrue(closed.get(), "the final lease release must close the retired backend");
+        } finally {
+            release.countDown();
+            Files.deleteIfExists(model);
+        }
+    }
+
+    @Test
+    void streamCancellationReleasesLeaseAndClosesRetiredBackend() throws Exception {
+        Path model = Files.createTempFile("gguf-unload-active-stream", ".gguf");
+        AtomicBoolean closed = new AtomicBoolean();
+        GgufBackend backend = new TestBackend() {
+            @Override
+            public Multi<StreamingInferenceChunk> stream(InferenceRequest request) {
+                return Multi.createFrom().emitter(emitter -> { });
+            }
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+
+        try (GgufInferenceEngine engine = engine(model, backend)) {
+            Cancellable subscription = engine.streamExecute("model", request())
+                    .subscribe().with(item -> { }, failure -> fail(failure));
+
+            engine.unloadModel("model");
+            assertFalse(closed.get(), "the stream subscription must retain its backend lease");
+
+            subscription.cancel();
+
+            assertTrue(closed.get(), "cancellation must release the final backend lease");
+            assertEquals(0, engine.getStats().activeInferences());
+        } finally {
+            Files.deleteIfExists(model);
+        }
+    }
+
+    @Test
+    void engineCloseDefersBackendCloseUntilActiveInferenceCompletes() throws Exception {
+        Path model = Files.createTempFile("gguf-close-active-inference", ".gguf");
+        CountDownLatch entered = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        AtomicBoolean closed = new AtomicBoolean();
+        GgufBackend backend = new TestBackend() {
+            @Override
+            public InferenceResponse execute(InferenceRequest request) {
+                entered.countDown();
+                try {
+                    if (!release.await(5, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("test timed out waiting to release inference");
+                    }
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw new IllegalStateException(interrupted);
+                }
+                return response("shutdown-leased");
+            }
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+
+        GgufInferenceEngine engine = engine(model, backend);
+        try {
+            CompletableFuture<InferenceResponse> running =
+                    CompletableFuture.supplyAsync(() -> engine.execute("model", request()));
+            assertTrue(entered.await(5, TimeUnit.SECONDS), "inference should enter the backend");
+
+            engine.close();
+
+            assertFalse(closed.get(), "shutdown must defer close while inference owns a lease");
+            assertThrows(tech.kayys.aljabr.spi.exception.InferenceException.class,
+                    () -> engine.execute("model", request()));
+
+            release.countDown();
+            assertEquals("shutdown-leased", running.get(5, TimeUnit.SECONDS).getContent());
+            assertTrue(closed.get());
+        } finally {
+            release.countDown();
+            engine.close();
+            Files.deleteIfExists(model);
+        }
+    }
+
+
+    @Test
+    void embeddingCancellationReleasesLeaseAndClosesRetiredBackend() throws Exception {
+        Path model = Files.createTempFile("gguf-unload-active-embedding", ".gguf");
+        AtomicBoolean closed = new AtomicBoolean();
+        GgufBackend backend = new TestBackend() {
+            @Override
+            public Uni<EmbeddingResponse> embed(EmbeddingRequest request) {
+                return Uni.createFrom().emitter(emitter -> { });
+            }
+
+            @Override
+            public void close() {
+                closed.set(true);
+            }
+        };
+
+        try (GgufInferenceEngine engine = engine(model, backend)) {
+            Cancellable subscription = engine.executeEmbedding("model", embeddingRequest())
+                    .subscribe().with(item -> { }, failure -> fail(failure));
+
+            engine.unloadModel("model");
+            assertFalse(closed.get(), "the embedding subscription must retain its backend lease");
+
+            subscription.cancel();
+
+            assertTrue(closed.get(), "cancellation must release the final backend lease");
+            assertEquals(0, engine.getStats().activeInferences());
+        } finally {
+            Files.deleteIfExists(model);
+        }
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static GgufBackendProvider provider(BackendFactory factory) {
         return new GgufBackendProvider() {
             @Override public String id() { return "test"; }
@@ -562,8 +923,20 @@ class GgufInferenceEngineDelegationTest {
                 return backend;
             }
         };
+<<<<<<< HEAD
         GgufInferenceEngine engine = new GgufInferenceEngine(
                 List.of(provider), tech.kayys.aljabr.diagnostics.ProviderDecisionObserver.NOOP, observer);
+=======
+        // Model setup is outside the operation under test. Keep its load lifecycle
+        // from polluting assertions for inference, streaming, embedding, and unload.
+        ExecutionObserver operationObserver = event -> {
+            if (!"gguf.model.load".equals(event.context().operation())) {
+                observer.onEvent(event);
+            }
+        };
+        GgufInferenceEngine engine = new GgufInferenceEngine(
+                List.of(provider), tech.kayys.aljabr.diagnostics.ProviderDecisionObserver.NOOP, operationObserver);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         engine.loadModel("model", model, Map.of("gguf.backend", "test"));
         return engine;
     }

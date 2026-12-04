@@ -1,5 +1,10 @@
 package tech.kayys.aljabr.converter.model;
 
+<<<<<<< HEAD
+=======
+import tech.kayys.aljabr.spi.conversion.QuantizationType;
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.HashMap;

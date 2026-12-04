@@ -30,8 +30,15 @@ class EMeansAlgorithmTest {
             assertThat(result.clusterOf(0)).isNotEqualTo(result.clusterOf(2));
             assertThat(result.metrics().objectiveName()).isEqualTo("sum_squared_euclidean");
             assertThat(result.metrics().objectiveValue()).isLessThan(0.02);
+<<<<<<< HEAD
             assertThat(result.metadata().algorithmId()).isEqualTo("emeans");
             assertThat(result.metadata().iterations()).isEqualTo(8);
+=======
+            assertObjectiveMatchesFinalAssignments(result, vectors);
+            assertThat(result.metadata().algorithmId()).isEqualTo("emeans");
+            assertThat(result.metadata().iterations()).isEqualTo(8);
+            assertThat(result.metadata().converged()).isFalse();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             assertThat(result.centroids().shape().dims()).containsExactly(2, 2);
         } finally {
             vectors.close();
@@ -110,6 +117,48 @@ class EMeansAlgorithmTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
+<<<<<<< HEAD
+=======
+    @Test
+    void everyAccessorRejectsUseAfterCloseAndCloseIsIdempotent() {
+        Tensor vectors = tensor(new float[] { 0, 0, 1, 1 }, 2, 2);
+        EMeansResult result = algorithm.fit(
+                new ClusteringDataset(vectors), EMeansConfig.defaults(1, 3L, 2, 1));
+        try {
+            result.close();
+            result.close();
+
+            assertThatThrownBy(result::centroids).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::sampleCount).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::clusterCount).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(() -> result.clusterOf(0)).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::metrics).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::metadata).isInstanceOf(IllegalStateException.class);
+            assertThatThrownBy(result::slowEmaCentroids).isInstanceOf(IllegalStateException.class);
+        } finally {
+            vectors.close();
+        }
+    }
+
+    private static void assertObjectiveMatchesFinalAssignments(
+            ClusteringResult result, Tensor vectors) {
+        float[] samples = vectors.toFloatArray();
+        float[] centers = result.centroids().toFloatArray();
+        int dimensions = Math.toIntExact(vectors.shape().dim(1));
+        double objective = 0.0;
+        for (int sample = 0; sample < result.sampleCount(); sample++) {
+            int sampleOffset = sample * dimensions;
+            int centerOffset = result.clusterOf(sample) * dimensions;
+            for (int d = 0; d < dimensions; d++) {
+                double difference = samples[sampleOffset + d] - centers[centerOffset + d];
+                objective += difference * difference;
+            }
+        }
+        assertThat(result.metrics().objectiveValue()).isCloseTo(objective,
+                org.assertj.core.data.Offset.offset(1.0e-5));
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private Tensor tensor(float[] values, long... shape) {
         return TensorFactory.of(values, backend, shape);
     }

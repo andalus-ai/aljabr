@@ -44,6 +44,12 @@ public final class InferenceRequest {
     @Nullable
     private final Object toolChoice;
 
+<<<<<<< HEAD
+=======
+    @Nullable
+    private final ToolCallProtocolDescriptor toolCallProtocol;
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private final Map<String, Object> parameters;
     private final boolean streaming;
 
@@ -76,7 +82,10 @@ public final class InferenceRequest {
     @com.fasterxml.jackson.annotation.JsonIgnore
     private final transient MemorySegment nativeContextSegment;
 
+<<<<<<< HEAD
     @JsonCreator
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public InferenceRequest(
             @JsonProperty("requestId") String requestId,
             @JsonProperty("apiKey") @JsonAlias("apiKey") String apiKey,
@@ -98,6 +107,37 @@ public final class InferenceRequest {
             @JsonProperty("promptTokenCount") int promptTokenCount,
             @JsonProperty("metadata") Map<String, Object> metadata,
             @JsonProperty("attachments") List<Attachment> attachments) {
+<<<<<<< HEAD
+=======
+        this(requestId, apiKey, model, messages, parameters, tools, toolChoice, streaming,
+                preferredProvider, plugin, timeout, priority, cacheBypass, userId, sessionId, traceId,
+                inferenceStage, promptTokenCount, metadata, attachments, null);
+    }
+
+    @JsonCreator
+    public InferenceRequest(
+            @JsonProperty("requestId") String requestId,
+            @JsonProperty("apiKey") @JsonAlias("apiKey") String apiKey,
+            @JsonProperty("model") String model,
+            @JsonProperty("messages") List<Message> messages,
+            @JsonProperty("parameters") Map<String, Object> parameters,
+            @JsonProperty("tools") List<ToolDefinition> tools,
+            @JsonProperty("toolChoice") Object toolChoice,
+            @JsonProperty("streaming") boolean streaming,
+            @JsonProperty("preferredProvider") String preferredProvider,
+            @JsonProperty("plugin") String plugin,
+            @JsonProperty("timeout") Duration timeout,
+            @JsonProperty("priority") Priority priority,
+            @JsonProperty("cacheBypass") boolean cacheBypass,
+            @JsonProperty("userId") String userId,
+            @JsonProperty("sessionId") String sessionId,
+            @JsonProperty("traceId") String traceId,
+            @JsonProperty("inferenceStage") InferenceStage inferenceStage,
+            @JsonProperty("promptTokenCount") int promptTokenCount,
+            @JsonProperty("metadata") Map<String, Object> metadata,
+            @JsonProperty("attachments") List<Attachment> attachments,
+            @JsonProperty("toolCallProtocol") ToolCallProtocolDescriptor toolCallProtocol) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         this.requestId = Objects.requireNonNull(requestId, "requestId");
         this.requestContext = new RequestContext() {
             @Override
@@ -147,6 +187,10 @@ public final class InferenceRequest {
         this.attachments = attachments != null
                 ? Collections.unmodifiableList(new ArrayList<>(attachments))
                 : Collections.emptyList();
+<<<<<<< HEAD
+=======
+        this.toolCallProtocol = toolCallProtocol;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         this.nativeContextSegment = null;
     }
 
@@ -171,7 +215,12 @@ public final class InferenceRequest {
             int promptTokenCount,
             Map<String, Object> metadata,
             List<Attachment> attachments,
+<<<<<<< HEAD
             MemorySegment nativeContextSegment) {
+=======
+            MemorySegment nativeContextSegment,
+            ToolCallProtocolDescriptor toolCallProtocol) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         this.requestId = Objects.requireNonNull(requestId, "requestId");
         this.requestContext = new RequestContext() {
             @Override
@@ -221,6 +270,10 @@ public final class InferenceRequest {
         this.attachments = attachments != null
                 ? Collections.unmodifiableList(new ArrayList<>(attachments))
                 : Collections.emptyList();
+<<<<<<< HEAD
+=======
+        this.toolCallProtocol = toolCallProtocol;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         this.nativeContextSegment = nativeContextSegment;
     }
 
@@ -283,6 +336,16 @@ public final class InferenceRequest {
         return toolChoice;
     }
 
+<<<<<<< HEAD
+=======
+    /** Explicit wire protocol used to encode tool calls, when configured. */
+    @Nullable
+    @JsonProperty("toolCallProtocol")
+    public ToolCallProtocolDescriptor getToolCallProtocol() {
+        return toolCallProtocol;
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public Map<String, Object> getParameters() {
         return parameters;
     }
@@ -412,6 +475,10 @@ public final class InferenceRequest {
                 .preferredProvider(preferredProvider)
                 .plugin(plugin)
                 .toolChoice(toolChoice)
+<<<<<<< HEAD
+=======
+                .toolCallProtocol(toolCallProtocol)
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 .streaming(streaming)
                 .priority(priority)
                 .cacheBypass(cacheBypass)
@@ -446,6 +513,10 @@ public final class InferenceRequest {
         private final List<Message> messages = new ArrayList<>();
         private final List<ToolDefinition> tools = new ArrayList<>();
         private Object toolChoice;
+<<<<<<< HEAD
+=======
+        private ToolCallProtocolDescriptor toolCallProtocol;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         private final Map<String, Object> parameters = new HashMap<>();
         private boolean streaming = false;
         private String preferredProvider;
@@ -533,6 +604,15 @@ public final class InferenceRequest {
             return this;
         }
 
+<<<<<<< HEAD
+=======
+        /** Selects the explicit tool-call wire protocol for this inference request. */
+        public Builder toolCallProtocol(ToolCallProtocolDescriptor toolCallProtocol) {
+            this.toolCallProtocol = toolCallProtocol;
+            return this;
+        }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         public Builder maxTokens(int maxTokens) {
             this.parameters.put("max_tokens", maxTokens);
             return this;
@@ -694,7 +774,12 @@ public final class InferenceRequest {
             return new InferenceRequest(
                     requestId, apiKey, model, messages, parameters, tools, toolChoice, streaming,
                     preferredProvider, plugin, timeout, priority, cacheBypass, userId, sessionId, traceId,
+<<<<<<< HEAD
                     inferenceStage, promptTokenCount, metadata, attachments, nativeContextSegment);
+=======
+                    inferenceStage, promptTokenCount, metadata, attachments, nativeContextSegment,
+                    toolCallProtocol);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
     }
 
@@ -711,6 +796,10 @@ public final class InferenceRequest {
                 messages.equals(that.messages) &&
                 Objects.equals(tools, that.tools) &&
                 Objects.equals(toolChoice, that.toolChoice) &&
+<<<<<<< HEAD
+=======
+                Objects.equals(toolCallProtocol, that.toolCallProtocol) &&
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 Objects.equals(requestContext.userId(), that.requestContext.userId()) &&
                 Objects.equals(requestContext.sessionId(), that.requestContext.sessionId()) &&
                 Objects.equals(requestContext.traceId(), that.requestContext.traceId());
@@ -718,7 +807,11 @@ public final class InferenceRequest {
 
     @Override
     public int hashCode() {
+<<<<<<< HEAD
         return Objects.hash(requestId, model, messages, tools, toolChoice, streaming, priority, 
+=======
+        return Objects.hash(requestId, model, messages, tools, toolChoice, toolCallProtocol, streaming, priority, 
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 requestContext.userId(), requestContext.sessionId(), requestContext.traceId());
     }
 

@@ -23,21 +23,30 @@ import tech.kayys.aljabr.safetensor.loader.SafetensorShardLoader.SafetensorShard
 import tech.kayys.aljabr.safetensor.quantization.quantizer.*;
 
 import java.io.IOException;
+<<<<<<< HEAD
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+<<<<<<< HEAD
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ForkJoinPool;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
+=======
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 /**
  * Quantization engine for model compression.
@@ -94,7 +103,11 @@ public class QuantizationEngine {
     private final Map<String, Quantizer> quantizers = new ConcurrentHashMap<>();
     private volatile ExecutorService executor;
     private final Map<Path, QuantResult> resultsCache = new ConcurrentHashMap<>();
+<<<<<<< HEAD
     private static final int INFERENCE_CACHE_VERSION = 1;
+=======
+    private final InferenceQuantizationCache inferenceCache = new InferenceQuantizationCache();
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     @Inject
     SafetensorShardLoader loader;
@@ -116,6 +129,7 @@ public class QuantizationEngine {
 
         // Preserve the historical strategy choices when the optional Tafkir extension
         // is present, while keeping Aljabr's built-ins usable without that extension.
+<<<<<<< HEAD
         registerIfAvailable(QuantStrategy.INT4, firstAvailable(autoRound, gptq));
         registerIfAvailable(QuantStrategy.INT8, firstAvailable(bitsAndBytes, nativeInt8));
         registerIfAvailable(QuantStrategy.FP8, nativeFp8);
@@ -123,6 +137,15 @@ public class QuantizationEngine {
         registerIfAvailable(QuantStrategy.AWQ, QuantizerRegistry.get("AWQ"));
         registerIfAvailable(QuantStrategy.TURBO, QuantizerRegistry.get("TurboQuant"));
         registerIfAvailable(QuantStrategy.BNB, bitsAndBytes);
+=======
+        registerIfAvailable(QuantizationStrategy.INT4, firstAvailable(autoRound, gptq));
+        registerIfAvailable(QuantizationStrategy.INT8, firstAvailable(bitsAndBytes, nativeInt8));
+        registerIfAvailable(QuantizationStrategy.FP8, nativeFp8);
+        registerIfAvailable(QuantizationStrategy.GPTQ, gptq);
+        registerIfAvailable(QuantizationStrategy.AWQ, QuantizerRegistry.get("AWQ"));
+        registerIfAvailable(QuantizationStrategy.TURBO, QuantizerRegistry.get("TurboQuant"));
+        registerIfAvailable(QuantizationStrategy.BNB, bitsAndBytes);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         log.infof("QuantizationEngine initialized with available quantizers: %s",
                 QuantizerRegistry.getNames());
@@ -132,9 +155,15 @@ public class QuantizationEngine {
         return preferred != null ? preferred : fallback;
     }
 
+<<<<<<< HEAD
     private void registerIfAvailable(QuantStrategy strategy, Quantizer quantizer) {
         if (quantizer != null) {
             registerQuantizer(strategy, quantizer);
+=======
+    private void registerIfAvailable(QuantizationStrategy strategy, Quantizer quantizer) {
+        if (quantizer != null) {
+            registerQuantizerWithStrategy(strategy, quantizer);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
     }
 
@@ -145,6 +174,18 @@ public class QuantizationEngine {
      * @param quantizer quantizer implementation
      */
     public void registerQuantizer(QuantStrategy strategy, Quantizer quantizer) {
+<<<<<<< HEAD
+=======
+        registerQuantizerWithStrategy(QuantizationStrategyCompatibility.fromLegacy(strategy), quantizer);
+    }
+
+    /**
+     * Register a quantizer using the framework-neutral strategy contract.
+     */
+    public void registerQuantizerWithStrategy(QuantizationStrategy strategy, Quantizer quantizer) {
+        Objects.requireNonNull(strategy, "strategy cannot be null");
+        Objects.requireNonNull(quantizer, "quantizer cannot be null");
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         quantizers.put(strategy.name().toLowerCase(), quantizer);
         log.infof("Registered quantizer for strategy: %s", strategy);
     }
@@ -191,7 +232,11 @@ public class QuantizationEngine {
                 Files.createDirectories(outputPath);
 
                 // Get quantizer
+<<<<<<< HEAD
                 Quantizer quantizer = getQuantizer(strategy);
+=======
+                Quantizer quantizer = getQuantizer(QuantizationStrategyCompatibility.fromLegacy(strategy));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 if (quantizer == null) {
                     throw new IllegalStateException("No quantizer found for strategy: " + strategy);
                 }
@@ -280,7 +325,12 @@ public class QuantizationEngine {
      * @return quantization result
      */
     public QuantResult quantize(Path modelPath, Path outputPath, QuantStrategy strategy) {
+<<<<<<< HEAD
         return quantize(modelPath, outputPath, strategy, createDefaultConfig(strategy));
+=======
+        return quantize(modelPath, outputPath, strategy,
+                createDefaultConfig(QuantizationStrategyCompatibility.fromLegacy(strategy)));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**
@@ -304,7 +354,11 @@ public class QuantizationEngine {
             Files.createDirectories(outputPath);
 
             // Get quantizer
+<<<<<<< HEAD
             Quantizer quantizer = getQuantizer(strategy);
+=======
+            Quantizer quantizer = getQuantizer(QuantizationStrategyCompatibility.fromLegacy(strategy));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             if (quantizer == null) {
                 throw new IllegalStateException("No quantizer found for strategy: " + strategy);
             }
@@ -386,7 +440,11 @@ public class QuantizationEngine {
 
         try {
             Map<String, AccelTensor> quantizedWeights = loadWeights(quantizedModelPath);
+<<<<<<< HEAD
             Quantizer quantizer = getQuantizer(strategy);
+=======
+            Quantizer quantizer = getQuantizer(QuantizationStrategyCompatibility.fromLegacy(strategy));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
             if (quantizer == null) {
                 throw new IllegalStateException("No quantizer found for strategy: " + strategy);
@@ -395,7 +453,12 @@ public class QuantizationEngine {
             // Dequantize weights
             Map<String, AccelTensor> dequantizedWeights = new HashMap<>();
             for (Map.Entry<String, AccelTensor> entry : quantizedWeights.entrySet()) {
+<<<<<<< HEAD
                 AccelTensor dequantized = quantizer.dequantizeTensor(entry.getValue(), createDefaultConfig(strategy));
+=======
+                AccelTensor dequantized = quantizer.dequantizeTensor(entry.getValue(),
+                        createDefaultConfig(QuantizationStrategyCompatibility.fromLegacy(strategy)));
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 dequantizedWeights.put(entry.getKey(), dequantized);
             }
 
@@ -422,6 +485,7 @@ public class QuantizationEngine {
      * Keeps small/vector tensors in their original form to reduce breakage risk.
      */
     public Map<String, AccelTensor> quantizeWeightsForInference(Map<String, AccelTensor> weights, QuantStrategy strategy) {
+<<<<<<< HEAD
         return quantizeWeightsForInferenceDetailed(null, weights, strategy).weights();
     }
 
@@ -432,6 +496,38 @@ public class QuantizationEngine {
     public InferenceQuantizationResult quantizeWeightsForInferenceDetailed(Path modelPath, Map<String, AccelTensor> weights, QuantStrategy strategy) {
         QuantStrategy effectiveStrategy = normalizeInferenceStrategy(strategy);
         if (effectiveStrategy == QuantStrategy.NONE) {
+=======
+        return quantizeWeightsForInferenceWithStrategy(weights, QuantizationStrategyCompatibility.fromLegacy(strategy));
+    }
+
+    public Map<String, AccelTensor> quantizeWeightsForInferenceWithStrategy(Map<String, AccelTensor> weights,
+            QuantizationStrategy strategy) {
+        return quantizeWeightsForInferenceDetailedWithStrategy(null, weights, strategy).weights();
+    }
+
+    public Map<String, AccelTensor> quantizeWeightsForInference(Path modelPath, Map<String, AccelTensor> weights,
+            QuantStrategy strategy) {
+        return quantizeWeightsForInferenceWithStrategy(modelPath, weights, QuantizationStrategyCompatibility.fromLegacy(strategy));
+    }
+
+    public Map<String, AccelTensor> quantizeWeightsForInferenceWithStrategy(Path modelPath, Map<String, AccelTensor> weights,
+            QuantizationStrategy strategy) {
+        return quantizeWeightsForInferenceDetailedWithStrategy(modelPath, weights, strategy).weights();
+    }
+
+    public InferenceQuantizationResult quantizeWeightsForInferenceDetailed(Path modelPath, Map<String, AccelTensor> weights, QuantStrategy strategy) {
+        return quantizeWeightsForInferenceDetailedWithStrategy(modelPath, weights,
+                QuantizationStrategyCompatibility.fromLegacy(strategy));
+    }
+
+    /**
+     * Quantize inference weights using the neutral strategy API.
+     */
+    public InferenceQuantizationResult quantizeWeightsForInferenceDetailedWithStrategy(Path modelPath,
+            Map<String, AccelTensor> weights, QuantizationStrategy strategy) {
+        QuantizationStrategy effectiveStrategy = normalizeInferenceStrategy(strategy);
+        if (effectiveStrategy == QuantizationStrategy.NONE) {
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             return new InferenceQuantizationResult(weights, "off", null, 0, 0);
         }
 
@@ -442,8 +538,13 @@ public class QuantizationEngine {
         }
 
         QuantConfig config = createDefaultConfig(effectiveStrategy);
+<<<<<<< HEAD
         Path cachePath = inferenceCachePath(modelPath, effectiveStrategy);
         Map<String, CachedTensor> cachedTensors = loadInferenceCache(cachePath, effectiveStrategy);
+=======
+        Path cachePath = inferenceCache.cachePath(modelPath, effectiveStrategy);
+        Map<String, InferenceQuantizationCache.CachedTensor> cachedTensors = inferenceCache.load(cachePath, effectiveStrategy);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         // Separate tensors that need quantization from those that can pass through.
         Map<String, AccelTensor> passThrough = new ConcurrentHashMap<>();
@@ -459,10 +560,17 @@ public class QuantizationEngine {
         // Check cache first (serial, cheap)
         AtomicInteger cacheHits = new AtomicInteger(0);
         Map<String, AccelTensor> fromCache = new ConcurrentHashMap<>();
+<<<<<<< HEAD
         CopyOnWriteArrayList<Map.Entry<String, AccelTensor>> needsQuant = new CopyOnWriteArrayList<>();
         for (Map.Entry<String, AccelTensor> entry : toQuantize.entrySet()) {
             String name = entry.getKey();
             CachedTensor cached = cachedTensors.get(name);
+=======
+        List<Map.Entry<String, AccelTensor>> needsQuant = new ArrayList<>();
+        for (Map.Entry<String, AccelTensor> entry : toQuantize.entrySet()) {
+            String name = entry.getKey();
+            InferenceQuantizationCache.CachedTensor cached = cachedTensors.get(name);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             if (cached != null) {
                 try {
                     fromCache.put(name, cached.toTensor());
@@ -483,11 +591,16 @@ public class QuantizationEngine {
                     totalToQuant, cpuCores);
         }
 
+<<<<<<< HEAD
         // Parallel quantization — uses all CPU cores via ForkJoinPool work-stealing.
+=======
+        // Execute independent tensor tasks in a bounded, invocation-scoped pool.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         AtomicInteger doneCount = new AtomicInteger(0);
         AtomicInteger quantizedFresh = new AtomicInteger(0);
         Map<String, AccelTensor> freshQuant = new ConcurrentHashMap<>();
 
+<<<<<<< HEAD
         ForkJoinPool pool = new ForkJoinPool(Runtime.getRuntime().availableProcessors());
         try {
             pool.submit(() -> needsQuant.parallelStream().forEach(entry -> {
@@ -526,6 +639,52 @@ public class QuantizationEngine {
         } finally {
             pool.shutdown();
         }
+=======
+        InferenceTensorTaskExecutor.execute(needsQuant, entry -> {
+            String name = entry.getKey();
+            AccelTensor source = entry.getValue();
+            int idx = doneCount.incrementAndGet();
+            long t0 = System.currentTimeMillis();
+            AccelTensor materialized = null;
+            AccelTensor candidate = null;
+            boolean retainedCandidate = false;
+            try {
+                materialized = materializeForQuantization(source);
+                candidate = quantizer.quantizeTensor(materialized, config);
+                long ms = System.currentTimeMillis() - t0;
+                if (!isUsableQuantizedTensor(candidate)) {
+                    log.warnf("Quantizer %s produced unsupported tensor for %s (%d/%d, %d ms)",
+                            effectiveStrategy, name, idx, totalToQuant, ms);
+                    freshQuant.put(name, source);
+                    return;
+                }
+
+                freshQuant.put(name, candidate);
+                retainedCandidate = true;
+                quantizedFresh.incrementAndGet();
+                log.debugf("Quantized inference tensor %s (%d/%d, %d ms)",
+                        name, idx, totalToQuant, ms);
+            } catch (Exception e) {
+                long ms = System.currentTimeMillis() - t0;
+                log.warnf(e, "Failed to quantize inference tensor %s (%d/%d, %d ms); keeping original",
+                        name, idx, totalToQuant, ms);
+                freshQuant.put(name, source);
+            } finally {
+                // The output may alias either input. Close only tensors that are
+                // no longer reachable from the result map.
+                if (materialized != null && materialized != source && materialized != candidate) {
+                    closeTensorQuietly(materialized, name, "materialized input");
+                }
+                if (retainedCandidate) {
+                    if (candidate != source) {
+                        closeTensorQuietly(source, name, "source input");
+                    }
+                } else if (candidate != null && candidate != source && candidate != materialized) {
+                    closeTensorQuietly(candidate, name, "discarded quantizer output");
+                }
+            }
+        });
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         // Merge results
         Map<String, AccelTensor> quantized = new HashMap<>(weights.size() * 2);
@@ -534,7 +693,11 @@ public class QuantizationEngine {
         quantized.putAll(freshQuant);
 
         if (cachePath != null && quantizedFresh.get() > 0) {
+<<<<<<< HEAD
             persistInferenceCache(cachePath, effectiveStrategy, quantized);
+=======
+            inferenceCache.persist(cachePath, effectiveStrategy, quantized);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
 
         if (cacheHits.get() > 0) {
@@ -559,6 +722,7 @@ public class QuantizationEngine {
     // Internal methods
     // ─────────────────────────────────────────────────────────────────────────
 
+<<<<<<< HEAD
     private Quantizer getQuantizer(QuantStrategy strategy) {
         return quantizers.get(strategy.name().toLowerCase());
     }
@@ -734,6 +898,24 @@ public class QuantizationEngine {
                     : arena.allocateFrom(java.lang.foreign.ValueLayout.JAVA_FLOAT, zeros);
             return tensor.withQuantization(quantType, scaleSeg, zeroSeg, groupSize);
         }
+=======
+    private Quantizer getQuantizer(QuantizationStrategy strategy) {
+        return quantizers.get(strategy.name().toLowerCase());
+    }
+
+    private QuantizationStrategy normalizeInferenceStrategy(QuantizationStrategy strategy) {
+        QuantizationStrategy normalized = InferenceQuantizationPolicy.normalizeStrategy(strategy);
+        if (strategy == QuantizationStrategy.TURBO) {
+            log.warn("TurboQuant direct inference is not wired yet; using BNB-compatible NF4 path");
+        } else if (strategy == QuantizationStrategy.GPTQ) {
+            log.warn("GPTQ direct inference path is not complete yet; using INT4-compatible path");
+        }
+        return normalized;
+    }
+
+    private boolean shouldQuantizeForInference(String name, AccelTensor tensor) {
+        return InferenceQuantizationPolicy.shouldQuantize(name, tensor);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     private AccelTensor materializeForQuantization(AccelTensor tensor) {
@@ -751,6 +933,20 @@ public class QuantizationEngine {
     }
 
 
+<<<<<<< HEAD
+=======
+    private void closeTensorQuietly(AccelTensor tensor, String tensorName, String resourceName) {
+        if (tensor == null || tensor.isClosed()) {
+            return;
+        }
+        try {
+            tensor.close();
+        } catch (RuntimeException e) {
+            log.warnf(e, "Failed to close %s for inference tensor %s", resourceName, tensorName);
+        }
+    }
+
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private boolean isUsableQuantizedTensor(AccelTensor tensor) {
         if (tensor == null) {
             return false;
@@ -812,6 +1008,7 @@ public class QuantizationEngine {
         return tensor != null ? 256L : 0L; // Placeholder
     }
 
+<<<<<<< HEAD
     private QuantConfig createDefaultConfig(QuantStrategy strategy) {
         return switch (strategy) {
             case INT4 -> QuantConfig.int4Gptq();
@@ -823,6 +1020,10 @@ public class QuantizationEngine {
             case BNB -> QuantConfig.bnb();
             case NONE -> new QuantConfig();
         };
+=======
+    private QuantConfig createDefaultConfig(QuantizationStrategy strategy) {
+        return InferenceQuantizationPolicy.defaultConfig(strategy);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**

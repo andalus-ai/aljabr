@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.models.embeddinggemma2.output;
 
+<<<<<<< HEAD
 import java.util.Arrays;
 import java.util.Set;
 
@@ -11,6 +12,14 @@ import java.util.Set;
  * Those operations belong to the model forward path. Truncation happens
  * before normalization, as required to preserve unit norm at the selected
  * output dimension.</p>
+=======
+import java.util.Set;
+import tech.kayys.aljabr.models.embedding.common.L2Normalizer;
+
+/**
+ * EmbeddingGemma 2 output contract: validate the supported Matryoshka
+ * dimensions, truncate, then delegate the reusable L2 normalization operation.
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  */
 public final class EmbeddingGemma2VectorPostProcessor {
     public static final int NATIVE_DIMENSION = 768;
@@ -19,6 +28,7 @@ public final class EmbeddingGemma2VectorPostProcessor {
     private EmbeddingGemma2VectorPostProcessor() {
     }
 
+<<<<<<< HEAD
     /**
      * Truncates a native projected vector and L2-normalizes the retained
      * dimensions using float32 output and double-precision accumulation.
@@ -27,6 +37,8 @@ public final class EmbeddingGemma2VectorPostProcessor {
      * @param outputDimension requested Matryoshka dimension
      * @return a new normalized vector; the input is never modified
      */
+=======
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public static float[] process(float[] projectedVector, int outputDimension) {
         if (projectedVector == null) {
             throw new IllegalArgumentException("projectedVector must not be null");
@@ -41,6 +53,7 @@ public final class EmbeddingGemma2VectorPostProcessor {
                     "outputDimension must be one of " + SUPPORTED_DIMENSIONS
                             + ", got " + outputDimension);
         }
+<<<<<<< HEAD
 
         float[] result = Arrays.copyOf(projectedVector, outputDimension);
         double squaredNorm = 0.0d;
@@ -63,6 +76,9 @@ public final class EmbeddingGemma2VectorPostProcessor {
             result[i] = (float) (result[i] * inverseNorm);
         }
         return result;
+=======
+        return L2Normalizer.normalizePrefix(projectedVector, outputDimension);
+>>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     public static boolean isSupportedDimension(int dimension) {
