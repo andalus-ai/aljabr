@@ -30,6 +30,14 @@ class GgufTensorPayloadTransformerRegistryTest {
     }
 
     @Test
+    void resolvesQ6KForCompleteSuperBlocks() throws Exception {
+        var tensor = new TensorDescriptor("weight", "F32", List.of(256L), "contiguous", null, null);
+        assertInstanceOf(F32ToQ6_KTensorTransformer.class,
+                GgufTensorPayloadTransformerRegistry.resolve(
+                        tensor, new long[] {256}, GgmlType.F32, GgmlType.Q6_K));
+    }
+
+    @Test
     void preservesSourceRepresentationWithoutTransformer() throws Exception {
         var tensor = new TensorDescriptor("weight", "F32", List.of(16L), "contiguous", null, null);
 
@@ -51,6 +59,16 @@ class GgufTensorPayloadTransformerRegistryTest {
                 tensor, new long[] {16, 2}, GgmlType.F32, GgmlType.Q5_0));
         assertThrows(IOException.class, () -> GgufTensorPayloadTransformerRegistry.resolve(
                 tensor, new long[] {16, 2}, GgmlType.F32, GgmlType.Q5_1));
+        assertThrows(IOException.class, () -> GgufTensorPayloadTransformerRegistry.resolve(
+                tensor, new long[] {16, 2}, GgmlType.F32, GgmlType.Q6_K));
+    }
+
+    @Test
+    void allowsMultipleCompleteQ6KRows() throws Exception {
+        var tensor = new TensorDescriptor("weight", "F32", List.of(256L, 2L), "contiguous", null, null);
+        assertInstanceOf(F32ToQ6_KTensorTransformer.class,
+                GgufTensorPayloadTransformerRegistry.resolve(
+                        tensor, new long[] {256, 2}, GgmlType.F32, GgmlType.Q6_K));
     }
 
     @Test
