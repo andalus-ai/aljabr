@@ -25,6 +25,7 @@ public final class GraphNode {
     private final DType outputDType;
     private final BackwardFunction backwardFunction;
     private volatile Tensor materializedData;
+    private volatile Object operationMetadata;
     private int materializationLeaseCount;
 
     public GraphNode(OpType op, List<GraphNode> inputs, Object[] args, Shape outputShape, DType outputDType) {
@@ -89,6 +90,38 @@ public final class GraphNode {
     }
 
     /**
+     * Attaches non-tensor runtime metadata produced by forward execution and
+     * consumed by the operation's VJP. Metadata is immutable by convention
+     * and is not part of tensor/storage ownership.
+     */
+    public void setOperationMetadata(Object operationMetadata) {
+        this.operationMetadata = Objects.requireNonNull(operationMetadata, "operationMetadata");
+    }
+
+    /**
+     * Returns operation arguments with runtime metadata appended when present.
+     * The returned array is always independent of the node's stored arguments.
+     */
+    public Object[] getBackwardArguments() {
+        Object metadata = operationMetadata;
+        if (metadata == null) {
+            return getArgs();
+        }
+        Object[] arguments = java.util.Arrays.copyOf(args, args.length + 1);
+        arguments[args.length] = metadata;
+        return arguments;
+    }
+
+    /** First-winner metadata for a global MAX reduction. */
+    public record MaxReductionMetadata(long winningIndex) {
+        public MaxReductionMetadata {
+            if (winningIndex < 0) {
+                throw new IllegalArgumentException("Maximum index must be non-negative");
+            }
+        }
+    }
+
+    /**
      * Clears a value installed by a failed evaluation attempt, but only when
      * the node still references the exact tensor produced by that attempt.
      *
@@ -103,6 +136,7 @@ public final class GraphNode {
                 return false;
             }
             materializedData = null;
+            operationMetadata = null;
             return true;
         }
     }
