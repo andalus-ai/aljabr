@@ -259,7 +259,8 @@ class GraphExecutorTest {
     void failedBackwardDoesNotPublishEarlierLeafContributions() {
         Shape shape = new Shape(2, 2);
         AtomicInteger leafPublications = new AtomicInteger();
-        AtomicReference<Tensor> publishedGradient = new AtomicReference<>();
+        Tensor priorGradient = tensor(new AtomicInteger());
+        AtomicReference<Tensor> publishedGradient = new AtomicReference<>(priorGradient);
         Tensor leaf = (Tensor) Proxy.newProxyInstance(
                 Tensor.class.getClassLoader(),
                 new Class<?>[] { Tensor.class },
@@ -310,7 +311,8 @@ class GraphExecutorTest {
 
         assertEquals(0, leafPublications.get(),
                 "a leaf reached before a later VJP failure must not receive a partial gradient");
-        assertSame(null, publishedGradient.get());
+        assertSame(priorGradient, publishedGradient.get(),
+                "a failed backward pass must preserve the leaf's previously published gradient");
     }
 
     private static Tensor differentiableLeaf(Shape shape) {
