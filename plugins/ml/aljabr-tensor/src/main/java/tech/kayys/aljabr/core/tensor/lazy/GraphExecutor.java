@@ -438,8 +438,11 @@ public class GraphExecutor {
                 yield backend.mean(inputs.get(0).getMaterializedData(), (int) args[0], (boolean) args[1]);
             }
             case MAX -> {
-                ComputeBackend.MaxReductionResult reduction =
-                        backend.maxWithIndex(inputs.get(0).getMaterializedData());
+                Tensor input = inputs.get(0).getMaterializedData();
+                if (!node.requiresGrad()) {
+                    yield backend.max(input);
+                }
+                ComputeBackend.MaxReductionResult reduction = backend.maxWithIndex(input);
                 node.setMaxReductionIndex(reduction.index());
                 yield reduction.values();
             }
