@@ -277,13 +277,14 @@ public final class OperationBackwardFunctions {
 
         Tensor indices = TensorFactory.of(new int[] { index }, input.backend(), 1);
         Tensor zeros = null;
-        Tensor flattened = null;
         Tensor scattered = null;
         try {
             zeros = TensorFactory.zeros(input.backend(), input.numel());
-            flattened = input.reshape(input.numel());
             scattered = zeros.indexAdd(0, indices, gradient);
-            return new Tensor[] { scattered.reshape(input.shape().dims()) };
+            Tensor inputGradient = scattered.reshape(input.shape().dims());
+            scattered.release();
+            scattered = null;
+            return new Tensor[] { inputGradient };
         } catch (RuntimeException | Error failure) {
             if (scattered != null) {
                 try { scattered.release(); } catch (RuntimeException | Error cleanup) {
@@ -294,7 +295,6 @@ public final class OperationBackwardFunctions {
         } finally {
             indices.release();
             if (zeros != null) zeros.release();
-            if (flattened != null) flattened.release();
         }
     }
 
