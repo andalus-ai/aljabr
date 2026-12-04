@@ -150,7 +150,7 @@ class GraphExecutorTest {
         Tensor result = tensor(new AtomicInteger());
         Tensor derivative = tensorProxy(Map.of(), releases);
         Tensor outputTerm = tensorProxy(Map.of("add", derivative), releases);
-        Tensor complement = tensor(new AtomicInteger());
+        Tensor complement = tensorProxy(Map.of(), releases);
         Tensor ones = tensorProxy(Map.of("sub", complement), releases);
         Tensor zeroBase = tensorProxy(Map.of("add", ones), releases);
         Tensor sigmoid = tensorProxy(Map.of("zerosLike", zeroBase), releases);
