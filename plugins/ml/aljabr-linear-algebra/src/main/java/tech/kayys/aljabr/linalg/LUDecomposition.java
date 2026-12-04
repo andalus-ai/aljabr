@@ -339,15 +339,12 @@ public final class LUDecomposition {
     }
 
     /**
-     * Solves the system and applies iterative refinement using residuals
-     * computed from the immutable original matrix. The returned diagnostics
-     * report normwise backward error before and after refinement.
+     * Refines an LU solve and reports why the refinement process terminated.
      *
-     * @param rightHandSide right-hand side vector
-     * @param maxIterations maximum correction steps (zero returns the initial solve)
-     * @param relativeTolerance stopping threshold for normwise backward error
+     * <p>The legacy {@link #solveRefined(Vector, int, double)} method delegates
+     * to this method and returns only its result, preserving its existing API.</p>
      */
-    public IterativeRefinementResult solveRefined(
+    public IterativeRefinementOutcome solveRefinedWithDiagnostics(
             Vector rightHandSide, int maxIterations, double relativeTolerance) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
         if (maxIterations < 0) throw new IllegalArgumentException("maxIterations must be non-negative");
@@ -362,6 +359,7 @@ public final class LUDecomposition {
         double currentError = initialError;
         double currentComponentwiseError = initialComponentwiseError;
         int iterations = 0;
+        boolean stagnated = false;
         while (iterations < maxIterations
                 && (currentError > relativeTolerance || currentComponentwiseError > relativeTolerance)) {
             Vector residual = residual(rightHandSide, solution);
@@ -376,15 +374,35 @@ public final class LUDecomposition {
             double candidateComponentwiseError = componentwiseBackwardError(rightHandSide, candidate);
             iterations++;
             if (!isRefinementCandidateAcceptable(currentError, currentComponentwiseError,
-                    candidateError, candidateComponentwiseError, relativeTolerance)) break;
+                    candidateError, candidateComponentwiseError, relativeTolerance)) {
+                stagnated = true;
+                break;
+            }
             solution = candidate;
             currentError = candidateError;
             currentComponentwiseError = candidateComponentwiseError;
         }
         boolean converged = currentError <= relativeTolerance
                 && currentComponentwiseError <= relativeTolerance;
-        return new IterativeRefinementResult(solution, iterations, initialError,
+        IterativeRefinementResult result = new IterativeRefinementResult(solution, iterations, initialError,
                 currentError, initialComponentwiseError, currentComponentwiseError, converged);
+        IterativeRefinementTermination termination = converged
+                ? IterativeRefinementTermination.CONVERGED
+                : stagnated ? IterativeRefinementTermination.STAGNATED
+                : IterativeRefinementTermination.ITERATION_LIMIT;
+        return new IterativeRefinementOutcome(result, termination);
+    }
+
+    /**
+     * Refines a solve and returns the legacy result shape.
+     *
+     * @param rightHandSide right-hand side vector
+     * @param maxIterations maximum correction attempts (zero returns the initial solve)
+     * @param relativeTolerance stopping threshold for normwise and componentwise backward error
+     */
+    public IterativeRefinementResult solveRefined(
+            Vector rightHandSide, int maxIterations, double relativeTolerance) {
+        return solveRefinedWithDiagnostics(rightHandSide, maxIterations, relativeTolerance).result();
     }
 
     /**
