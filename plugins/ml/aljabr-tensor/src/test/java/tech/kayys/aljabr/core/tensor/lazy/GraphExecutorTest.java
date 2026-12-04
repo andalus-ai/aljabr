@@ -32,7 +32,7 @@ class GraphExecutorTest {
                 OpType.RESHAPE, OpType.SLICE, OpType.INDEX_SELECT, OpType.INDEX_ADD,
                 OpType.CAT, OpType.FLATTEN, OpType.UNSQUEEZE, OpType.SQUEEZE, OpType.TRANSPOSE,
                 OpType.MEAN, OpType.SUM,
-                OpType.SIGMOID, OpType.TANH, OpType.EXP, OpType.LOG, OpType.POW, OpType.SIGN, OpType.SQRT);
+                OpType.RELU, OpType.SIGMOID, OpType.TANH, OpType.EXP, OpType.LOG, OpType.POW, OpType.SIGN, OpType.SQRT);
         Set<OpType> registered = EnumSet.noneOf(OpType.class);
 
         for (OpType operation : OpType.values()) {
@@ -43,6 +43,55 @@ class GraphExecutorTest {
 
         assertEquals(supported, registered,
                 "Update the VJP capability matrix whenever an operation gains or loses a rule");
+    }
+
+    @Test
+    void reluVjpUsesOutputSignAsMaskAndReleasesTheTemporaryMask() {
+        AtomicInteger maskReleases = new AtomicInteger();
+        Tensor mask = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "release" -> {
+                        maskReleases.incrementAndGet();
+                        yield null;
+                    }
+                    case "toString" -> "ReluActivationMask";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        Tensor output = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "sign" -> mask;
+                    case "toString" -> "ReluOutput";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        Tensor result = tensor(new AtomicInteger());
+        Tensor gradient = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "mul" -> {
+                        assertSame(mask, args[0]);
+                        yield result;
+                    }
+                    case "toString" -> "ReluOutputGradient";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+
+        Tensor[] gradients = OperationBackwardFunctions.forOperation(OpType.RELU)
+                .apply(output, gradient, List.of(gradient), new Object[0]);
+
+        assertEquals(1, gradients.length);
+        assertSame(result, gradients[0]);
+        assertEquals(1, maskReleases.get(), "the temporary activation mask must be released");
     }
 
     @Test
