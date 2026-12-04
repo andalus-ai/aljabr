@@ -429,11 +429,13 @@ public final class OperationBackwardFunctions {
     private static Tensor[] silu(
             Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         Tensor sigmoid = inputs.get(0).sigmoid();
+        Tensor zeroBase = null;
         Tensor ones = null;
         Tensor oneMinusSigmoid = null;
         Tensor outputTerm = null;
         try {
-            ones = sigmoid.zerosLike().add(1.0f);
+            zeroBase = sigmoid.zerosLike();
+            ones = zeroBase.add(1.0f);
             oneMinusSigmoid = ones.sub(sigmoid);
             outputTerm = output.mul(oneMinusSigmoid);
             Tensor derivative = outputTerm.add(sigmoid);
@@ -444,6 +446,7 @@ public final class OperationBackwardFunctions {
             }
         } finally {
             sigmoid.release();
+            if (zeroBase != null) zeroBase.release();
             if (ones != null) ones.release();
             if (oneMinusSigmoid != null) oneMinusSigmoid.release();
             if (outputTerm != null) outputTerm.release();
