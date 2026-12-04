@@ -315,15 +315,18 @@ public final class LUDecomposition {
      * and ordinary solves without materializing an inverse.
      *
      * <p>This is an inexpensive diagnostic and may underestimate the exact
-     * condition number. Its post-factorization cost is O((k+2)*n^2), with
-     * at most eight estimator iterations.</p>
+     * condition number. Its usual post-factorization cost is O((k+2)*n^2), with
+     * at most eight estimator iterations. If an estimator probe is not representable,
+     * it falls back to the exact O(n^3) diagnostic.</p>
      */
     public double estimateConditionNumberInfinity() {
         double inverseNormEstimate;
         try {
             inverseNormEstimate = estimateInverseNormInfinity();
         } catch (ArithmeticException unrepresentable) {
-            return Double.POSITIVE_INFINITY;
+            // Hager probes can overflow even when every inverse row is representable.
+            // Preserve the estimator's useful result by falling back to the exact diagnostic.
+            return conditionNumberInfinity();
         }
         return conditionFromLogNorms(logInfinityNorm(originalMatrix), Math.log(inverseNormEstimate));
     }
@@ -404,15 +407,19 @@ public final class LUDecomposition {
      * against every coordinate vector.
      *
      * <p>The estimate is intended for inexpensive diagnostics and may
-     * underestimate the exact condition number. Its post-factorization cost
-     * is O((k+2)*n^2), where k is bounded by eight estimator iterations.</p>
+     * underestimate the exact condition number. Its usual post-factorization cost
+     * is O((k+2)*n^2), where k is bounded by eight estimator iterations. If an
+     * estimator probe is not representable, it falls back to the exact O(n^3)
+     * diagnostic.</p>
      */
     public double estimateConditionNumber1() {
         double inverseNormEstimate;
         try {
             inverseNormEstimate = estimateInverseNormOne();
         } catch (ArithmeticException unrepresentable) {
-            return Double.POSITIVE_INFINITY;
+            // Hager probes can overflow even when every inverse column is representable.
+            // Preserve the estimator's useful result by falling back to the exact diagnostic.
+            return conditionNumber1();
         }
         return conditionFromLogNorms(logMatrixNormOne, Math.log(inverseNormEstimate));
     }
@@ -482,7 +489,8 @@ public final class LUDecomposition {
         double sum = 0.0;
         for (int i = 0; i < vector.size(); i++) {
             sum += Math.abs(vector.get(i));
-            if (!Double.isFinite(sum)) return Double.POSITIVE_INFINITY;
+            if (!Double.isFinite(sum))
+                throw new ArithmeticException("inverse-norm estimator accumulation overflowed double precision");
         }
         return sum;
     }
