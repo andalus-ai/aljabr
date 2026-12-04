@@ -103,7 +103,9 @@ sequence geometry independently of DSP and tensor execution:
   a candidate for reuse at the PCM-to-log-Mel boundary.
 - The Omni encoder then splits the feature sequence into fixed
   `2 * n_window` frame chunks (100 frames for the published checkpoint),
-  right-pads the final chunk, and retains each chunk's valid frame extent.
+  pads chunks to the longest chunk in the planned sample, and retains each
+  chunk's valid frame extent. A short sample with no full chunk is not padded
+  out to 100 frames.
 - Three stride-2, padding-1 convolution stages produce 13 tokens from a full
   100-frame chunk. A partial final chunk is evaluated independently, so
   sequence lengths are chunk-aware (for example, 101 frames produce 14 tokens,
