@@ -634,6 +634,22 @@ class LUDecompositionTest {
         assertEquals(0.0, decomposition.componentwiseBackwardError(rhs, expected), 0.0);
     }
 
+    @Test void residualUsesExactFallbackWhenProductsOverflowButCancel() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e308, 1.0e308},
+                {1.0e-308, -1.0e-308}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0));
+
+        Vector residual = decomposition.residual(
+                Vector.of(0.0, 0.0), Vector.of(2.0, -2.0));
+
+        assertEquals(0.0, residual.get(0), 0.0,
+                "the exact row dot product is zero despite overflowing individual products");
+        assertEquals(-4.0e-308, residual.get(1), 1.0e-322);
+    }
+
     @Test void validatesInputsForPublicResidualDiagnostics() {
         LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
         assertThrows(NullPointerException.class,
