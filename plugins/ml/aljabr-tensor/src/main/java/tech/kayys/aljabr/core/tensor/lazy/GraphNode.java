@@ -138,6 +138,22 @@ public final class GraphNode {
         return arguments;
     }
 
+    /** Per-output winner metadata for an axis-wise MAX reduction. */
+    public record AxisMaxReductionMetadata(int axis, boolean keepDim, long[] winningIndices) {
+        public AxisMaxReductionMetadata {
+            if (axis < 0) throw new IllegalArgumentException("Reduction axis must be non-negative");
+            winningIndices = Objects.requireNonNull(winningIndices, "winningIndices").clone();
+            for (long index : winningIndices) {
+                if (index < 0) throw new IllegalArgumentException("Winning indices must be non-negative");
+            }
+        }
+
+        @Override
+        public long[] winningIndices() {
+            return winningIndices.clone();
+        }
+    }
+
     /** First-winner metadata for a global MAX reduction. */
     public record MaxReductionMetadata(long winningIndex) {
         public MaxReductionMetadata {
