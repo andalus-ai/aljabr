@@ -329,6 +329,28 @@ public interface ComputeBackend extends AutoCloseable {
 
     Tensor max(Tensor a);
 
+    /**
+     * Computes a global maximum and its first winning logical flat index.
+     * The returned values tensor is owned by the caller and has shape [1].
+     * Providers must reject NaN inputs because NaN ordering is not defined
+     * by this indexed-reduction contract. Equal finite values select the
+     * lowest logical flat index, independent of physical tensor layout.
+     */
+    default MaxReductionResult maxWithIndex(Tensor a) {
+        throw new UnsupportedOperationException(
+                "Indexed maximum reduction is not supported by backend " + getClass().getName());
+    }
+
+    /** Result of a global maximum reduction. The caller owns {@code values}. */
+    record MaxReductionResult(Tensor values, long index) {
+        public MaxReductionResult {
+            java.util.Objects.requireNonNull(values, "values");
+            if (index < 0) {
+                throw new IllegalArgumentException("Maximum index must be non-negative");
+            }
+        }
+    }
+
     /** Element-wise sign; backends may override when the operation is supported. */
     default Tensor sign(Tensor a) {
         throw new UnsupportedOperationException("Sign is not supported by backend " + getClass().getName());

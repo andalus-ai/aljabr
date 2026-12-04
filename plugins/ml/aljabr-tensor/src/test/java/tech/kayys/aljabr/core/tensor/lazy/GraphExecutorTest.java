@@ -32,7 +32,7 @@ class GraphExecutorTest {
                 OpType.MATMUL,
                 OpType.RESHAPE, OpType.SLICE, OpType.INDEX_SELECT, OpType.INDEX_ADD,
                 OpType.CAT, OpType.FLATTEN, OpType.UNSQUEEZE, OpType.SQUEEZE, OpType.TRANSPOSE,
-                OpType.MEAN, OpType.SUM,
+                OpType.MEAN, OpType.SUM, OpType.MAX,
                 OpType.RELU, OpType.SILU, OpType.GELU, OpType.SIGMOID, OpType.TANH, OpType.EXP, OpType.LOG, OpType.POW, OpType.SIGN, OpType.SQRT, OpType.ABS);
         Set<OpType> registered = EnumSet.noneOf(OpType.class);
 
@@ -150,7 +150,7 @@ class GraphExecutorTest {
         Tensor result = tensor(new AtomicInteger());
         Tensor derivative = tensorProxy(Map.of(), releases);
         Tensor outputTerm = tensorProxy(Map.of("add", derivative), releases);
-        Tensor complement = tensor(new AtomicInteger());
+        Tensor complement = tensorProxy(Map.of(), releases);
         Tensor ones = tensorProxy(Map.of("sub", complement), releases);
         Tensor zeroBase = tensorProxy(Map.of("add", ones), releases);
         Tensor sigmoid = tensorProxy(Map.of("zerosLike", zeroBase), releases);

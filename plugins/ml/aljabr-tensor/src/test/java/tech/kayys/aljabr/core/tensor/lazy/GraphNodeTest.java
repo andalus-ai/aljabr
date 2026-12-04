@@ -29,4 +29,28 @@ class GraphNodeTest {
         assertTrue(node.hasBackwardFunction());
         assertSame(backward, node.getBackwardFunction());
     }
+    @Test
+    void storesWinningIndexOnlyOnMaxNodes() {
+        GraphNode node = new GraphNode(OpType.MAX, List.of(), new Object[0], new Shape(1), DType.F32);
+
+        assertNull(node.getMaxReductionIndex());
+        node.setMaxReductionIndex(4L);
+        assertEquals(4L, node.getMaxReductionIndex());
+        assertThrows(IllegalStateException.class, () -> node.setMaxReductionIndex(5L));
+    }
+
+    @Test
+    void rejectsWinningIndexMetadataOnOtherOperations() {
+        GraphNode node = new GraphNode(OpType.ADD, List.of(), new Object[0], new Shape(1), DType.F32);
+
+        assertThrows(IllegalStateException.class, () -> node.setMaxReductionIndex(0L));
+    }
+
+    @Test
+    void rejectsNegativeWinningIndex() {
+        GraphNode node = new GraphNode(OpType.MAX, List.of(), new Object[0], new Shape(1), DType.F32);
+
+        assertThrows(IllegalArgumentException.class, () -> node.setMaxReductionIndex(-1L));
+    }
+
 }

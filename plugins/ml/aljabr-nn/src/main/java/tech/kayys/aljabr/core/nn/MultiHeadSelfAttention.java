@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
+import tech.kayys.aljabr.core.tensor.TensorOwnership;
 
 /**
  * Reusable multi-head self-attention for packed rank-two token sequences.
@@ -102,7 +103,8 @@ public final class MultiHeadSelfAttention extends NNModule {
                          Tensor probabilities = scores.softmax(-1);
                          Tensor context = probabilities.matmul(vHeads);
                          Tensor merged = context.transpose(0, 1).reshape(length, hiddenSize)) {
-                        segments.add(merged);
+                        // Keep an owned handle after the try-with-resources scope closes merged.
+                        segments.add(TensorOwnership.retain(merged));
                     }
                 }
                 try (Tensor packedContext = Tensor.cat(segments, 0)) {

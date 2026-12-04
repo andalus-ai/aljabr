@@ -71,6 +71,30 @@ The root build's project substitutions currently map these public coordinates to
 
 These substitutions establish intended in-repository coordinates and dependency wiring; they do not prove that the modules are included in the default build, compile, publish correctly, or resolve externally. In particular, autograd remains opt-in.
 
+
+### 2.3 Numerical foundation: current dependency and consumer map
+
+A static review of the ten Gradle build files directly under `plugins/ml` found one declared dependency edge between the numerical-foundation projects:
+
+| Consumer project | Declared dependency | Why it exists | Interpretation |
+|---|---|---|---|
+| `:plugins:ml:aljabr-linear-algebra` | `api(project(":plugins:ml:aljabr-numerics"))` | `Tolerance` is part of public decomposition signatures | Correct foundation-to-capability dependency; consumers of the linear-algebra artifact also need the numerical contract on their compile classpath |
+
+The inspected build files for `aljabr-tensor`, `aljabr-nn`, `aljabr-optim`, `aljabr-autograd` and `aljabr-autograd-nn` do not currently declare a direct dependency on either numerical-foundation project. This is an observation about declared Gradle edges, not proof that no source code uses equivalent concepts or receives types transitively.
+
+Use the following ownership and reuse rules when extending these modules:
+
+- **Numerics** owns small, dependency-light contracts: precision profiles, tolerances, finite-value checks, non-finite policies and deterministic random sources. It should remain usable without tensors, neural networks, models or hardware providers.
+- **Linear algebra** owns reusable dense matrix/vector algorithms and decomposition/solver semantics. It depends on Numerics because numerical tolerances are part of its public API.
+- **Tensor and backends** own tensor shape/dtype/layout, storage, memory lifetime and tensor-kernel execution. Do not route ordinary tensor operations through dense `Matrix`/`Vector` objects or add a linear-algebra dependency merely to reuse a dot product or matrix multiplication.
+- **Neural-network and autograd modules** should use tensor operations for tensor-shaped computation. They may consume Numerics directly when they need a shared numerical contract (for example, a tolerance or deterministic random-source contract) that is not already owned by Tensor.
+- **Optimizers** should continue to express parameter updates through their tensor/parameter abstraction. A direct Linear Algebra dependency is justified only for an algorithm that genuinely solves or decomposes a general linear system; it is not a default optimizer dependency.
+- **Future statistics, classical-ML and scientific-computing capabilities** should consume Linear Algebra for operations such as least-squares fitting, PCA/SVD, covariance eigensolvers and numerical linear solves, rather than copying those algorithms. Their own domain semantics remain in their respective capability modules.
+
+The first safe integration opportunities are algorithm-level consumers with a real decomposition requirement (for example, PCA or least-squares regression), not low-level tensor kernels. Before adding any dependency, identify the concrete algorithm, its shape/precision requirements, and whether the operation belongs in a tensor backend or a reusable CPU-reference algorithm.
+
+**Evidence boundary:** this is a static review of current module build files and selected module documentation. It does not include a source-wide import/use scan, resolved Gradle dependency report, compilation or tests. Re-run those checks before treating this map as a complete dependency audit.
+
 ## 3. Capability status: what is and is not established
 
 Use the following maturity states in all inventories and release claims:
