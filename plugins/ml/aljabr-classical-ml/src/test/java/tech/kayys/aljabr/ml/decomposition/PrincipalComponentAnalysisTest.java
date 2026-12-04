@@ -245,6 +245,22 @@ class PrincipalComponentAnalysisTest {
                 () -> PrincipalComponentAnalysis.fitForExplainedVariance(constant, 0.8));
     }
 
+    @Test
+    void doesNotClaimUnavailableExplainedVarianceFromTruncatedModels() {
+        Matrix observations = Matrix.of(new double[][] {
+                {2.0, 0.0}, {-2.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}
+        });
+        PrincipalComponentAnalysis oneComponent = PrincipalComponentAnalysis.fit(observations, 1);
+        assertEquals(1, oneComponent.componentCountForExplainedVariance(0.75));
+        assertThrows(IllegalStateException.class,
+                () -> oneComponent.componentCountForExplainedVariance(0.95));
+        assertThrows(IllegalStateException.class,
+                () -> oneComponent.componentCountForExplainedVariance(1.0));
+
+        PrincipalComponentAnalysis twoComponents = PrincipalComponentAnalysis.fit(observations, 2);
+        assertEquals(2, twoComponents.componentCountForExplainedVariance(1.0));
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
