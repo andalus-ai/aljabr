@@ -133,14 +133,22 @@ public class GraphExecutor {
                     Tensor[] inputGradients;
                     Object[] backwardArguments = node.getArgs();
                     if (node.getOp() == OpType.MAX) {
-                        Long winningIndex = node.getMaxReductionIndex();
-                        if (winningIndex == null) {
+                        Object metadata = node.getOperationMetadata();
+                        if (metadata == null && node.getMaxReductionIndex() != null) {
+                            metadata = new GraphNode.MaxReductionMetadata(node.getMaxReductionIndex());
+                        }
+                        if (metadata instanceof GraphNode.AxisMaxReductionMetadata axisMetadata) {
+                            backwardArguments = new Object[] {
+                                    axisMetadata.axis(), axisMetadata.keepDim(), axisMetadata
+                            };
+                        } else if (metadata instanceof GraphNode.MaxReductionMetadata globalMetadata) {
+                            backwardArguments = new Object[] { globalMetadata.winningIndex() };
+                        } else {
                             UnsupportedOperationException unsupported = new UnsupportedOperationException(
                                     "MAX backward requires backend indexed-reduction support");
                             releaseAfterFailure(unsupported, gradient);
                             throw unsupported;
                         }
-                        backwardArguments = new Object[] { winningIndex };
                     }
                     try {
                         inputGradients = node.getBackwardFunction().apply(
@@ -449,15 +457,31 @@ public class GraphExecutor {
                 yield backend.mean(inputs.get(0).getMaterializedData(), (int) args[0], (boolean) args[1]);
             }
             case MAX -> {
+                Tensor input = inputs.get(0).getMaterializedData();
+                if (args.length >= 2) {
+                    if (!node.requiresGrad()) {
+                        yield backend.max(input, (int) args[0], (boolean) args[1]);
+                    }
+                    try {
+                        tech.kayys.aljabr.core.backend.ComputeBackend.AxisMaxReductionResult reduction =
+                                backend.maxWithIndex(input, (int) args[0], (boolean) args[1]);
+                        node.setOperationMetadata(new GraphNode.AxisMaxReductionMetadata(
+                                reduction.axis(), reduction.keepDim(), reduction.winningIndices()));
+                        yield reduction.values();
+                    } catch (UnsupportedOperationException unsupported) {
+                        // Forward-only fallback for providers without indexed axis reductions.
+                        yield backend.max(input, (int) args[0], (boolean) args[1]);
+                    }
+                }
                 try {
                     tech.kayys.aljabr.core.backend.ComputeBackend.MaxReductionResult reduction =
-                            backend.maxWithIndex(inputs.get(0).getMaterializedData());
+                            backend.maxWithIndex(input);
                     node.setOperationMetadata(new GraphNode.MaxReductionMetadata(reduction.index()));
                     yield reduction.values();
                 } catch (UnsupportedOperationException unsupported) {
                     // Preserve forward compatibility for providers that have
                     // not implemented indexed maximum; their MAX VJP remains unavailable.
-                    yield backend.max(inputs.get(0).getMaterializedData());
+                    yield backend.max(input);
                 }
             }
 

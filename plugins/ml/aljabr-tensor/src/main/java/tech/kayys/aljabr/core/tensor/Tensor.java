@@ -392,6 +392,16 @@ public interface Tensor extends AutoCloseable {
     Tensor sum(int dim, boolean keepDim);
 
     /**
+     * Computes maximum values along one axis. Negative axes count from the final
+     * dimension. When {@code keepDim} is true, the reduced axis remains with size
+     * one. Empty reduction dimensions are rejected. Axis-wise MAX autograd is
+     * not yet supported; use this operation only in non-differentiable graphs.
+     */
+    default Tensor max(int dim, boolean keepDim) {
+        return backend().max(this, dim, keepDim);
+    }
+
+    /**
      * Splits this tensor into {@code parts} equal-sized chunks along {@code axis}.
      *
      * <p>Negative axes count from the final dimension ({@code -1} is the last
