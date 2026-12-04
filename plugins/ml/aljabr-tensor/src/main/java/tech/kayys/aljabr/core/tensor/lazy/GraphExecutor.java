@@ -144,7 +144,7 @@ public class GraphExecutor {
                     }
                     try {
                         inputGradients = node.getBackwardFunction().apply(
-                                node.getMaterializedData(), gradient, inputValues, backwardArguments);
+                                node.getMaterializedData(), gradient, inputValues, node.getBackwardArguments());
                     } catch (RuntimeException | Error failure) {
                         releaseAfterFailure(failure, gradient);
                         throw failure;
@@ -449,18 +449,15 @@ public class GraphExecutor {
                 yield backend.mean(inputs.get(0).getMaterializedData(), (int) args[0], (boolean) args[1]);
             }
             case MAX -> {
-                Tensor input = inputs.get(0).getMaterializedData();
-                if (!node.requiresGrad()) {
-                    yield backend.max(input);
-                }
                 try {
-                    ComputeBackend.MaxReductionResult reduction = backend.maxWithIndex(input);
-                    node.setMaxReductionIndex(reduction.index());
+                    tech.kayys.aljabr.core.backend.ComputeBackend.MaxReductionResult reduction =
+                            backend.maxWithIndex(inputs.get(0).getMaterializedData());
+                    node.setOperationMetadata(new GraphNode.MaxReductionMetadata(reduction.index()));
                     yield reduction.values();
-                } catch (UnsupportedOperationException unsupportedIndexing) {
-                    // Forward evaluation remains available; the absent metadata
-                    // makes a later differentiable backward pass fail explicitly.
-                    yield backend.max(input);
+                } catch (UnsupportedOperationException unsupported) {
+                    // Preserve forward compatibility for providers that have
+                    // not implemented indexed maximum; their MAX VJP remains unavailable.
+                    yield backend.max(inputs.get(0).getMaterializedData());
                 }
             }
 
