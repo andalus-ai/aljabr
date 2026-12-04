@@ -101,10 +101,14 @@ class GgufConversionOptionsTest {
         Files.write(source, values.array());
 
         for (String outputType : List.of("F16", "Q8_0")) {
-            var tensor = new TensorDescriptor(
-                    "weight", "F32", List.of(32L), "contiguous", null,
-                    new PayloadReference(source.toUri(), "weights", 0L, values.capacity(),
-                            PayloadReference.OffsetBasis.CONTAINER));
+            var payload = new PayloadReference(source.toUri(), "weights", 0L, values.capacity(),
+                    PayloadReference.OffsetBasis.CONTAINER);
+            var tensor = TensorDescriptor.typed(
+                    "weight",
+                    tech.kayys.aljabr.spi.model.ir.TensorType.of(
+                            tech.kayys.aljabr.spi.model.ir.TensorDataType.F32,
+                            tech.kayys.aljabr.spi.model.ir.TensorShape.of(32L)),
+                    payload, Map.of());
             var model = new ModelDescriptor(
                     ModelIdentity.of("f32-to-" + outputType.toLowerCase()),
                     "decoder", "safetensors", Map.of(), Map.of(), List.of(tensor));
@@ -126,6 +130,9 @@ class GgufConversionOptionsTest {
                 assertEquals(tech.kayys.aljabr.gguf.core.GgmlType.fromLabel(outputType), converted.type());
                 assertEquals(expectedBytes, converted.dataSize());
             }
+            var convertedDescriptor = new AmirModelDescriptorReader().read(output).tensors().getFirst();
+            assertEquals(outputType, convertedDescriptor.dataType(),
+                    "source typed metadata must not override the target GGUF storage type");
         }
     }
 
