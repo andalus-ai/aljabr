@@ -111,6 +111,41 @@ final class CpuReductionExecution {
         return outputFactory.create(new Shape(1), o);
     }
 
+    /**
+     * Computes the maximum and first winning logical flat index. This path
+     * deliberately scans logical order so ties are deterministic for views
+     * and non-contiguous layouts as well as contiguous tensors.
+     */
+    public tech.kayys.aljabr.core.backend.ComputeBackend.MaxReductionResult maxWithIndex(Tensor a) {
+        Objects.requireNonNull(a, "tensor must not be null");
+        if (a.numel() == 0) {
+            throw new IllegalArgumentException("Max is undefined for an empty tensor");
+        }
+        CpuTensorLayoutAccess.requireF32(a);
+        MemorySegment source = CpuTensorStorageAccess.segment(a);
+        TensorLayout layout = a.layout();
+        long[] dimensions = a.shape().dims();
+        float best = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, 0);
+        if (Float.isNaN(best)) {
+            throw new IllegalArgumentException("Indexed maximum reduction does not accept NaN values");
+        }
+        long bestIndex = 0;
+        for (long i = 1; i < a.numel(); i++) {
+            float candidate = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, i);
+            if (Float.isNaN(candidate)) {
+                throw new IllegalArgumentException("Indexed maximum reduction does not accept NaN values");
+            }
+            if (candidate > best) {
+                best = candidate;
+                bestIndex = i;
+            }
+        }
+        HostAccessibleStorage output = outputAllocator.apply(Float.BYTES);
+        output.segment().set(ValueLayout.JAVA_FLOAT, 0, best);
+        return new tech.kayys.aljabr.core.backend.ComputeBackend.MaxReductionResult(
+                outputFactory.create(new Shape(1), output), bestIndex);
+    }
+
     /** Shared reduce-along-dim logic for sum and mean. */
     private Tensor reduceAlongDim(Tensor a, int dim, boolean keepDim, boolean isSum) {
         Objects.requireNonNull(a, "tensor must not be null");
