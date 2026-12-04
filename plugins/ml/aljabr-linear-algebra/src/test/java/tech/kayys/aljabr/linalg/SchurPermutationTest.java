@@ -21,6 +21,7 @@ class SchurPermutationTest {
         assertEquals(1, result.high());
         assertEquals(0.0, result.matrix().get(2, 1), 0.0);
         assertEquals(0.0, result.matrix().get(3, 2), 0.0);
+        assertEquals(0.0, result.matrix().get(2, 0), 0.0);
         assertTrue(result.residualNorm(input) < 1.0e-12);
         assertTrue(orthogonalityError(result.orthogonal()) < 1.0e-15);
     }
