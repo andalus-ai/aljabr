@@ -11,10 +11,14 @@ final class F32ToF16TensorTransformer implements GgufTensorPayloadTransformer {
 
     @Override
     public long outputLength(long sourceLength, long elements) throws IOException {
-        if (sourceLength != Math.multiplyExact(elements, Float.BYTES)) {
-            throw new IOException("F32 source length does not match tensor element count");
+        try {
+            if (sourceLength != Math.multiplyExact(elements, Float.BYTES)) {
+                throw new IOException("F32 source length does not match tensor element count");
+            }
+            return Math.multiplyExact(elements, Short.BYTES);
+        } catch (ArithmeticException overflow) {
+            throw new IOException("F16 tensor payload size overflows", overflow);
         }
-        return Math.multiplyExact(elements, Short.BYTES);
     }
 
     @Override
