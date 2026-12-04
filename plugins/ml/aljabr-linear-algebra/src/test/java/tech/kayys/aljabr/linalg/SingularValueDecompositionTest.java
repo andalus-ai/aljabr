@@ -258,4 +258,40 @@ class SingularValueDecompositionTest {
                 () -> svd.solve(Matrix.of(new double[][]{{1}, {2}})));
     }
 
+
+    @Test void exposesRankThresholdAndSpectralConditionDiagnostics() {
+        Matrix fullRank = Matrix.of(new double[][]{
+                {4.0, 0.0}, {0.0, 2.0}, {0.0, 0.0}
+        });
+        SingularValueDecomposition full = SingularValueDecomposition.factor(
+                fullRank, tech.kayys.aljabr.numerics.Tolerance.relativeOnly(1.0e-12));
+        assertEquals(2, full.rank());
+        assertTrue(full.isFullRank());
+        assertEquals(4.0e-12, full.rankThreshold(), 1.0e-24);
+        assertEquals(2.0, full.conditionNumber(), 1.0e-12);
+        assertEquals(2.0, full.effectiveConditionNumber(), 1.0e-12);
+        assertEquals(0, full.nullity());
+
+        Matrix rankDeficient = Matrix.of(new double[][]{
+                {4.0, 0.0}, {0.0, 1.0e-14}, {0.0, 0.0}
+        });
+        SingularValueDecomposition deficient = SingularValueDecomposition.factor(
+                rankDeficient, tech.kayys.aljabr.numerics.Tolerance.relativeOnly(1.0e-12));
+        assertEquals(1, deficient.rank());
+        assertFalse(deficient.isFullRank());
+        assertEquals(1, deficient.nullity());
+        assertTrue(Double.isInfinite(deficient.conditionNumber()));
+        assertEquals(1.0, deficient.effectiveConditionNumber(), 1.0e-12);
+    }
+
+    @Test void zeroSpectrumReportsInfiniteConditionAndFullRightNullity() {
+        SingularValueDecomposition zero = SingularValueDecomposition.factor(
+                Matrix.of(new double[][]{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}}));
+        assertEquals(0, zero.rank());
+        assertEquals(3, zero.nullity());
+        assertFalse(zero.isFullRank());
+        assertTrue(Double.isInfinite(zero.conditionNumber()));
+        assertTrue(Double.isInfinite(zero.effectiveConditionNumber()));
+    }
+
 }
