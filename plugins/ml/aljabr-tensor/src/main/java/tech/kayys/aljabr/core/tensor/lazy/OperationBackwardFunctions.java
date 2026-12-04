@@ -258,7 +258,7 @@ public final class OperationBackwardFunctions {
      */
     private static Tensor[] max(
             Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
-        if (arguments.length == 0 || !(arguments[0] instanceof Long winningIndex)) {
+        if (arguments.length == 0) {
             throw new UnsupportedOperationException(
                     "MAX backward requires a recorded winning-index reduction result");
         }
