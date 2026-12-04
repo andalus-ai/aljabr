@@ -132,12 +132,13 @@ public final class OnlineDescriptiveStatistics {
         double mean = scale == 0.0 ? 0.0 : normalizedMean * scale;
         double populationVariance = count == 0 || normalizedM2 == 0.0
                 ? 0.0
-                : StatisticsScaling.product(normalizedM2 / count, scale, scale, "variance");
+                : StatisticsScaling.product(normalizedM2 / count,
+                        scale, scale, "variance");
         double sampleVariance = count > 1
-                ? StatisticsScaling.product(normalizedM2 / (count - 1.0), scale, scale, "variance")
+                ? StatisticsScaling.product(normalizedM2 / (count - 1.0),
+                        scale, scale, "variance")
                 : Double.NaN;
         return new DescriptiveStatistics.Summary(count, mean, populationVariance,
                 sampleVariance, minimum, maximum);
     }
-
 }
