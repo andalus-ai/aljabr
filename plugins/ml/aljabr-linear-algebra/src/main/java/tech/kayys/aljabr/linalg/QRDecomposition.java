@@ -69,14 +69,28 @@ public final class QRDecomposition {
     }
 
     /**
-     * Absolute column-norm cutoff used to reject numerically rank-deficient
-     * pivots during factorization and least-squares solves.
-     *
-     * <p>The cutoff is {@code absoluteTolerance + relativeTolerance * maxColumnNorm(A)},
-     * where {@code maxColumnNorm(A)} is the largest input column 2-norm.</p>
+     * Returns the absolute pivot threshold used during factorization.
+     * A Householder pivot whose trailing column norm is at or below this
+     * value is treated as numerically rank deficient.
      */
     public double rankThreshold() {
         return threshold;
+    }
+
+    /**
+     * Returns max(|R(i,i)|)/min(|R(i,i)|) for the triangular factor.
+     * This inexpensive diagonal ratio is a conditioning indicator, not a
+     * rigorous estimate of the spectral condition number of the original matrix.
+     */
+    public double diagonalConditionEstimate() {
+        double largest = 0.0;
+        double smallest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < columns; i++) {
+            double diagonal = Math.abs(qr[i][i]);
+            largest = Math.max(largest, diagonal);
+            smallest = Math.min(smallest, diagonal);
+        }
+        return largest / smallest;
     }
 
     public Matrix r() {
