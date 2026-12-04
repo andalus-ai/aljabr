@@ -5,6 +5,29 @@ import tech.kayys.aljabr.numerics.Tolerance;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LUDecompositionTest {
+
+    @Test void pivotGrowthFactorIsOneForIdentityAndScaleInvariant() {
+        Matrix identity = Matrix.identity(4);
+        Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
+
+        assertEquals(1.0, LUDecomposition.factor(identity).pivotGrowthFactor(), 1.0e-12);
+        assertEquals(1.0, LUDecomposition.factor(identity.scale(1.0e-80), zeroTolerance)
+                .pivotGrowthFactor(), 1.0e-12);
+        assertEquals(1.0, LUDecomposition.factor(identity.scale(1.0e80), zeroTolerance)
+                .pivotGrowthFactor(), 1.0e-12);
+    }
+
+    @Test void pivotGrowthFactorDetectsWilkinsonEliminationGrowth() {
+        Matrix wilkinson = Matrix.of(new double[][]{
+                {1.0, 0.0, 0.0, 1.0},
+                {-1.0, 1.0, 0.0, 1.0},
+                {-1.0, -1.0, 1.0, 1.0},
+                {-1.0, -1.0, -1.0, 1.0}
+        });
+
+        assertEquals(8.0, LUDecomposition.factor(wilkinson).pivotGrowthFactor(), 1.0e-12);
+    }
+
     @Test void solvesSystemWithPivoting() {
         Matrix a = Matrix.of(new double[][]{{0, 2}, {1, 1}});
         Vector b = Vector.of(4, 3);
@@ -22,6 +45,28 @@ class LUDecompositionTest {
         assertEquals(1.0, identity.conditionNumber1(), 1.0e-12);
         assertEquals(1.0, identity.reciprocalConditionNumber1(), 1.0e-12);
         assertEquals(1.0, scaledIdentity.conditionNumber1(), 1.0e-12);
+    }
+
+    @Test void pivotGrowthFactorIsOneForIdentityAndScaleInvariant() {
+        Matrix identity = Matrix.identity(3);
+        double expected = LUDecomposition.factor(identity).pivotGrowthFactor();
+
+        assertEquals(1.0, expected, 1.0e-12);
+        assertEquals(expected,
+                LUDecomposition.factor(identity.scale(1.0e-100)).pivotGrowthFactor(),
+                1.0e-12);
+        assertEquals(expected,
+                LUDecomposition.factor(identity.scale(1.0e100)).pivotGrowthFactor(),
+                1.0e-12);
+    }
+
+    @Test void pivotGrowthFactorMeasuresEliminationElementAmplification() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0, 1.0},
+                {1.0, -1.0}
+        });
+
+        assertEquals(2.0, LUDecomposition.factor(matrix).pivotGrowthFactor(), 1.0e-12);
     }
 
     @Test void conditionNumberUsesTheMatrixOneNormAndInverseSolves() {
