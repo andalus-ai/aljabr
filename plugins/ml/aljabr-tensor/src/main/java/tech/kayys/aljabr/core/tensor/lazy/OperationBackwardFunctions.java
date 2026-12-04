@@ -470,7 +470,8 @@ public final class OperationBackwardFunctions {
     private static Tensor[] gelu(
             Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         Tensor input = inputs.get(0);
-        List<Tensor> temporaries = new ArrayList<>(18);
+        List<Tensor> temporaries = new ArrayList<>(20);
+        Throwable failure = null;
         try {
             Tensor inputSquared = input.mul(input);
             temporaries.add(inputSquared);
@@ -516,9 +517,22 @@ public final class OperationBackwardFunctions {
             temporaries.add(derivative);
 
             return new Tensor[] { gradient.mul(derivative) };
+        } catch (RuntimeException | Error backwardFailure) {
+            failure = backwardFailure;
+            throw backwardFailure;
         } finally {
-            for (int index = temporaries.size() - 1; index >= 0; index--) {
-                temporaries.get(index).release();
+            Tensor[] owned = new Tensor[temporaries.size()];
+            for (int index = 0; index < temporaries.size(); index++) {
+                owned[index] = temporaries.get(temporaries.size() - index - 1);
+            }
+            if (failure == null) {
+                GraphExecutor.releaseAll(owned);
+            } else {
+                try {
+                    GraphExecutor.releaseAll(owned);
+                } catch (RuntimeException | Error cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
             }
         }
     }
