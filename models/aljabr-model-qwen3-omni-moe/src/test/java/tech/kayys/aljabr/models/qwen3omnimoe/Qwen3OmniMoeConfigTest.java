@@ -53,8 +53,19 @@ class Qwen3OmniMoeConfigTest {
                 new Qwen3OmniMoeConfig.TalkerConfig(text, predictor, 16, 2048, 24, 2, 13));
     }
 
+    private static Map<String, Object> map(Object... entries) {
+        if (entries.length % 2 != 0) {
+            throw new IllegalArgumentException("Expected key/value pairs");
+        }
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        for (int index = 0; index < entries.length; index += 2) {
+            result.put((String) entries[index], entries[index + 1]);
+        }
+        return result;
+    }
+
     private static Map<String, Object> checkpointConfig() {
-        Map<String, Object> thinkerText = Map.of(
+        Map<String, Object> thinkerText = map(
                 "hidden_size", 2048, "intermediate_size", 768,
                 "moe_intermediate_size", 768, "shared_expert_intermediate_size", 0,
                 "num_hidden_layers", 48, "num_attention_heads", 32,
@@ -62,18 +73,18 @@ class Qwen3OmniMoeConfigTest {
                 "num_experts", 128, "num_experts_per_tok", 8,
                 "vocab_size", 152064, "max_position_embeddings", 65536,
                 "rms_norm_eps", 1.0e-6, "rope_theta", 1_000_000);
-        Map<String, Object> audio = Map.of(
+        Map<String, Object> audio = map(
                 "d_model", 1280, "encoder_layers", 32,
                 "encoder_attention_heads", 20, "encoder_ffn_dim", 5120,
                 "num_mel_bins", 128, "output_dim", 2048,
                 "downsample_hidden_size", 480, "conv_chunksize", 500);
-        Map<String, Object> thinker = Map.of(
+        Map<String, Object> thinker = map(
                 "text_config", thinkerText, "audio_config", audio,
                 "audio_token_id", 151675, "audio_start_token_id", 151669,
                 "audio_end_token_id", 151670, "image_token_id", 151655,
                 "video_token_id", 151656);
 
-        Map<String, Object> talkerText = Map.of(
+        Map<String, Object> talkerText = map(
                 "hidden_size", 1024, "intermediate_size", 2048,
                 "moe_intermediate_size", 384, "shared_expert_intermediate_size", 768,
                 "num_hidden_layers", 20, "num_attention_heads", 16,
@@ -81,12 +92,12 @@ class Qwen3OmniMoeConfigTest {
                 "num_experts", 128, "num_experts_per_tok", 6,
                 "vocab_size", 3072, "max_position_embeddings", 65536,
                 "rms_norm_eps", 1.0e-6, "rope_theta", 1_000_000);
-        Map<String, Object> predictor = Map.of(
+        Map<String, Object> predictor = map(
                 "hidden_size", 1024, "intermediate_size", 3072,
                 "num_hidden_layers", 5, "num_attention_heads", 16,
                 "num_key_value_heads", 8, "head_dim", 128,
                 "num_code_groups", 16, "vocab_size", 2048);
-        Map<String, Object> talker = Map.of(
+        Map<String, Object> talker = map(
                 "text_config", talkerText, "code_predictor_config", predictor,
                 "num_code_groups", 16, "thinker_hidden_size", 2048,
                 "accept_hidden_layer", 24, "seconds_per_chunk", 2,
@@ -95,7 +106,7 @@ class Qwen3OmniMoeConfigTest {
                 "codec_pad_id", 2148, "audio_token_id", 151675,
                 "audio_start_token_id", 151669, "audio_end_token_id", 151670,
                 "image_token_id", 151655, "video_token_id", 151656);
-        Map<String, Object> code2wav = Map.of(
+        Map<String, Object> code2wav = map(
                 "codebook_dim", 512, "codebook_size", 2048,
                 "decoder_dim", 1536, "hidden_size", 1024,
                 "intermediate_size", 3072, "num_hidden_layers", 8,
@@ -105,7 +116,7 @@ class Qwen3OmniMoeConfigTest {
                 "upsample_rates", List.of(8, 5, 4, 3),
                 "upsampling_ratios", List.of(2, 2));
 
-        return new java.util.HashMap<>(Map.of(
+        return new java.util.HashMap<>(map(
                 "model_type", "qwen3_omni_moe",
                 "enable_audio_output", true,
                 "user_token_id", 872, "assistant_token_id", 77091,
