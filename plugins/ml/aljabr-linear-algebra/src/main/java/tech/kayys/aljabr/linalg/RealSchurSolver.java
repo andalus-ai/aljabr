@@ -74,7 +74,6 @@ public final class RealSchurSolver {
         HessenbergDecomposition reduction = HessenbergDecomposition.factor(matrix);
         Matrix h = reduction.hessenberg();
         Matrix q = reduction.orthogonal();
-        int n = matrix.rows();
         int iterations = 0;
         int activeEnd = n - 1;
         int previousActiveStart = -1;
