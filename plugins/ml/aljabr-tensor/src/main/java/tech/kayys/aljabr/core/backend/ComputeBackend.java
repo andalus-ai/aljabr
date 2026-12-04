@@ -329,6 +329,12 @@ public interface ComputeBackend extends AutoCloseable {
 
     Tensor max(Tensor a);
 
+    /** Computes maximum values along one axis, optionally retaining that axis. */
+    default Tensor max(Tensor a, int dim, boolean keepDim) {
+        throw new UnsupportedOperationException(
+                "Axis-wise maximum reduction is not supported by backend " + getClass().getName());
+    }
+
     /**
      * Computes a global maximum and its first winning logical flat index.
      * The returned values tensor is owned by the caller and has shape [1].
