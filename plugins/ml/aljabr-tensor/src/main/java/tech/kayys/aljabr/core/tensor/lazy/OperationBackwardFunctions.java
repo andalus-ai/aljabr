@@ -263,26 +263,57 @@ public final class OperationBackwardFunctions {
                     "MAX backward requires a recorded winning-index reduction result");
         }
         Tensor input = inputs.get(0);
-        if (winningIndex >= input.numel()) {
-            throw new IllegalStateException("Recorded MAX index " + winningIndex
-                    + " is outside input element count " + input.numel());
+        if (arguments[0] instanceof Long winningIndex) {
+            return scatterMaxGradient(input, gradient, new long[] { winningIndex });
         }
-        int index;
-        try {
-            index = Math.toIntExact(winningIndex);
-        } catch (ArithmeticException tooLarge) {
+        if (arguments.length >= 3 && arguments[2] instanceof GraphNode.AxisMaxReductionMetadata metadata) {
+            if (metadata.axis() != (int) arguments[0] || metadata.keepDim() != (boolean) arguments[1]) {
+                throw new IllegalStateException("Axis-wise MAX metadata does not match recorded operation arguments");
+            }
+            return scatterMaxGradient(input, gradient, metadata.winningIndices());
+        }
+        throw new UnsupportedOperationException("MAX backward received an unsupported reduction metadata shape");
+    }
+
+    /**
+     * Scatters each output gradient to its saved winning logical input index.
+     * Flattening both tensors preserves the output's row-major correspondence
+     * with the per-output indices regardless of keepDim.
+     */
+    private static Tensor[] scatterMaxGradient(Tensor input, Tensor gradient, long[] winningIndices) {
+        if (winningIndices.length != gradient.numel()) {
+            throw new IllegalStateException("MAX winner count " + winningIndices.length
+                    + " does not match output gradient element count " + gradient.numel());
+        }
+        if (input.numel() > Integer.MAX_VALUE) {
             throw new UnsupportedOperationException(
-                    "MAX backward currently requires an I32-addressable winning index", tooLarge);
+                    "MAX backward currently requires an I32-addressable input element count");
+        }
+        int[] indexValues = new int[winningIndices.length];
+        for (int i = 0; i < winningIndices.length; i++) {
+            long index = winningIndices[i];
+            if (index >= input.numel()) {
+                throw new IllegalStateException("Recorded MAX index " + index
+                        + " is outside input element count " + input.numel());
+            }
+            try {
+                indexValues[i] = Math.toIntExact(index);
+            } catch (ArithmeticException tooLarge) {
+                throw new UnsupportedOperationException(
+                        "MAX backward currently requires I32-addressable winning indices", tooLarge);
+            }
         }
 
-        Tensor indices = TensorFactory.of(new int[] { index }, input.backend(), 1);
+        Tensor indices = TensorFactory.of(indexValues, input.backend(), indexValues.length);
         Tensor zeroLike = null;
         Tensor zeros = null;
+        Tensor flatGradient = null;
         Tensor scattered = null;
         try {
             zeroLike = input.zerosLike();
             zeros = zeroLike.reshape(input.numel());
-            scattered = zeros.indexAdd(0, indices, gradient);
+            flatGradient = gradient.reshape(winningIndices.length);
+            scattered = zeros.indexAdd(0, indices, flatGradient);
             Tensor inputGradient = scattered.reshape(input.shape().dims());
             scattered.release();
             scattered = null;
@@ -296,6 +327,7 @@ public final class OperationBackwardFunctions {
             throw failure;
         } finally {
             indices.release();
+            if (flatGradient != null) flatGradient.release();
             if (zeros != null) zeros.release();
             if (zeroLike != null) zeroLike.release();
         }
