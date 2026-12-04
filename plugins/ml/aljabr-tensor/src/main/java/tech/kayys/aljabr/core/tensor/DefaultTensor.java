@@ -383,24 +383,16 @@ public final class DefaultTensor implements Tensor {
         if (shape.numel() == 0) {
             throw new IllegalArgumentException("Max is undefined for an empty tensor");
         }
+        if (!AutogradContext.isRecordingEnabled() || !requiresGrad()) {
+            return record(OpType.MAX, new Tensor[] { this }, new Object[0], backend.max(this));
+        }
         ComputeBackend.MaxReductionResult reduction = backend.maxWithIndex(this);
         Tensor result = reduction.values();
-        try {
-            Tensor recorded = record(OpType.MAX, new Tensor[] { this }, new Object[0], result);
-            if (recorded instanceof DefaultTensor eagerResult && eagerResult.autogradNode != null) {
-                eagerResult.autogradNode.setMaxReductionIndex(reduction.index());
-            }
-            return recorded;
-        } catch (RuntimeException | Error failure) {
-            if (result != null) {
-                try {
-                    result.release();
-                } catch (RuntimeException | Error cleanupFailure) {
-                    failure.addSuppressed(cleanupFailure);
-                }
-            }
-            throw failure;
+        Tensor recorded = record(OpType.MAX, new Tensor[] { this }, new Object[0], result);
+        if (recorded instanceof DefaultTensor eagerResult && eagerResult.autogradNode != null) {
+            eagerResult.autogradNode.setMaxReductionIndex(reduction.index());
         }
+        return recorded;
     }
 
     @Override
