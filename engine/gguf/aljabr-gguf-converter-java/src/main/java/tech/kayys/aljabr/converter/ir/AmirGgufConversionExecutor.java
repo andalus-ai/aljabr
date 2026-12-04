@@ -57,17 +57,6 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
             throw new IOException("GGUF executor requires a file: output URI: " + request.output());
         }
         GgufConversionOptions options = GgufConversionOptions.from(request);
-        if (options.outputType().isPresent()) {
-            String requestedType = options.outputType().orElseThrow().label;
-            for (TensorDescriptor tensor : model.tensors()) {
-                if (!requestedType.equalsIgnoreCase(tensor.dataType())) {
-                    throw new IOException("GGUF output type '" + requestedType
-                            + "' requires requantization of tensor '" + tensor.name()
-                            + "' from '" + tensor.dataType()
-                            + "', but no compatible conversion kernel is currently registered");
-                }
-            }
-        }
 
         Path target = Path.of(request.output()).toAbsolutePath().normalize();
         Map<String, GgufMetaValue> metadata = metadata(model);
@@ -82,27 +71,43 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
             if (target.equals(source)) {
                 throw new IOException("Output must not replace a source tensor container: " + source);
             }
-            GgmlType type;
+            GgmlType sourceType;
             try {
-                type = GgmlType.fromLabel(tensor.dataType());
+                sourceType = GgmlType.fromLabel(tensor.dataType());
             } catch (IllegalArgumentException unsupported) {
                 throw new IOException("Tensor '" + tensor.name() + "' uses unsupported GGUF dtype '"
                         + tensor.dataType() + "'", unsupported);
             }
+            long[] shape = ggufShape(tensor, model.sourceFormat());
             long offset = absoluteOffset(payload, source, model.sourceFormat());
-            validatePayload(tensor, payload, source, offset, type);
+            validatePayload(tensor, payload, source, offset, sourceType);
+
+            GgmlType targetType = options.outputType().orElse(sourceType);
+            GgufTensorPayloadTransformer transformer = transformerFor(
+                    tensor, shape, sourceType, targetType);
+            long elements = elementCount(shape, tensor.name());
+            long outputLength = transformer == null
+                    ? payload.length()
+                    : transformer.outputLength(payload.length(), elements);
+            long expectedOutputLength;
             try {
-                payloadBytes = Math.addExact(payloadBytes, payload.length());
+                expectedOutputLength = targetType.bytesFor(elements);
+            } catch (IllegalArgumentException invalidLayout) {
+                throw new IOException("Tensor '" + tensor.name() + "' cannot be represented as "
+                        + targetType.label, invalidLayout);
+            }
+            if (outputLength != expectedOutputLength) {
+                throw new IOException("Tensor '" + tensor.name() + "' encoder produced an invalid "
+                        + targetType.label + " payload size");
+            }
+            try {
+                payloadBytes = Math.addExact(payloadBytes, outputLength);
             } catch (ArithmeticException overflow) {
                 throw new IOException("Total tensor payload size overflows long", overflow);
             }
             tensors.add(new StreamingGgufWriter.TensorPayload(
-                    tensor.name(),
-                    ggufShape(tensor, model.sourceFormat()),
-                    type,
-                    source,
-                    offset,
-                    payload.length()));
+                    tensor.name(), shape, targetType, source, offset,
+                    payload.length(), outputLength, transformer));
         }
 
         StreamingGgufWriter.WriteResult written = StreamingGgufWriter.write(
@@ -115,6 +120,35 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
                 payloadBytes,
                 plan.compatibility(),
                 untransferredKeys(model));
+    }
+
+    private static GgufTensorPayloadTransformer transformerFor(
+            TensorDescriptor tensor, long[] shape, GgmlType sourceType, GgmlType targetType) throws IOException {
+        if (sourceType == targetType) return null;
+        if (sourceType != GgmlType.F32) {
+            throw new IOException("GGUF output type '" + targetType.label + "' cannot be produced from "
+                    + sourceType.label + " for tensor '" + tensor.name() + "'");
+        }
+        if (targetType == GgmlType.F16) return new F32ToF16TensorTransformer();
+        if (targetType == GgmlType.Q8_0) {
+            if (shape.length == 0 || shape[0] % GgmlType.Q8_0.blockSize != 0) {
+                throw new IOException("Q8_0 tensor '" + tensor.name()
+                        + "' requires its fastest-changing dimension to be a multiple of 32");
+            }
+            return new F32ToQ8_0TensorTransformer();
+        }
+        throw new IOException("No Java GGUF conversion kernel is registered for "
+                + sourceType.label + " to " + targetType.label + " (tensor '" + tensor.name() + "')");
+    }
+
+    private static long elementCount(long[] shape, String tensorName) throws IOException {
+        try {
+            long elements = 1L;
+            for (long dimension : shape) elements = Math.multiplyExact(elements, dimension);
+            return elements;
+        } catch (ArithmeticException overflow) {
+            throw new IOException("Tensor element count overflows for '" + tensorName + "'", overflow);
+        }
     }
 
     private static void validatePlan(ModelDescriptor model, ConversionPlan plan, ConversionRequest request)
