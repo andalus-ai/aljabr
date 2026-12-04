@@ -392,10 +392,36 @@ public final class LUDecomposition {
     private Vector residual(Vector rightHandSide, Vector solution) {
         double[] values = new double[size()];
         for (int row = 0; row < size(); row++) {
-            double product = 0.0;
-            for (int column = 0; column < size(); column++)
-                product = Math.fma(-originalMatrix.get(row, column), solution.get(column), product);
-            values[row] = rightHandSide.get(row) + product;
+            double sum = rightHandSide.get(row);
+            double correction = 0.0;
+            for (int column = 0; column < size(); column++) {
+                double matrixValue = originalMatrix.get(row, column);
+                double solutionValue = solution.get(column);
+                double product = matrixValue * solutionValue;
+                if (!Double.isFinite(product)) {
+                    // FMA can still produce a representable result when the
+                    // rounded product overflows but cancellation occurs with sum.
+                    sum += correction;
+                    correction = 0.0;
+                    sum = Math.fma(-matrixValue, solutionValue, sum);
+                    requireFinite(sum, "LU refinement residual at row " + row);
+                    continue;
+                }
+
+                // Recover the product rounding error, then use Neumaier
+                // accumulation for the signed dot product b - A*x.
+                double productError = Math.fma(matrixValue, solutionValue, -product);
+                double term = -product;
+                double next = sum + term;
+                if (Math.abs(sum) >= Math.abs(term))
+                    correction += (sum - next) + term;
+                else
+                    correction += (term - next) + sum;
+                correction -= productError;
+                sum = next;
+                requireFinite(correction, "LU refinement residual compensation at row " + row);
+            }
+            values[row] = sum + correction;
             requireFinite(values[row], "LU refinement residual at row " + row);
         }
         return Vector.of(values);
