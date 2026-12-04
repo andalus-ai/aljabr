@@ -45,8 +45,10 @@ class MinimumNormLeastSquaresTest {
         MinimumNormLeastSquaresResult result = MinimumNormLeastSquares.solve(a, b);
 
         assertEquals(1, result.rank());
-        assertEquals(0.2, result.solution().get(0), 1.0e-10);
-        assertEquals(0.4, result.solution().get(1), 1.0e-10);
+        // The least-squares projection uses all three observations:
+        // (a^T b) / (a^T a) = 17 / 14 for a = [1, 2, 3]^T.
+        assertEquals(17.0 / 70.0, result.solution().get(0), 1.0e-10);
+        assertEquals(17.0 / 35.0, result.solution().get(1), 1.0e-10);
         assertEquals(Math.sqrt(5.0 / 14.0), result.residualNorm(), 1.0e-9);
         assertEquals(result.residualNorm(),
                 a.multiply(result.solution()).subtract(b).norm2(), 1.0e-10);
