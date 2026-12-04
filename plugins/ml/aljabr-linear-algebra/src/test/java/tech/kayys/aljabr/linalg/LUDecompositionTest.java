@@ -127,10 +127,14 @@ class LUDecompositionTest {
                 diagonallyDominant[row][row] = offDiagonalSum + 1.0;
             }
 
+            // Reverse the first two rows so scaled partial pivoting must swap
+            // them at the first elimination step; shuffle the remaining rows.
             int[] rowOrder = new int[size];
-            for (int i = 0; i < size; i++) rowOrder[i] = i;
-            for (int i = size - 1; i > 0; i--) {
-                int selected = random.nextInt(i + 1);
+            rowOrder[0] = 1;
+            rowOrder[1] = 0;
+            for (int i = 2; i < size; i++) rowOrder[i] = i;
+            for (int i = size - 1; i > 2; i--) {
+                int selected = 2 + random.nextInt(i - 1);
                 int swap = rowOrder[i];
                 rowOrder[i] = rowOrder[selected];
                 rowOrder[selected] = swap;
