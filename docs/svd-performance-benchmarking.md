@@ -20,11 +20,13 @@ every result.
 
 ## Benchmark downstream operations
 
-The SVD benchmark also measures `solve` (four right-hand sides) and
-`pseudoInverse`. Their factorization is prepared once during JMH trial setup,
-so these benchmarks isolate the downstream operation. `solve` measures the
-public multi-RHS least-squares API, including its residual diagnostics; it is
-not a factorization-plus-solve measurement.
+The SVD benchmark also measures `solve`, `solveVector`, and `pseudoInverse`.
+Their factorization is prepared once during JMH trial setup, so these benchmarks
+isolate the downstream operation. `solve` measures the public multi-RHS
+least-squares API, including residual diagnostics; `solveVector` measures the
+single-vector API without materializing matrix residual diagnostics. The
+`rhsCount` parameter runs multi-RHS solve with 1, 4, and 16 right-hand sides.
+These are not factorization-plus-solve measurements.
 
 Run all SVD operations with:
 
@@ -33,10 +35,10 @@ Run all SVD operations with:
   -Pjmh.include=SingularValueDecompositionBenchmark
 ```
 
-JMH reports each benchmark method separately (`factor`, `solve`, and
-`pseudoInverse`). Compare methods only within matching shape, dimension,
-spectrum, JDK, and machine configurations. The setup-time factorization is
-excluded from `solve` and `pseudoInverse` measurements.
+JMH reports each benchmark method separately (`factor`, `solve`, `solveVector`,
+and `pseudoInverse`). Compare methods only within matching shape, dimension,
+spectrum, RHS count where applicable, JDK, and machine configurations. The
+setup-time factorization is excluded from all downstream-operation measurements.
 
 ## Compare matrix shapes and spectrum profiles
 
