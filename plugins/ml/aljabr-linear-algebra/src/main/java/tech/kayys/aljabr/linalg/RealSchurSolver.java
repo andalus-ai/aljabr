@@ -1,0 +1,244 @@
+package tech.kayys.aljabr.linalg;
+
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Iterative real Schur decomposition using Hessenberg reduction, implicit
+ * single-shift QR steps, Francis double-shift steps, and scale-aware deflation.
+ *
+ * <p>The returned factors follow {@code A = Q*T*Q^T}. A converged {@code T}
+ * is upper quasi-triangular, with 1x1 real blocks and 2x2 blocks for complex
+ * conjugate pairs.</p>
+ */
+public final class RealSchurSolver {
+    private static final double DEFAULT_RELATIVE_TOLERANCE = Math.ulp(1.0);
+    private static final int DEFAULT_MAX_ITERATIONS_PER_MATRIX_SIZE = 1000;
+
+    private RealSchurSolver() {
+    }
+
+    /** Decomposes a real square matrix using default convergence settings. */
+    public static Result decompose(Matrix matrix) {
+        Objects.requireNonNull(matrix, "matrix");
+        int n = matrix.rows();
+        return decompose(matrix, Math.max(1, DEFAULT_MAX_ITERATIONS_PER_MATRIX_SIZE * n),
+                DEFAULT_RELATIVE_TOLERANCE);
+    }
+
+    /**
+     * Decomposes a real square matrix.
+     *
+     * @param matrix input matrix
+     * @param maxIterations maximum number of QR steps across the whole matrix
+     * @param relativeTolerance relative subdiagonal deflation tolerance
+     * @return Schur iteration result, including convergence diagnostics
+     */
+    public static Result decompose(
+            Matrix matrix, int maxIterations, double relativeTolerance) {
+        Objects.requireNonNull(matrix, "matrix");
+        if (matrix.rows() != matrix.columns()) {
+            throw new IllegalArgumentException("real Schur decomposition requires a square matrix");
+        }
+        if (maxIterations < 0) {
+            throw new IllegalArgumentException("maxIterations must be non-negative");
+        }
+        if (!Double.isFinite(relativeTolerance)
+                || relativeTolerance < 0.0 || relativeTolerance > 1.0) {
+            throw new IllegalArgumentException("relativeTolerance must be finite and in [0, 1]");
+        }
+
+        HessenbergDecomposition reduction = HessenbergDecomposition.factor(matrix);
+        Matrix h = reduction.hessenberg();
+        Matrix q = reduction.orthogonal();
+        int n = matrix.rows();
+        int iterations = 0;
+        int activeEnd = n - 1;
+
+        while (activeEnd >= 0) {
+            h = deflate(h, relativeTolerance);
+            int blockStart = activeEnd;
+            while (blockStart > 0 && h.get(blockStart, blockStart - 1) != 0.0) {
+                blockStart--;
+            }
+            int blockSize = activeEnd - blockStart + 1;
+
+            if (blockSize == 1) {
+                activeEnd--;
+                continue;
+            }
+
+            Matrix active = submatrix(h, blockStart, activeEnd);
+            RealSchurShift shift = RealSchurShift.fromTrailingBlock(active);
+            if (blockSize == 2 && shift.hasComplexConjugatePair()) {
+                // A real 2x2 block with a complex pair is already a valid
+                // irreducible real Schur block.
+                activeEnd = blockStart - 1;
+                continue;
+            }
+
+            if (iterations >= maxIterations) {
+                break;
+            }
+
+            Matrix localOrthogonal;
+            if (blockSize >= 3 && shift.hasComplexConjugatePair()) {
+                localOrthogonal = FrancisDoubleShiftQrStep.apply(active).orthogonal();
+            } else {
+                double selectedShift = selectRealShift(shift, active.get(blockSize - 1, blockSize - 1));
+                localOrthogonal = HessenbergQrStep.singleShift(active, selectedShift).orthogonal();
+            }
+
+            Matrix embedded = embedOrthogonal(n, blockStart, localOrthogonal);
+            h = embedded.transpose().multiply(h).multiply(embedded);
+            h = enforceHessenberg(h);
+            q = q.multiply(embedded);
+            iterations++;
+        }
+
+        h = deflate(h, relativeTolerance);
+        boolean converged = isQuasiTriangular(h);
+        double residual = reconstructionResidual(matrix, h, q);
+        double orthogonality = orthogonalityError(q);
+        return new Result(h, q, iterations, converged, residual, orthogonality);
+    }
+
+    private static double selectRealShift(RealSchurShift shift, double bottomDiagonal) {
+        List<Eigenvalue> eigenvalues = shift.eigenvalues();
+        Eigenvalue selected = null;
+        double distance = Double.POSITIVE_INFINITY;
+        for (Eigenvalue eigenvalue : eigenvalues) {
+            if (eigenvalue.isReal()) {
+                double candidateDistance = Math.abs(eigenvalue.real() - bottomDiagonal);
+                if (candidateDistance < distance) {
+                    selected = eigenvalue;
+                    distance = candidateDistance;
+                }
+            }
+        }
+        if (selected == null) {
+            throw new IllegalStateException("a real single shift requires a real trailing eigenvalue");
+        }
+        return selected.real();
+    }
+
+    private static Matrix deflate(Matrix matrix, double tolerance) {
+        Matrix result = matrix;
+        for (int index = 1; index < matrix.rows(); index++) {
+            result = SchurDeflation.deflateIfNegligible(result, index, tolerance);
+        }
+        return result;
+    }
+
+    private static Matrix submatrix(Matrix matrix, int first, int last) {
+        int size = last - first + 1;
+        double[][] values = new double[size][size];
+        for (int row = 0; row < size; row++) {
+            for (int column = 0; column < size; column++) {
+                values[row][column] = matrix.get(first + row, first + column);
+            }
+        }
+        return Matrix.of(values);
+    }
+
+    private static Matrix embedOrthogonal(int size, int first, Matrix local) {
+        double[][] values = Matrix.identity(size).toArray();
+        for (int row = 0; row < local.rows(); row++) {
+            for (int column = 0; column < local.columns(); column++) {
+                values[first + row][first + column] = local.get(row, column);
+            }
+        }
+        return Matrix.of(values);
+    }
+
+    private static Matrix enforceHessenberg(Matrix matrix) {
+        double[][] values = matrix.toArray();
+        for (int row = 2; row < values.length; row++) {
+            for (int column = 0; column < row - 1; column++) {
+                values[row][column] = 0.0;
+            }
+        }
+        return Matrix.of(values);
+    }
+
+    private static boolean isQuasiTriangular(Matrix matrix) {
+        for (int row = 2; row < matrix.rows(); row++) {
+            for (int column = 0; column < row - 1; column++) {
+                if (matrix.get(row, column) != 0.0) {
+                    return false;
+                }
+            }
+        }
+        for (int row = 1; row < matrix.rows(); row++) {
+            if (matrix.get(row, row - 1) != 0.0
+                    && row > 1 && matrix.get(row - 1, row - 2) != 0.0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static double reconstructionResidual(Matrix original, Matrix schur, Matrix orthogonal) {
+        Matrix reconstructed = orthogonal.multiply(schur).multiply(orthogonal.transpose());
+        double norm = 0.0;
+        for (int row = 0; row < original.rows(); row++) {
+            for (int column = 0; column < original.columns(); column++) {
+                norm = Math.hypot(norm,
+                        original.get(row, column) - reconstructed.get(row, column));
+            }
+        }
+        return norm;
+    }
+
+    private static double orthogonalityError(Matrix orthogonal) {
+        int n = orthogonal.rows();
+        double maximum = 0.0;
+        for (int row = 0; row < n; row++) {
+            for (int column = 0; column < n; column++) {
+                double dot = 0.0;
+                for (int k = 0; k < n; k++) {
+                    dot = Math.fma(orthogonal.get(k, row),
+                            orthogonal.get(k, column), dot);
+                }
+                maximum = Math.max(maximum,
+                        Math.abs(dot - (row == column ? 1.0 : 0.0)));
+            }
+        }
+        return maximum;
+    }
+
+    /** Immutable decomposition and convergence diagnostics. */
+    public record Result(
+            Matrix schur,
+            Matrix orthogonal,
+            int iterations,
+            boolean converged,
+            double residualNorm,
+            double orthogonalityError) {
+
+        public Result {
+            Objects.requireNonNull(schur, "schur");
+            Objects.requireNonNull(orthogonal, "orthogonal");
+            if (iterations < 0) {
+                throw new IllegalArgumentException("iterations must be non-negative");
+            }
+            if (!Double.isFinite(residualNorm) || residualNorm < 0.0
+                    || !Double.isFinite(orthogonalityError) || orthogonalityError < 0.0) {
+                throw new IllegalArgumentException("decomposition diagnostics must be finite and non-negative");
+            }
+        }
+
+        /** Returns a validated real Schur form, or fails if iteration did not converge. */
+        public RealSchurForm asSchurForm() {
+            if (!converged) {
+                throw new IllegalStateException("real Schur iteration did not converge");
+            }
+            return RealSchurForm.of(schur, orthogonal);
+        }
+
+        /** Returns eigenvalues when the iteration has converged. */
+        public List<Eigenvalue> eigenvalues() {
+            return asSchurForm().eigenvalues();
+        }
+    }
+}
