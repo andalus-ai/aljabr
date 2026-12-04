@@ -12,15 +12,15 @@ public final class LUDecomposition {
     private final double[][] lu;
     private final int[] pivot;
     private final int pivotSign;
-    private final double matrixNormOne;
+    private final double logMatrixNormOne;
     private final Matrix originalMatrix;
 
     private LUDecomposition(double[][] lu, int[] pivot, int pivotSign,
-            double matrixNormOne, Matrix originalMatrix) {
+            double logMatrixNormOne, Matrix originalMatrix) {
         this.lu = lu;
         this.pivot = pivot;
         this.pivotSign = pivotSign;
-        this.matrixNormOne = matrixNormOne;
+        this.logMatrixNormOne = logMatrixNormOne;
         this.originalMatrix = Objects.requireNonNull(originalMatrix, "originalMatrix");
     }
 
@@ -33,7 +33,7 @@ public final class LUDecomposition {
         Objects.requireNonNull(tolerance, "tolerance");
         if (matrix.rows() != matrix.columns()) throw new IllegalArgumentException("LU factorization requires a square matrix");
         int n = matrix.rows();
-        double matrixNormOne = oneNorm(matrix);
+        double logMatrixNormOne = logOneNorm(matrix);
         double[][] lu = matrix.toArray();
         int[] pivot = new int[n];
         double[] rowScales = new double[n];
@@ -75,18 +75,44 @@ public final class LUDecomposition {
                 }
             }
         }
-        return new LUDecomposition(lu, pivot, sign, matrixNormOne, matrix);
+        return new LUDecomposition(lu, pivot, sign, logMatrixNormOne, matrix);
     }
 
-    private static double oneNorm(Matrix matrix) {
-        double maximum = 0.0;
+    private static double logOneNorm(Matrix matrix) {
+        double maximum = Double.NEGATIVE_INFINITY;
         for (int column = 0; column < matrix.columns(); column++) {
-            double sum = 0.0;
-            for (int row = 0; row < matrix.rows(); row++)
-                sum += Math.abs(matrix.get(row, column));
-            maximum = Math.max(maximum, sum);
+            double[] values = new double[matrix.rows()];
+            for (int row = 0; row < matrix.rows(); row++) values[row] = matrix.get(row, column);
+            maximum = Math.max(maximum, logSumAbs(values));
         }
         return maximum;
+    }
+
+    private static double logInfinityNorm(Matrix matrix) {
+        double maximum = Double.NEGATIVE_INFINITY;
+        for (int row = 0; row < matrix.rows(); row++) {
+            double[] values = new double[matrix.columns()];
+            for (int column = 0; column < matrix.columns(); column++) values[column] = matrix.get(row, column);
+            maximum = Math.max(maximum, logSumAbs(values));
+        }
+        return maximum;
+    }
+
+    private static double logSumAbs(double[] values) {
+        double maximum = 0.0;
+        for (double value : values) maximum = Math.max(maximum, Math.abs(value));
+        if (maximum == 0.0) return Double.NEGATIVE_INFINITY;
+        double scaledSum = 0.0;
+        for (double value : values) scaledSum += Math.abs(value) / maximum;
+        return Math.log(maximum) + Math.log(scaledSum);
+    }
+
+    private static double conditionFromLogNorms(double logMatrixNorm, double inverseNorm) {
+        if (inverseNorm == 0.0) return 0.0;
+        if (!Double.isFinite(inverseNorm)) return Double.POSITIVE_INFINITY;
+        double logCondition = logMatrixNorm + Math.log(inverseNorm);
+        if (logCondition > Math.log(Double.MAX_VALUE)) return Double.POSITIVE_INFINITY;
+        return Math.exp(logCondition);
     }
 
     private static void requireFinite(double value, String operation) {
@@ -199,7 +225,7 @@ public final class LUDecomposition {
      * or either norm is not representable as a finite {@code double}.</p>
      */
     public double conditionNumber1() {
-        double inverseNormOne = 0.0;
+        double logInverseNormOne = Double.NEGATIVE_INFINITY;
         for (int column = 0; column < size(); column++) {
             double[] unit = new double[size()];
             unit[column] = 1.0;
@@ -209,16 +235,10 @@ public final class LUDecomposition {
             } catch (ArithmeticException unrepresentable) {
                 return Double.POSITIVE_INFINITY;
             }
-
-            double columnSum = 0.0;
-            for (int row = 0; row < size(); row++) {
-                columnSum += Math.abs(inverseColumn.get(row));
-                if (!Double.isFinite(columnSum)) return Double.POSITIVE_INFINITY;
-            }
-            inverseNormOne = Math.max(inverseNormOne, columnSum);
+            logInverseNormOne = Math.max(logInverseNormOne, logSumAbs(inverseColumn.toArray()));
         }
-        double condition = matrixNormOne * inverseNormOne;
-        return Double.isFinite(condition) ? condition : Double.POSITIVE_INFINITY;
+        if (logInverseNormOne == Double.NEGATIVE_INFINITY) return Double.POSITIVE_INFINITY;
+        return conditionFromLogNorms(logMatrixNormOne, Math.exp(logInverseNormOne));
     }
 
     /**
@@ -231,10 +251,7 @@ public final class LUDecomposition {
      * infinity if an inverse row or either norm is not representable.</p>
      */
     public double conditionNumberInfinity() {
-        double matrixNormInfinity = matrixNormInfinity();
-        if (!Double.isFinite(matrixNormInfinity)) return Double.POSITIVE_INFINITY;
-
-        double inverseNormInfinity = 0.0;
+        double logInverseNormInfinity = Double.NEGATIVE_INFINITY;
         for (int row = 0; row < size(); row++) {
             double[] unit = new double[size()];
             unit[row] = 1.0;
@@ -244,12 +261,10 @@ public final class LUDecomposition {
             } catch (ArithmeticException unrepresentable) {
                 return Double.POSITIVE_INFINITY;
             }
-            double rowSum = oneNorm(inverseRow);
-            if (!Double.isFinite(rowSum)) return Double.POSITIVE_INFINITY;
-            inverseNormInfinity = Math.max(inverseNormInfinity, rowSum);
+            logInverseNormInfinity = Math.max(logInverseNormInfinity, logSumAbs(inverseRow.toArray()));
         }
-        double condition = matrixNormInfinity * inverseNormInfinity;
-        return Double.isFinite(condition) ? condition : Double.POSITIVE_INFINITY;
+        if (logInverseNormInfinity == Double.NEGATIVE_INFINITY) return Double.POSITIVE_INFINITY;
+        return conditionFromLogNorms(logInfinityNorm(originalMatrix), Math.exp(logInverseNormInfinity));
     }
 
     /** Returns the reciprocal matrix infinity-norm condition number. */
@@ -269,16 +284,13 @@ public final class LUDecomposition {
      * at most eight estimator iterations.</p>
      */
     public double estimateConditionNumberInfinity() {
-        double matrixNormInfinity = matrixNormInfinity();
-        if (!Double.isFinite(matrixNormInfinity)) return Double.POSITIVE_INFINITY;
         double inverseNormEstimate;
         try {
             inverseNormEstimate = estimateInverseNormInfinity();
         } catch (ArithmeticException unrepresentable) {
             return Double.POSITIVE_INFINITY;
         }
-        double estimate = matrixNormInfinity * inverseNormEstimate;
-        return Double.isFinite(estimate) ? estimate : Double.POSITIVE_INFINITY;
+        return conditionFromLogNorms(logInfinityNorm(originalMatrix), inverseNormEstimate);
     }
 
     /** Returns the reciprocal of {@link #estimateConditionNumberInfinity()}. */
@@ -287,18 +299,6 @@ public final class LUDecomposition {
         return estimate == Double.POSITIVE_INFINITY ? 0.0 : 1.0 / estimate;
     }
 
-    private double matrixNormInfinity() {
-        double maximum = 0.0;
-        for (int row = 0; row < size(); row++) {
-            double sum = 0.0;
-            for (int column = 0; column < size(); column++) {
-                sum += Math.abs(originalMatrix.get(row, column));
-                if (!Double.isFinite(sum)) return Double.POSITIVE_INFINITY;
-            }
-            maximum = Math.max(maximum, sum);
-        }
-        return maximum;
-    }
 
     /** Estimates ||A^-T||_1 by applying the 1-norm estimator to A-transpose. */
     private double estimateInverseNormInfinity() {
@@ -373,15 +373,13 @@ public final class LUDecomposition {
      * is O((k+2)*n^2), where k is bounded by eight estimator iterations.</p>
      */
     public double estimateConditionNumber1() {
-        if (!Double.isFinite(matrixNormOne)) return Double.POSITIVE_INFINITY;
         double inverseNormEstimate;
         try {
             inverseNormEstimate = estimateInverseNormOne();
         } catch (ArithmeticException unrepresentable) {
             return Double.POSITIVE_INFINITY;
         }
-        double estimate = matrixNormOne * inverseNormEstimate;
-        return Double.isFinite(estimate) ? estimate : Double.POSITIVE_INFINITY;
+        return conditionFromLogNorms(logMatrixNormOne, inverseNormEstimate);
     }
 
     /** Returns the reciprocal of {@link #estimateConditionNumber1()}. */
