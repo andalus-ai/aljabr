@@ -145,6 +145,67 @@ class SingularValueDecompositionTest {
         assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-12);
     }
 
+    @Test void recoversPrescribedSpectrumFromDenseOrthogonalFactors() {
+        double[][] orthogonal = {
+                {0.8, -0.36, 0.48},
+                {0.6, 0.48, -0.64},
+                {0.0, 0.8, 0.6}
+        };
+        double[][] left = {
+                {orthogonal[0][0], orthogonal[0][1], orthogonal[0][2]},
+                {orthogonal[1][0], orthogonal[1][1], orthogonal[1][2]},
+                {orthogonal[2][0], orthogonal[2][1], orthogonal[2][2]},
+                {0.0, 0.0, 0.0}
+        };
+        Matrix q = Matrix.of(left);
+        Matrix p = Matrix.of(orthogonal);
+        double[] expected = {1.0, 1.0e-4, 1.0e-8};
+        Matrix a = q.multiply(Matrix.of(new double[][]{
+                {expected[0], 0.0, 0.0},
+                {0.0, expected[1], 0.0},
+                {0.0, 0.0, expected[2]}
+        })).multiply(p.transpose());
+
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] actual = svd.singularValues();
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(expected[i], actual[i], expected[i] * 1.0e-6 + 1.0e-14);
+        }
+        assertEquals(3, svd.rank());
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1.0e-10);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-10);
+
+        Matrix diagonal = Matrix.of(new double[][]{
+                {actual[0], 0.0, 0.0},
+                {0.0, actual[1], 0.0},
+                {0.0, 0.0, actual[2]}
+        });
+        assertMatrixClose(a, svd.u().multiply(diagonal).multiply(svd.v().transpose()), 1.0e-10);
+    }
+
+    @Test void detectsRankDeficiencyAfterDenseOrthogonalTransformations() {
+        double[][] orthogonal = {
+                {0.8, -0.36, 0.48},
+                {0.6, 0.48, -0.64},
+                {0.0, 0.8, 0.6}
+        };
+        Matrix rotation = Matrix.of(orthogonal);
+        Matrix a = rotation.multiply(Matrix.of(new double[][]{
+                {1.0, 0.0, 0.0},
+                {0.0, 0.5, 0.0},
+                {0.0, 0.0, 0.0}
+        })).multiply(rotation.transpose());
+
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] singular = svd.singularValues();
+        assertEquals(1.0, singular[0], 1.0e-10);
+        assertEquals(0.5, singular[1], 1.0e-10);
+        assertTrue(singular[2] < 1.0e-12);
+        assertEquals(2, svd.rank());
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1.0e-10);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-10);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
