@@ -55,6 +55,26 @@ public final class StreamingPrincipalComponentAnalysis {
     }
 
     /**
+     * Fits the smallest leading component set reaching the cumulative explained-variance target.
+     * The covariance eigensystem is computed once and the observation stream is not retained.
+     */
+    public PrincipalComponentAnalysis fitForExplainedVariance(double targetVariance) {
+        return fitForExplainedVariance(targetVariance, PrincipalComponentAnalysisOptions.defaults());
+    }
+
+    /** Fits variance-selected streaming PCA with explicit preprocessing options. */
+    public PrincipalComponentAnalysis fitForExplainedVariance(
+            double targetVariance, PrincipalComponentAnalysisOptions options) {
+        Objects.requireNonNull(options, "options");
+        if (statistics.count() < 2) {
+            throw new IllegalStateException("streaming PCA requires at least two observations");
+        }
+        int maximumComponents = (int) Math.min(statistics.count(), statistics.dimension());
+        PrincipalComponentAnalysis full = fit(maximumComponents, options);
+        return full.retainComponents(full.componentCountForExplainedVariance(targetVariance));
+    }
+
+    /**
      * Fits a PCA transform from the accumulated sample covariance.
      *
      * @param componentCount number of leading principal components to retain
