@@ -107,11 +107,11 @@ public final class LUDecomposition {
         return Math.log(maximum) + Math.log(scaledSum);
     }
 
-    private static double conditionFromLogNorms(double logMatrixNorm, double inverseNorm) {
-        if (inverseNorm == 0.0) return 0.0;
-        if (!Double.isFinite(inverseNorm)) return Double.POSITIVE_INFINITY;
-        double logCondition = logMatrixNorm + Math.log(inverseNorm);
-        if (logCondition > Math.log(Double.MAX_VALUE)) return Double.POSITIVE_INFINITY;
+    private static double conditionFromLogNorms(double logMatrixNorm, double logInverseNorm) {
+        if (logInverseNorm == Double.NEGATIVE_INFINITY) return 0.0;
+        double logCondition = logMatrixNorm + logInverseNorm;
+        if (!Double.isFinite(logCondition) || logCondition > Math.log(Double.MAX_VALUE))
+            return Double.POSITIVE_INFINITY;
         return Math.exp(logCondition);
     }
 
@@ -238,7 +238,7 @@ public final class LUDecomposition {
             logInverseNormOne = Math.max(logInverseNormOne, logSumAbs(inverseColumn.toArray()));
         }
         if (logInverseNormOne == Double.NEGATIVE_INFINITY) return Double.POSITIVE_INFINITY;
-        return conditionFromLogNorms(logMatrixNormOne, Math.exp(logInverseNormOne));
+        return conditionFromLogNorms(logMatrixNormOne, logInverseNormOne);
     }
 
     /**
@@ -264,7 +264,7 @@ public final class LUDecomposition {
             logInverseNormInfinity = Math.max(logInverseNormInfinity, logSumAbs(inverseRow.toArray()));
         }
         if (logInverseNormInfinity == Double.NEGATIVE_INFINITY) return Double.POSITIVE_INFINITY;
-        return conditionFromLogNorms(logInfinityNorm(originalMatrix), Math.exp(logInverseNormInfinity));
+        return conditionFromLogNorms(logInfinityNorm(originalMatrix), logInverseNormInfinity);
     }
 
     /** Returns the reciprocal matrix infinity-norm condition number. */
@@ -290,7 +290,7 @@ public final class LUDecomposition {
         } catch (ArithmeticException unrepresentable) {
             return Double.POSITIVE_INFINITY;
         }
-        return conditionFromLogNorms(logInfinityNorm(originalMatrix), inverseNormEstimate);
+        return conditionFromLogNorms(logInfinityNorm(originalMatrix), Math.log(inverseNormEstimate));
     }
 
     /** Returns the reciprocal of {@link #estimateConditionNumberInfinity()}. */
@@ -379,7 +379,7 @@ public final class LUDecomposition {
         } catch (ArithmeticException unrepresentable) {
             return Double.POSITIVE_INFINITY;
         }
-        return conditionFromLogNorms(logMatrixNormOne, inverseNormEstimate);
+        return conditionFromLogNorms(logMatrixNormOne, Math.log(inverseNormEstimate));
     }
 
     /** Returns the reciprocal of {@link #estimateConditionNumber1()}. */
