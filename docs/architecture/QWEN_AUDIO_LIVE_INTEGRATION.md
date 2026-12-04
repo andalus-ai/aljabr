@@ -55,8 +55,9 @@ Do not conflate Qwen-Audio-3.1-Live with Qwen3-Omni.
 - `spi/aljabr-spi-speech`: speech recognition/synthesis contracts.
 - `models/aljabr-model-qwen2-audio`: Qwen2-Audio model-family work.
 - `models/aljabr-model-qwen3-asr`: Qwen3-ASR architecture and audio encoder work.
-- `models/aljabr-model-qwen3-omni-moe`: currently a model-family metadata
-  plugin; its executable multimodal/MoE runtime is explicitly pending.
+- `models/aljabr-model-qwen3-omni-moe`: model-family metadata plugin plus
+  the initial typed checkpoint architecture contract
+  (`Qwen3OmniMoeConfig`); executable multimodal/MoE runtime is still pending.
 
 Do not create a second PCM format, audio buffer, speech request, or generic
 streaming abstraction before auditing these existing contracts and their
@@ -66,9 +67,13 @@ consumers.
 
 1. Establish the exact checkpoint/configuration and supported inference tasks.
    Pin the model revision and retain source config fixtures for reproducibility.
-2. Decompose the checkpoint config into cohesive Java records for audio encoder,
-   Thinker, Talker, code predictor, and Code2Wav. Validate dimensions, token
-   IDs, nested config invariants, and checkpoint compatibility.
+2. Map the checkpoint config into cohesive Java records for audio encoder,
+   Thinker, Talker, code predictor, and Code2Wav. The first typed contract is
+   `Qwen3OmniMoeConfig`; it accepts a decoded config map so the model module
+   does not own or introduce a JSON library. Keep this mapping pinned to the
+   upstream config revision and validate dimensions, token IDs, nested config
+   invariants, and checkpoint compatibility. Vision configuration remains a
+   separate follow-on component rather than being hidden in the audio path.
 3. Audit shared Aljabr tensor/model primitives for the required MoE routing,
    audio encoder, multimodal position encoding, Talker/code predictor, and
    codec operations. Extend reusable primitives rather than creating a
