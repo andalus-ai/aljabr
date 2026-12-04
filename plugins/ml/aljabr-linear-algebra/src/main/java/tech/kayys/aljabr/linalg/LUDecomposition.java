@@ -172,11 +172,15 @@ public final class LUDecomposition {
             double factor = Math.abs(diagonal);
             int factorExponent = Math.getExponent(factor);
             if (factorExponent == Double.MIN_EXPONENT - 1) {
+                // Normalize subnormals using the exponent of the scaled value,
+                // while retaining the 54-bit scale adjustment separately.
                 factor = Math.scalb(factor, 54);
-                factorExponent = Math.getExponent(factor) - 54;
+                factorExponent = Math.getExponent(factor);
+                exponent += factorExponent - 54;
+            } else {
+                exponent += factorExponent;
             }
             mantissa *= Math.scalb(factor, -factorExponent);
-            exponent += factorExponent;
             if (mantissa >= 2.0) {
                 mantissa *= 0.5;
                 exponent++;
