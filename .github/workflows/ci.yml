@@ -85,6 +85,16 @@ jobs:
           set -euo pipefail
           ./gradlew --no-daemon --stacktrace :plugins:ml:aljabr-linear-algebra:compileJmhJava
 
+      - name: Test linear algebra and numerics
+        shell: bash
+        env:
+          GRADLE_OPTS: -Xmx3G
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace \
+            :plugins:ml:aljabr-numerics:test \
+            :plugins:ml:aljabr-linear-algebra:test
+
       - name: Build and Test (CPU)
         shell: bash
         env:
