@@ -25,9 +25,9 @@ import java.util.Objects;
 /**
  * Metadata-first GGUF v3 writer that streams tensor payloads from source files.
  *
- * <p>Only the GGUF header and metadata are buffered. Tensor data is copied with
- * a bounded direct buffer, so peak heap use does not grow with model size.
- * Source offsets supplied to this writer are absolute container offsets.
+ * <p>Only the GGUF header and metadata are buffered. Tensor data is copied or
+ * transformed through bounded buffers, so peak heap use does not grow with model
+ * size. Source offsets supplied to this writer are absolute container offsets.
  */
 public final class StreamingGgufWriter {
     private static final int MAGIC = 0x46554747;
