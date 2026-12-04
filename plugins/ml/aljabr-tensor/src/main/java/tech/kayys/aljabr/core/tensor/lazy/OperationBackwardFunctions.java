@@ -48,6 +48,7 @@ public final class OperationBackwardFunctions {
             case LOG -> OperationBackwardFunctions::log;
             case POW -> OperationBackwardFunctions::pow;
             case SIGN -> OperationBackwardFunctions::sign;
+            case ABS -> OperationBackwardFunctions::abs;
             case SQRT -> OperationBackwardFunctions::sqrt;
             default -> null;
         };
@@ -594,6 +595,21 @@ public final class OperationBackwardFunctions {
     }
 
     /** The sign function has zero derivative almost everywhere; use zero as its VJP. */
+    /**
+     * The element-wise absolute value has derivative sign(x) away from zero.
+     * At zero this rule chooses the conventional zero subgradient. NaN
+     * behavior follows the backend's sign operation.
+     */
+    private static Tensor[] abs(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor sign = inputs.get(0).sign();
+        try {
+            return new Tensor[] { gradient.mul(sign) };
+        } finally {
+            sign.release();
+        }
+    }
+
     private static Tensor[] sign(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         return new Tensor[] { gradient.zerosLike() };
     }
