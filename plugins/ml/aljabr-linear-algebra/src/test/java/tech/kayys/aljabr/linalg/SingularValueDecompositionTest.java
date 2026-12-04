@@ -206,6 +206,42 @@ class SingularValueDecompositionTest {
         assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-10);
     }
 
+    @Test void exposesJacobiConvergenceDiagnostics() {
+        Matrix a = Matrix.of(new double[][]{
+                {3.0, 0.0, 0.0},
+                {0.0, 3.0, 0.0},
+                {0.0, 0.0, 0.75},
+                {0.0, 0.0, 0.0}
+        });
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+
+        assertTrue(svd.sweeps() > 0);
+        assertTrue(svd.sweeps() <= 100);
+        assertTrue(Double.isFinite(svd.finalMaxCorrelation()));
+        assertTrue(svd.finalMaxCorrelation() >= 0.0);
+        assertTrue(svd.finalMaxCorrelation() <= svd.convergenceTolerance());
+        assertTrue(svd.convergenceTolerance() > 0.0);
+    }
+
+    @Test void preservesConvergenceDiagnosticsForWideMatrices() {
+        Matrix a = Matrix.of(new double[][]{{1.0, 2.0, 3.0}, {4.0, 5.0, 6.0}});
+        SingularValueDecomposition direct = SingularValueDecomposition.factor(a);
+        SingularValueDecomposition transposed = SingularValueDecomposition.factor(a.transpose());
+
+        assertEquals(transposed.sweeps(), direct.sweeps());
+        assertEquals(transposed.finalMaxCorrelation(), direct.finalMaxCorrelation(), 0.0);
+        assertEquals(transposed.convergenceTolerance(), direct.convergenceTolerance(), 0.0);
+    }
+
+    @Test void reportsNoJacobiSweepsForSingleColumnMatrix() {
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(
+                Matrix.of(new double[][]{{3.0}, {4.0}, {0.0}}));
+        assertEquals(0, svd.sweeps());
+        assertEquals(0.0, svd.finalMaxCorrelation(), 0.0);
+        assertEquals(Math.max(1.0e-15, tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64
+                .defaultFactorizationTolerance().relative()), svd.convergenceTolerance(), 0.0);
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
