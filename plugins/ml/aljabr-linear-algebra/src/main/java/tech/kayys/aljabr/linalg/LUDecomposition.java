@@ -227,37 +227,6 @@ public final class LUDecomposition {
     }
 
     /**
-     * Returns the element-growth factor produced by this LU factorization:
-     * {@code max(abs(U)) / max(abs(A))}.
-     *
-     * <p>The maximum is taken over the upper-triangular factor stored in the
-     * packed LU array and the original matrix, respectively. A value near one
-     * indicates little element growth; large values can signal loss of
-     * numerical stability even when the matrix itself is well-conditioned.
-     * The result is invariant under uniform nonzero scaling of the input.
-     * Positive infinity is returned only if the ratio is not representable.</p>
-     */
-    public double pivotGrowthFactor() {
-        double maximumOriginal = 0.0;
-        for (int row = 0; row < size(); row++) {
-            for (int column = 0; column < size(); column++) {
-                maximumOriginal = Math.max(maximumOriginal,
-                        Math.abs(originalMatrix.get(row, column)));
-            }
-        }
-
-        double maximumUpper = 0.0;
-        for (int row = 0; row < size(); row++) {
-            for (int column = row; column < size(); column++) {
-                maximumUpper = Math.max(maximumUpper, Math.abs(lu[row][column]));
-            }
-        }
-        if (maximumOriginal == 0.0) return Double.POSITIVE_INFINITY;
-        double growth = maximumUpper / maximumOriginal;
-        return Double.isFinite(growth) ? growth : Double.POSITIVE_INFINITY;
-    }
-
-    /**
      * Estimates the matrix 1-norm condition number using a Hager-style
      * inverse-norm estimator. Unlike {@link #conditionNumber1()}, this uses
      * a bounded number of solves with A and A-transpose rather than solving
