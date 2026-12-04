@@ -227,15 +227,8 @@ public final class LUDecomposition {
      * infinity if an inverse row or either norm is not representable.</p>
      */
     public double conditionNumberInfinity() {
-        double matrixNormInfinity = 0.0;
-        for (int row = 0; row < size(); row++) {
-            double rowSum = 0.0;
-            for (int column = 0; column < size(); column++) {
-                rowSum += Math.abs(originalMatrix.get(row, column));
-                if (!Double.isFinite(rowSum)) return Double.POSITIVE_INFINITY;
-            }
-            matrixNormInfinity = Math.max(matrixNormInfinity, rowSum);
-        }
+        double matrixNormInfinity = matrixNormInfinity();
+        if (!Double.isFinite(matrixNormInfinity)) return Double.POSITIVE_INFINITY;
 
         double inverseNormInfinity = 0.0;
         for (int row = 0; row < size(); row++) {
@@ -259,6 +252,101 @@ public final class LUDecomposition {
     public double reciprocalConditionNumberInfinity() {
         double condition = conditionNumberInfinity();
         return condition == Double.POSITIVE_INFINITY ? 0.0 : 1.0 / condition;
+    }
+
+    /**
+     * Estimates the matrix infinity-norm condition number using a bounded
+     * Hager-style inverse-norm estimator. The inverse infinity norm is the
+     * inverse one norm of the transposed matrix, evaluated through transpose
+     * and ordinary solves without materializing an inverse.
+     *
+     * <p>This is an inexpensive diagnostic and may underestimate the exact
+     * condition number. Its post-factorization cost is O((k+2)*n^2), with
+     * at most eight estimator iterations.</p>
+     */
+    public double estimateConditionNumberInfinity() {
+        double matrixNormInfinity = matrixNormInfinity();
+        if (!Double.isFinite(matrixNormInfinity)) return Double.POSITIVE_INFINITY;
+        double inverseNormEstimate;
+        try {
+            inverseNormEstimate = estimateInverseNormInfinity();
+        } catch (ArithmeticException unrepresentable) {
+            return Double.POSITIVE_INFINITY;
+        }
+        double estimate = matrixNormInfinity * inverseNormEstimate;
+        return Double.isFinite(estimate) ? estimate : Double.POSITIVE_INFINITY;
+    }
+
+    /** Returns the reciprocal of {@link #estimateConditionNumberInfinity()}. */
+    public double estimateReciprocalConditionNumberInfinity() {
+        double estimate = estimateConditionNumberInfinity();
+        return estimate == Double.POSITIVE_INFINITY ? 0.0 : 1.0 / estimate;
+    }
+
+    private double matrixNormInfinity() {
+        double maximum = 0.0;
+        for (int row = 0; row < size(); row++) {
+            double sum = 0.0;
+            for (int column = 0; column < size(); column++) {
+                sum += Math.abs(originalMatrix.get(row, column));
+                if (!Double.isFinite(sum)) return Double.POSITIVE_INFINITY;
+            }
+            maximum = Math.max(maximum, sum);
+        }
+        return maximum;
+    }
+
+    /** Estimates ||A^-T||_1 by applying the 1-norm estimator to A-transpose. */
+    private double estimateInverseNormInfinity() {
+        int n = size();
+        double[] x = new double[n];
+        java.util.Arrays.fill(x, 1.0 / n);
+        double estimate = 0.0;
+        int previousIndex = -1;
+
+        for (int iteration = 0; iteration < 8; iteration++) {
+            Vector y = solveTranspose(Vector.of(x));
+            estimate = Math.max(estimate, oneNorm(y));
+            double[] signs = new double[n];
+            for (int i = 0; i < n; i++) signs[i] = y.get(i) < 0.0 ? -1.0 : 1.0;
+
+            Vector z = solve(Vector.of(signs));
+            int index = 0;
+            double largest = Math.abs(z.get(0));
+            for (int i = 1; i < n; i++) {
+                double candidate = Math.abs(z.get(i));
+                if (candidate > largest) {
+                    largest = candidate;
+                    index = i;
+                }
+            }
+            double dualProduct = 0.0;
+            for (int i = 0; i < n; i++)
+                dualProduct = Math.fma(z.get(i), x[i], dualProduct);
+            if (index == previousIndex || largest <= dualProduct) break;
+
+            previousIndex = index;
+            java.util.Arrays.fill(x, 0.0);
+            x[index] = 1.0;
+        }
+
+        // Deterministic probes reduce common underestimation cases.
+        double denominator = 0.0;
+        for (int i = 0; i < n; i++) {
+            x[i] = (i % 2 == 0 ? 1.0 : -1.0) * (1.0 + (double) i / Math.max(1, n - 1));
+            denominator += Math.abs(x[i]);
+        }
+        for (int i = 0; i < n; i++) x[i] /= denominator;
+        estimate = Math.max(estimate, oneNorm(solveTranspose(Vector.of(x))));
+
+        denominator = 0.0;
+        for (int i = 0; i < n; i++) {
+            x[i] = (Integer.bitCount(i) & 1) == 0 ? 1.0 : -1.0;
+            denominator += 1.0;
+        }
+        for (int i = 0; i < n; i++) x[i] /= denominator;
+        estimate = Math.max(estimate, oneNorm(solveTranspose(Vector.of(x))));
+        return estimate;
     }
 
     /**
