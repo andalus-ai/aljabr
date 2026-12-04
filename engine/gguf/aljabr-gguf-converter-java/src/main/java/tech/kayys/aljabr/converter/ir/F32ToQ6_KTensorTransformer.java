@@ -128,7 +128,7 @@ final class F32ToQ6_KTensorTransformer implements GgufTensorPayloadTransformer {
     }
 
     /** GGML make_qx_quants(16, 32, ..., rmse_type=1, weights=NULL). */
-    private static float makeGroupQuants(float[] values, int valueOffset, int[] quantized, int quantizedOffset) {
+    private static float makeGroupQuants(float[] values, int valueOffset, int[] quantized, int quantizedOffset) throws IOException {
         float signedMaximum = 0.0f;
         float absoluteMaximum = 0.0f;
         for (int i = 0; i < 16; i++) {
@@ -183,9 +183,9 @@ final class F32ToQ6_KTensorTransformer implements GgufTensorPayloadTransformer {
     }
 
     // GGML nearest_int uses the platform's round-to-nearest-even conversion.
-    private static int nearestInt(float value) {
+    private static int nearestInt(float value) throws IOException {
         if (!Float.isFinite(value) || Math.abs(value) > 4_194_303.0f) {
-            throw new IllegalArgumentException("Q6_K quantization intermediate is outside GGML nearest_int range");
+            throw new IOException("Q6_K quantization intermediate is outside GGML nearest_int range");
         }
         return (int) Math.rint(value);
     }
