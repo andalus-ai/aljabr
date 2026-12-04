@@ -56,9 +56,15 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
         if (!"file".equalsIgnoreCase(request.output().getScheme())) {
             throw new IOException("GGUF executor requires a file: output URI: " + request.output());
         }
-        if (!request.options().isEmpty()) {
-            throw new IOException("Unsupported GGUF conversion options: " + request.options().keySet());
-        }
+        GgufConversionOptions options = GgufConversionOptions.from(request);
+        options.outputType().ifPresent(requestedType -> {
+            for (TensorDescriptor tensor : model.tensors()) {
+                if (!requestedType.label.equalsIgnoreCase(tensor.dataType())) {
+                    throw new RequestedOutputTypeMismatch(
+                            requestedType.label, tensor.name(), tensor.dataType());
+                }
+            }
+        });
 
         Path target = Path.of(request.output()).toAbsolutePath().normalize();
         Map<String, GgufMetaValue> metadata = metadata(model);
@@ -106,6 +112,14 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
                 payloadBytes,
                 plan.compatibility(),
                 untransferredKeys(model));
+    }
+
+    private static final class RequestedOutputTypeMismatch extends RuntimeException {
+        private RequestedOutputTypeMismatch(String requested, String tensorName, String sourceType) {
+            super("GGUF output type '" + requested + "' requires requantization of tensor '"
+                    + tensorName + "' from '" + sourceType
+                    + "', but no compatible conversion kernel is currently registered");
+        }
     }
 
     private static void validatePlan(ModelDescriptor model, ConversionPlan plan, ConversionRequest request)
