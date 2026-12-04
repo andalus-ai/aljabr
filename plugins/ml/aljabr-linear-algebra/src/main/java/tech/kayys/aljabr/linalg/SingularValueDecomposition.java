@@ -300,11 +300,8 @@ public final class SingularValueDecomposition {
         }
 
         int numericalRank = rank();
-        double conditionEstimate = numericalRank == 0
-                ? Double.POSITIVE_INFINITY
-                : singularValues[0] / singularValues[numericalRank - 1];
         return new SvdLeastSquaresMatrixResult(solutionMatrix, residualNorms,
-                numericalRank, conditionEstimate);
+                numericalRank, effectiveConditionNumber());
     }
 
     /** Moore-Penrose least-squares solution using the tolerance-truncated pseudoinverse. */
