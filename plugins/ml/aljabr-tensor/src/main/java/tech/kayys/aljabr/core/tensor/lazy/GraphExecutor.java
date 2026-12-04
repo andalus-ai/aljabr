@@ -442,9 +442,15 @@ public class GraphExecutor {
                 if (!node.requiresGrad()) {
                     yield backend.max(input);
                 }
-                ComputeBackend.MaxReductionResult reduction = backend.maxWithIndex(input);
-                node.setMaxReductionIndex(reduction.index());
-                yield reduction.values();
+                try {
+                    ComputeBackend.MaxReductionResult reduction = backend.maxWithIndex(input);
+                    node.setMaxReductionIndex(reduction.index());
+                    yield reduction.values();
+                } catch (UnsupportedOperationException unsupportedIndexing) {
+                    // Forward evaluation remains available; the absent metadata
+                    // makes a later differentiable backward pass fail explicitly.
+                    yield backend.max(input);
+                }
             }
 
             // Normalization
