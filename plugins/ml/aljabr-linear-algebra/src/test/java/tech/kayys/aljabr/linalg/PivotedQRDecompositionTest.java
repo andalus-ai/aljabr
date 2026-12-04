@@ -270,6 +270,68 @@ class PivotedQRDecompositionTest {
         }
     }
 
+    @Test
+    void vectorResidualDiagnosticMatchesExplicitResidualAfterColumnPivoting() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 100.0, 2.0},
+                {2.0, 201.0, -1.0},
+                {3.0, 298.0, 4.0},
+                {4.0, 405.0, 1.0},
+                {5.0, 497.0, -2.0}
+        });
+        Vector rightHandSide = Vector.of(1.0, -2.0, 4.0, 3.0, 8.0);
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(a);
+
+        LeastSquaresResult result = decomposition.solveLeastSquaresWithDiagnostics(rightHandSide);
+        double explicitResidual = a.multiply(result.solution()).subtract(rightHandSide).norm2();
+
+        assertEquals(1, decomposition.permutation()[0],
+                "fixture must exercise nontrivial column pivoting");
+        assertEquals(explicitResidual, result.residualNorm(),
+                Math.max(1.0e-12, explicitResidual * 1.0e-10));
+        assertEquals(decomposition.rank(), result.rank());
+        assertTrue(result.diagonalConditionEstimate() >= 1.0);
+    }
+
+    @Test
+    void multipleRightHandSideResidualDiagnosticsMatchExplicitResidualsAfterPivoting() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 100.0, 2.0},
+                {2.0, 201.0, -1.0},
+                {3.0, 298.0, 4.0},
+                {4.0, 405.0, 1.0},
+                {5.0, 497.0, -2.0}
+        });
+        Matrix rightHandSides = Matrix.of(new double[][]{
+                {1.0, 2.0},
+                {-2.0, 1.0},
+                {4.0, -3.0},
+                {3.0, 5.0},
+                {8.0, -1.0}
+        });
+
+        LeastSquaresMatrixResult result = PivotedQRDecomposition.factor(a)
+                .solveLeastSquaresWithDiagnostics(rightHandSides);
+        Matrix reconstructed = a.multiply(result.solution());
+        double[] residualNorms = result.residualNorms();
+
+        assertEquals(1, PivotedQRDecomposition.factor(a).permutation()[0],
+                "fixture must exercise nontrivial column pivoting");
+        assertEquals(rightHandSides.columns(), residualNorms.length);
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            double explicitResidual = 0.0;
+            for (int row = 0; row < rightHandSides.rows(); row++) {
+                explicitResidual = Math.hypot(explicitResidual,
+                        reconstructed.get(row, column) - rightHandSides.get(row, column));
+            }
+            assertEquals(explicitResidual, residualNorms[column],
+                    Math.max(1.0e-12, explicitResidual * 1.0e-10),
+                    "residual norm for right-hand-side column " + column);
+        }
+        assertEquals(3, result.rank());
+        assertTrue(result.diagonalConditionEstimate() >= 1.0);
+    }
+
     private static Matrix nearRankBoundaryMatrix(double scale, double secondaryDirection) {
         return Matrix.of(new double[][]{
                 {scale, 0.0, 0.0},
