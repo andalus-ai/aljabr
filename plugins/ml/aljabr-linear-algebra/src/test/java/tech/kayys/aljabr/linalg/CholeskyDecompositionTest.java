@@ -99,12 +99,12 @@ class CholeskyDecompositionTest {
 
     @Test void logDeterminantRemainsFiniteWhenDeterminantOverflowsOrUnderflows() {
         CholeskyDecomposition large = CholeskyDecomposition.factor(
-                Matrix.of(new double[][]{{1.0e200}}));
+                Matrix.of(new double[][]{{1.0e200, 0.0}, {0.0, 1.0e200}}));
         assertEquals(2.0 * Math.log(1.0e200), large.logDeterminant(), 1e-12);
         assertEquals(Double.POSITIVE_INFINITY, large.determinant());
 
         CholeskyDecomposition small = CholeskyDecomposition.factor(
-                Matrix.of(new double[][]{{1.0e-200}}));
+                Matrix.of(new double[][]{{1.0e-200, 0.0}, {0.0, 1.0e-200}}));
         assertEquals(2.0 * Math.log(1.0e-200), small.logDeterminant(), 1e-12);
         assertEquals(0.0, small.determinant());
     }
