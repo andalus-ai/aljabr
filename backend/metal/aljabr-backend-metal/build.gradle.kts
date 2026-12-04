@@ -53,6 +53,7 @@ dependencies {
     implementation("jakarta.enterprise:jakarta.enterprise.cdi-api:4.1.0")
     testImplementation("org.junit.jupiter:junit-jupiter")
     testImplementation(testFixtures(project(":core:aljabr-core")))
+    testImplementation(testFixtures(project(":backend:testing:aljabr-backend-testkit")))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
