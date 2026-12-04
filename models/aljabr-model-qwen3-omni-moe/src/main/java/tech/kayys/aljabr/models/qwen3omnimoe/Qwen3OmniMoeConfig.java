@@ -1,0 +1,347 @@
+package tech.kayys.aljabr.models.qwen3omnimoe;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Typed view of the public Qwen3-Omni-MoE checkpoint configuration.
+ *
+ * <p>This class deliberately models architecture-bearing fields rather than
+ * mirroring every Transformers generation/default field. The caller supplies
+ * a map decoded from the checkpoint's config.json by the repository's chosen
+ * JSON layer; this model module does not introduce a JSON dependency.</p>
+ */
+public record Qwen3OmniMoeConfig(
+        String modelType,
+        boolean audioOutputEnabled,
+        TokenIds tokenIds,
+        ThinkerConfig thinker,
+        TalkerConfig talker,
+        Code2WavConfig code2Wav) {
+
+    public Qwen3OmniMoeConfig {
+        requireText(modelType, "modelType");
+        if (!"qwen3_omni_moe".equals(modelType)) {
+            throw new IllegalArgumentException("Unsupported model_type: " + modelType);
+        }
+        Objects.requireNonNull(tokenIds, "tokenIds");
+        Objects.requireNonNull(thinker, "thinker");
+        Objects.requireNonNull(talker, "talker");
+        Objects.requireNonNull(code2Wav, "code2Wav");
+    }
+
+    public static Qwen3OmniMoeConfig from(Map<String, ?> root) {
+        Objects.requireNonNull(root, "root");
+        Map<String, ?> thinker = object(root, "thinker_config");
+        Map<String, ?> talker = object(root, "talker_config");
+        return new Qwen3OmniMoeConfig(
+                string(root, "model_type"),
+                bool(root, "enable_audio_output", true),
+                new TokenIds(
+                        integer(root, "user_token_id"),
+                        integer(root, "assistant_token_id"),
+                        integer(root, "im_start_token_id"),
+                        integer(root, "im_end_token_id"),
+                        integer(thinker, "audio_token_id"),
+                        integer(thinker, "audio_start_token_id"),
+                        integer(thinker, "audio_end_token_id"),
+                        integer(thinker, "image_token_id"),
+                        integer(thinker, "video_token_id"),
+                        integer(talker, "codec_bos_id"),
+                        integer(talker, "codec_eos_token_id"),
+                        integer(talker, "codec_pad_id"),
+                        integer(talker, "audio_token_id"),
+                        integer(talker, "audio_start_token_id"),
+                        integer(talker, "audio_end_token_id")),
+                new ThinkerConfig(
+                        textConfig(object(thinker, "text_config")),
+                        audioEncoderConfig(object(thinker, "audio_config"))),
+                new TalkerConfig(
+                        textConfig(object(talker, "text_config")),
+                        codePredictorConfig(object(talker, "code_predictor_config")),
+                        integer(talker, "num_code_groups"),
+                        integer(talker, "thinker_hidden_size"),
+                        integer(talker, "accept_hidden_layer"),
+                        integer(talker, "seconds_per_chunk"),
+                        integer(talker, "position_id_per_seconds")),
+                code2WavConfig(object(root, "code2wav_config")));
+    }
+
+    public record TokenIds(
+            int user, int assistant, int messageStart, int messageEnd,
+            int thinkerAudio, int thinkerAudioStart, int thinkerAudioEnd,
+            int image, int video, int codecBos, int codecEos, int codecPad,
+            int talkerAudio, int talkerAudioStart, int talkerAudioEnd) {
+        public TokenIds {
+            requireNonNegative(user, assistant, messageStart, messageEnd,
+                    thinkerAudio, thinkerAudioStart, thinkerAudioEnd, image, video,
+                    codecBos, codecEos, codecPad, talkerAudio, talkerAudioStart,
+                    talkerAudioEnd);
+        }
+    }
+
+    public record ThinkerConfig(TextConfig text, AudioEncoderConfig audioEncoder) {
+        public ThinkerConfig {
+            Objects.requireNonNull(text, "text");
+            Objects.requireNonNull(audioEncoder, "audioEncoder");
+        }
+    }
+
+    public record TalkerConfig(
+            TextConfig text,
+            CodePredictorConfig codePredictor,
+            int codeGroups,
+            int thinkerHiddenSize,
+            int acceptedThinkerLayer,
+            int secondsPerChunk,
+            int positionIdsPerSecond) {
+        public TalkerConfig {
+            Objects.requireNonNull(text, "text");
+            Objects.requireNonNull(codePredictor, "codePredictor");
+            requirePositive(codeGroups, thinkerHiddenSize, acceptedThinkerLayer,
+                    secondsPerChunk, positionIdsPerSecond);
+            if (codeGroups != codePredictor.codeGroups()) {
+                throw new IllegalArgumentException("Talker/code predictor code group mismatch");
+            }
+        }
+    }
+
+    public record TextConfig(
+            int hiddenSize,
+            int intermediateSize,
+            int moeIntermediateSize,
+            int sharedExpertIntermediateSize,
+            int layers,
+            int attentionHeads,
+            int keyValueHeads,
+            int headDimension,
+            int experts,
+            int expertsPerToken,
+            int vocabularySize,
+            int maximumPositions,
+            double rmsNormEpsilon,
+            double ropeTheta) {
+        public TextConfig {
+            requirePositive(hiddenSize, intermediateSize, layers, attentionHeads,
+                    keyValueHeads, headDimension, vocabularySize, maximumPositions);
+            if (hiddenSize != attentionHeads * headDimension) {
+                throw new IllegalArgumentException("hiddenSize must equal attentionHeads * headDimension");
+            }
+            if (hiddenSize % keyValueHeads != 0) {
+                throw new IllegalArgumentException("hiddenSize must be divisible by keyValueHeads");
+            }
+            if (experts < 0 || expertsPerToken < 0 || expertsPerToken > experts) {
+                throw new IllegalArgumentException("Invalid MoE expert configuration");
+            }
+            if (!(rmsNormEpsilon > 0.0) || !(ropeTheta > 0.0)) {
+                throw new IllegalArgumentException("Normalization and RoPE parameters must be positive");
+            }
+        }
+    }
+
+    public record AudioEncoderConfig(
+            int modelDimension,
+            int layers,
+            int attentionHeads,
+            int feedForwardDimension,
+            int melBins,
+            int outputDimension,
+            int downsampleHiddenSize,
+            int convolutionChunkSize) {
+        public AudioEncoderConfig {
+            requirePositive(modelDimension, layers, attentionHeads, feedForwardDimension,
+                    melBins, outputDimension, downsampleHiddenSize, convolutionChunkSize);
+            if (modelDimension % attentionHeads != 0) {
+                throw new IllegalArgumentException("Audio model dimension must be divisible by attention heads");
+            }
+        }
+    }
+
+    public record CodePredictorConfig(
+            int hiddenSize,
+            int intermediateSize,
+            int layers,
+            int attentionHeads,
+            int keyValueHeads,
+            int headDimension,
+            int codeGroups,
+            int vocabularySize) {
+        public CodePredictorConfig {
+            requirePositive(hiddenSize, intermediateSize, layers, attentionHeads,
+                    keyValueHeads, headDimension, codeGroups, vocabularySize);
+            if (hiddenSize != attentionHeads * headDimension) {
+                throw new IllegalArgumentException("Code predictor hidden/head dimensions are inconsistent");
+            }
+            if (hiddenSize % keyValueHeads != 0) {
+                throw new IllegalArgumentException("Code predictor hidden size must be divisible by KV heads");
+            }
+        }
+    }
+
+    public record Code2WavConfig(
+            int codebookDimension,
+            int codebookSize,
+            int decoderDimension,
+            int hiddenSize,
+            int intermediateSize,
+            int layers,
+            int attentionHeads,
+            int keyValueHeads,
+            int quantizers,
+            int semanticCodebookSize,
+            int vectorQuantizationHiddenDimension,
+            List<Integer> upsampleRates,
+            List<Integer> upsamplingRatios) {
+        public Code2WavConfig {
+            requirePositive(codebookDimension, codebookSize, decoderDimension, hiddenSize,
+                    intermediateSize, layers, attentionHeads, keyValueHeads, quantizers,
+                    semanticCodebookSize, vectorQuantizationHiddenDimension);
+            if (hiddenSize != attentionHeads * (hiddenSize / attentionHeads)) {
+                throw new IllegalArgumentException("Invalid Code2Wav attention dimensions");
+            }
+            upsampleRates = List.copyOf(Objects.requireNonNull(upsampleRates, "upsampleRates"));
+            upsamplingRatios = List.copyOf(Objects.requireNonNull(upsamplingRatios, "upsamplingRatios"));
+            if (upsampleRates.isEmpty() || upsamplingRatios.isEmpty()
+                    || upsampleRates.stream().anyMatch(rate -> rate == null || rate <= 0)
+                    || upsamplingRatios.stream().anyMatch(ratio -> ratio == null || ratio <= 0)) {
+                throw new IllegalArgumentException("Code2Wav upsampling parameters must be positive");
+            }
+        }
+    }
+
+    private static TextConfig textConfig(Map<String, ?> map) {
+        return new TextConfig(
+                integer(map, "hidden_size"),
+                integer(map, "intermediate_size"),
+                integer(map, "moe_intermediate_size", 0),
+                integer(map, "shared_expert_intermediate_size", 0),
+                integer(map, "num_hidden_layers"),
+                integer(map, "num_attention_heads"),
+                integer(map, "num_key_value_heads"),
+                integer(map, "head_dim"),
+                integer(map, "num_experts", 0),
+                integer(map, "num_experts_per_tok", 0),
+                integer(map, "vocab_size"),
+                integer(map, "max_position_embeddings"),
+                decimal(map, "rms_norm_eps", 1.0e-6),
+                decimal(map, "rope_theta", 1_000_000.0));
+    }
+
+    private static AudioEncoderConfig audioEncoderConfig(Map<String, ?> map) {
+        return new AudioEncoderConfig(
+                integer(map, "d_model"),
+                integer(map, "encoder_layers"),
+                integer(map, "encoder_attention_heads"),
+                integer(map, "encoder_ffn_dim"),
+                integer(map, "num_mel_bins"),
+                integer(map, "output_dim"),
+                integer(map, "downsample_hidden_size"),
+                integer(map, "conv_chunksize"));
+    }
+
+    private static CodePredictorConfig codePredictorConfig(Map<String, ?> map) {
+        return new CodePredictorConfig(
+                integer(map, "hidden_size"),
+                integer(map, "intermediate_size"),
+                integer(map, "num_hidden_layers"),
+                integer(map, "num_attention_heads"),
+                integer(map, "num_key_value_heads"),
+                integer(map, "head_dim"),
+                integer(map, "num_code_groups"),
+                integer(map, "vocab_size"));
+    }
+
+    private static Code2WavConfig code2WavConfig(Map<String, ?> map) {
+        return new Code2WavConfig(
+                integer(map, "codebook_dim"),
+                integer(map, "codebook_size"),
+                integer(map, "decoder_dim"),
+                integer(map, "hidden_size"),
+                integer(map, "intermediate_size"),
+                integer(map, "num_hidden_layers"),
+                integer(map, "num_attention_heads"),
+                integer(map, "num_key_value_heads"),
+                integer(map, "num_quantizers"),
+                integer(map, "semantic_codebook_size"),
+                integer(map, "vector_quantization_hidden_dimension"),
+                integerList(map, "upsample_rates"),
+                integerList(map, "upsampling_ratios"));
+    }
+
+    private static Map<String, ?> object(Map<String, ?> map, String key) {
+        Object value = map.get(key);
+        if (!(value instanceof Map<?, ?> nested)) {
+            throw new IllegalArgumentException("Missing or invalid object config field: " + key);
+        }
+        @SuppressWarnings("unchecked")
+        Map<String, ?> typed = (Map<String, ?>) nested;
+        return typed;
+    }
+
+    private static String string(Map<String, ?> map, String key) {
+        Object value = map.get(key);
+        if (!(value instanceof String text) || text.isBlank()) {
+            throw new IllegalArgumentException("Missing or invalid string config field: " + key);
+        }
+        return text;
+    }
+
+    private static int integer(Map<String, ?> map, String key) {
+        Object value = map.get(key);
+        if (!(value instanceof Number number)) {
+            throw new IllegalArgumentException("Missing or invalid numeric config field: " + key);
+        }
+        return number.intValue();
+    }
+
+    private static int integer(Map<String, ?> map, String key, int fallback) {
+        Object value = map.get(key);
+        return value == null ? fallback : integer(map, key);
+    }
+
+    private static double decimal(Map<String, ?> map, String key, double fallback) {
+        Object value = map.get(key);
+        return value == null ? fallback : ((Number) value).doubleValue();
+    }
+
+    private static boolean bool(Map<String, ?> map, String key, boolean fallback) {
+        Object value = map.get(key);
+        return value == null ? fallback : (Boolean) value;
+    }
+
+    private static List<Integer> integerList(Map<String, ?> map, String key) {
+        Object value = map.get(key);
+        if (!(value instanceof List<?> values)) {
+            throw new IllegalArgumentException("Missing or invalid array config field: " + key);
+        }
+        return values.stream().map(item -> {
+            if (!(item instanceof Number number)) {
+                throw new IllegalArgumentException("Invalid numeric item in config field: " + key);
+            }
+            return number.intValue();
+        }).toList();
+    }
+
+    private static void requireText(String value, String name) {
+        if (value == null || value.isBlank()) {
+            throw new IllegalArgumentException(name + " must not be blank");
+        }
+    }
+
+    private static void requirePositive(int... values) {
+        for (int value : values) {
+            if (value <= 0) {
+                throw new IllegalArgumentException("Architecture dimensions must be positive");
+            }
+        }
+    }
+
+    private static void requireNonNegative(int... values) {
+        for (int value : values) {
+            if (value < 0) {
+                throw new IllegalArgumentException("Token IDs must be non-negative");
+            }
+        }
+    }
+}
