@@ -126,8 +126,8 @@ public final class RealSchurSolver {
             if (blockSize >= 3 && shift.hasComplexConjugatePair()) {
                 if (exceptionalShift) {
                     double diagonal = active.get(blockSize - 1, blockSize - 1);
-                    double exceptionalSubdiagonal = active.get(blockSize - 1, blockSize - 2);
-                    double selectedShift = SchurExceptionalShift.realShift(diagonal, exceptionalSubdiagonal);
+                    double trailingSubdiagonal = active.get(blockSize - 1, blockSize - 2);
+                    double selectedShift = SchurExceptionalShift.realShift(diagonal, trailingSubdiagonal);
                     localOrthogonal = FrancisDoubleShiftQrStep.apply(active, selectedShift).orthogonal();
                 } else {
                     localOrthogonal = FrancisDoubleShiftQrStep.apply(active).orthogonal();
