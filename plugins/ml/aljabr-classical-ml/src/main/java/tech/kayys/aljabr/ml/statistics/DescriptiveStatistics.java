@@ -87,29 +87,12 @@ public final class DescriptiveStatistics {
         }
 
         double populationNormalized = sumSquares / observations.length;
-        double populationVariance = scaleProduct(populationNormalized, scale, scale);
+        double populationVariance = StatisticsScaling.product(populationNormalized, scale, scale, "variance");
         double sampleVariance = observations.length > 1
-                ? scaleProduct(sumSquares / (observations.length - 1.0), scale, scale)
+                ? StatisticsScaling.product(sumSquares / (observations.length - 1.0), scale, scale, "variance")
                 : Double.NaN;
         return new Summary(observations.length, mean, populationVariance,
                 sampleVariance, minimum, maximum);
     }
 
-    private static double scaleProduct(double factor, double first, double second) {
-        if (factor == 0.0 || first == 0.0 || second == 0.0) return 0.0;
-        // Decompose operands before multiplication so a harmless intermediate
-        // overflow does not hide a representable final result.
-        int firstExponent = Math.getExponent(first);
-        int secondExponent = Math.getExponent(second);
-        int factorExponent = Math.getExponent(factor);
-        double mantissa = Math.scalb(first, -firstExponent)
-                * Math.scalb(second, -secondExponent)
-                * Math.scalb(factor, -factorExponent);
-        double result = Math.scalb(mantissa,
-                firstExponent + secondExponent + factorExponent);
-        if (!Double.isFinite(result)) {
-            throw new ArithmeticException("variance exceeds the finite double range");
-        }
-        return result;
-    }
 }
