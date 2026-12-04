@@ -3,6 +3,7 @@ package tech.kayys.aljabr.linalg;
 import java.util.Arrays;
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalPrecision;
+import tech.kayys.aljabr.numerics.StableNorm;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
@@ -101,9 +102,9 @@ public final class PivotedQRDecomposition {
     }
 
     private static double columnNorm(double[][] values, int firstRow, int rows, int column) {
-        double norm = 0.0;
-        for (int i = firstRow; i < rows; i++) norm = Math.hypot(norm, values[i][column]);
-        return norm;
+        StableNorm norm = new StableNorm();
+        for (int i = firstRow; i < rows; i++) norm.add(values[i][column]);
+        return norm.value();
     }
 
     /** Estimated numerical rank under the tolerance supplied to {@link #factor}. */
@@ -244,9 +245,11 @@ public final class PivotedQRDecomposition {
                     solution[permutation[pivotedColumn]], 0, rightHandSideCount);
 
         double[] residualNorms = new double[rightHandSideCount];
-        for (int column = 0; column < rightHandSideCount; column++)
-            for (int row = columns; row < rows; row++)
-                residualNorms[column] = Math.hypot(residualNorms[column], transformed[row][column]);
+        for (int column = 0; column < rightHandSideCount; column++) {
+            StableNorm residualNorm = new StableNorm();
+            for (int row = columns; row < rows; row++) residualNorm.add(transformed[row][column]);
+            residualNorms[column] = residualNorm.value();
+        }
 
         return new LeastSquaresMatrixResult(
                 Matrix.of(solution), residualNorms, rank, diagonalConditionEstimate());
@@ -285,9 +288,9 @@ public final class PivotedQRDecomposition {
         double[] solution = new double[columns];
         for (int j = 0; j < columns; j++) solution[permutation[j]] = pivoted[j];
 
-        double residualNorm = 0.0;
-        for (int i = columns; i < rows; i++) residualNorm = Math.hypot(residualNorm, transformed[i]);
-        return new LeastSquaresResult(Vector.of(solution), residualNorm, rank, diagonalConditionEstimate());
+        StableNorm residualNorm = new StableNorm();
+        for (int i = columns; i < rows; i++) residualNorm.add(transformed[i]);
+        return new LeastSquaresResult(Vector.of(solution), residualNorm.value(), rank, diagonalConditionEstimate());
     }
 
     /**

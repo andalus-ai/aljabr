@@ -3,6 +3,7 @@ package tech.kayys.aljabr.linalg;
 import java.util.Arrays;
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalChecks;
+import tech.kayys.aljabr.numerics.StableNorm;
 
 /** Immutable dense vector backed by a defensive copy of finite double-precision values. */
 public final class Vector {
@@ -51,9 +52,9 @@ public final class Vector {
     }
 
     public double norm2() {
-        double norm = 0.0;
-        for (double value : values) norm = Math.hypot(norm, value);
-        return norm;
+        StableNorm norm = new StableNorm();
+        for (double value : values) norm.add(value);
+        return norm.value();
     }
 
     private void requireSameSize(Vector other) {
