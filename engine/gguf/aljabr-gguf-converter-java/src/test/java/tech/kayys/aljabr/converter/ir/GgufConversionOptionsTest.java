@@ -83,7 +83,7 @@ class GgufConversionOptionsTest {
         var request = new ConversionRequest(
                 output.toUri(),
                 false,
-                Map.of(GgufConversionOptions.OUTPUT_TYPE, "Q8_0"));
+                Map.of(GgufConversionOptions.OUTPUT_TYPE, "Q4_K"));
 
         IOException failure = assertThrows(IOException.class,
                 () -> new AmirGgufConversionExecutor().execute(model, plan, request));
