@@ -28,7 +28,7 @@ class RealSchurShiftTest {
     @Test
     void identifiesComplexConjugatePair() {
         Matrix h = Matrix.of(new double[][]{
-                {1.0, 0.0},
+                {1.0, 1.0},
                 {-1.0, 1.0}
         });
 
