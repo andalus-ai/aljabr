@@ -462,11 +462,16 @@ public class GraphExecutor {
                     if (!node.requiresGrad()) {
                         yield backend.max(input, (int) args[0], (boolean) args[1]);
                     }
-                    tech.kayys.aljabr.core.backend.ComputeBackend.AxisMaxReductionResult reduction =
-                            backend.maxWithIndex(input, (int) args[0], (boolean) args[1]);
-                    node.setOperationMetadata(new GraphNode.AxisMaxReductionMetadata(
-                            reduction.axis(), reduction.keepDim(), reduction.winningIndices()));
-                    yield reduction.values();
+                    try {
+                        tech.kayys.aljabr.core.backend.ComputeBackend.AxisMaxReductionResult reduction =
+                                backend.maxWithIndex(input, (int) args[0], (boolean) args[1]);
+                        node.setOperationMetadata(new GraphNode.AxisMaxReductionMetadata(
+                                reduction.axis(), reduction.keepDim(), reduction.winningIndices()));
+                        yield reduction.values();
+                    } catch (UnsupportedOperationException unsupported) {
+                        // Forward-only fallback for providers without indexed axis reductions.
+                        yield backend.max(input, (int) args[0], (boolean) args[1]);
+                    }
                 }
                 try {
                     tech.kayys.aljabr.core.backend.ComputeBackend.MaxReductionResult reduction =
