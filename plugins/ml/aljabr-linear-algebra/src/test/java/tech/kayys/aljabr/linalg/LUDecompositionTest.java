@@ -631,13 +631,20 @@ class LUDecompositionTest {
     }
 
     @Test void refinedSolveReportsIterationLimitSeparatelyFromConvergence() {
-        Matrix matrix = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 2.0}});
-        Vector rhs = Vector.of(1.0, 1.0);
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e16, 1.0, -1.0e16},
+                {0.0, 1.0, 0.0},
+                {0.0, 0.0, 1.0}
+        });
+        Vector rhs = Vector.of(2.0, 1.0, 1.0);
 
-        IterativeRefinementOutcome limited = LUDecomposition.factor(matrix)
-                .solveRefinedWithDiagnostics(rhs, 0, 1.0e-30);
+        IterativeRefinementOutcome limited = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0))
+                .solveRefinedWithDiagnostics(rhs, 0, 1.0e-18);
 
         assertFalse(limited.result().converged());
+        assertTrue(limited.result().initialBackwardError() > 1.0e-18,
+                "the initial solve must remain outside the requested tolerance");
         assertEquals(0, limited.result().iterations());
         assertEquals(IterativeRefinementTermination.ITERATION_LIMIT, limited.termination());
     }
