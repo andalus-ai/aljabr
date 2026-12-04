@@ -99,7 +99,7 @@ class GraphExecutorTest {
     void siluVjpUsesAnalyticalDerivativeAndReleasesTemporaryTensors() {
         AtomicInteger releases = new AtomicInteger();
         Tensor result = tensor(new AtomicInteger());
-        Tensor derivative = tensorProxy(Map.of("release", null), releases);
+        Tensor derivative = tensorProxy(Map.of(), releases);
         Tensor outputTerm = tensorProxy(Map.of("add", derivative), releases);
         Tensor complement = tensor(new AtomicInteger());
         Tensor ones = tensorProxy(Map.of("sub", complement), releases);
@@ -114,7 +114,7 @@ class GraphExecutorTest {
 
         assertEquals(1, gradients.length);
         assertSame(result, gradients[0]);
-        assertEquals(5, releases.get(),
+        assertEquals(6, releases.get(),
                 "sigmoid, zero base, ones, complement and output term are temporary");
     }
 
