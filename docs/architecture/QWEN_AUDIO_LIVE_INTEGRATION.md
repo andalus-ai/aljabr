@@ -1,87 +1,94 @@
-# Qwen-Audio-3.1-Live integration boundary
+# Local Qwen audio model support
 
-## Status
+## Scope
 
-Architecture and implementation plan. This document does not claim that the hosted
-Qwen-Audio-3.1-Live service is executable locally through Aljabr.
+This work targets local inference only. It does not integrate QwenCloud,
+DashScope, Alibaba Cloud Model Studio, hosted WebSocket endpoints, API keys,
+or remote session billing.
 
-## Product facts
+## Model identity and feasibility
 
-Qwen-Audio-3.1-Live (service model ID: `qwen-audio-3.1-live`) is a hosted
-Alibaba Cloud Model Studio / QwenCloud real-time speech service. The published
-integration is WebSocket-first, with optional WebRTC or AOQ media transport.
-The service currently exposes no downloadable weights for local execution.
+The referenced Qwen-Audio-3.1-Live product is documented as a hosted service.
+Its service identifier is not evidence of a downloadable checkpoint or a
+locally executable architecture. Do not register it as a local model or claim
+compatibility with its proprietary full-duplex behavior without official
+weights, architecture/configuration, tokenizer/codec assets, and a reproducible
+local inference reference.
 
-The connection URL selects the hosted service with
-`model=qwen-audio-3.1-live`; the session configuration separately selects the
-foreground speech model (the current quickstart uses
-`qwen-audio-4.0-realtime-preview`). Do not conflate these two model identities.
-
-Official references:
-- https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen-audio-3-1-live
+Official product references:
+- https://docs.qwencloud.com/models/qwen-audio-3-1-live
 - https://docs.qwencloud.com/developer-guides/speech/qwen-audio-live
+
+The open-weight Qwen3-Omni family is a separate model family and is the
+preferred local starting point:
+- https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+
+Do not conflate Qwen-Audio-3.1-Live with Qwen3-Omni or imply that the latter
+reproduces the former's full-duplex/live delegation behavior.
 
 ## Ownership
 
-- **Aljabr** owns reusable audio data and compute contracts: PCM format/sample
-  metadata, bounded audio buffers, frame/chunk representations, and reusable
-  audio/model primitives.
-- **AQLI** owns hosted-service connectivity, WebSocket lifecycle, session
-  orchestration, turn-taking, cancellation, admission, streaming delivery,
-  deployment configuration, and operational telemetry.
-- **Tafkir** may later own fine-tuning and dataset workflows if a compatible
-  trainable model/weights become available. The hosted Live service itself does
-  not expose model tuning.
-- AQLI may depend on published Aljabr audio contracts. Aljabr must never depend
-  on AQLI or embed QwenCloud credentials, endpoints, session policy, or serving
-  lifecycle.
+- **Aljabr** owns local model architecture, tensor graph, model configuration,
+  weight loading/mapping, audio perception/generation components, tokenizer and
+  codec integration, and backend execution.
+- **AQLI** owns local inference orchestration, session lifecycle, streaming
+  input/output, scheduling, cancellation, buffering/backpressure, and serving.
+- **Tafkir** may later own fine-tuning, adaptation, datasets, and evaluation.
+- Aljabr must not depend on AQLI. AQLI consumes Aljabr's public model and audio
+  contracts.
 
-## Existing Aljabr building blocks to reuse
+## Existing Aljabr components to audit and reuse
 
-The repository already has:
-- `spi/aljabr-spi-audio`: `AudioBuffer`, `AudioFormat`, and `AudioSource`.
-- `spi/aljabr-spi-speech`: speech recognition/synthesis request, result,
-  segment, and output contracts.
-- `models/aljabr-model-qwen2-audio`: local Qwen2-Audio model-family work.
-- `models/aljabr-model-qwen3-asr`: Qwen3 ASR model-family work.
-- `models/aljabr-model-qwen3-omni-moe`: multimodal model-family work.
+- `spi/aljabr-spi-audio`: `AudioBuffer`, `AudioFormat`, `AudioSource`.
+- `spi/aljabr-spi-speech`: speech recognition/synthesis contracts.
+- `models/aljabr-model-qwen2-audio`: Qwen2-Audio implementation.
+- `models/aljabr-model-qwen3-asr`: Qwen3 ASR implementation.
+- `models/aljabr-model-qwen3-omni-moe`: Qwen3-Omni multimodal implementation.
 
-Do not create a second PCM format, audio buffer, speech request, or generic
-streaming abstraction before auditing these existing contracts and their
-consumers.
+Inspect the actual model implementation, configs, tensor operators, weight
+mapping, tokenizer, audio encoder/decoder, and generation path before adding
+classes. Extend existing cohesive components; do not create duplicate model
+families or god classes.
 
-## Required Aljabr increment
+## Local implementation phases
 
-Audit the existing audio contracts against the requirements of a live duplex
-consumer. Extend them only where a reusable data/compute semantic is missing:
+1. Establish the exact Qwen3-Omni checkpoint/configuration and supported
+   inference tasks. Record the model card, license, weight format, tensor
+   shapes, tokenizer, audio codec, and upstream reference implementation.
+2. Audit the existing Qwen3-Omni module and identify missing architecture
+   components versus missing runtime/streaming support.
+3. Implement or complete model-side audio perception and speech generation
+   using Aljabr tensor/model APIs and existing backend SPI.
+4. Add weight loading and conversion coverage for the published checkpoint
+   formats without requiring Python/PyTorch in the runtime.
+5. Add deterministic component tests and golden end-to-end fixtures against
+   trusted reference outputs.
+6. Add chunked/streaming inference only where the published model architecture
+   and causal behavior support it. Do not label offline chunking as full duplex.
+7. Keep full-duplex conversational behavior as a separate capability requiring
+   a genuinely local model trained for simultaneous perception and generation.
 
-1. Explicit sample encoding, sample rate, channel count, and frame alignment.
-2. Immutable or clearly-owned audio frame/chunk views with deterministic
-   lifetime and no implicit copy claims.
-3. Sequence/timestamp metadata when it is a property of the audio stream data,
-   not of a provider session.
-4. Bounded-buffer/backpressure primitives only if they are reusable beyond
-   AQLI and fit the existing SPI ownership.
-5. Conformance tests for PCM frame sizing, odd-byte rejection for 16-bit PCM,
-   ownership, ordering metadata, and buffer boundaries.
+## Reusable audio contract requirements
 
-Do not add WebSocket, WebRTC, QwenCloud, API-key, turn-detection, conversation
-session, or task-delegation types to Aljabr.
+Audit before extending:
+- Explicit sample encoding, sample rate, channel count, and frame alignment.
+- Clear buffer ownership/lifetime and zero-copy semantics where genuinely
+  supported.
+- Frame/chunk boundaries and optional sequence/timestamp metadata.
+- Streaming interfaces that do not impose AQLI session semantics on Aljabr.
+- Conformance tests for PCM sizing, invalid alignment, ownership, ordering,
+  and bounded memory behavior.
 
-## Local model support is a separate track
-
-The hosted Live service must not be represented as a locally loadable model.
-Continue to treat Qwen2-Audio, Qwen3-ASR, Qwen3-Omni, and future downloadable
-Qwen audio checkpoints as independent model-family implementations. A future
-local full-duplex model implementation may reuse the audio contracts, but it
-must be based on published architecture/configuration/weights and have
-independent correctness tests.
+No cloud/provider/session/delegation concepts belong in Aljabr SPI.
 
 ## Acceptance criteria
 
-- No dependency from Aljabr to AQLI, QwenCloud SDKs, or serving frameworks.
-- Existing audio/speech contracts are reused or deliberately evolved; no
-  duplicate parallel API.
-- No hosted model is advertised as local inference.
-- Audio format and buffer semantics are tested independently of any provider.
-- Public API additions remain usable by third-party Java applications.
+- All inference executes locally with model weights on supported Aljabr
+  backends.
+- No Python, PyTorch, cloud API, or hosted provider is required at runtime.
+- Model identity and supported tasks match the actual checkpoint.
+- No claim of Qwen-Audio-3.1-Live equivalence without its local weights and
+  verified architecture.
+- Existing Qwen audio/Omni implementations are reused rather than duplicated.
+- CPU is the correctness baseline; Metal/CUDA acceleration is capability-
+  detected and tested independently.
