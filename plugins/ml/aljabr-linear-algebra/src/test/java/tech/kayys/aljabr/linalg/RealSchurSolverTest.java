@@ -55,6 +55,29 @@ class RealSchurSolverTest {
     }
 
     @Test
+    void exceptionalShiftIsDeterministicAndMovesAwayFromTrailingDiagonal() {
+        double shift = SchurExceptionalShift.realShift(4.0, -2.0);
+        assertEquals(5.5, shift, 0.0);
+        assertEquals(shift, SchurExceptionalShift.realShift(4.0, -2.0), 0.0);
+        assertEquals(-5.5, SchurExceptionalShift.realShift(-4.0, 2.0), 0.0);
+    }
+
+    @Test
+    void exceptionalShiftRemainsFiniteWhenDisplacementWouldOverflow() {
+        double diagonal = Double.MAX_VALUE;
+        assertEquals(diagonal,
+                SchurExceptionalShift.realShift(diagonal, Double.MAX_VALUE), 0.0);
+    }
+
+    @Test
+    void exceptionalShiftRejectsNonFiniteInputs() {
+        assertThrows(IllegalArgumentException.class,
+                () -> SchurExceptionalShift.realShift(Double.NaN, 1.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> SchurExceptionalShift.realShift(1.0, Double.POSITIVE_INFINITY));
+    }
+
+    @Test
     void rejectsInvalidIterationSettingsAndNonSquareInput() {
         assertThrows(IllegalArgumentException.class, () ->
                 RealSchurSolver.decompose(Matrix.of(new double[][]{{1.0, 2.0}})));
