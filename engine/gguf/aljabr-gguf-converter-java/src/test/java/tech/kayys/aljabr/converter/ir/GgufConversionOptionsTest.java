@@ -91,4 +91,36 @@ class GgufConversionOptionsTest {
         assertTrue(failure.getMessage().contains("no compatible conversion kernel"));
         assertFalse(Files.exists(output));
     }
+
+    @Test
+    void acceptsExplicitOutputTypeWhenItAlreadyMatchesEveryTensor() throws Exception {
+        Path source = temporaryDirectory.resolve("source.bin");
+        Files.write(source, new byte[8]);
+        var tensor = new TensorDescriptor(
+                "weight", "F32", List.of(2L), "contiguous", null,
+                new PayloadReference(source.toUri(), "weights", 0L, 8L,
+                        PayloadReference.OffsetBasis.CONTAINER));
+        var model = new ModelDescriptor(
+                ModelIdentity.of("preserved-type"),
+                "decoder",
+                "safetensors",
+                Map.of(),
+                Map.of(),
+                List.of(tensor));
+        var plan = new ConversionPlan(
+                model.identity(),
+                "safetensors",
+                "gguf",
+                new CompatibilityReport(CompatibilityReport.ConversionFidelity.FULL, List.of()));
+        Path output = temporaryDirectory.resolve("preserved-type.gguf");
+        var request = new ConversionRequest(
+                output.toUri(),
+                false,
+                Map.of(GgufConversionOptions.OUTPUT_TYPE, "F32"));
+
+        var result = new AmirGgufConversionExecutor().execute(model, plan, request);
+
+        assertEquals(1, result.tensorCount());
+        assertTrue(Files.isRegularFile(output));
+    }
 }
