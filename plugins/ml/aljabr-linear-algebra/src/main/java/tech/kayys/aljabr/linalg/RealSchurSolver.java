@@ -170,12 +170,37 @@ public final class RealSchurSolver {
             }
         }
         for (int row = 1; row < matrix.rows(); row++) {
-            if (matrix.get(row, row - 1) != 0.0
-                    && row > 1 && matrix.get(row - 1, row - 2) != 0.0) {
-                return false;
+            if (matrix.get(row, row - 1) != 0.0) {
+                if (row > 1 && matrix.get(row - 1, row - 2) != 0.0) {
+                    return false;
+                }
+                // Canonical real Schur form keeps irreducible 2x2 blocks
+                // only for complex-conjugate eigenvalues. Real pairs must
+                // continue through single-shift iteration until deflated.
+                if (!hasComplexEigenvalues(matrix, row - 1)) {
+                    return false;
+                }
             }
         }
         return true;
+    }
+
+    private static boolean hasComplexEigenvalues(Matrix matrix, int first) {
+        double a = matrix.get(first, first);
+        double b = matrix.get(first, first + 1);
+        double c = matrix.get(first + 1, first);
+        double d = matrix.get(first + 1, first + 1);
+        double scale = Math.max(Math.max(Math.abs(a), Math.abs(b)),
+                Math.max(Math.abs(c), Math.abs(d)));
+        if (scale == 0.0) {
+            return false;
+        }
+        double as = a / scale;
+        double bs = b / scale;
+        double cs = c / scale;
+        double ds = d / scale;
+        double halfDifference = 0.5 * as - 0.5 * ds;
+        return Math.fma(halfDifference, halfDifference, bs * cs) < 0.0;
     }
 
     private static double reconstructionResidual(Matrix original, Matrix schur, Matrix orthogonal) {
