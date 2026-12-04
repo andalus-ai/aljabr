@@ -1,60 +1,53 @@
 # Aljabr Autograd
 
-This module is an experimental, eager reverse-mode differentiation layer over
-the public Aljabr `Tensor` API. It is intentionally separate from
-`aljabr-tensor`: tensor operations do not depend on this module, and ordinary
-tensor consumers do not pay an autograd dependency cost.
+This optional module provides a convenient, context-scoped API over the
+canonical eager reverse-mode differentiation engine in `aljabr-tensor`.
 
-## Initial API
+## API
 
 Create an `AutogradContext`, wrap caller-owned leaf tensors as `Variable`
-instances, compose supported operations, and call `backward()` on a scalar
-result or supply an upstream gradient for a non-scalar result:
+instances, compose supported Tensor operations, and call `backward()` on a
+scalar result or supply an upstream gradient for a non-scalar result:
 
 ```java
 try (AutogradContext context = new AutogradContext()) {
     Variable x = context.variable(input);
     Variable loss = x.mul(x).mean();
     loss.backward();
-
-    // For a non-scalar output, pass an F32 seed with the same shape/backend:
-    // output.backward(upstreamGradient);
-
-    Tensor gradient = x.grad();
-    // Read or copy the gradient before closing the context.
+    Tensor gradient = x.grad(); // borrowed from the input tensor
 }
 ```
 
-## Current prototype contract
+## Ownership and execution
 
-- Eager F32 tensors only.
-- Caller owns leaf tensors and must keep them alive through backward.
-- The context owns intermediate forward values and gradients; close it to
-  release those resources.
-- A variable and all operands must belong to the same context and use the same
-  backend instance.
-- Elementwise binary operations require identical shapes. Broadcasting and its
-  backward reduction are not implemented.
-- Matrix multiplication currently supports rank-two inputs.
-- Implicit `backward()` is supported only for scalar outputs. Non-scalar outputs
-  accept an explicit F32 upstream gradient with matching shape and backend; the
-  context copies and owns the supplied gradient.
-- A context runs a successful backward pass at most once. Invalid output-gradient
-  metadata and no-gradient no-op calls do not consume the context.
-- Gradients returned by `Variable.grad()` are borrowed from the context and
-  must not be released independently.
-- The context is single-use and not thread-safe. Do not share it across threads.
-- Only the implemented operations have derivative rules. This is not a
-  drop-in replacement for `Tensor.backward()`; the tensor module remains
-  independent and continues to reject unsupported implicit differentiation.
+- `aljabr-tensor` is the single source of truth for graph recording, operation
+  semantics, vector-Jacobian products, and gradient accumulation.
+- `Variable` is a lightweight wrapper. It does not maintain a second graph or
+  duplicate backward rules.
+- Leaf tensors are borrowed. Their original `requiresGrad` setting is restored
+  when the context closes.
+- Intermediate tensors created through `Variable` operations are owned by the
+  context and released in reverse creation order on close.
+- Gradients are owned by their leaf tensors. `Variable.grad()` returns a
+  borrowed reference and must not be released independently.
+- A context is single-use for successful backward execution and is intended to
+  be confined to one thread.
+- The facade retains its initial F32 restriction. Backend and operation support
+  is determined by the canonical Tensor implementation.
+- Broadcasting, reductions, matrix multiplication, and other differentiable
+  operations use the Tensor engine's registered VJP rules.
 
-The current operation set is add/subtract/multiply/divide, scalar add/multiply/
-divide, rank-two matrix multiplication, sum, and mean. This list is deliberately
-smaller than the forward Tensor API.
+## Architecture
 
-## Validation status
+Do not add derivative formulas or graph traversal to this module. New
+operations and their VJPs belong in `aljabr-tensor` and must be covered by its
+eager/lazy tensor autograd conformance tests. This module may add ergonomic
+wrappers and lifecycle helpers, but must not become a competing implementation.
 
-The module includes analytical CPU tests and a finite-difference check in its
-test source. These tests have not yet been executed in this development step.
-The module must not be described as validated until its Gradle test task and
-the relevant CI checks pass.
+The optional `aljabr-autograd-nn` adapter may continue to expose NN-specific
+convenience APIs while delegating differentiation to this shared Tensor engine.
+
+## Validation
+
+The module tests exercise the facade against the CPU Tensor autograd engine.
+A successful build/test run is required before claiming runtime validation.
