@@ -258,6 +258,19 @@ class AutogradContextTest {
     }
 
     @Test
+    void restoresLeafRequiresGradFlagsWhenContextCloses() {
+        CpuBackend backend = new CpuBackend();
+        Tensor input = TensorFactory.of(new float[] { 1f, 2f }, backend, 2);
+        assertEquals(false, input.requiresGrad());
+        AutogradContext context = new AutogradContext();
+        context.variable(input);
+        assertEquals(true, input.requiresGrad());
+        context.close();
+        assertEquals(false, input.requiresGrad());
+        input.release();
+        backend.close();
+    }
+    @Test
     void gradientIsAvailableOnlyAfterBackward() {
         CpuBackend backend = new CpuBackend();
         Tensor input = TensorFactory.of(new float[] { 1f, 2f }, backend, 2);
