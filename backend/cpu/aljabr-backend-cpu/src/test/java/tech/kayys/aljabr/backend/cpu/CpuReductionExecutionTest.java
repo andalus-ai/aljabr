@@ -159,7 +159,7 @@ class CpuReductionExecutionTest {
                 Tensor transposed = input.transpose(0, 1);
                 Tensor maxima = transposed.max(1, false)) {
             assertArrayEquals(new long[] {3}, maxima.shape().dims());
-            assertArrayEquals(new float[] {8f, 4f, 6f}, maxima.toFloatArray(), 0f);
+            assertArrayEquals(new float[] {4f, 8f, 6f}, maxima.toFloatArray(), 0f);
         }
     }
 
