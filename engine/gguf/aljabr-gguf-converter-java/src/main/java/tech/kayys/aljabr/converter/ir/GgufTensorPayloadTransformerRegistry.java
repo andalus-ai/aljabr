@@ -21,7 +21,7 @@ final class GgufTensorPayloadTransformerRegistry {
             new Conversion(GgmlType.F32, GgmlType.Q4_0),
             (tensor, shape) -> requireBlockAlignedFastestDimension(
                     tensor, shape, GgmlType.Q4_0, new F32ToQ4_0TensorTransformer()),
-            new Conversion(GgmlType.F32, GgmlType.Q4_1),
+            new Conversion(GgmlType.F32, GgmlType.Q4_K),\n            (tensor, shape) -> requireBlockAlignedFastestDimension(\n                    tensor, shape, GgmlType.Q4_K, new F32ToQ4_KTensorTransformer()),\n            new Conversion(GgmlType.F32, GgmlType.Q4_1),
             (tensor, shape) -> requireBlockAlignedFastestDimension(
                     tensor, shape, GgmlType.Q4_1, new F32ToQ4_1TensorTransformer()),
             new Conversion(GgmlType.F32, GgmlType.Q5_0),
