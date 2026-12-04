@@ -86,8 +86,7 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
         int chunkCount = ceilDiv(validMelFrames, melFramesPerChunk);
         int[] boundaries = attentionBoundaries(validMelFrames, chunkCount);
         int[] tokenCounts = validChunkTokenCounts(validMelFrames, chunkCount);
-        EncoderContext context = new EncoderContext(
-                chunkCount, validMelFrames, boundaries, tokenCounts);
+        EncoderContext context = new EncoderContext(chunkCount, boundaries, tokenCounts);
 
         try (Tensor melChunks = buildMelChunks(logMel, paddedFrames, chunkCount)) {
             Tensor encoded = pipeline.compute(melChunks, context);
@@ -119,7 +118,7 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
         stages.add(new AudioEncoderStage<>() {
             @Override public String name() { return "valid-token-packing"; }
             @Override public Tensor compute(Tensor input, EncoderContext context) {
-                return packValidTokens(input, context.validMelFrames(), context.chunkCount());
+                return packValidTokens(input, context.validChunkTokenCounts());
             }
         });
         for (int index = 0; index < layers.size(); index++) {
@@ -172,9 +171,9 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
         }
     }
 
-    private Tensor packValidTokens(Tensor positioned, int validMelFrames, int chunkCount) {
+    private Tensor packValidTokens(Tensor positioned, int[] tokenCounts) {
         long totalTokens = 0;
-        int[] tokenCounts = validChunkTokenCounts(validMelFrames, chunkCount);
+        int chunkCount = tokenCounts.length;
         for (int count : tokenCounts) totalTokens = Math.addExact(totalTokens, count);
         Tensor assembled = TensorFactory.zeros(backend, totalTokens, config.modelDimension());
         int destinationStart = 0;
@@ -258,7 +257,6 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
 
     private record EncoderContext(
             int chunkCount,
-            int validMelFrames,
             int[] cumulativeSequenceLengths,
             int[] validChunkTokenCounts) {
         private EncoderContext {
