@@ -6,6 +6,20 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LUDecompositionTest {
 
+    @Test void conditionDiagnosticsRemainFiniteWhenMatrixNormsOverflow() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e308, 1.0e308},
+                {0.0, -1.0e308}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0));
+
+        assertEquals(4.0, decomposition.conditionNumber1(), 1.0e-12);
+        assertEquals(4.0, decomposition.conditionNumberInfinity(), 1.0e-12);
+        assertEquals(4.0, decomposition.estimateConditionNumber1(), 1.0e-12);
+        assertEquals(4.0, decomposition.estimateConditionNumberInfinity(), 1.0e-12);
+    }
+
     @Test void infinityNormConditionNumberUsesInverseRows() {
         LUDecomposition decomposition = LUDecomposition.factor(
                 Matrix.of(new double[][]{{1.0, 1.0}, {0.0, 1.0}}));
@@ -111,6 +125,69 @@ class LUDecompositionTest {
         });
 
         assertEquals(8.0, LUDecomposition.factor(wilkinson).pivotGrowthFactor(), 1.0e-12);
+    }
+
+    @Test void exposesFactorsThatReconstructSeededPivotedSystems() {
+        java.util.Random random = new java.util.Random(0x4c55464143544f52L);
+        for (int size = 2; size <= 9; size++) {
+            double[][] diagonallyDominant = new double[size][size];
+            for (int row = 0; row < size; row++) {
+                double offDiagonalSum = 0.0;
+                for (int column = 0; column < size; column++) {
+                    if (row == column) continue;
+                    diagonallyDominant[row][column] = random.nextDouble() - 0.5;
+                    offDiagonalSum += Math.abs(diagonallyDominant[row][column]);
+                }
+                diagonallyDominant[row][row] = offDiagonalSum + 1.0;
+            }
+
+            // Reverse the first two rows so scaled partial pivoting must swap
+            // them at the first elimination step; shuffle the remaining rows.
+            int[] rowOrder = new int[size];
+            rowOrder[0] = 1;
+            rowOrder[1] = 0;
+            for (int i = 2; i < size; i++) rowOrder[i] = i;
+            for (int i = size - 1; i > 2; i--) {
+                int selected = 2 + random.nextInt(i - 1);
+                int swap = rowOrder[i];
+                rowOrder[i] = rowOrder[selected];
+                rowOrder[selected] = swap;
+            }
+            double[][] permutedValues = new double[size][size];
+            for (int row = 0; row < size; row++)
+                permutedValues[row] = diagonallyDominant[rowOrder[row]].clone();
+
+            Matrix matrix = Matrix.of(permutedValues);
+            LUDecomposition decomposition = LUDecomposition.factor(matrix);
+            Matrix lower = decomposition.lowerFactor();
+            Matrix upper = decomposition.upperFactor();
+            int[] permutation = decomposition.permutation();
+            assertEquals(1, permutation[0],
+                    "the constructed input must exercise a first-step row pivot");
+            Matrix permutedMatrix = Matrix.of(java.util.Arrays.stream(permutation)
+                    .mapToObj(row -> permutedValues[row].clone())
+                    .toArray(double[][]::new));
+            Matrix reconstructed = lower.multiply(upper);
+
+            for (int row = 0; row < size; row++) {
+                assertEquals(1.0, lower.get(row, row), 0.0,
+                        "L must have a unit diagonal");
+                for (int column = row + 1; column < size; column++)
+                    assertEquals(0.0, lower.get(row, column), 0.0,
+                            "L must be lower triangular");
+                for (int column = 0; column < row; column++)
+                    assertEquals(0.0, upper.get(row, column), 0.0,
+                            "U must be upper triangular");
+                for (int column = 0; column < size; column++)
+                    assertEquals(permutedMatrix.get(row, column), reconstructed.get(row, column),
+                            1.0e-11 * Math.max(1.0, Math.abs(permutedMatrix.get(row, column))),
+                            "P*A must equal L*U for size " + size);
+            }
+
+            permutation[0] = -1;
+            assertTrue(decomposition.permutation()[0] >= 0,
+                    "permutation accessor must return a defensive copy");
+        }
     }
 
     @Test void solvesSystemWithPivoting() {
@@ -384,6 +461,16 @@ class LUDecompositionTest {
         assertThrows(SingularMatrixException.class,
                 () -> LUDecomposition.factor(Matrix.of(new double[][]{{1, 0}, {0, 1e-9}}), new Tolerance(1e-8, 0)));
     }
+    @Test void combinesAbsoluteAndRelativePivotThresholdsUsingMaximum() {
+        Matrix matrix = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 1.5e-8}});
+        Tolerance tolerance = new Tolerance(1.0e-8, 1.0e-8);
+
+        LUDecomposition decomposition = LUDecomposition.factor(matrix, tolerance);
+
+        assertEquals(1.5e-8, decomposition.upperFactor().get(1, 1), 0.0,
+                "a pivot above max(absolute, relative * matrix scale) must be accepted");
+    }
+
     @Test void solvesWellConditionedSmallScaleSystemWithDefaultTolerance() {
         Matrix a = Matrix.of(new double[][]{{0, 2e-15}, {1e-15, 1e-15}});
         Vector b = Vector.of(4e-15, 3e-15);

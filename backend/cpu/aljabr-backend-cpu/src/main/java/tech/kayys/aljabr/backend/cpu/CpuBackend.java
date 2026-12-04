@@ -994,8 +994,18 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     }
 
     @Override
+    public Tensor max(Tensor a, int dim, boolean keepDim) {
+        return reductionExecution.max(a, dim, keepDim);
+    }
+
+    @Override
     public ComputeBackend.MaxReductionResult maxWithIndex(Tensor a) {
         return reductionExecution.maxWithIndex(a);
+    }
+
+    @Override
+    public ComputeBackend.AxisMaxReductionResult maxWithIndex(Tensor a, int dim, boolean keepDim) {
+        return reductionExecution.maxWithIndex(a, dim, keepDim);
     }
 
     // ── Math ─────────────────────────────────────────────────────────────────

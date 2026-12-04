@@ -113,6 +113,28 @@ public final class PivotedQRDecomposition {
         return rank;
     }
 
+    /**
+     * Absolute column-norm cutoff used to stop pivot selection and determine
+     * the estimated numerical rank.
+     *
+     * <p>The cutoff is {@code absoluteTolerance + relativeTolerance * ||A||inf}.
+     * It is exposed so callers can interpret rank decisions made with a
+     * particular tolerance.</p>
+     */
+    public double rankThreshold() {
+        return threshold;
+    }
+
+    /** Whether all columns are retained by the numerical-rank decision. */
+    public boolean isFullColumnRank() {
+        return rank == columns;
+    }
+
+    /** Dimension of the right null space under the factorization tolerance. */
+    public int nullity() {
+        return columns - rank;
+    }
+
     public int rows() { return rows; }
 
     public int columns() { return columns; }

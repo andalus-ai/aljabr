@@ -329,6 +329,12 @@ public interface ComputeBackend extends AutoCloseable {
 
     Tensor max(Tensor a);
 
+    /** Computes maximum values along one axis, optionally retaining that axis. */
+    default Tensor max(Tensor a, int dim, boolean keepDim) {
+        throw new UnsupportedOperationException(
+                "Axis-wise maximum reduction is not supported by backend " + getClass().getName());
+    }
+
     /**
      * Computes a global maximum and its first winning logical flat index.
      * The returned values tensor is owned by the caller and has shape [1].
@@ -339,6 +345,39 @@ public interface ComputeBackend extends AutoCloseable {
     default MaxReductionResult maxWithIndex(Tensor a) {
         throw new UnsupportedOperationException(
                 "Indexed maximum reduction is not supported by backend " + getClass().getName());
+    }
+
+    /**
+     * Computes maxima along one axis and returns the first winning logical flat
+     * source index for every output element. NaN values are rejected so winner
+     * selection is deterministic. The caller owns {@code values}; indices are
+     * immutable metadata and are defensively copied.
+     */
+    default AxisMaxReductionResult maxWithIndex(Tensor a, int dim, boolean keepDim) {
+        throw new UnsupportedOperationException(
+                "Indexed axis-wise maximum reduction is not supported by backend " + getClass().getName());
+    }
+
+    /** Result of an indexed axis-wise maximum reduction. */
+    record AxisMaxReductionResult(Tensor values, int axis, boolean keepDim, long[] winningIndices) {
+        public AxisMaxReductionResult {
+            java.util.Objects.requireNonNull(values, "values");
+            winningIndices = java.util.Objects.requireNonNull(winningIndices, "winningIndices").clone();
+            if (axis < 0) {
+                throw new IllegalArgumentException("Reduction axis must be normalized and non-negative");
+            }
+            for (long index : winningIndices) {
+                if (index < 0) throw new IllegalArgumentException("Winning indices must be non-negative");
+            }
+            if (values.numel() != winningIndices.length) {
+                throw new IllegalArgumentException("Winning-index count must equal output element count");
+            }
+        }
+
+        @Override
+        public long[] winningIndices() {
+            return winningIndices.clone();
+        }
     }
 
     /** Result of a global maximum reduction. The caller owns {@code values}. */
