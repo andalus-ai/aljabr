@@ -147,6 +147,82 @@ final class CpuReductionExecution {
     }
 
     /**
+     * Computes axis-wise maxima and records the first winning logical flat
+     * source index for each output element. Logical indices make the result
+     * independent of physical strides and valid for transposed views.
+     */
+    public tech.kayys.aljabr.core.backend.ComputeBackend.AxisMaxReductionResult maxWithIndex(
+            Tensor a, int dim, boolean keepDim) {
+        Objects.requireNonNull(a, "tensor must not be null");
+        CpuTensorLayoutAccess.requireF32(a);
+        long[] inDims = a.shape().dims();
+        int rank = inDims.length;
+        if (rank == 0) {
+            throw new IllegalArgumentException("Axis reduction requires a tensor with rank greater than zero");
+        }
+        int axis = dim < 0 ? rank + dim : dim;
+        if (axis < 0 || axis >= rank) {
+            throw new IllegalArgumentException(
+                    "Reduction axis " + dim + " is out of range for tensor rank " + rank);
+        }
+        long reductionSize = inDims[axis];
+        if (reductionSize == 0) {
+            throw new IllegalArgumentException("Max is undefined for an empty reduction dimension");
+        }
+
+        long[] outDims = new long[keepDim ? rank : rank - 1];
+        for (int sourceAxis = 0, targetAxis = 0; sourceAxis < rank; sourceAxis++) {
+            if (sourceAxis == axis && !keepDim) continue;
+            outDims[targetAxis++] = sourceAxis == axis ? 1 : inDims[sourceAxis];
+        }
+        Shape outputShape = new Shape(outDims);
+        long outputElements = outputShape.numel();
+        HostAccessibleStorage output = outputAllocator.apply(
+                Math.multiplyExact(outputElements, (long) Float.BYTES));
+        long[] winningIndices = new long[Math.toIntExact(outputElements)];
+        MemorySegment source = CpuTensorStorageAccess.segment(a);
+        MemorySegment destination = output.segment();
+        TensorLayout layout = a.layout();
+
+        long outerSize = 1;
+        long innerSize = 1;
+        for (int d = 0; d < axis; d++) outerSize = Math.multiplyExact(outerSize, inDims[d]);
+        for (int d = axis + 1; d < rank; d++) innerSize = Math.multiplyExact(innerSize, inDims[d]);
+
+        for (long outer = 0; outer < outerSize; outer++) {
+            for (long inner = 0; inner < innerSize; inner++) {
+                long outputIndex = Math.addExact(Math.multiplyExact(outer, innerSize), inner);
+                long firstLogicalIndex = Math.addExact(
+                        Math.multiplyExact(Math.multiplyExact(outer, reductionSize), innerSize), inner);
+                float maximum = CpuTensorLayoutAccess.readLogical(
+                        source, inDims, layout, firstLogicalIndex);
+                if (Float.isNaN(maximum)) {
+                    throw new IllegalArgumentException("Indexed axis maximum does not accept NaN values");
+                }
+                long winningIndex = firstLogicalIndex;
+                for (long reduced = 1; reduced < reductionSize; reduced++) {
+                    long logicalIndex = Math.addExact(
+                            Math.multiplyExact(Math.addExact(
+                                    Math.multiplyExact(outer, reductionSize), reduced), innerSize), inner);
+                    float candidate = CpuTensorLayoutAccess.readLogical(source, inDims, layout, logicalIndex);
+                    if (Float.isNaN(candidate)) {
+                        throw new IllegalArgumentException("Indexed axis maximum does not accept NaN values");
+                    }
+                    if (candidate > maximum) {
+                        maximum = candidate;
+                        winningIndex = logicalIndex;
+                    }
+                }
+                destination.set(ValueLayout.JAVA_FLOAT,
+                        Math.multiplyExact(outputIndex, Float.BYTES), maximum);
+                winningIndices[Math.toIntExact(outputIndex)] = winningIndex;
+            }
+        }
+        return new tech.kayys.aljabr.core.backend.ComputeBackend.AxisMaxReductionResult(
+                outputFactory.create(outputShape, output), axis, keepDim, winningIndices);
+    }
+
+    /**
      * Computes axis-wise maxima in logical row-major order. This forward-only
      * operation intentionally has no saved winner metadata yet.
      */
