@@ -379,6 +379,23 @@ class LUDecompositionTest {
         assertEquals(IterativeRefinementTermination.ITERATION_LIMIT, limited.termination());
     }
 
+    @Test void refinedSolveReportsStagnationSeparatelyFromIterationLimit() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e16, 1.0, -1.0e16},
+                {0.0, 1.0, 0.0},
+                {0.0, 0.0, 1.0}
+        });
+        Vector rhs = Vector.of(2.0, 1.0, 1.0);
+
+        IterativeRefinementOutcome outcome = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0))
+                .solveRefinedWithDiagnostics(rhs, 5, 1.0e-18);
+
+        assertFalse(outcome.result().converged());
+        assertEquals(1, outcome.result().iterations());
+        assertEquals(IterativeRefinementTermination.STAGNATED, outcome.termination());
+    }
+
     @Test void refinedSolveReportsConvergedTermination() {
         Matrix matrix = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
         Vector expected = Vector.of(2.0, -1.0);
