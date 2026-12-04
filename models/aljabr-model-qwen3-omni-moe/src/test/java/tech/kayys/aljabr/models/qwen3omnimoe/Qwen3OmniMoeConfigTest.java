@@ -19,6 +19,9 @@ class Qwen3OmniMoeConfigTest {
         assertEquals(48, config.thinker().text().layers());
         assertEquals(128, config.thinker().audioEncoder().melBins());
         assertEquals(32, config.thinker().audioEncoder().layers());
+        assertEquals(50, config.thinker().audioEncoder().windowSize());
+        assertEquals(800, config.thinker().audioEncoder().inferenceWindowSize());
+        assertEquals(1500, config.thinker().audioEncoder().maximumSourcePositions());
         assertEquals(1024, config.talker().text().hiddenSize());
         assertEquals(128, config.talker().text().headDimension());
         assertEquals(16, config.talker().codePredictor().codeGroups());
@@ -46,7 +49,8 @@ class Qwen3OmniMoeConfigTest {
     void rejectsInvalidAudioEncoderHeadGeometry() {
         assertThrows(IllegalArgumentException.class, () ->
                 new Qwen3OmniMoeConfig.AudioEncoderConfig(
-                        1281, 32, 20, 5120, 128, 2048, 480, 500));
+                        1281, 32, 20, 5120, 128, 2048, 480, 500,
+                        50, 800, 1500, 0.0));
     }
 
     @Test
@@ -84,7 +88,9 @@ class Qwen3OmniMoeConfigTest {
                 "d_model", 1280, "encoder_layers", 32,
                 "encoder_attention_heads", 20, "encoder_ffn_dim", 5120,
                 "num_mel_bins", 128, "output_dim", 2048,
-                "downsample_hidden_size", 480, "conv_chunksize", 500);
+                "downsample_hidden_size", 480, "conv_chunksize", 500,
+                "n_window", 50, "n_window_infer", 800,
+                "max_source_positions", 1500, "dropout", 0.0);
         Map<String, Object> thinker = map(
                 "text_config", thinkerText, "audio_config", audio,
                 "audio_token_id", 151675, "audio_start_token_id", 151669,
