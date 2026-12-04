@@ -42,6 +42,14 @@ public final class GgufArchitectureSchemaRegistry {
         return new Builder();
     }
 
+    /**
+     * Creates a builder pre-populated with this registry's schemas.
+     * Use this to extend the defaults without replacing existing profiles.
+     */
+    public Builder toBuilder() {
+        return new Builder(schemas);
+    }
+
     public Optional<ArchitectureSchema> schemaFor(String architecture) {
         if (architecture == null || architecture.isBlank()) {
             return Optional.empty();
@@ -63,6 +71,10 @@ public final class GgufArchitectureSchemaRegistry {
         private final Map<String, ArchitectureSchema> schemas = new LinkedHashMap<>();
 
         private Builder() {
+        }
+
+        private Builder(Map<String, ArchitectureSchema> initialSchemas) {
+            schemas.putAll(initialSchemas);
         }
 
         public Builder register(String architecture, List<String> requiredPositiveIntegerFields) {
