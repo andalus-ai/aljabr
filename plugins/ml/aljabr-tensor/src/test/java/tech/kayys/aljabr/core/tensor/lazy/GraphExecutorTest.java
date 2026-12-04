@@ -9,6 +9,7 @@ import tech.kayys.aljabr.core.tensor.Tensor;
 
 import java.lang.reflect.Proxy;
 import java.util.List;
+import java.util.Map;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -92,6 +93,29 @@ class GraphExecutorTest {
         assertEquals(1, gradients.length);
         assertSame(result, gradients[0]);
         assertEquals(1, maskReleases.get(), "the temporary activation mask must be released");
+    }
+
+    @Test
+    void siluVjpUsesAnalyticalDerivativeAndReleasesTemporaryTensors() {
+        AtomicInteger releases = new AtomicInteger();
+        Tensor result = tensor(new AtomicInteger());
+        Tensor derivative = tensorProxy(Map.of("release", null), releases);
+        Tensor outputTerm = tensorProxy(Map.of("add", derivative), releases);
+        Tensor complement = tensor(new AtomicInteger());
+        Tensor ones = tensorProxy(Map.of("sub", complement), releases);
+        Tensor zeroBase = tensorProxy(Map.of("add", ones), releases);
+        Tensor sigmoid = tensorProxy(Map.of("zerosLike", zeroBase), releases);
+        Tensor input = tensorProxy(Map.of("sigmoid", sigmoid), releases);
+        Tensor output = tensorProxy(Map.of("mul", outputTerm), releases);
+        Tensor gradient = tensorProxy(Map.of("mul", result), releases);
+
+        Tensor[] gradients = OperationBackwardFunctions.forOperation(OpType.SILU)
+                .apply(output, gradient, List.of(input), new Object[0]);
+
+        assertEquals(1, gradients.length);
+        assertSame(result, gradients[0]);
+        assertEquals(5, releases.get(),
+                "sigmoid, zero base, ones, complement and output term are temporary");
     }
 
     @Test
@@ -478,6 +502,24 @@ class GraphExecutorTest {
                     if (method.getName().equals("equals")) {
                         return proxy == args[0];
                     }
+                    throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    private static Tensor tensorProxy(Map<String, Tensor> operations, AtomicInteger releases) {
+        return (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> {
+                    if (method.getName().equals("release")) {
+                        releases.incrementAndGet();
+                        return null;
+                    }
+                    if (method.getName().equals("toString")) return "SiLUTrackingTensor";
+                    if (method.getName().equals("hashCode")) return System.identityHashCode(proxy);
+                    if (method.getName().equals("equals")) return proxy == args[0];
+                    Tensor result = operations.get(method.getName());
+                    if (result != null) return result;
                     throw new UnsupportedOperationException(method.getName());
                 });
     }
