@@ -134,6 +134,9 @@ public class GraphExecutor {
                     Object[] backwardArguments = node.getArgs();
                     if (node.getOp() == OpType.MAX) {
                         Object metadata = node.getOperationMetadata();
+                        if (metadata == null && node.getMaxReductionIndex() != null) {
+                            metadata = new GraphNode.MaxReductionMetadata(node.getMaxReductionIndex());
+                        }
                         if (metadata instanceof GraphNode.AxisMaxReductionMetadata axisMetadata) {
                             backwardArguments = new Object[] {
                                     axisMetadata.axis(), axisMetadata.keepDim(), axisMetadata
