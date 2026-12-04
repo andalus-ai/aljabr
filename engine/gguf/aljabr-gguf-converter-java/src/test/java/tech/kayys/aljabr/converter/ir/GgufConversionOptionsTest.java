@@ -60,7 +60,7 @@ class GgufConversionOptionsTest {
     }
 
     @Test
-    void rejectsRequantizationBeforeCreatingOutput() throws Exception {
+    void rejectsUnsupportedRequantizationBeforeCreatingOutput() throws Exception {
         Path source = temporaryDirectory.resolve("weights.bin");
         Files.write(source, new byte[8]);
         var tensor = new TensorDescriptor(
@@ -88,8 +88,45 @@ class GgufConversionOptionsTest {
         IOException failure = assertThrows(IOException.class,
                 () -> new AmirGgufConversionExecutor().execute(model, plan, request));
 
-        assertTrue(failure.getMessage().contains("no compatible conversion kernel"));
+        assertTrue(failure.getMessage().contains("No Java GGUF conversion kernel"));
         assertFalse(Files.exists(output));
+    }
+
+    @Test
+    void convertsF32ToF16AndQ8ZeroThroughTheStreamingExecutor() throws Exception {
+        Path source = temporaryDirectory.resolve("f32-weights.bin");
+        java.nio.ByteBuffer values = java.nio.ByteBuffer.allocate(32 * Float.BYTES)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < 32; i++) values.putFloat(i == 0 ? 127.0f : (i == 1 ? -127.0f : i / 10.0f));
+        Files.write(source, values.array());
+
+        for (String outputType : List.of("F16", "Q8_0")) {
+            var tensor = new TensorDescriptor(
+                    "weight", "F32", List.of(32L), "contiguous", null,
+                    new PayloadReference(source.toUri(), "weights", 0L, values.capacity(),
+                            PayloadReference.OffsetBasis.CONTAINER));
+            var model = new ModelDescriptor(
+                    ModelIdentity.of("f32-to-" + outputType.toLowerCase()),
+                    "decoder", "safetensors", Map.of(), Map.of(), List.of(tensor));
+            var plan = new ConversionPlan(
+                    model.identity(), "safetensors", "gguf",
+                    new CompatibilityReport(CompatibilityReport.ConversionFidelity.FULL, List.of()));
+            Path output = temporaryDirectory.resolve("converted-" + outputType.toLowerCase() + ".gguf");
+            var request = new ConversionRequest(
+                    output.toUri(), false,
+                    Map.of(GgufConversionOptions.OUTPUT_TYPE, outputType));
+
+            var result = new AmirGgufConversionExecutor().execute(model, plan, request);
+
+            long expectedBytes = outputType.equals("F16") ? 64L : 34L;
+            assertEquals(expectedBytes, result.payloadBytes());
+            try (var reader = new tech.kayys.aljabr.converter.java.gguf.GgufReader(output)) {
+                var parsed = reader.read();
+                var converted = parsed.findTensor("weight").orElseThrow();
+                assertEquals(tech.kayys.aljabr.gguf.core.GgmlType.fromLabel(outputType), converted.type());
+                assertEquals(expectedBytes, converted.dataSize());
+            }
+        }
     }
 
     @Test
