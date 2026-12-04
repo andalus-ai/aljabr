@@ -113,6 +113,63 @@ class LUDecompositionTest {
         assertEquals(8.0, LUDecomposition.factor(wilkinson).pivotGrowthFactor(), 1.0e-12);
     }
 
+    @Test void exposesFactorsThatReconstructSeededPivotedSystems() {
+        java.util.Random random = new java.util.Random(0x4c55464143544f52L);
+        for (int size = 2; size <= 9; size++) {
+            double[][] diagonallyDominant = new double[size][size];
+            for (int row = 0; row < size; row++) {
+                double offDiagonalSum = 0.0;
+                for (int column = 0; column < size; column++) {
+                    if (row == column) continue;
+                    diagonallyDominant[row][column] = random.nextDouble() - 0.5;
+                    offDiagonalSum += Math.abs(diagonallyDominant[row][column]);
+                }
+                diagonallyDominant[row][row] = offDiagonalSum + 1.0;
+            }
+
+            int[] rowOrder = new int[size];
+            for (int i = 0; i < size; i++) rowOrder[i] = i;
+            for (int i = size - 1; i > 0; i--) {
+                int selected = random.nextInt(i + 1);
+                int swap = rowOrder[i];
+                rowOrder[i] = rowOrder[selected];
+                rowOrder[selected] = swap;
+            }
+            double[][] permutedValues = new double[size][size];
+            for (int row = 0; row < size; row++)
+                permutedValues[row] = diagonallyDominant[rowOrder[row]].clone();
+
+            Matrix matrix = Matrix.of(permutedValues);
+            LUDecomposition decomposition = LUDecomposition.factor(matrix);
+            Matrix lower = decomposition.lowerFactor();
+            Matrix upper = decomposition.upperFactor();
+            int[] permutation = decomposition.permutation();
+            Matrix permutedMatrix = Matrix.of(java.util.Arrays.stream(permutation)
+                    .mapToObj(row -> permutedValues[row].clone())
+                    .toArray(double[][]::new));
+            Matrix reconstructed = lower.multiply(upper);
+
+            for (int row = 0; row < size; row++) {
+                assertEquals(1.0, lower.get(row, row), 0.0,
+                        "L must have a unit diagonal");
+                for (int column = row + 1; column < size; column++)
+                    assertEquals(0.0, lower.get(row, column), 0.0,
+                            "L must be lower triangular");
+                for (int column = 0; column < row; column++)
+                    assertEquals(0.0, upper.get(row, column), 0.0,
+                            "U must be upper triangular");
+                for (int column = 0; column < size; column++)
+                    assertEquals(permutedMatrix.get(row, column), reconstructed.get(row, column),
+                            1.0e-11 * Math.max(1.0, Math.abs(permutedMatrix.get(row, column))),
+                            "P*A must equal L*U for size " + size);
+            }
+
+            permutation[0] = -1;
+            assertTrue(decomposition.permutation()[0] >= 0,
+                    "permutation accessor must return a defensive copy");
+        }
+    }
+
     @Test void solvesSystemWithPivoting() {
         Matrix a = Matrix.of(new double[][]{{0, 2}, {1, 1}});
         Vector b = Vector.of(4, 3);
