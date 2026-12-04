@@ -82,7 +82,16 @@ public final class OnlineDescriptiveStatistics {
             throw new ArithmeticException("merged observation count exceeds Long.MAX_VALUE");
         }
 
+        long mergedCount = count + other.count;
         double mergedScale = Math.max(scale, other.scale);
+        if (mergedScale == 0.0) {
+            count = mergedCount;
+            normalizedMean = 0.0;
+            normalizedM2 = 0.0;
+            minimum = Math.min(minimum, other.minimum);
+            maximum = Math.max(maximum, other.maximum);
+            return this;
+        }
         double leftRatio = scale / mergedScale;
         double rightRatio = other.scale / mergedScale;
         double leftMean = normalizedMean * leftRatio;
@@ -90,7 +99,6 @@ public final class OnlineDescriptiveStatistics {
         double leftM2 = normalizedM2 * leftRatio * leftRatio;
         double rightM2 = other.normalizedM2 * rightRatio * rightRatio;
 
-        long mergedCount = count + other.count;
         double delta = rightMean - leftMean;
         double rightWeight = (double) other.count / mergedCount;
         double crossWeight = ((double) count / mergedCount) * other.count;
