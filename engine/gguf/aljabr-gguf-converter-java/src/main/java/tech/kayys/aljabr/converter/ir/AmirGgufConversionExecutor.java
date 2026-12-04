@@ -84,7 +84,7 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
             validatePayload(tensor, payload, source, offset, sourceType);
 
             GgmlType targetType = options.outputType().orElse(sourceType);
-            GgufTensorPayloadTransformer transformer = transformerFor(
+            GgufTensorPayloadTransformer transformer = GgufTensorPayloadTransformerRegistry.resolve(
                     tensor, shape, sourceType, targetType);
             long elements = elementCount(shape, tensor.name());
             long outputLength = transformer == null
@@ -128,25 +128,6 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
                 payloadBytes,
                 plan.compatibility(),
                 untransferredKeys(model));
-    }
-
-    private static GgufTensorPayloadTransformer transformerFor(
-            TensorDescriptor tensor, long[] shape, GgmlType sourceType, GgmlType targetType) throws IOException {
-        if (sourceType == targetType) return null;
-        if (sourceType != GgmlType.F32) {
-            throw new IOException("GGUF output type '" + targetType.label + "' cannot be produced from "
-                    + sourceType.label + " for tensor '" + tensor.name() + "'");
-        }
-        if (targetType == GgmlType.F16) return new F32ToF16TensorTransformer();
-        if (targetType == GgmlType.Q8_0) {
-            if (shape.length == 0 || shape[0] % GgmlType.Q8_0.blockSize != 0) {
-                throw new IOException("Q8_0 tensor '" + tensor.name()
-                        + "' requires its fastest-changing dimension to be a multiple of 32");
-            }
-            return new F32ToQ8_0TensorTransformer();
-        }
-        throw new IOException("No Java GGUF conversion kernel is registered for "
-                + sourceType.label + " to " + targetType.label + " (tensor '" + tensor.name() + "')");
     }
 
     private static long elementCount(long[] shape, String tensorName) throws IOException {

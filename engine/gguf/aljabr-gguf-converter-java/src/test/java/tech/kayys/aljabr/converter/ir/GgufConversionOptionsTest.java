@@ -93,14 +93,14 @@ class GgufConversionOptionsTest {
     }
 
     @Test
-    void convertsF32ToF16AndQ8ZeroThroughTheStreamingExecutor() throws Exception {
+    void convertsF32ToSupportedTargetsThroughTheStreamingExecutor() throws Exception {
         Path source = temporaryDirectory.resolve("f32-weights.bin");
         java.nio.ByteBuffer values = java.nio.ByteBuffer.allocate(32 * Float.BYTES)
                 .order(java.nio.ByteOrder.LITTLE_ENDIAN);
         for (int i = 0; i < 32; i++) values.putFloat(i == 0 ? 127.0f : (i == 1 ? -127.0f : i / 10.0f));
         Files.write(source, values.array());
 
-        for (String outputType : List.of("F16", "Q8_0")) {
+        for (String outputType : List.of("F16", "Q4_0", "Q8_0")) {
             var payload = new PayloadReference(source.toUri(), "weights", 0L, values.capacity(),
                     PayloadReference.OffsetBasis.CONTAINER);
             var tensor = TensorDescriptor.typed(
@@ -122,7 +122,12 @@ class GgufConversionOptionsTest {
 
             var result = new AmirGgufConversionExecutor().execute(model, plan, request);
 
-            long expectedBytes = outputType.equals("F16") ? 64L : 34L;
+            long expectedBytes = switch (outputType) {
+                case "F16" -> 64L;
+                case "Q4_0" -> 18L;
+                case "Q8_0" -> 34L;
+                default -> throw new IllegalArgumentException(outputType);
+            };
             assertEquals(expectedBytes, result.payloadBytes());
             try (var reader = new tech.kayys.aljabr.converter.java.gguf.GgufReader(output)) {
                 var parsed = reader.read();
