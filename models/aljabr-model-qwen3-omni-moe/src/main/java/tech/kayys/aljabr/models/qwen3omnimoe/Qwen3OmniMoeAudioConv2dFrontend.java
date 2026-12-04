@@ -43,7 +43,6 @@ public final class Qwen3OmniMoeAudioConv2dFrontend implements AutoCloseable {
         this.encodedFrequencyBins = downsampleDimension(config.melBins());
 
         validateWeights(config, weights, backend, encodedFrequencyBins);
-        long channels = config.downsampleHiddenSize();
         this.conv1 = new Conv2d(weights.conv1Weight(), weights.conv1Bias(),
                 STRIDE, PADDING, 1, 1);
         this.conv2 = new Conv2d(weights.conv2Weight(), weights.conv2Bias(),
@@ -77,8 +76,8 @@ public final class Qwen3OmniMoeAudioConv2dFrontend implements AutoCloseable {
              Tensor second = activate(conv2, first);
              Tensor third = activate(conv3, second);
              Tensor timeFirst = third.transpose(1, 3);
-             Tensor channelFirst = timeFirst.transpose(2, 3);
-             Tensor contiguous = channelFirst.contiguous();
+             Tensor channelFrequency = timeFirst.transpose(2, 3);
+             Tensor contiguous = channelFrequency.contiguous();
              Tensor flattened = contiguous.reshape(shape.dim(0), encodedFrames, flattenedFrequency)) {
             return projection.forward(flattened);
         }
