@@ -24,6 +24,33 @@ class FrancisDoubleShiftQrStepTest {
     }
 
     @Test
+    void supportsRepeatedRealExceptionalShiftPolynomial() {
+        Matrix input = Matrix.of(new double[][]{
+                {4.0, 1.0, -2.0, 2.0},
+                {1.0, 2.0, 0.0, 1.0},
+                {0.0, 3.0, 1.0, -1.0},
+                {0.0, 0.0, 2.0, 1.0}
+        });
+
+        FrancisDoubleShiftQrStep step = FrancisDoubleShiftQrStep.apply(input, 1.75);
+
+        assertHessenberg(step.hessenberg());
+        assertTrue(step.residualNorm(input) < 1.0e-12);
+        assertTrue(step.orthogonalityError() < 1.0e-12);
+    }
+
+    @Test
+    void rejectsNonFiniteExceptionalShift() {
+        Matrix input = Matrix.of(new double[][]{
+                {1.0, 2.0, 0.0},
+                {1.0, 1.0, 2.0},
+                {0.0, 1.0, 1.0}
+        });
+        assertThrows(IllegalArgumentException.class,
+                () -> FrancisDoubleShiftQrStep.apply(input, Double.NaN));
+    }
+
+    @Test
     void handlesThreeByThreeAndTwoByTwoMatrices() {
         Matrix three = Matrix.of(new double[][]{
                 {2.0, 1.0, 0.5},
