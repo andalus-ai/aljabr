@@ -62,6 +62,14 @@ public final class StreamingPrincipalComponentAnalysis {
      * @throws IllegalStateException if fewer than two observations were added
      */
     public PrincipalComponentAnalysis fit(int componentCount) {
+        return fit(componentCount, PrincipalComponentAnalysisOptions.defaults());
+    }
+
+    /**
+     * Fits a PCA transform with the same preprocessing semantics as batch PCA.
+     */
+    public PrincipalComponentAnalysis fit(int componentCount, PrincipalComponentAnalysisOptions options) {
+        Objects.requireNonNull(options, "options");
         if (statistics.count() < 2) {
             throw new IllegalStateException("streaming PCA requires at least two observations");
         }
@@ -69,6 +77,7 @@ public final class StreamingPrincipalComponentAnalysis {
                 Vector.of(statistics.mean()),
                 statistics.covariance(),
                 statistics.count(),
-                componentCount);
+                componentCount,
+                options);
     }
 }
