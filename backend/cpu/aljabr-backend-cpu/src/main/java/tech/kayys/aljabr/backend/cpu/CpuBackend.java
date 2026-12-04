@@ -993,6 +993,11 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         return reductionExecution.max(a);
     }
 
+    @Override
+    public ComputeBackend.MaxReductionResult maxWithIndex(Tensor a) {
+        return reductionExecution.maxWithIndex(a);
+    }
+
     // ── Math ─────────────────────────────────────────────────────────────────
 
     @Override
