@@ -108,6 +108,48 @@ class CpuReductionExecutionTest {
     }
 
     @Test
+    void indexedAxisMaximumReturnsFirstLogicalWinnerForEachOutput() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(
+                        new float[] {1f, 7f, 7f, 4f, 2f, 6f}, backend, 2, 3)) {
+            ComputeBackend.AxisMaxReductionResult result = backend.maxWithIndex(input, 1, true);
+            try (Tensor maxima = result.values()) {
+                assertArrayEquals(new long[] {2, 1}, maxima.shape().dims());
+                assertArrayEquals(new float[] {7f, 6f}, maxima.toFloatArray(), 0f);
+                assertEquals(1, result.axis());
+                assertTrue(result.keepDim());
+                assertArrayEquals(new long[] {1L, 5L}, result.winningIndices());
+            }
+        }
+    }
+
+    @Test
+    void indexedAxisMaximumUsesLogicalIndicesForTransposedViews() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(
+                        new float[] {1f, 8f, 3f, 4f, 2f, 6f}, backend, 2, 3);
+                Tensor transposed = input.transpose(0, 1)) {
+            ComputeBackend.AxisMaxReductionResult result = backend.maxWithIndex(transposed, -1, false);
+            try (Tensor maxima = result.values()) {
+                assertArrayEquals(new float[] {8f, 4f, 6f}, maxima.toFloatArray(), 0f);
+                assertEquals(1, result.axis());
+                assertFalse(result.keepDim());
+                assertArrayEquals(new long[] {1L, 3L, 5L}, result.winningIndices());
+            }
+        }
+    }
+
+    @Test
+    void indexedAxisMaximumRejectsNaNValues() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(
+                        new float[] {1f, Float.NaN, 3f, 4f}, backend, 2, 2)) {
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    IllegalArgumentException.class, () -> backend.maxWithIndex(input, 1, false));
+        }
+    }
+
+    @Test
     void axisMaximumReadsTransposedViewsInLogicalOrder() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1f, 8f, 3f, 4f, 2f, 6f}, backend, 2, 3);
