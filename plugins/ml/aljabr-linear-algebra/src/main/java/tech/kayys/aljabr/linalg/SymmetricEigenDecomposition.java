@@ -56,10 +56,26 @@ public final class SymmetricEigenDecomposition {
             throw new IllegalArgumentException("symmetric eigendecomposition requires a square matrix");
 
         int n = matrix.rows();
-        // Scale each row contribution before summation. The unscaled infinity
-        // norm may overflow even when the relative threshold is representable.
-        double threshold = tolerance.absolute() + matrix.scaledNormInfinity(tolerance.relative());
+        // Work on a dimensionless copy. Jacobi rotations are scale invariant,
+        // while keeping entries near unity avoids loss of accuracy in the
+        // rotation updates for matrices close to Double.MAX_VALUE.
+        double matrixScale = 0.0;
+        for (int row = 0; row < n; row++)
+            for (int column = 0; column < n; column++)
+                matrixScale = Math.max(matrixScale, Math.abs(matrix.get(row, column)));
+        if (matrixScale == 0.0) matrixScale = 1.0;
+
         double[][] a = matrix.toArray();
+        for (int row = 0; row < n; row++)
+            for (int column = 0; column < n; column++)
+                a[row][column] /= matrixScale;
+
+        // Convert the absolute tolerance to the normalized workspace scale;
+        // the relative component is evaluated from the normalized matrix.
+        double threshold = tolerance.absolute() / matrixScale
+                + matrix.scaledNormInfinity(tolerance.relative() / matrixScale);
+        // The expression above scales the original matrix by relative/scale,
+        // which is algebraically the relative infinity norm of the workspace.
         for (int i = 0; i < n; i++) {
             for (int j = i + 1; j < n; j++) {
                 if (Math.abs(a[i][j] - a[j][i]) > threshold)
@@ -73,7 +89,7 @@ public final class SymmetricEigenDecomposition {
         double[][] vectors = new double[n][n];
         for (int i = 0; i < n; i++) vectors[i][i] = 1.0;
 
-        boolean converged = n < 2;
+        boolean converged = n < 2 || maximumAbsoluteOffDiagonal(a) <= threshold;
         int sweepsPerformed = 0;
         double finalOffDiagonalMagnitude = 0.0;
         for (int sweep = 0; sweep < maxSweeps && !converged; sweep++) {
@@ -134,11 +150,12 @@ public final class SymmetricEigenDecomposition {
         double[][] sortedVectors = new double[n][n];
         for (int j = 0; j < n; j++) {
             int source = order[j];
-            values[j] = a[source][source];
+            values[j] = a[source][source] * matrixScale;
             for (int i = 0; i < n; i++) sortedVectors[i][j] = vectors[i][source];
         }
         return new SymmetricEigenDecomposition(
-                values, Matrix.of(sortedVectors), sweepsPerformed, finalOffDiagonalMagnitude);
+                values, Matrix.of(sortedVectors), sweepsPerformed,
+                finalOffDiagonalMagnitude * matrixScale);
     }
 
     public double[] eigenvalues() { return eigenvalues.clone(); }
