@@ -19,12 +19,24 @@ Official product references:
 - https://docs.qwencloud.com/models/qwen-audio-3-1-live
 - https://docs.qwencloud.com/developer-guides/speech/qwen-audio-live
 
-The open-weight Qwen3-Omni family is a separate model family and is the
-preferred local starting point:
-- https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+The open-weight Qwen3-Omni family is a separate local model family and is the
+preferred implementation target:
+- Checkpoint: `Qwen/Qwen3-Omni-30B-A3B-Instruct`
+- Model card: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct
+- Checkpoint configuration: https://huggingface.co/Qwen/Qwen3-Omni-30B-A3B-Instruct/resolve/main/config.json
+- License: Apache-2.0
 
-Do not conflate Qwen-Audio-3.1-Live with Qwen3-Omni or imply that the latter
-reproduces the former's full-duplex/live delegation behavior.
+The Instruct checkpoint contains both Thinker and Talker components, accepts
+text/audio/video input, and generates text/audio output. Its published
+architecture includes a 128-bin audio encoder, a MoE Thinker text backbone, a
+Talker, a code predictor, and a Code2Wav decoder. The model card demonstrates
+local inference and audio generation. It also describes low-latency streaming
+responses and natural turn-taking. These capabilities make it a substantially
+better local starting point, but they do not establish drop-in equivalence with
+the separate Qwen-Audio-3.1-Live service. Validate simultaneous input/output
+and interruption behavior independently before advertising full duplex.
+
+Do not conflate Qwen-Audio-3.1-Live with Qwen3-Omni.
 
 ## Ownership
 
@@ -41,32 +53,36 @@ reproduces the former's full-duplex/live delegation behavior.
 
 - `spi/aljabr-spi-audio`: `AudioBuffer`, `AudioFormat`, `AudioSource`.
 - `spi/aljabr-spi-speech`: speech recognition/synthesis contracts.
-- `models/aljabr-model-qwen2-audio`: Qwen2-Audio implementation.
-- `models/aljabr-model-qwen3-asr`: Qwen3 ASR implementation.
-- `models/aljabr-model-qwen3-omni-moe`: Qwen3-Omni multimodal implementation.
+- `models/aljabr-model-qwen2-audio`: Qwen2-Audio model-family work.
+- `models/aljabr-model-qwen3-asr`: Qwen3-ASR architecture and audio encoder work.
+- `models/aljabr-model-qwen3-omni-moe`: currently a model-family metadata
+  plugin; its executable multimodal/MoE runtime is explicitly pending.
 
-Inspect the actual model implementation, configs, tensor operators, weight
-mapping, tokenizer, audio encoder/decoder, and generation path before adding
-classes. Extend existing cohesive components; do not create duplicate model
-families or god classes.
+Do not create a second PCM format, audio buffer, speech request, or generic
+streaming abstraction before auditing these existing contracts and their
+consumers.
 
 ## Local implementation phases
 
-1. Establish the exact Qwen3-Omni checkpoint/configuration and supported
-   inference tasks. Record the model card, license, weight format, tensor
-   shapes, tokenizer, audio codec, and upstream reference implementation.
-2. Audit the existing Qwen3-Omni module and identify missing architecture
-   components versus missing runtime/streaming support.
-3. Implement or complete model-side audio perception and speech generation
-   using Aljabr tensor/model APIs and existing backend SPI.
-4. Add weight loading and conversion coverage for the published checkpoint
-   formats without requiring Python/PyTorch in the runtime.
-5. Add deterministic component tests and golden end-to-end fixtures against
+1. Establish the exact checkpoint/configuration and supported inference tasks.
+   Pin the model revision and retain source config fixtures for reproducibility.
+2. Decompose the checkpoint config into cohesive Java records for audio encoder,
+   Thinker, Talker, code predictor, and Code2Wav. Validate dimensions, token
+   IDs, nested config invariants, and checkpoint compatibility.
+3. Audit shared Aljabr tensor/model primitives for the required MoE routing,
+   audio encoder, multimodal position encoding, Talker/code predictor, and
+   codec operations. Extend reusable primitives rather than creating a
+   Qwen-only tensor stack.
+4. Implement local model components and weight mapping using Aljabr APIs and
+   existing backend SPI.
+5. Add checkpoint loading and conversion coverage without requiring
+   Python/PyTorch in the runtime.
+6. Add deterministic component tests and golden end-to-end fixtures against
    trusted reference outputs.
-6. Add chunked/streaming inference only where the published model architecture
-   and causal behavior support it. Do not label offline chunking as full duplex.
-7. Keep full-duplex conversational behavior as a separate capability requiring
-   a genuinely local model trained for simultaneous perception and generation.
+7. Add incremental/chunked speech output and session streaming only where
+   checkpoint behavior and causal dependencies support them. Validate live
+   microphone input, overlapping speech generation, interruption, and timing
+   separately before claiming full duplex.
 
 ## Reusable audio contract requirements
 
