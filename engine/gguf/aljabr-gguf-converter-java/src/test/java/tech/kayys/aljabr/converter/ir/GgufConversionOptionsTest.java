@@ -100,7 +100,7 @@ class GgufConversionOptionsTest {
         for (int i = 0; i < 32; i++) values.putFloat(i == 0 ? 127.0f : (i == 1 ? -127.0f : i / 10.0f));
         Files.write(source, values.array());
 
-        for (String outputType : List.of("F16", "Q8_0")) {
+        for (String outputType : List.of("F16", "Q4_0", "Q8_0")) {
             var payload = new PayloadReference(source.toUri(), "weights", 0L, values.capacity(),
                     PayloadReference.OffsetBasis.CONTAINER);
             var tensor = TensorDescriptor.typed(
@@ -122,7 +122,7 @@ class GgufConversionOptionsTest {
 
             var result = new AmirGgufConversionExecutor().execute(model, plan, request);
 
-            long expectedBytes = outputType.equals("F16") ? 64L : 34L;
+            long expectedBytes = switch (outputType) {\n                case "F16" -> 64L;\n                case "Q4_0" -> 18L;\n                case "Q8_0" -> 34L;\n                default -> throw new IllegalArgumentException(outputType);\n            };
             assertEquals(expectedBytes, result.payloadBytes());
             try (var reader = new tech.kayys.aljabr.converter.java.gguf.GgufReader(output)) {
                 var parsed = reader.read();
