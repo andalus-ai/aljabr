@@ -83,6 +83,25 @@ class LUDecompositionTest {
                 .pivotGrowthFactor(), 1.0e-12);
     }
 
+    @Test void pivotGrowthFactorIsScaleInvariantForWilkinsonMatrixAtExtremeMagnitudes() {
+        Matrix wilkinson = Matrix.of(new double[][]{
+                {1.0, 0.0, 0.0, 1.0},
+                {-1.0, 1.0, 0.0, 1.0},
+                {-1.0, -1.0, 1.0, 1.0},
+                {-1.0, -1.0, -1.0, 1.0}
+        });
+        Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
+        double expected = 8.0;
+
+        assertEquals(expected, LUDecomposition.factor(wilkinson).pivotGrowthFactor(), 1.0e-12);
+        assertEquals(expected,
+                LUDecomposition.factor(wilkinson.scale(1.0e-200), zeroTolerance)
+                        .pivotGrowthFactor(), 1.0e-12);
+        assertEquals(expected,
+                LUDecomposition.factor(wilkinson.scale(1.0e200), zeroTolerance)
+                        .pivotGrowthFactor(), 1.0e-12);
+    }
+
     @Test void pivotGrowthFactorDetectsWilkinsonEliminationGrowth() {
         Matrix wilkinson = Matrix.of(new double[][]{
                 {1.0, 0.0, 0.0, 1.0},
