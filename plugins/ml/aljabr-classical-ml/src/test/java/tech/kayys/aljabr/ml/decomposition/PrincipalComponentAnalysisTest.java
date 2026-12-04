@@ -27,7 +27,7 @@ class PrincipalComponentAnalysisTest {
         assertEquals(1.0, pca.totalExplainedVarianceRatio(), 1.0e-12);
         assertEquals(2, pca.components().rows());
         assertEquals(2, pca.components().columns());
-        assertEquals(2.0, Math.abs(pca.components().get(0, 0)), 1.0);
+        assertEquals(1.0, Math.abs(pca.components().get(0, 0)), 1.0e-12);
     }
 
     @Test
