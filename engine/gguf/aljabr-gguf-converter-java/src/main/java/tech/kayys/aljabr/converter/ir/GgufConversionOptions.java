@@ -12,10 +12,9 @@ import java.util.Optional;
  * Validated options for GGUF target conversion.
  *
  * <p>An empty output type preserves each source tensor's stored type. An
- * explicit type is a requested target representation; the streaming executor
- * currently accepts it only when every source tensor already has that type.
- * Requantization is deliberately rejected until a compatible conversion
- * kernel is available.</p>
+ * explicit type is a requested target representation. The Java streaming
+ * executor currently supports F32 to F16 and Q8_0, plus source-type
+ * preservation; unsupported conversions fail before the output is committed.</p>
  */
 public record GgufConversionOptions(Optional<GgmlType> outputType) {
 
