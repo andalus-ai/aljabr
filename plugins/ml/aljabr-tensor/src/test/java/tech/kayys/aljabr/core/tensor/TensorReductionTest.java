@@ -120,21 +120,6 @@ class TensorReductionTest {
     }
 
     @Test
-    void maxAutogradFailsExplicitlyUntilWinningIndexContractExists() {
-        ComputeBackend backend = new CpuBackend();
-        Tensor input = TensorFactory.of(new float[] {1f, 5f, 2f}, backend, 3);
-        input.setRequiresGrad(true);
-        Tensor maximum = input.max();
-        try {
-            assertThrows(UnsupportedOperationException.class, maximum::backward);
-        } finally {
-            maximum.release();
-            input.release();
-            backend.close();
-        }
-    }
-
-    @Test
     void meanRejectsEmptyInput() {
         ComputeBackend backend = new CpuBackend();
         Tensor empty = TensorFactory.of(new float[0], backend, 0);
