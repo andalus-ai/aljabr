@@ -375,10 +375,8 @@ public final class LUDecomposition {
             double candidateError = backwardError(rightHandSide, candidate);
             double candidateComponentwiseError = componentwiseBackwardError(rightHandSide, candidate);
             iterations++;
-            boolean improves = candidateError < currentError
-                    || candidateComponentwiseError < currentComponentwiseError;
-            if (!improves || candidateError > currentError
-                    || candidateComponentwiseError > currentComponentwiseError) break;
+            if (!isRefinementCandidateAcceptable(currentError, currentComponentwiseError,
+                    candidateError, candidateComponentwiseError, relativeTolerance)) break;
             solution = candidate;
             currentError = candidateError;
             currentComponentwiseError = candidateComponentwiseError;
@@ -387,6 +385,32 @@ public final class LUDecomposition {
                 && currentComponentwiseError <= relativeTolerance;
         return new IterativeRefinementResult(solution, iterations, initialError,
                 currentError, initialComponentwiseError, currentComponentwiseError, converged);
+    }
+
+    /**
+     * Accepts a correction when it makes progress on an unmet error metric
+     * without allowing either metric to cross the requested tolerance.
+     *
+     * <p>A metric that already meets the tolerance may increase, but only
+     * while remaining within tolerance. This avoids rejecting useful
+     * componentwise progress solely because a satisfied normwise metric
+     * changes slightly due to rounding (and vice versa).</p>
+     */
+    static boolean isRefinementCandidateAcceptable(
+            double currentNormwiseError, double currentComponentwiseError,
+            double candidateNormwiseError, double candidateComponentwiseError,
+            double relativeTolerance) {
+        boolean normwiseAcceptable = candidateNormwiseError <= currentNormwiseError
+                || (currentNormwiseError <= relativeTolerance
+                        && candidateNormwiseError <= relativeTolerance);
+        boolean componentwiseAcceptable = candidateComponentwiseError <= currentComponentwiseError
+                || (currentComponentwiseError <= relativeTolerance
+                        && candidateComponentwiseError <= relativeTolerance);
+        boolean improvesUnmetMetric = (currentNormwiseError > relativeTolerance
+                    && candidateNormwiseError < currentNormwiseError)
+                || (currentComponentwiseError > relativeTolerance
+                    && candidateComponentwiseError < currentComponentwiseError);
+        return normwiseAcceptable && componentwiseAcceptable && improvesUnmetMetric;
     }
 
     private Vector residual(Vector rightHandSide, Vector solution) {
