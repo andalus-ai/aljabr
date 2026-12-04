@@ -120,6 +120,83 @@ class GgufTensorPayloadTransformerTest {
         return encoded.array();
     }
 
+    /**
+     * Cross-checks the packed nibble order and signed scale against llama.cpp's
+     * quantize_row_q4_0_ref implementation at the pinned reference revision.
+     */
+    @Test
+    void matchesGgmlQ4ZeroReferenceForSignedExtremaAndPackedNibbles() throws Exception {
+        Path source = temporaryDirectory.resolve("q4-reference-source.bin");
+        Path target = temporaryDirectory.resolve("q4-reference-target.bin");
+        float[] values = new float[32];
+        values[0] = -11.0f;
+        values[1] = 11.0f;
+        values[2] = -5.5f;
+        values[3] = 5.5f;
+        for (int i = 4; i < values.length; i++) {
+            values[i] = (float) (Math.sin(i * 0.73) * 8.25);
+        }
+        ByteBuffer sourceBytes = ByteBuffer.allocate(values.length * Float.BYTES)
+                .order(ByteOrder.LITTLE_ENDIAN);
+        for (float value : values) sourceBytes.putFloat(value);
+        Files.write(source, sourceBytes.array());
+
+        try (FileChannel input = FileChannel.open(source, StandardOpenOption.READ);
+             FileChannel output = FileChannel.open(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            new F32ToQ4_0TensorTransformer().transform(
+                    input, 0, sourceBytes.capacity(), output);
+        }
+
+        assertArrayEquals(ggmlQ4ZeroReference(values), Files.readAllBytes(target));
+    }
+
+    @Test
+    void encodesAllZeroQ4BlockWithZeroScaleAndNeutralNibbles() throws Exception {
+        Path source = temporaryDirectory.resolve("q4-zero-source.bin");
+        Path target = temporaryDirectory.resolve("q4-zero-target.bin");
+        Files.write(source, new byte[32 * Float.BYTES]);
+
+        try (FileChannel input = FileChannel.open(source, StandardOpenOption.READ);
+             FileChannel output = FileChannel.open(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE)) {
+            new F32ToQ4_0TensorTransformer().transform(input, 0, Files.size(source), output);
+        }
+
+        ByteBuffer encoded = ByteBuffer.wrap(Files.readAllBytes(target)).order(ByteOrder.LITTLE_ENDIAN);
+        assertEquals(0.0f, Float.float16ToFloat(encoded.getShort()));
+        while (encoded.hasRemaining()) assertEquals((byte) 0x88, encoded.get());
+    }
+
+    @Test
+    void rejectsQ4ZeroPayloadsThatDoNotContainCompleteBlocks() {
+        assertThrows(java.io.IOException.class,
+                () -> new F32ToQ4_0TensorTransformer().outputLength(31L * Float.BYTES, 31L));
+    }
+
+    private static byte[] ggmlQ4ZeroReference(float[] values) {
+        if (values.length % 32 != 0) throw new IllegalArgumentException("reference input must use full blocks");
+        ByteBuffer encoded = ByteBuffer.allocate(values.length / 32 * 18).order(ByteOrder.LITTLE_ENDIAN);
+        for (int block = 0; block < values.length / 32; block++) {
+            float absoluteMaximum = 0.0f;
+            float signedMaximum = 0.0f;
+            for (int i = 0; i < 32; i++) {
+                float value = values[block * 32 + i];
+                if (absoluteMaximum < Math.abs(value)) {
+                    absoluteMaximum = Math.abs(value);
+                    signedMaximum = value;
+                }
+            }
+            float scale = signedMaximum / -8.0f;
+            float inverseScale = scale == 0.0f ? 0.0f : 1.0f / scale;
+            encoded.putShort(Float.floatToFloat16(scale));
+            for (int i = 0; i < 16; i++) {
+                int low = Math.min(15, (int) (values[block * 32 + i] * inverseScale + 8.5f));
+                int high = Math.min(15, (int) (values[block * 32 + 16 + i] * inverseScale + 8.5f));
+                encoded.put((byte) (low | (high << 4)));
+            }
+        }
+        return encoded.array();
+    }
+
     @Test
     void encodesAllZeroQ8BlockWithoutNanScale() throws Exception {
         Path source = temporaryDirectory.resolve("zero-source.bin");
