@@ -100,17 +100,26 @@ public final class RealSchurSolver {
             }
 
             Matrix localOrthogonal;
+            boolean exceptionalShift = stagnationCount >= SchurExceptionalShift.STAGNATION_LIMIT;
             if (blockSize >= 3 && shift.hasComplexConjugatePair()) {
-                localOrthogonal = FrancisDoubleShiftQrStep.apply(active).orthogonal();
+                if (exceptionalShift) {
+                    double diagonal = active.get(blockSize - 1, blockSize - 1);
+                    double subdiagonal = active.get(blockSize - 1, blockSize - 2);
+                    double selectedShift = SchurExceptionalShift.realShift(diagonal, subdiagonal);
+                    localOrthogonal = FrancisDoubleShiftQrStep.apply(active, selectedShift).orthogonal();
+                } else {
+                    localOrthogonal = FrancisDoubleShiftQrStep.apply(active).orthogonal();
+                }
             } else {
                 double bottomDiagonal = active.get(blockSize - 1, blockSize - 1);
-                double selectedShift = stagnationCount >= SchurExceptionalShift.STAGNATION_LIMIT
-                        ? SchurExceptionalShift.realShift(bottomDiagonal, active.get(blockSize - 1, blockSize - 2))
+                double selectedShift = exceptionalShift
+                        ? SchurExceptionalShift.realShift(bottomDiagonal,
+                                active.get(blockSize - 1, blockSize - 2))
                         : selectRealShift(shift, bottomDiagonal);
                 localOrthogonal = HessenbergQrStep.singleShift(active, selectedShift).orthogonal();
-                if (stagnationCount >= SchurExceptionalShift.STAGNATION_LIMIT) {
-                    stagnationCount = 0;
-                }
+            }
+            if (exceptionalShift) {
+                stagnationCount = 0;
             }
             previousActiveStart = blockStart;
             previousActiveEnd = activeEnd;
