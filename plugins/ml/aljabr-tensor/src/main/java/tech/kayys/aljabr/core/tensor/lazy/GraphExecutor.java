@@ -437,7 +437,12 @@ public class GraphExecutor {
                     yield backend.mean(inputs.get(0).getMaterializedData());
                 yield backend.mean(inputs.get(0).getMaterializedData(), (int) args[0], (boolean) args[1]);
             }
-            case MAX -> backend.max(inputs.get(0).getMaterializedData());
+            case MAX -> {
+                ComputeBackend.MaxReductionResult reduction =
+                        backend.maxWithIndex(inputs.get(0).getMaterializedData());
+                node.setMaxReductionIndex(reduction.index());
+                yield reduction.values();
+            }
 
             // Normalization
             case SOFTMAX -> {
