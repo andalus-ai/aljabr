@@ -14,6 +14,9 @@ class PivotedQRDecompositionTest {
 
         assertEquals(2, decomposition.rank());
         assertEquals(0.9 * Math.sqrt(2.0), decomposition.rankThreshold(), 1.0e-12);
+    }
+
+    @Test
     void exposesNumericalRankDiagnostics() {
         Tolerance tolerance = Tolerance.relativeOnly(1.0e-10);
         Matrix fullRankMatrix = Matrix.of(new double[][]{
