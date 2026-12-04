@@ -157,7 +157,9 @@ public interface Tensor extends AutoCloseable {
      * Reverse-mode differentiation remains unavailable until the reduction
      * records a backend-neutral winning-index contract.
      */
-    Tensor max();
+    default Tensor max() {
+        return backend().max(this);
+    }
 
     /** Returns the element-wise sign (-1, 0, or 1; NaN is preserved). */
     default Tensor sign() {
