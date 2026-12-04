@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 import tech.kayys.aljabr.core.tensor.TensorFactory;
-import tech.kayys.aljabr.core.tensor.lazy.GraphNode;
 
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.autograd.BackwardFunction;
