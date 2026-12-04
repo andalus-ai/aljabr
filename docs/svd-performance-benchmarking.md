@@ -64,6 +64,25 @@ Use multiple forks and longer warmup/measurement windows for publishable
 comparisons; the Gradle task's defaults are intended for a practical local
 baseline, not a substitute for a controlled benchmark study.
 
+## Save machine-readable results
+
+The Gradle task can pass JMH's result format and output-file options through
+these properties:
+
+```bash
+./gradlew :plugins:ml:aljabr-linear-algebra:jmh \
+  -Pjmh.include=SingularValueDecompositionBenchmark \
+  -Pjmh.prof=gc \
+  -Pjmh.result=json \
+  -Pjmh.output=build/svd-baseline.json
+```
+
+JMH writes the JSON result to the requested path. Keep the result file with
+the commit SHA and the environment metadata listed above. Use a distinct
+output filename for each run so a new measurement does not overwrite the
+baseline. JSON results make it possible to compare benchmark parameters and
+primary/secondary metrics without scraping console output.
+
 ## Optimization decision gates
 
 1. Capture baseline latency and allocation rate for tall, wide, square,
