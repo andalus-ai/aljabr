@@ -65,6 +65,20 @@ class HessenbergQrStepTest {
     }
 
     @Test
+    void scalesInitialShiftDifferenceBeforeSubtractingLargeOppositeSigns() {
+        Matrix input = Matrix.of(new double[][]{
+                {Double.MAX_VALUE, 0.0},
+                {0.0, -Double.MAX_VALUE}
+        });
+
+        HessenbergQrStep step = HessenbergQrStep.singleShift(input, -Double.MAX_VALUE);
+
+        assertTrue(step.orthogonalityError() < 1.0e-12);
+        assertEquals(Double.MAX_VALUE, step.hessenberg().get(0, 0));
+        assertEquals(-Double.MAX_VALUE, step.hessenberg().get(1, 1));
+    }
+
+    @Test
     void rejectsInvalidShapeShiftAndNonHessenbergInput() {
         assertThrows(IllegalArgumentException.class, () ->
                 HessenbergQrStep.singleShift(Matrix.of(new double[][]{{1.0, 2.0}}), 0.0));
