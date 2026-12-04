@@ -615,6 +615,35 @@ class LUDecompositionTest {
         }
     }
 
+    @Test void exposesResidualAndBackwardErrorDiagnostics() {
+        Matrix matrix = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Vector expected = Vector.of(2.0, -1.0);
+        Vector rhs = Vector.of(7.0, 1.0);
+        Vector approximate = Vector.of(2.0, -0.9);
+
+        Vector residual = decomposition.residual(rhs, approximate);
+        assertEquals(0.1, residual.get(0), 1.0e-14);
+        assertEquals(-0.3, residual.get(1), 1.0e-14);
+        assertTrue(decomposition.backwardError(rhs, approximate) > 0.0);
+        assertTrue(decomposition.componentwiseBackwardError(rhs, approximate) > 0.0);
+
+        Vector exactResidual = decomposition.residual(rhs, expected);
+        assertEquals(0.0, exactResidual.norm2(), 0.0);
+        assertEquals(0.0, decomposition.backwardError(rhs, expected), 0.0);
+        assertEquals(0.0, decomposition.componentwiseBackwardError(rhs, expected), 0.0);
+    }
+
+    @Test void validatesInputsForPublicResidualDiagnostics() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
+        assertThrows(NullPointerException.class,
+                () -> decomposition.residual(null, Vector.of(1.0, 2.0)));
+        assertThrows(NullPointerException.class,
+                () -> decomposition.backwardError(Vector.of(1.0, 2.0), null));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.componentwiseBackwardError(Vector.of(1.0), Vector.of(1.0, 2.0)));
+    }
+
     @Test void refinedSolveReportsConvergenceForAnExactSystem() {
         Matrix a = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
         Vector expected = Vector.of(2.0, -1.0);
