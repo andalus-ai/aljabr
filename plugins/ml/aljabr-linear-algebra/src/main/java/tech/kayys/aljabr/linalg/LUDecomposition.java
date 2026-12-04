@@ -126,6 +126,40 @@ public final class LUDecomposition {
         return Double.isFinite(ratio) ? Math.max(1.0, ratio) : Double.POSITIVE_INFINITY;
     }
 
+    /**
+     * Returns the unit lower-triangular factor {@code L} in {@code P*A = L*U}.
+     * The returned matrix is an independent immutable value.
+     */
+    public Matrix lowerFactor() {
+        double[][] values = new double[size()][size()];
+        for (int row = 0; row < size(); row++) {
+            values[row][row] = 1.0;
+            for (int column = 0; column < row; column++)
+                values[row][column] = lu[row][column];
+        }
+        return Matrix.of(values);
+    }
+
+    /**
+     * Returns the upper-triangular factor {@code U} in {@code P*A = L*U}.
+     * The returned matrix is an independent immutable value.
+     */
+    public Matrix upperFactor() {
+        double[][] values = new double[size()][size()];
+        for (int row = 0; row < size(); row++)
+            for (int column = row; column < size(); column++)
+                values[row][column] = lu[row][column];
+        return Matrix.of(values);
+    }
+
+    /**
+     * Returns the row permutation used by the factorization.
+     * Row {@code i} of {@code P*A} is row {@code permutation[i]} of {@code A}.
+     */
+    public int[] permutation() {
+        return pivot.clone();
+    }
+
     public int size() { return pivot.length; }
 
     /**
