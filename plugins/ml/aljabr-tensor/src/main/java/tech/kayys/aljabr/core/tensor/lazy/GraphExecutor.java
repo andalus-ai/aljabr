@@ -135,10 +135,10 @@ public class GraphExecutor {
                     if (node.getOp() == OpType.MAX) {
                         Long winningIndex = node.getMaxReductionIndex();
                         if (winningIndex == null) {
-                            releaseAfterFailure(new UnsupportedOperationException(
-                                    "MAX backward requires backend indexed-reduction support"), gradient);
-                            throw new UnsupportedOperationException(
+                            UnsupportedOperationException unsupported = new UnsupportedOperationException(
                                     "MAX backward requires backend indexed-reduction support");
+                            releaseAfterFailure(unsupported, gradient);
+                            throw unsupported;
                         }
                         backwardArguments = new Object[] { winningIndex };
                     }
