@@ -8,7 +8,8 @@ import org.junit.jupiter.api.Test;
 class StatisticsScalingTest {
     @Test
     void preservesRepresentableProductWhenSubnormalFactorWouldUnderflowEarly() {
-        double actual = StatisticsScaling.product(Double.MIN_VALUE, 1.0e154, 1.0e154, "variance");
+        double actual = StatisticsScaling.product(
+                Double.MIN_VALUE, 1.0e154, 1.0e154, "variance");
         assertEquals(Double.MIN_VALUE * 1.0e308, actual, 1.0e-30);
     }
 
