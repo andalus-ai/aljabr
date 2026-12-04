@@ -144,7 +144,7 @@ public class GraphExecutor {
                     }
                     try {
                         inputGradients = node.getBackwardFunction().apply(
-                                node.getMaterializedData(), gradient, inputValues, node.getBackwardArguments());
+                                node.getMaterializedData(), gradient, inputValues, backwardArguments);
                     } catch (RuntimeException | Error failure) {
                         releaseAfterFailure(failure, gradient);
                         throw failure;

@@ -47,6 +47,45 @@ class GraphExecutorTest {
     }
 
     @Test
+    void maxVjpReceivesGraphOwnedWinningIndex() {
+        Shape shape = new Shape(1);
+        Tensor leaf = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "shape" -> shape;
+                    case "dtype" -> DType.F32;
+                    case "requiresGrad" -> true;
+                    case "toString" -> "DifferentiableMaxInput";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        GraphNode root = new GraphNode(
+                OpType.MAX,
+                List.of(GraphNode.constant(leaf)),
+                new Object[0],
+                shape,
+                DType.F32,
+                (forward, outputGradient, inputs, arguments) -> {
+                    assertEquals(1, arguments.length);
+                    assertEquals(2L, arguments[0],
+                            "MAX VJP must receive the saved winning index, not the node's empty forward args");
+                    return new Tensor[] { null };
+                });
+        root.setMaxReductionIndex(2L);
+        root.setMaterializedData(tensor(new AtomicInteger()));
+
+        AtomicInteger seedReleases = new AtomicInteger();
+        Tensor seed = tensorWithScalarAdd(shape, seedReleases);
+
+        new GraphExecutor(null).backward(root, seed);
+
+        assertEquals(1, seedReleases.get(),
+                "the executor-owned seed copy must be released after the VJP");
+    }
+
+    @Test
     void reluVjpUsesOutputSignAsMaskAndReleasesTheTemporaryMask() {
         AtomicInteger maskReleases = new AtomicInteger();
         Tensor mask = (Tensor) Proxy.newProxyInstance(
