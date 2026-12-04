@@ -92,6 +92,33 @@ consumers.
    microphone input, overlapping speech generation, interruption, and timing
    separately before claiming full duplex.
 
+## Qwen3-Omni audio chunk planning
+
+The first executable audio-path increment is a pure-Java
+`Qwen3OmniMoeAudioChunkPlanner`. It implements the checkpoint's model-side
+sequence geometry independently of DSP and tensor execution:
+
+- The upstream processor uses the Whisper feature-extractor contract for
+  producing audio features; the existing Aljabr Whisper frontend is therefore
+  a candidate for reuse at the PCM-to-log-Mel boundary.
+- The Omni encoder then splits the feature sequence into fixed
+  `2 * n_window` frame chunks (100 frames for the published checkpoint),
+  right-pads the final chunk, and retains each chunk's valid frame extent.
+- Three stride-2, padding-1 convolution stages produce 13 tokens from a full
+  100-frame chunk. A partial final chunk is evaluated independently, so
+  sequence lengths are chunk-aware (for example, 101 frames produce 14 tokens,
+  not 13).
+- Flattened valid-token indices remove padded CNN positions. Cumulative
+  attention boundaries are emitted at `n_window_infer` intervals (800 frames,
+  or eight full chunks for the published checkpoint).
+
+The planner intentionally does not claim to implement the audio encoder,
+convolution kernels, streaming microphone ingestion, or Talker. The Qwen3-ASR
+encoder itself is not reused: its architecture dimensions, chunk contract, and
+attention-window behavior are model-specific even though both families use a
+Whisper-compatible feature-extraction boundary. Keep DSP reuse separate from
+encoder reuse.
+
 ## Reusable audio contract requirements
 
 Audit before extending:
