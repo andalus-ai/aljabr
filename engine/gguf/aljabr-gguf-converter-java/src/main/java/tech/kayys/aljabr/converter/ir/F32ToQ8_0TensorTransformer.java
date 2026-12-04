@@ -13,10 +13,14 @@ final class F32ToQ8_0TensorTransformer implements GgufTensorPayloadTransformer {
 
     @Override
     public long outputLength(long sourceLength, long elements) throws IOException {
-        if (elements % BLOCK_VALUES != 0 || sourceLength != Math.multiplyExact(elements, Float.BYTES)) {
-            throw new IOException("Q8_0 requires F32 input with a multiple of 32 values");
+        try {
+            if (elements % BLOCK_VALUES != 0 || sourceLength != Math.multiplyExact(elements, Float.BYTES)) {
+                throw new IOException("Q8_0 requires F32 input with a multiple of 32 values");
+            }
+            return Math.multiplyExact(elements / BLOCK_VALUES, TARGET_BLOCK_BYTES);
+        } catch (ArithmeticException overflow) {
+            throw new IOException("Q8_0 tensor payload size overflows", overflow);
         }
-        return Math.multiplyExact(elements / BLOCK_VALUES, TARGET_BLOCK_BYTES);
     }
 
     @Override
@@ -45,7 +49,11 @@ final class F32ToQ8_0TensorTransformer implements GgufTensorPayloadTransformer {
             }
             float scale = absoluteMaximum / 127.0f;
             short halfScale = Float.floatToFloat16(scale);
-            if (scale != 0.0f && Float.float16ToFloat(halfScale) == 0.0f) {
+            float storedScale = Float.float16ToFloat(halfScale);
+            if (!Float.isFinite(storedScale)) {
+                throw new IOException("Q8_0 scale overflows the GGML F16 block scale");
+            }
+            if (scale != 0.0f && storedScale == 0.0f) {
                 throw new IOException("Q8_0 scale underflows the GGML F16 block scale");
             }
             output.clear();
