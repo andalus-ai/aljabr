@@ -35,6 +35,18 @@ class Qwen3OmniMoeAudioChunkPlannerTest {
     }
 
     @Test
+    void shortSamplePadsToItsLongestChunkRatherThanFullWindow() {
+        var plan = new Qwen3OmniMoeAudioChunkPlanner(config()).plan(20);
+
+        assertEquals(1, plan.chunks().size());
+        assertEquals(20, plan.chunks().getFirst().paddedFrames());
+        assertEquals(3, plan.paddedChunkTokens());
+        assertEquals(24, plan.tokensPerAttentionWindow());
+        assertArrayEquals(new int[] {0, 1, 2}, plan.validTokenIndices());
+        assertArrayEquals(new int[] {0, 3}, plan.cumulativeAttentionLengths());
+    }
+
+    @Test
     void padsOnlyFinalChunkAndRetainsItsValidExtent() {
         var plan = new Qwen3OmniMoeAudioChunkPlanner(config()).plan(101);
 
@@ -42,6 +54,7 @@ class Qwen3OmniMoeAudioChunkPlannerTest {
         assertEquals(100, plan.chunks().get(0).validFrames());
         assertEquals(1, plan.chunks().get(1).validFrames());
         assertEquals(100, plan.chunks().get(1).paddedFrames());
+        assertEquals(13, plan.paddedChunkTokens());
         assertArrayEquals(new int[] {13, 1}, plan.chunkTokenLengths());
         assertArrayEquals(sequence(13, 26), plan.validTokenIndices());
     }
