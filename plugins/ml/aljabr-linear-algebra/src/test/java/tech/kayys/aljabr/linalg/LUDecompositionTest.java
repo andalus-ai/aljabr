@@ -504,6 +504,35 @@ class LUDecompositionTest {
     }
 
 
+    @Test void illConditionedHilbertSolveDistinguishesBackwardAndForwardError() {
+        int size = 5;
+        double[][] values = new double[size][size];
+        double[] expectedValues = new double[size];
+        for (int row = 0; row < size; row++) {
+            expectedValues[row] = (row % 2 == 0 ? 1.0 : -1.0) * (row + 1.0);
+            for (int column = 0; column < size; column++)
+                values[row][column] = 1.0 / (row + column + 1.0);
+        }
+        Matrix hilbert = Matrix.of(values);
+        Vector expected = Vector.of(expectedValues);
+        Vector rhs = hilbert.multiply(expected);
+        LUDecomposition decomposition = LUDecomposition.factor(
+                hilbert, new Tolerance(0.0, 0.0));
+
+        IterativeRefinementResult result = decomposition.solveRefined(rhs, 5, 1.0e-14);
+        double forwardError = result.solution().subtract(expected).norm2()
+                / expected.norm2();
+        double conditionAmplifiedBackwardError =
+                decomposition.conditionNumber1() * result.finalBackwardError();
+
+        assertTrue(Double.isFinite(result.finalBackwardError()));
+        assertTrue(Double.isFinite(result.finalComponentwiseBackwardError()));
+        assertTrue(forwardError > result.finalBackwardError(),
+                "ill-conditioning may amplify a small backward error into a larger forward error");
+        assertTrue(forwardError <= conditionAmplifiedBackwardError * 10.0 + 1.0e-12,
+                "forward error should be consistent with the condition-amplified backward-error scale");
+    }
+
     @Test void refinedSolveReportsComponentwiseBackwardErrorForIllScaledSystem() {
         Matrix a = Matrix.of(new double[][]{{1.0e-100, 0.0}, {0.0, 1.0e100}});
         Vector expected = Vector.of(2.0, -3.0);
