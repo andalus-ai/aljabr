@@ -62,9 +62,8 @@ final class F32ToQ5_1TensorTransformer implements GgufTensorPayloadTransformer {
             if (!Float.isFinite(storedScale) || !Float.isFinite(storedMinimum)) {
                 throw new IOException("Q5_1 scale or minimum overflows the GGML F16 block header");
             }
-            if ((scale != 0.0f && storedScale == 0.0f)
-                    || (minimum != 0.0f && storedMinimum == 0.0f)) {
-                throw new IOException("Q5_1 scale or minimum underflows the GGML F16 block header");
+            if (scale != 0.0f && storedScale == 0.0f) {
+                throw new IOException("Q5_1 scale underflows the GGML F16 block header");
             }
 
             int highBits = 0;
