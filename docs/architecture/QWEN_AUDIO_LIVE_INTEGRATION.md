@@ -168,9 +168,15 @@ shape calculation. Valid-token indices use that actual padded CNN width.
 Batch-wide padding remains a batching concern and should be handled by a
 future batch planner rather than hidden in this single-sample planner.
 
-This increment stops at the audio convolution stem and `conv_out`. It does
-not yet implement sinusoidal positions, the 32 transformer layers, output
-LayerNorm/projection, or end-to-end audio encoder assembly.
+This convolution increment is now followed by the tensor-backed transformer path:
+`Qwen3OmniMoeAudioSinusoidalPositions` adds the fixed sinusoidal table to each
+chunk independently; `Qwen3OmniMoeAudioTransformerLayer` implements one
+pre-normalized non-causal attention + GELU feed-forward layer; and
+`Qwen3OmniMoeAudioTransformerStack` executes all configured layers followed
+by `ln_post`, `proj1`, GELU, and `proj2`. The stack accepts packed,
+position-enriched valid tokens and explicit cumulative attention-window
+boundaries. It deliberately leaves chunk planning, padded-token selection,
+and the PCM/log-Mel frontend as separate stages.
 
 
 ### Conv2D checkpoint mapping
@@ -184,5 +190,11 @@ layers and `ln_post/proj1/proj2` to their own components.
 `Qwen3OmniMoeAudioConv2dFrontendFactory` retains the named Aljabr parameter
 handles without copying checkpoint payloads. The factory keeps source-map
 ownership with the caller and gives the frontend independent retained handles.
+
+`Qwen3OmniMoeAudioTransformerCheckpointMapper` validates the 32 encoder
+layers plus `ln_post`, `proj1`, and `proj2` tensor names, shapes, and supported
+checkpoint dtypes. Its canonical bindings feed the layer/output-head factories.
+Each layer factory retains its own parameter handles, and the stack factory
+assembles the configured layer count without changing the caller's ownership.
 
 Reference implementation: [Hugging Face Qwen3-Omni audio encoder](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3_omni_moe/modular_qwen3_omni_moe.py).
