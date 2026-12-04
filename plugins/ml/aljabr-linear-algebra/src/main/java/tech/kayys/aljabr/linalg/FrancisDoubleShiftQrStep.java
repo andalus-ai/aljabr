@@ -33,6 +33,26 @@ public final class FrancisDoubleShiftQrStep {
      * @return transformed Hessenberg matrix and accumulated orthogonal factor
      */
     public static FrancisDoubleShiftQrStep apply(Matrix input) {
+        return apply(input, null);
+    }
+
+    /**
+     * Applies one Francis step using a repeated real exceptional shift.
+     * The shift polynomial is {@code (x - exceptionalShift)^2}; this remains
+     * a real double-shift polynomial and avoids introducing complex arithmetic.
+     *
+     * @param input square upper Hessenberg matrix
+     * @param exceptionalShift finite real shift used as a repeated root
+     * @return transformed Hessenberg matrix and accumulated orthogonal factor
+     */
+    public static FrancisDoubleShiftQrStep apply(Matrix input, double exceptionalShift) {
+        if (!Double.isFinite(exceptionalShift)) {
+            throw new IllegalArgumentException("exceptionalShift must be finite");
+        }
+        return apply(input, Double.valueOf(exceptionalShift));
+    }
+
+    private static FrancisDoubleShiftQrStep apply(Matrix input, Double exceptionalShift) {
         Objects.requireNonNull(input, "input");
         if (input.rows() != input.columns()) {
             throw new IllegalArgumentException("Francis QR step requires a square matrix");
@@ -60,8 +80,18 @@ public final class FrancisDoubleShiftQrStep {
         double b = h[n - 2][n - 1];
         double c = h[n - 1][n - 2];
         double d = h[n - 1][n - 1];
-        double trace = a + d;
-        double determinant = Math.fma(a, d, -b * c);
+        double trace;
+        double determinant;
+        if (exceptionalShift == null) {
+            trace = a + d;
+            determinant = Math.fma(a, d, -b * c);
+        } else {
+            double normalizedShift = exceptionalShift / scale;
+            trace = 2.0 * normalizedShift;
+            determinant = normalizedShift * normalizedShift;
+            requireFinite(trace, "exceptional shift trace");
+            requireFinite(determinant, "exceptional shift determinant");
+        }
 
         // First column of the trailing-block shift polynomial, expanded
         // without constructing H^2 or subtracting potentially large shifts.
