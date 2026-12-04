@@ -649,7 +649,22 @@ public final class LUDecomposition {
         return normwiseAcceptable && componentwiseAcceptable && improvesUnmetMetric;
     }
 
-    private Vector residual(Vector rightHandSide, Vector solution) {
+    /**
+     * Computes the compensated residual {@code b - A*x} for a solution vector.
+     *
+     * <p>The result is an independent vector. If a residual component cannot
+     * be represented as a finite double, this method throws
+     * {@link ArithmeticException} rather than returning a non-finite value.</p>
+     *
+     * @param rightHandSide right-hand side vector
+     * @param solution candidate solution vector
+     * @return the residual vector {@code b - A*x}
+     */
+    public Vector residual(Vector rightHandSide, Vector solution) {
+        Objects.requireNonNull(rightHandSide, "rightHandSide");
+        Objects.requireNonNull(solution, "solution");
+        if (rightHandSide.size() != size() || solution.size() != size())
+            throw new IllegalArgumentException("right-hand side and solution sizes must equal matrix size");
         double[] values = new double[size()];
         for (int row = 0; row < size(); row++) {
             double sum = rightHandSide.get(row);
@@ -693,7 +708,18 @@ public final class LUDecomposition {
      * Log-sum-exp accumulation keeps denominator evaluation finite even when
      * individual absolute products or their sum exceed the double range.
      */
-    private double componentwiseBackwardError(Vector rightHandSide, Vector solution) {
+    /**
+     * Computes the maximum componentwise backward error
+     * {@code max_i |r_i| / (|b_i| + sum_j |a_ij| |x_j|)}.
+     *
+     * <p>Denominators are accumulated in the log domain to avoid overflow
+     * when absolute products or their sum exceed the double range.</p>
+     *
+     * @param rightHandSide right-hand side vector
+     * @param solution candidate solution vector
+     * @return maximum componentwise backward error
+     */
+    public double componentwiseBackwardError(Vector rightHandSide, Vector solution) {
         Vector residual = residual(rightHandSide, solution);
         double maximum = 0.0;
         for (int row = 0; row < size(); row++) {
@@ -722,7 +748,18 @@ public final class LUDecomposition {
         return maximum + Math.log1p(Math.exp(Math.min(left, right) - maximum));
     }
 
-    private double backwardError(Vector rightHandSide, Vector solution) {
+    /**
+     * Computes the normwise backward error
+     * {@code ||b - A*x||_infinity / (||A||_infinity * ||x||_infinity + ||b||_infinity)}.
+     *
+     * <p>Norms and the denominator are evaluated in the log domain to retain
+     * scale invariance when intermediate norm products exceed double range.</p>
+     *
+     * @param rightHandSide right-hand side vector
+     * @param solution candidate solution vector
+     * @return normwise backward error
+     */
+    public double backwardError(Vector rightHandSide, Vector solution) {
         Vector residual = residual(rightHandSide, solution);
         double logResidualNorm = Double.NEGATIVE_INFINITY;
         double logRightHandSideNorm = Double.NEGATIVE_INFINITY;

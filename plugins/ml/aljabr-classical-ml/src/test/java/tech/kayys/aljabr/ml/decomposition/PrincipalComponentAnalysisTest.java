@@ -197,6 +197,54 @@ class PrincipalComponentAnalysisTest {
         assertEquals(diagnostics.conditionNumber(), diagnostics.effectiveConditionNumber(), 1e-12);
     }
 
+    @Test
+    void selectsSmallestComponentCountForCumulativeExplainedVariance() {
+        Matrix observations = Matrix.of(new double[][] {
+                {2.0, 0.0}, {-2.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}
+        });
+        PrincipalComponentAnalysis one = PrincipalComponentAnalysis.fitForExplainedVariance(
+                observations, 0.75);
+        PrincipalComponentAnalysis all = PrincipalComponentAnalysis.fitForExplainedVariance(
+                observations, 0.95);
+        PrincipalComponentAnalysis complete = PrincipalComponentAnalysis.fitForExplainedVariance(
+                observations, 1.0);
+
+        assertEquals(1, one.components().columns());
+        assertEquals(0.8, one.totalExplainedVarianceRatio(), 1e-12);
+        assertEquals(2, all.components().columns());
+        assertEquals(2, complete.components().columns());
+        assertEquals(2, complete.componentCountForExplainedVariance(1.0));
+        assertEquals(1.0, complete.cumulativeExplainedVarianceRatios()[1], 1e-12);
+        assertEquals(1, complete.componentCountForExplainedVariance(0.75));
+        assertEquals(2, complete.diagnostics().retainedComponentCount());
+    }
+
+    @Test
+    void varianceSelectionHonorsPreprocessingAndRejectsInvalidOrZeroVarianceTargets() {
+        Matrix observations = Matrix.of(new double[][] {
+                {0.0, 0.0}, {1.0, 100.0}, {2.0, 0.0}, {3.0, -100.0},
+                {4.0, 50.0}, {5.0, -50.0}
+        });
+        PrincipalComponentAnalysis standardized = PrincipalComponentAnalysis.fitForExplainedVariance(
+                observations, 0.9, PrincipalComponentAnalysisOptions.standardizedAndWhitened());
+        assertTrue(standardized.standardized());
+        assertTrue(standardized.whitened());
+        assertTrue(standardized.totalExplainedVarianceRatio() >= 0.9);
+        assertMatrixClose(observations,
+                standardized.inverseTransform(standardized.transform(observations)), 1e-9);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> PrincipalComponentAnalysis.fitForExplainedVariance(observations, 0.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> PrincipalComponentAnalysis.fitForExplainedVariance(observations, Double.NaN));
+        Matrix constant = Matrix.of(new double[][] {{2.0, 3.0}, {2.0, 3.0}, {2.0, 3.0}});
+        PrincipalComponentAnalysis zeroVariance = PrincipalComponentAnalysis.fit(constant, 2);
+        assertThrows(IllegalStateException.class,
+                () -> zeroVariance.componentCountForExplainedVariance(0.8));
+        assertThrows(IllegalStateException.class,
+                () -> PrincipalComponentAnalysis.fitForExplainedVariance(constant, 0.8));
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());

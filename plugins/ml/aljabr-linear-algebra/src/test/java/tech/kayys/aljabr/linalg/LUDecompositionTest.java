@@ -615,6 +615,35 @@ class LUDecompositionTest {
         }
     }
 
+    @Test void exposesResidualAndBackwardErrorDiagnostics() {
+        Matrix matrix = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Vector expected = Vector.of(2.0, -1.0);
+        Vector rhs = Vector.of(7.0, 1.0);
+        Vector approximate = Vector.of(2.0, -0.9);
+
+        Vector residual = decomposition.residual(rhs, approximate);
+        assertEquals(-0.1, residual.get(0), 1.0e-14);
+        assertEquals(-0.3, residual.get(1), 1.0e-14);
+        assertTrue(decomposition.backwardError(rhs, approximate) > 0.0);
+        assertTrue(decomposition.componentwiseBackwardError(rhs, approximate) > 0.0);
+
+        Vector exactResidual = decomposition.residual(rhs, expected);
+        assertEquals(0.0, exactResidual.norm2(), 0.0);
+        assertEquals(0.0, decomposition.backwardError(rhs, expected), 0.0);
+        assertEquals(0.0, decomposition.componentwiseBackwardError(rhs, expected), 0.0);
+    }
+
+    @Test void validatesInputsForPublicResidualDiagnostics() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
+        assertThrows(NullPointerException.class,
+                () -> decomposition.residual(null, Vector.of(1.0, 2.0)));
+        assertThrows(NullPointerException.class,
+                () -> decomposition.backwardError(Vector.of(1.0, 2.0), null));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.componentwiseBackwardError(Vector.of(1.0), Vector.of(1.0, 2.0)));
+    }
+
     @Test void refinedSolveReportsConvergenceForAnExactSystem() {
         Matrix a = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
         Vector expected = Vector.of(2.0, -1.0);
@@ -631,13 +660,20 @@ class LUDecompositionTest {
     }
 
     @Test void refinedSolveReportsIterationLimitSeparatelyFromConvergence() {
-        Matrix matrix = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 2.0}});
-        Vector rhs = Vector.of(1.0, 1.0);
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e16, 1.0, -1.0e16},
+                {0.0, 1.0, 0.0},
+                {0.0, 0.0, 1.0}
+        });
+        Vector rhs = Vector.of(2.0, 1.0, 1.0);
 
-        IterativeRefinementOutcome limited = LUDecomposition.factor(matrix)
-                .solveRefinedWithDiagnostics(rhs, 0, 1.0e-30);
+        IterativeRefinementOutcome limited = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0))
+                .solveRefinedWithDiagnostics(rhs, 0, 1.0e-18);
 
         assertFalse(limited.result().converged());
+        assertTrue(limited.result().initialBackwardError() > 1.0e-18,
+                "the initial solve must remain outside the requested tolerance");
         assertEquals(0, limited.result().iterations());
         assertEquals(IterativeRefinementTermination.ITERATION_LIMIT, limited.termination());
     }
