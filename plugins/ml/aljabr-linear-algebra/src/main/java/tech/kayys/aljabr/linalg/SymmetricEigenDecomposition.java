@@ -73,9 +73,7 @@ public final class SymmetricEigenDecomposition {
         // Convert the absolute tolerance to the normalized workspace scale;
         // the relative component is evaluated from the normalized matrix.
         double threshold = tolerance.absolute() / matrixScale
-                + matrix.scaledNormInfinity(tolerance.relative() / matrixScale);
-        // The expression above scales the original matrix by relative/scale,
-        // which is algebraically the relative infinity norm of the workspace.
+                + Matrix.of(a).scaledNormInfinity(tolerance.relative());
         for (int i = 0; i < n; i++) {
             for (int j = i + 1; j < n; j++) {
                 if (Math.abs(a[i][j] - a[j][i]) > threshold)
