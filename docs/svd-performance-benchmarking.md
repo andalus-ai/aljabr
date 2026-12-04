@@ -37,8 +37,10 @@ Run all SVD operations with:
 
 JMH reports each benchmark method separately (`factor`, `solve`, `solveVector`,
 and `pseudoInverse`). Compare methods only within matching shape, dimension,
-spectrum, RHS count where applicable, JDK, and machine configurations. The
+spectrum, RHS count for `solve`, JDK, and machine configurations. The
 setup-time factorization is excluded from all downstream-operation measurements.
+Because RHS count is a parameter of the solve-specific state, the other three
+methods do not incur duplicate runs for each RHS count.
 
 ## Compare matrix shapes and spectrum profiles
 
