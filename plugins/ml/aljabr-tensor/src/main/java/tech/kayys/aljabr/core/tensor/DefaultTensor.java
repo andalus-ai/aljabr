@@ -378,6 +378,15 @@ public final class DefaultTensor implements Tensor {
     }
 
     @Override
+    public Tensor max() {
+        ensureOpen();
+        if (shape.numel() == 0) {
+            throw new IllegalArgumentException("Max is undefined for an empty tensor");
+        }
+        return record(OpType.MAX, new Tensor[] { this }, new Object[0], backend.max(this));
+    }
+
+    @Override
     public Tensor sign() {
         return record(OpType.SIGN, new Tensor[] { this }, new Object[0], backend.sign(this));
     }
