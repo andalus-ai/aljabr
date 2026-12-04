@@ -348,4 +348,40 @@ class PivotedQRDecompositionTest {
                 values[row][column] *= scalar;
         return Matrix.of(values);
     }
+
+    @Test
+    void pivotsAndEstimatesRankAcrossWidelySeparatedColumnScales() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e140, 0.0, 0.0},
+                {0.0, 1.0e150, 0.0},
+                {0.0, 0.0, 1.0e-150},
+                {0.0, 0.0, 0.0}
+        });
+        Tolerance tolerance = Tolerance.relativeOnly(1.0e-12);
+
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(matrix, tolerance);
+
+        assertEquals(2, decomposition.rank());
+        assertArrayEquals(new int[]{1, 0, 2}, decomposition.permutation());
+        assertEquals(1.0e10, decomposition.diagonalConditionEstimate(), 1.0e-5);
+
+        Matrix q = decomposition.q();
+        Matrix r = decomposition.r();
+        int[] permutation = decomposition.permutation();
+        for (int row = 0; row < matrix.rows(); row++) {
+            for (int column = 0; column < matrix.columns(); column++) {
+                double reconstructed = 0.0;
+                for (int k = 0; k < matrix.columns(); k++) {
+                    reconstructed = Math.fma(q.get(row, k), r.get(k, column), reconstructed);
+                }
+                double expected = matrix.get(row, permutation[column]);
+                if (expected == 0.0) {
+                    assertEquals(0.0, reconstructed, 1.0e-12);
+                } else {
+                    assertEquals(expected / 1.0e150, reconstructed / 1.0e150, 1.0e-12);
+                }
+            }
+        }
+    }
+
 }
