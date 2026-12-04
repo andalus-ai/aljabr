@@ -203,7 +203,8 @@ public final class OnlineMultivariateStatistics {
         for (int i = 0; i < dimension; i++) {
             for (int j = i; j < dimension; j++) {
                 double normalized = coMoments[i][j] / (count - 1.0);
-                double value = StatisticsScaling.product(normalized, scales[i], scales[j], "covariance");
+                double value = StatisticsScaling.product(
+                        normalized, scales[i], scales[j], "covariance");
                 result[i][j] = value;
                 result[j][i] = value;
             }
@@ -240,5 +241,4 @@ public final class OnlineMultivariateStatistics {
             throw new IllegalStateException("cannot compute a mean from an empty accumulator");
         }
     }
-
 }
