@@ -32,7 +32,7 @@ class GraphExecutorTest {
                 OpType.MATMUL,
                 OpType.RESHAPE, OpType.SLICE, OpType.INDEX_SELECT, OpType.INDEX_ADD,
                 OpType.CAT, OpType.FLATTEN, OpType.UNSQUEEZE, OpType.SQUEEZE, OpType.TRANSPOSE,
-                OpType.MEAN, OpType.SUM,
+                OpType.MEAN, OpType.SUM, OpType.MAX,
                 OpType.RELU, OpType.SILU, OpType.GELU, OpType.SIGMOID, OpType.TANH, OpType.EXP, OpType.LOG, OpType.POW, OpType.SIGN, OpType.SQRT, OpType.ABS);
         Set<OpType> registered = EnumSet.noneOf(OpType.class);
 
