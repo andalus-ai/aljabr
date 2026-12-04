@@ -125,9 +125,11 @@ class GgufConversionOptionsTest {
             long expectedBytes = switch (outputType) {
                 case "F16" -> 512L;
                 case "Q4_0" -> 144L;
-                case "Q4_1" -> 160L;\n                case "Q4_K" -> 144L;
+                case "Q4_1" -> 160L;
+                case "Q4_K" -> 144L;
                 case "Q5_0" -> 176L;
-                case "Q5_1" -> 192L;\n                case "Q5_K" -> 176L;
+                case "Q5_1" -> 192L;
+                case "Q5_K" -> 176L;
                 case "Q6_K" -> 210L;
                 case "Q8_0" -> 272L;
                 default -> throw new IllegalArgumentException(outputType);
