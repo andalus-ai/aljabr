@@ -54,6 +54,10 @@ public final class RealSchurSolver {
         int n = matrix.rows();
         int iterations = 0;
         int activeEnd = n - 1;
+        int previousActiveStart = -1;
+        int previousActiveEnd = -1;
+        int stagnationCount = 0;
+        double previousSubdiagonal = Double.POSITIVE_INFINITY;
 
         while (activeEnd >= 0) {
             h = deflate(h, relativeTolerance);
@@ -65,6 +69,10 @@ public final class RealSchurSolver {
 
             if (blockSize == 1) {
                 activeEnd--;
+                previousActiveStart = -1;
+                previousActiveEnd = -1;
+                stagnationCount = 0;
+                previousSubdiagonal = Double.POSITIVE_INFINITY;
                 continue;
             }
 
@@ -81,13 +89,32 @@ public final class RealSchurSolver {
                 break;
             }
 
+            double subdiagonal = Math.abs(active.get(blockSize - 1, blockSize - 2));
+            if (blockStart != previousActiveStart || activeEnd != previousActiveEnd) {
+                stagnationCount = 0;
+                previousSubdiagonal = Double.POSITIVE_INFINITY;
+            } else if (subdiagonal >= 0.9 * previousSubdiagonal) {
+                stagnationCount++;
+            } else {
+                stagnationCount = 0;
+            }
+
             Matrix localOrthogonal;
             if (blockSize >= 3 && shift.hasComplexConjugatePair()) {
                 localOrthogonal = FrancisDoubleShiftQrStep.apply(active).orthogonal();
             } else {
-                double selectedShift = selectRealShift(shift, active.get(blockSize - 1, blockSize - 1));
+                double bottomDiagonal = active.get(blockSize - 1, blockSize - 1);
+                double selectedShift = stagnationCount >= SchurExceptionalShift.STAGNATION_LIMIT
+                        ? SchurExceptionalShift.realShift(bottomDiagonal, active.get(blockSize - 1, blockSize - 2))
+                        : selectRealShift(shift, bottomDiagonal);
                 localOrthogonal = HessenbergQrStep.singleShift(active, selectedShift).orthogonal();
+                if (stagnationCount >= SchurExceptionalShift.STAGNATION_LIMIT) {
+                    stagnationCount = 0;
+                }
             }
+            previousActiveStart = blockStart;
+            previousActiveEnd = activeEnd;
+            previousSubdiagonal = subdiagonal;
 
             Matrix embedded = embedOrthogonal(n, blockStart, localOrthogonal);
             h = embedded.transpose().multiply(h).multiply(embedded);
