@@ -9,6 +9,24 @@ import tech.kayys.aljabr.core.backend.ComputeBackend;
 
 class TensorReductionTest {
     @Test
+    void globalMaxBackwardRoutesGradientToFirstWinningElement() {
+        ComputeBackend backend = new CpuBackend();
+        Tensor input = TensorFactory.of(new float[] {1f, 5f, 5f, 2f}, backend, 2, 2);
+        input.setRequiresGrad(true);
+        Tensor maximum = input.max();
+        try {
+            assertArrayEquals(new float[] {5f}, maximum.toFloatArray(), 0f);
+            maximum.backward();
+            assertArrayEquals(new float[] {0f, 1f, 0f, 0f},
+                    input.grad().toFloatArray(), 1.0e-6f);
+        } finally {
+            maximum.release();
+            input.release();
+            backend.close();
+        }
+    }
+
+    @Test
     void sumSupportsPositiveAndNegativeAxesWithBothShapePolicies() {
         ComputeBackend backend = new CpuBackend();
         Tensor input = TensorFactory.of(new float[] {1f, 2f, 3f, 4f, 5f, 6f}, backend, 2, 3);
