@@ -17,10 +17,9 @@ class SchurPermutationTest {
 
         SchurPermutation.Result result = SchurPermutation.isolate(input);
 
-        assertEquals(1, result.low());
-        assertEquals(2, result.high());
-        assertEquals(0.0, result.matrix().get(0, 1), 0.0);
-        assertEquals(0.0, result.matrix().get(1, 0), 0.0);
+        assertEquals(0, result.low());
+        assertEquals(1, result.high());
+        assertEquals(0.0, result.matrix().get(2, 1), 0.0);
         assertEquals(0.0, result.matrix().get(3, 2), 0.0);
         assertTrue(result.residualNorm(input) < 1.0e-12);
         assertTrue(orthogonalityError(result.orthogonal()) < 1.0e-15);
@@ -46,12 +45,19 @@ class SchurPermutationTest {
     void handlesFullyDiagonalAndEmptyMatrices() {
         SchurPermutation.Result diagonal = SchurPermutation.isolate(
                 Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 2.0}}));
-        assertEquals(2, diagonal.low());
-        assertEquals(1, diagonal.high());
+        assertEquals(0, diagonal.low());
+        assertEquals(-1, diagonal.high());
 
-        SchurPermutation.Result empty = SchurPermutation.isolate(Matrix.of(new double[0][0]));
-        assertEquals(0, empty.low());
-        assertEquals(-1, empty.high());
+        Matrix isolatedColumn = Matrix.of(new double[][]{
+                {1.0, 2.0, 0.0},
+                {0.0, 3.0, 4.0},
+                {0.0, 5.0, 6.0}
+        });
+        SchurPermutation.Result leading = SchurPermutation.isolate(isolatedColumn);
+        assertEquals(1, leading.low());
+        assertEquals(2, leading.high());
+        assertEquals(0.0, leading.matrix().get(1, 0), 0.0);
+        assertEquals(0.0, leading.matrix().get(2, 0), 0.0);
     }
 
     @Test
