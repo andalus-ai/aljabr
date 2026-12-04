@@ -112,7 +112,6 @@ public final class StreamingGgufWriter {
                 writeFully(destination, ByteBuffer.wrap(header));
                 writePadding(destination, dataStart - header.length);
                 ByteBuffer copyBuffer = ByteBuffer.allocateDirect(COPY_BUFFER_BYTES);
-                long writtenRelative = 0;
                 for (TensorPayload tensor : orderedTensors) {
                     long targetOffset = Math.addExact(dataStart, offsets.get(tensor.name()));
                     writePadding(destination, targetOffset - destination.position());
@@ -121,9 +120,18 @@ public final class StreamingGgufWriter {
                         if (sourceEnd > source.size()) {
                             throw new IOException("Tensor '" + tensor.name() + "' source range exceeds file: " + tensor.source());
                         }
-                        if (tensor.transformer() == null) {\n                            copyRange(source, tensor.sourceOffset(), tensor.sourceLength(), destination, copyBuffer);\n                        } else {\n                            tensor.transformer().transform(source, tensor.sourceOffset(), tensor.sourceLength(), destination);\n                        }
+                        long payloadStart = destination.position();
+                        if (tensor.transformer() == null) {
+                            copyRange(source, tensor.sourceOffset(), tensor.sourceLength(), destination, copyBuffer);
+                        } else {
+                            tensor.transformer().transform(source, tensor.sourceOffset(), tensor.sourceLength(), destination);
+                        }
+                        long actualLength = destination.position() - payloadStart;
+                        if (actualLength != tensor.length()) {
+                            throw new IOException("Tensor '" + tensor.name() + "' encoder wrote "
+                                    + actualLength + " bytes; expected " + tensor.length());
+                        }
                     }
-                    writtenRelative = Math.addExact(offsets.get(tensor.name()), tensor.length());
                 }
                 long expectedFileSize = Math.addExact(dataStart, relativeOffset);
                 if (destination.position() > expectedFileSize) {
