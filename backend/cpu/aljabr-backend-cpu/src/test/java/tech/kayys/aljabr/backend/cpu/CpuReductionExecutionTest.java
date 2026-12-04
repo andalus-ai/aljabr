@@ -2,11 +2,14 @@ package tech.kayys.aljabr.backend.cpu;
 
 import org.junit.jupiter.api.Test;
 
+import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CpuReductionExecutionTest {
 
@@ -91,6 +94,81 @@ class CpuReductionExecutionTest {
                 Tensor sum = backend.sum(empty, 1, false)) {
             assertArrayEquals(new long[] {2, 3}, sum.shape().dims());
             assertArrayEquals(new float[] {0f, 0f, 0f, 0f, 0f, 0f}, sum.toFloatArray(), 0f);
+        }
+    }
+
+    @Test
+    void axisMaximumSupportsKeepDimensionsAndNegativeAxes() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1f, 7f, 3f, 4f, 2f, 6f}, backend, 2, 3);
+                Tensor rowMaxima = backend.max(input, 1, true);
+                Tensor columnMaxima = backend.max(input, -2, false)) {
+            assertArrayEquals(new long[] {2, 1}, rowMaxima.shape().dims());
+            assertArrayEquals(new float[] {7f, 6f}, rowMaxima.toFloatArray(), 0f);
+            assertArrayEquals(new long[] {3}, columnMaxima.shape().dims());
+            assertArrayEquals(new float[] {3f, 7f, 6f}, columnMaxima.toFloatArray(), 0f);
+        }
+    }
+
+    @Test
+    void indexedAxisMaximumReturnsFirstLogicalWinnerForEachOutput() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(
+                        new float[] {1f, 7f, 7f, 4f, 2f, 6f}, backend, 2, 3)) {
+            ComputeBackend.AxisMaxReductionResult result = backend.maxWithIndex(input, 1, true);
+            try (Tensor maxima = result.values()) {
+                assertArrayEquals(new long[] {2, 1}, maxima.shape().dims());
+                assertArrayEquals(new float[] {7f, 6f}, maxima.toFloatArray(), 0f);
+                assertEquals(1, result.axis());
+                assertTrue(result.keepDim());
+                assertArrayEquals(new long[] {1L, 5L}, result.winningIndices());
+            }
+        }
+    }
+
+    @Test
+    void indexedAxisMaximumUsesLogicalIndicesForTransposedViews() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(
+                        new float[] {1f, 8f, 3f, 4f, 2f, 6f}, backend, 2, 3);
+                Tensor transposed = input.transpose(0, 1)) {
+            ComputeBackend.AxisMaxReductionResult result = backend.maxWithIndex(transposed, -1, false);
+            try (Tensor maxima = result.values()) {
+                assertArrayEquals(new float[] {8f, 4f, 6f}, maxima.toFloatArray(), 0f);
+                assertEquals(1, result.axis());
+                assertFalse(result.keepDim());
+                assertArrayEquals(new long[] {1L, 3L, 5L}, result.winningIndices());
+            }
+        }
+    }
+
+    @Test
+    void indexedAxisMaximumRejectsNaNValues() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(
+                        new float[] {1f, Float.NaN, 3f, 4f}, backend, 2, 2)) {
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    IllegalArgumentException.class, () -> backend.maxWithIndex(input, 1, false));
+        }
+    }
+
+    @Test
+    void axisMaximumReadsTransposedViewsInLogicalOrder() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1f, 8f, 3f, 4f, 2f, 6f}, backend, 2, 3);
+                Tensor transposed = input.transpose(0, 1);
+                Tensor maxima = transposed.max(1, false)) {
+            assertArrayEquals(new long[] {3}, maxima.shape().dims());
+            assertArrayEquals(new float[] {8f, 4f, 6f}, maxima.toFloatArray(), 0f);
+        }
+    }
+
+    @Test
+    void axisMaximumRejectsAnEmptyReductionDimension() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor empty = TensorFactory.of(new float[0], backend, 2, 0, 3)) {
+            org.junit.jupiter.api.Assertions.assertThrows(
+                    IllegalArgumentException.class, () -> backend.max(empty, 1, false));
         }
     }
 

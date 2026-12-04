@@ -9,114 +9,124 @@ import tech.kayys.aljabr.linalg.Vector;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
- * Fitted principal component analysis using the canonical Aljabr SVD implementation.
- *
- * <p>Rows are observations and columns are features. The model centers each
- * feature, computes a thin SVD of the centered observation matrix, and keeps
- * the requested leading right singular vectors as principal directions.
- * Features are centered but not standardized.</p>
- *
- * <p>Component signs are mathematically arbitrary. Consumers should compare
- * subspaces or absolute direction alignment rather than relying on a fixed
- * sign convention.</p>
+ * Fitted principal component analysis using Aljabr's canonical decompositions.
+ * Rows are observations and columns are features. Component signs are arbitrary.
  */
 public final class PrincipalComponentAnalysis {
     private final Vector mean;
     private final Matrix components;
     private final double[] singularValues;
     private final double[] explainedVarianceRatios;
+    private final double[] featureScales;
+    private final double[] whiteningScales;
     private final int featureCount;
 
-    private PrincipalComponentAnalysis(
-            Vector mean,
-            Matrix components,
-            double[] singularValues,
-            double[] explainedVarianceRatios,
+    private PrincipalComponentAnalysis(Vector mean, Matrix components, double[] singularValues,
+            double[] explainedVarianceRatios, double[] featureScales, double[] whiteningScales,
             int featureCount) {
         this.mean = mean;
         this.components = components;
-        this.singularValues = singularValues;
-        this.explainedVarianceRatios = explainedVarianceRatios;
+        this.singularValues = singularValues.clone();
+        this.explainedVarianceRatios = explainedVarianceRatios.clone();
+        this.featureScales = featureScales.clone();
+        this.whiteningScales = whiteningScales.clone();
         this.featureCount = featureCount;
     }
 
-    /** Fits PCA using the default SVD factorization tolerance. */
+    /** Fits centered-only PCA, preserving the historical behavior. */
     public static PrincipalComponentAnalysis fit(Matrix observations, int componentCount) {
-        Objects.requireNonNull(observations, "observations");
-        return fitCentered(observations, componentCount, null);
+        return fit(observations, componentCount, PrincipalComponentAnalysisOptions.defaults());
     }
 
-    /** Fits PCA using an explicit numerical rank/convergence tolerance. */
-    public static PrincipalComponentAnalysis fit(
-            Matrix observations, int componentCount, Tolerance tolerance) {
+    /** Fits PCA with explicit preprocessing options. */
+    public static PrincipalComponentAnalysis fit(Matrix observations, int componentCount,
+            PrincipalComponentAnalysisOptions options) {
+        return fitInternal(observations, componentCount, options, null);
+    }
+
+    /** Fits centered-only PCA with an explicit decomposition tolerance. */
+    public static PrincipalComponentAnalysis fit(Matrix observations, int componentCount, Tolerance tolerance) {
         Objects.requireNonNull(tolerance, "tolerance");
-        return fitCentered(observations, componentCount, tolerance);
+        return fitInternal(observations, componentCount, PrincipalComponentAnalysisOptions.defaults(), tolerance);
     }
 
-    private static PrincipalComponentAnalysis fitCentered(
-            Matrix observations, int componentCount, Tolerance tolerance) {
+    /** Fits PCA with preprocessing options and an explicit decomposition tolerance. */
+    public static PrincipalComponentAnalysis fit(Matrix observations, int componentCount,
+            PrincipalComponentAnalysisOptions options, Tolerance tolerance) {
+        Objects.requireNonNull(tolerance, "tolerance");
+        return fitInternal(observations, componentCount, options, tolerance);
+    }
+
+    private static PrincipalComponentAnalysis fitInternal(Matrix observations, int componentCount,
+            PrincipalComponentAnalysisOptions options, Tolerance tolerance) {
         Objects.requireNonNull(observations, "observations");
-        int sampleCount = observations.rows();
-        int featureCount = observations.columns();
-        int maximumComponents = Math.min(sampleCount, featureCount);
-        if (sampleCount < 2) {
-            throw new IllegalArgumentException("PCA requires at least two observations");
-        }
+        Objects.requireNonNull(options, "options");
+        int samples = observations.rows();
+        int features = observations.columns();
+        int maximumComponents = Math.min(samples, features);
+        if (samples < 2) throw new IllegalArgumentException("PCA requires at least two observations");
         if (componentCount < 1 || componentCount > maximumComponents) {
-            throw new IllegalArgumentException(
-                    "componentCount must be between 1 and " + maximumComponents);
+            throw new IllegalArgumentException("componentCount must be between 1 and " + maximumComponents);
         }
 
         double[] means = columnMeans(observations);
         Matrix centered = center(observations, means);
-        SingularValueDecomposition decomposition = tolerance == null
-                ? SingularValueDecomposition.factor(centered)
-                : SingularValueDecomposition.factor(centered, tolerance);
-
-        double[] allSingularValues = decomposition.singularValues();
-        double[] selectedSingularValues = new double[componentCount];
-        double[] ratios = explainedVarianceRatios(allSingularValues, componentCount);
-        double[][] directions = new double[featureCount][componentCount];
-        for (int feature = 0; feature < featureCount; feature++) {
-            for (int component = 0; component < componentCount; component++) {
-                directions[feature][component] = decomposition.v().get(feature, component);
-            }
+        double[] scales = options.standardize() ? sampleScales(centered) : ones(features);
+        Matrix prepared = scaleColumns(centered, scales);
+        SingularValueDecomposition svd = tolerance == null
+                ? SingularValueDecomposition.factor(prepared)
+                : SingularValueDecomposition.factor(prepared, tolerance);
+        double[] allSingular = svd.singularValues();
+        double[] selected = new double[componentCount];
+        System.arraycopy(allSingular, 0, selected, 0, componentCount);
+        double[] ratios = explainedVarianceRatios(allSingular, componentCount);
+        double[][] directions = new double[features][componentCount];
+        for (int i = 0; i < features; i++) {
+            for (int j = 0; j < componentCount; j++) directions[i][j] = svd.v().get(i, j);
         }
-        System.arraycopy(allSingularValues, 0, selectedSingularValues, 0, componentCount);
-
-        return new PrincipalComponentAnalysis(
-                Vector.of(means), Matrix.of(directions), selectedSingularValues, ratios, featureCount);
+        double[] whitening = whiteningScales(selected, samples, options.whiten());
+        return new PrincipalComponentAnalysis(Vector.of(means), Matrix.of(directions),
+                selected, ratios, scales, whitening, features);
     }
 
-    /**
-     * Builds a PCA model from a sample covariance matrix and its observation
-     * count. Package-private so streaming PCA can reuse the same fitted model
-     * contract without materializing the original observations.
-     */
-    static PrincipalComponentAnalysis fitFromCovariance(
-            Vector mean, Matrix covariance, long sampleCount, int componentCount) {
+    /** Builds a fitted model from sample covariance without retaining observations. */
+    static PrincipalComponentAnalysis fitFromCovariance(Vector mean, Matrix covariance,
+            long sampleCount, int componentCount, PrincipalComponentAnalysisOptions options) {
         Objects.requireNonNull(mean, "mean");
         Objects.requireNonNull(covariance, "covariance");
-        if (sampleCount < 2) {
-            throw new IllegalArgumentException("PCA requires at least two observations");
-        }
+        Objects.requireNonNull(options, "options");
+        if (sampleCount < 2) throw new IllegalArgumentException("PCA requires at least two observations");
         int features = covariance.rows();
         if (covariance.columns() != features || mean.size() != features) {
             throw new IllegalArgumentException("mean and covariance dimensions must agree");
         }
         if (componentCount < 1 || componentCount > features) {
-            throw new IllegalArgumentException(
-                    "componentCount must be between 1 and " + features);
+            throw new IllegalArgumentException("componentCount must be between 1 and " + features);
         }
 
-        SymmetricEigenDecomposition decomposition = SymmetricEigenDecomposition.factor(covariance);
-        double[] eigenvalues = decomposition.eigenvalues();
-        double maximumMagnitude = 0.0;
-        for (double eigenvalue : eigenvalues) {
-            maximumMagnitude = Math.max(maximumMagnitude, Math.abs(eigenvalue));
+        double[] scales = ones(features);
+        if (options.standardize()) {
+            for (int i = 0; i < features; i++) {
+                double variance = covariance.get(i, i);
+                if (variance < 0.0 && variance > -Math.ulp(Math.abs(variance)) * 16.0) variance = 0.0;
+                if (variance < 0.0 || !Double.isFinite(variance)) {
+                    throw new ArithmeticException("invalid covariance diagonal at feature " + i);
+                }
+                if (variance > 0.0) scales[i] = Math.sqrt(variance);
+            }
         }
-        double negativeRoundoff = maximumMagnitude == 0.0
-                ? 0.0
+        double[][] normalized = new double[features][features];
+        for (int i = 0; i < features; i++) {
+            for (int j = 0; j < features; j++) {
+                normalized[i][j] = covariance.get(i, j) / scales[i] / scales[j];
+            }
+        }
+        Matrix preparedCovariance = Matrix.of(normalized);
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(preparedCovariance);
+        double[] eigenvalues = eigen.eigenvalues();
+        double maximumMagnitude = 0.0;
+        for (double value : eigenvalues) maximumMagnitude = Math.max(maximumMagnitude, Math.abs(value));
+        double negativeRoundoff = maximumMagnitude == 0.0 ? 0.0
                 : Math.ulp(maximumMagnitude) * Math.max(16.0, features * 16.0);
         for (int i = 0; i < eigenvalues.length; i++) {
             if (eigenvalues[i] < -negativeRoundoff) {
@@ -124,125 +134,93 @@ public final class PrincipalComponentAnalysis {
             }
             if (eigenvalues[i] < 0.0) eigenvalues[i] = 0.0;
         }
-
         double maximum = 0.0;
-        for (double eigenvalue : eigenvalues) maximum = Math.max(maximum, eigenvalue);
-        double scaledTotal = 0.0;
-        if (maximum > 0.0) {
-            for (double eigenvalue : eigenvalues) {
-                double scaled = eigenvalue / maximum;
-                scaledTotal = Math.fma(scaled, 1.0, scaledTotal);
-            }
-        }
+        for (double value : eigenvalues) maximum = Math.max(maximum, value);
+        double total = 0.0;
+        if (maximum > 0.0) for (double value : eigenvalues) total += value / maximum;
 
-        double[] selectedSingularValues = new double[componentCount];
+        double[] selected = new double[componentCount];
         double[] ratios = new double[componentCount];
         double[][] directions = new double[features][componentCount];
-        double sampleScale = Math.sqrt(sampleCount - 1.0);
         for (int component = 0; component < componentCount; component++) {
-            double singularValue = Math.sqrt(eigenvalues[component]) * sampleScale;
-            if (!Double.isFinite(singularValue)) {
+            selected[component] = Math.sqrt(eigenvalues[component]) * Math.sqrt(sampleCount - 1.0);
+            if (!Double.isFinite(selected[component])) {
                 throw new ArithmeticException("PCA singular value exceeds the finite double range");
             }
-            selectedSingularValues[component] = singularValue;
-            if (maximum > 0.0) {
-                double scaled = eigenvalues[component] / maximum;
-                ratios[component] = scaled / scaledTotal;
-            }
+            if (maximum > 0.0) ratios[component] = (eigenvalues[component] / maximum) / total;
             for (int feature = 0; feature < features; feature++) {
-                directions[feature][component] =
-                        decomposition.eigenvectors().get(feature, component);
+                directions[feature][component] = eigen.eigenvectors().get(feature, component);
             }
         }
-        return new PrincipalComponentAnalysis(
-                mean, Matrix.of(directions), selectedSingularValues, ratios, features);
+        return new PrincipalComponentAnalysis(mean, Matrix.of(directions), selected, ratios,
+                scales, whiteningScales(selected, sampleCount, options.whiten()), features);
     }
 
-    /**
-     * Projects observations into the retained principal-component space.
-     *
-     * @param observations rows of observations with the fitted feature count
-     * @return scores with shape observations-by-components
-     */
+    /** Projects observations into retained component space. */
     public Matrix transform(Matrix observations) {
         Objects.requireNonNull(observations, "observations");
         if (observations.columns() != featureCount) {
             throw new IllegalArgumentException("observation feature count must equal " + featureCount);
         }
-        return center(observations, mean.toArray()).multiply(components);
-    }
-
-    /**
-     * Reconstructs observations from component scores.
-     *
-     * @param scores rows of scores with one column per retained component
-     * @return reconstructed observations with the original feature count
-     */
-    public Matrix inverseTransform(Matrix scores) {
-        Objects.requireNonNull(scores, "scores");
-        if (scores.columns() != components.columns()) {
-            throw new IllegalArgumentException(
-                    "score column count must equal retained component count " + components.columns());
-        }
-        Matrix reconstructed = scores.multiply(components.transpose());
-        double[][] values = reconstructed.toArray();
-        double[] means = mean.toArray();
-        for (int row = 0; row < values.length; row++) {
-            for (int feature = 0; feature < featureCount; feature++) {
-                values[row][feature] += means[feature];
-            }
-        }
+        Matrix projected = scaleColumns(center(observations, mean.toArray()), featureScales).multiply(components);
+        if (allOne(whiteningScales)) return projected;
+        double[][] values = projected.toArray();
+        for (double[] row : values) for (int j = 0; j < row.length; j++) row[j] *= whiteningScales[j];
         return Matrix.of(values);
     }
 
-    /** Feature means used to center observations. */
-    public Vector mean() {
-        return mean;
+    /** Reconstructs observations from component scores. */
+    public Matrix inverseTransform(Matrix scores) {
+        Objects.requireNonNull(scores, "scores");
+        if (scores.columns() != components.columns()) {
+            throw new IllegalArgumentException("score column count must equal retained component count "
+                    + components.columns());
+        }
+        double[][] unwhitened = scores.toArray();
+        for (double[] row : unwhitened) {
+            for (int j = 0; j < row.length; j++) {
+                row[j] = whiteningScales[j] == 0.0 ? 0.0 : row[j] / whiteningScales[j];
+            }
+        }
+        double[][] reconstructed = Matrix.of(unwhitened).multiply(components.transpose()).toArray();
+        double[] means = mean.toArray();
+        for (int i = 0; i < reconstructed.length; i++) {
+            for (int j = 0; j < featureCount; j++) {
+                reconstructed[i][j] = reconstructed[i][j] * featureScales[j] + means[j];
+            }
+        }
+        return Matrix.of(reconstructed);
     }
 
-    /** Principal directions, shaped features-by-components. */
-    public Matrix components() {
-        return components;
-    }
-
-    /** Singular values corresponding to the retained principal directions. */
-    public double[] singularValues() {
-        return singularValues.clone();
-    }
-
-    /**
-     * Fraction of total centered sum-of-squares explained by each retained
-     * component. Values are zero when the complete input has zero variance.
-     */
-    public double[] explainedVarianceRatios() {
-        return explainedVarianceRatios.clone();
-    }
-
-    /** Sum of the explained-variance ratios for all retained components. */
+    /** Feature means used for centering. */
+    public Vector mean() { return mean; }
+    /** Principal directions in preprocessed feature space, shaped features-by-components. */
+    public Matrix components() { return components; }
+    /** Singular values corresponding to retained principal directions. */
+    public double[] singularValues() { return singularValues.clone(); }
+    /** Explained-variance fractions before whitening. */
+    public double[] explainedVarianceRatios() { return explainedVarianceRatios.clone(); }
+    /** Sum of retained explained-variance fractions. */
     public double totalExplainedVarianceRatio() {
         double total = 0.0;
         for (double ratio : explainedVarianceRatios) total += ratio;
         return total;
     }
+    /** True when feature standardization was applied during fitting. */
+    public boolean standardized() { return !allOne(featureScales); }
+    /** True when component scores are whitened. */
+    public boolean whitened() { return !allOne(whiteningScales); }
 
-    private static double[] columnMeans(Matrix observations) {
-        int rows = observations.rows();
-        int columns = observations.columns();
+    private static double[] columnMeans(Matrix matrix) {
+        int rows = matrix.rows(), columns = matrix.columns();
         double[] means = new double[columns];
         for (int column = 0; column < columns; column++) {
             double scale = 0.0;
-            for (int row = 0; row < rows; row++) {
-                scale = Math.max(scale, Math.abs(observations.get(row, column)));
-            }
+            for (int row = 0; row < rows; row++) scale = Math.max(scale, Math.abs(matrix.get(row, column)));
             if (scale == 0.0) continue;
-
-            // Sum normalized values with compensation so a large finite
-            // column cannot overflow merely while computing its mean.
-            double sum = 0.0;
-            double compensation = 0.0;
+            double sum = 0.0, compensation = 0.0;
             for (int row = 0; row < rows; row++) {
-                double value = observations.get(row, column) / scale;
-                double adjusted = value - compensation;
+                double adjusted = matrix.get(row, column) / scale - compensation;
                 double next = sum + adjusted;
                 compensation = (next - sum) - adjusted;
                 sum = next;
@@ -252,36 +230,81 @@ public final class PrincipalComponentAnalysis {
         return means;
     }
 
-    private static Matrix center(Matrix observations, double[] means) {
-        double[][] centered = observations.toArray();
-        for (int row = 0; row < observations.rows(); row++) {
-            for (int column = 0; column < observations.columns(); column++) {
-                centered[row][column] -= means[column];
-                if (!Double.isFinite(centered[row][column])) {
-                    throw new ArithmeticException(
-                            "centered observation is outside the finite double range at ("
-                                    + row + ", " + column + ")");
-                }
+    private static Matrix center(Matrix matrix, double[] means) {
+        double[][] values = matrix.toArray();
+        for (int i = 0; i < values.length; i++) for (int j = 0; j < means.length; j++) {
+            values[i][j] -= means[j];
+            if (!Double.isFinite(values[i][j])) {
+                throw new ArithmeticException("centered observation is outside finite double range");
             }
         }
-        return Matrix.of(centered);
+        return Matrix.of(values);
     }
 
-    private static double[] explainedVarianceRatios(double[] singularValues, int componentCount) {
-        double maximum = 0.0;
-        for (double singularValue : singularValues) maximum = Math.max(maximum, singularValue);
-        double[] ratios = new double[componentCount];
-        if (maximum == 0.0) return ratios;
-
-        double scaledSumSquares = 0.0;
-        for (double singularValue : singularValues) {
-            double scaled = singularValue / maximum;
-            scaledSumSquares = Math.fma(scaled, scaled, scaledSumSquares);
+    /** Returns divisors for sample standard deviation; constant columns use one. */
+    private static double[] sampleScales(Matrix centered) {
+        int rows = centered.rows(), columns = centered.columns();
+        double[] scales = ones(columns);
+        for (int j = 0; j < columns; j++) {
+            double maximum = 0.0;
+            for (int i = 0; i < rows; i++) maximum = Math.max(maximum, Math.abs(centered.get(i, j)));
+            if (maximum == 0.0) continue;
+            double sumSquares = 0.0;
+            for (int i = 0; i < rows; i++) {
+                double value = centered.get(i, j) / maximum;
+                sumSquares = Math.fma(value, value, sumSquares);
+            }
+            double factor = Math.sqrt(sumSquares / (rows - 1.0));
+            scales[j] = maximum * factor;
+            if (!Double.isFinite(scales[j]) || scales[j] == 0.0) {
+                throw new ArithmeticException("feature standard deviation is outside finite double range");
+            }
         }
-        for (int component = 0; component < componentCount; component++) {
-            double scaled = singularValues[component] / maximum;
-            ratios[component] = (scaled * scaled) / scaledSumSquares;
+        return scales;
+    }
+
+    private static Matrix scaleColumns(Matrix matrix, double[] scales) {
+        double[][] values = matrix.toArray();
+        for (int i = 0; i < values.length; i++) for (int j = 0; j < scales.length; j++) {
+            values[i][j] /= scales[j];
+        }
+        return Matrix.of(values);
+    }
+
+    private static double[] whiteningScales(double[] singular, long samples, boolean whiten) {
+        double[] result = ones(singular.length);
+        if (!whiten) return result;
+        double numerator = Math.sqrt(samples - 1.0);
+        for (int i = 0; i < singular.length; i++) {
+            result[i] = singular[i] == 0.0 ? 0.0 : numerator / singular[i];
+        }
+        return result;
+    }
+
+    private static double[] explainedVarianceRatios(double[] singular, int retained) {
+        double maximum = 0.0;
+        for (double value : singular) maximum = Math.max(maximum, value);
+        double[] ratios = new double[retained];
+        if (maximum == 0.0) return ratios;
+        double sum = 0.0;
+        for (double value : singular) {
+            double scaled = value / maximum;
+            sum = Math.fma(scaled, scaled, sum);
+        }
+        for (int i = 0; i < retained; i++) {
+            double scaled = singular[i] / maximum;
+            ratios[i] = scaled * scaled / sum;
         }
         return ratios;
+    }
+
+    private static double[] ones(int size) {
+        double[] values = new double[size];
+        java.util.Arrays.fill(values, 1.0);
+        return values;
+    }
+    private static boolean allOne(double[] values) {
+        for (double value : values) if (value != 1.0) return false;
+        return true;
     }
 }
