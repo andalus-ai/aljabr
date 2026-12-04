@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class Qwen3OmniMoeAudioConv2dCheckpointMapperTest {
     private static Qwen3OmniMoeConfig.AudioEncoderConfig config() {
         return new Qwen3OmniMoeConfig.AudioEncoderConfig(
-                8, 1, 2, 16, 128, 12, 480, 500,
+                1280, 32, 20, 5120, 128, 2048, 480, 500,
                 50, 800, 1500, 0.0);
     }
 
@@ -23,7 +23,7 @@ class Qwen3OmniMoeAudioConv2dCheckpointMapperTest {
                 expected.get("thinker.audio_tower.conv2d1.weight").shape());
         assertArrayEquals(new int[]{480, 480, 3, 3},
                 expected.get("thinker.audio_tower.conv2d3.weight").shape());
-        assertArrayEquals(new int[]{8, 7680},
+        assertArrayEquals(new int[]{1280, 7680},
                 expected.get("thinker.audio_tower.conv_out.weight").shape());
         assertEquals("audio.projection.weight",
                 expected.get("thinker.audio_tower.conv_out.weight").parameterName());
