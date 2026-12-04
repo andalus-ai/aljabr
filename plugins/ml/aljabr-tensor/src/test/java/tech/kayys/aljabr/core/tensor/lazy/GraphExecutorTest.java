@@ -107,7 +107,7 @@ class GraphExecutorTest {
                     case "dtype" -> DType.F32;
                     case "device" -> DeviceType.CPU;
                     case "requiresGrad" -> true;
-                    case "grad" -> accumulatedGradient;
+                    case "grad" -> leafOwnedGradient.get() != null ? leafOwnedGradient.get() : accumulatedGradient;
                     case "setGrad" -> {
                         leafOwnedGradient.set((Tensor) args[0]);
                         throw replacementFailure;
