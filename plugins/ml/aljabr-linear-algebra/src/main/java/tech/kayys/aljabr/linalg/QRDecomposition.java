@@ -35,7 +35,9 @@ public final class QRDecomposition {
         if (m < n) throw new IllegalArgumentException("QR factorization requires rows >= columns");
         double[][] qr = matrix.toArray();
         double[] tau = new double[n];
-        double threshold = tolerance.absolute() + matrix.scaledNormInfinity(tolerance.relative());
+        // Use the largest input column 2-norm, matching the scale of each
+        // Householder pivot check.
+        double threshold = tolerance.absolute() + tolerance.relative() * matrix.maxColumnNorm();
 
         for (int k = 0; k < n; k++) {
             StableNorm columnNorm = new StableNorm();
