@@ -18,6 +18,26 @@ every result.
   -Pjmh.include=SingularValueDecompositionBenchmark
 ```
 
+## Benchmark downstream operations
+
+The SVD benchmark also measures `solve` (four right-hand sides) and
+`pseudoInverse`. Their factorization is prepared once during JMH trial setup,
+so these benchmarks isolate the downstream operation. `solve` measures the
+public multi-RHS least-squares API, including its residual diagnostics; it is
+not a factorization-plus-solve measurement.
+
+Run all SVD operations with:
+
+```bash
+./gradlew :plugins:ml:aljabr-linear-algebra:jmh \\
+  -Pjmh.include=SingularValueDecompositionBenchmark
+```
+
+JMH reports each benchmark method separately (`factor`, `solve`, and
+`pseudoInverse`). Compare methods only within matching shape, dimension,
+spectrum, JDK, and machine configurations. The setup-time factorization is
+excluded from `solve` and `pseudoInverse` measurements.
+
 ## Compare matrix shapes and spectrum profiles
 
 ```bash
