@@ -402,6 +402,18 @@ public final class DefaultTensor implements Tensor {
     }
 
     @Override
+    public Tensor max(int dim, boolean keepDim) {
+        ensureOpen();
+        if (requiresGrad()) {
+            throw new UnsupportedOperationException(
+                    "Axis-wise MAX autograd requires indexed reduction metadata and is not yet supported");
+        }
+        int axis = TensorOperationValidator.validateReduction(shape, dim, true).axis();
+        return record(OpType.MAX, new Tensor[] { this }, new Object[] { axis, keepDim },
+                backend.max(this, axis, keepDim));
+    }
+
+    @Override
     public Tensor sign() {
         return record(OpType.SIGN, new Tensor[] { this }, new Object[0], backend.sign(this));
     }
