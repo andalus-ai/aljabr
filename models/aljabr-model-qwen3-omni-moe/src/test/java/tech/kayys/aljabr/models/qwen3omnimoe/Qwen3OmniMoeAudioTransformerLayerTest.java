@@ -117,7 +117,7 @@ class Qwen3OmniMoeAudioTransformerLayerTest {
         target.put(prefix + ".bias", zeros(backend, output));
     }
 
-    private static Tensor zeros(CpuBackend backend, int... shape) {
+    private static Tensor zeros(CpuBackend backend, long... shape) {
         return TensorFactory.zeros(backend, shape);
     }
 

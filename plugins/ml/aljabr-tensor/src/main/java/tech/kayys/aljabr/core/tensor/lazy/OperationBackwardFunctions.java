@@ -38,6 +38,7 @@ public final class OperationBackwardFunctions {
             case INDEX_ADD -> OperationBackwardFunctions::indexAdd;
             case CAT -> OperationBackwardFunctions::cat;
             case MEAN -> OperationBackwardFunctions::mean;
+            case MAX -> OperationBackwardFunctions::max;
             case SUM -> OperationBackwardFunctions::sum;
             case RELU -> OperationBackwardFunctions::relu;
             case SILU -> OperationBackwardFunctions::silu;
@@ -48,6 +49,7 @@ public final class OperationBackwardFunctions {
             case LOG -> OperationBackwardFunctions::log;
             case POW -> OperationBackwardFunctions::pow;
             case SIGN -> OperationBackwardFunctions::sign;
+            case ABS -> OperationBackwardFunctions::abs;
             case SQRT -> OperationBackwardFunctions::sqrt;
             default -> null;
         };
@@ -246,6 +248,56 @@ public final class OperationBackwardFunctions {
             leftTranspose.release();
             if (leftExpandedGradient != null) leftExpandedGradient.release();
             if (rightExpandedGradient != null) rightExpandedGradient.release();
+        }
+    }
+
+    /**
+     * Global MAX routes the scalar upstream gradient to the backend-selected
+     * first winning logical element. The saved index is supplied by GraphNode
+     * metadata through the executor, not recomputed from potentially-mutated input.
+     */
+    private static Tensor[] max(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        if (arguments.length == 0 || !(arguments[0] instanceof Long winningIndex)) {
+            throw new UnsupportedOperationException(
+                    "MAX backward requires a recorded winning-index reduction result");
+        }
+        Tensor input = inputs.get(0);
+        if (winningIndex >= input.numel()) {
+            throw new IllegalStateException("Recorded MAX index " + winningIndex
+                    + " is outside input element count " + input.numel());
+        }
+        int index;
+        try {
+            index = Math.toIntExact(winningIndex);
+        } catch (ArithmeticException tooLarge) {
+            throw new UnsupportedOperationException(
+                    "MAX backward currently requires an I32-addressable winning index", tooLarge);
+        }
+
+        Tensor indices = TensorFactory.of(new int[] { index }, input.backend(), 1);
+        Tensor zeroLike = null;
+        Tensor zeros = null;
+        Tensor scattered = null;
+        try {
+            zeroLike = input.zerosLike();
+            zeros = zeroLike.reshape(input.numel());
+            scattered = zeros.indexAdd(0, indices, gradient);
+            Tensor inputGradient = scattered.reshape(input.shape().dims());
+            scattered.release();
+            scattered = null;
+            return new Tensor[] { inputGradient };
+        } catch (RuntimeException | Error failure) {
+            if (scattered != null) {
+                try { scattered.release(); } catch (RuntimeException | Error cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+            throw failure;
+        } finally {
+            indices.release();
+            if (zeros != null) zeros.release();
+            if (zeroLike != null) zeroLike.release();
         }
     }
 
@@ -591,6 +643,21 @@ public final class OperationBackwardFunctions {
 
     private static Tensor[] log(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         return new Tensor[] { gradient.div(inputs.get(0)) };
+    }
+
+    /**
+     * The element-wise absolute value has derivative sign(x) away from zero.
+     * At zero this rule chooses the conventional zero subgradient. NaN
+     * behavior follows the backend's sign operation.
+     */
+    private static Tensor[] abs(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor sign = inputs.get(0).sign();
+        try {
+            return new Tensor[] { gradient.mul(sign) };
+        } finally {
+            sign.release();
+        }
     }
 
     /** The sign function has zero derivative almost everywhere; use zero as its VJP. */

@@ -15,14 +15,14 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.infra.Blackhole;
 
 /**
- * Establishes a reproducible baseline for the one-sided Jacobi SVD.
+ * Reproducible baseline for the one-sided Jacobi SVD.
  *
- * <p>Input generation is performed once per trial and excluded from the
- * measured operation. The shape and spectrum parameters cover tall, wide,
- * and square matrices with ordinary, graded, and rank-deficient columns.
- * Run with {@code ./gradlew :plugins:ml:aljabr-linear-algebra:jmh (alongside the QR benchmarks)}.</p>
+ * <p>Controlled profiles are generated as Q * diag(sigma) * P^T, where Q
+ * and P have orthonormal columns. This makes the requested spectrum explicit
+ * instead of relying on column scaling as a proxy for singular values.</p>
  */
 @State(Scope.Thread)
 @BenchmarkMode(Mode.AverageTime)
@@ -37,7 +37,7 @@ public class SingularValueDecompositionBenchmark {
     @Param({"64", "256"})
     public int dimension;
 
-    @Param({"random", "graded", "rank-deficient"})
+    @Param({"random", "graded", "ill-conditioned", "rank-deficient"})
     public String spectrum;
 
     private Matrix matrix;
@@ -47,34 +47,103 @@ public class SingularValueDecompositionBenchmark {
         int rows = "wide".equals(shape) ? dimension : dimension * 2;
         int columns = "tall".equals(shape) ? dimension
                 : "wide".equals(shape) ? dimension * 2 : dimension;
-        if ("square".equals(shape)) rows = columns = dimension;
+        if ("square".equals(shape)) {
+            rows = columns = dimension;
+        }
+
+        SplittableRandom random = new SplittableRandom(0x5356444a4d48L);
+        matrix = "random".equals(spectrum)
+                ? randomMatrix(rows, columns, random)
+                : prescribedSpectrumMatrix(rows, columns, random, spectrum);
+    }
+
+    private static Matrix randomMatrix(int rows, int columns, SplittableRandom random) {
+        double[][] values = new double[rows][columns];
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                values[row][column] = random.nextDouble(-1.0, 1.0);
+            }
+        }
+        return Matrix.of(values);
+    }
+
+    private static Matrix prescribedSpectrumMatrix(
+            int rows, int columns, SplittableRandom random, String profile) {
+        int rankDimension = Math.min(rows, columns);
+        double[][] left = orthonormalColumns(rows, rankDimension, random);
+        double[][] right = orthonormalColumns(columns, rankDimension, random);
+        double[] singularValues = new double[rankDimension];
+
+        int nonZeroCount = "rank-deficient".equals(profile)
+                ? Math.max(1, rankDimension * 3 / 4)
+                : rankDimension;
+        double smallest = "ill-conditioned".equals(profile) ? 1.0e-12 : 1.0e-8;
+        for (int i = 0; i < rankDimension; i++) {
+            if (i >= nonZeroCount) {
+                singularValues[i] = 0.0;
+            } else if ("rank-deficient".equals(profile)) {
+                singularValues[i] = 1.0 - 0.5 * i / Math.max(1, nonZeroCount - 1);
+            } else {
+                double exponent = (double) i / Math.max(1, rankDimension - 1);
+                singularValues[i] = Math.pow(smallest, exponent);
+            }
+        }
 
         double[][] values = new double[rows][columns];
-        SplittableRandom random = new SplittableRandom(0x5356444a4d48L);
-        int independentColumns = Math.max(1, columns / 2);
-        double[][] independent = new double[rows][independentColumns];
         for (int row = 0; row < rows; row++) {
-            for (int column = 0; column < independentColumns; column++) {
-                independent[row][column] = random.nextDouble(-1.0, 1.0);
+            for (int column = 0; column < columns; column++) {
+                double value = 0.0;
+                for (int k = 0; k < rankDimension; k++) {
+                    value = Math.fma(left[row][k] * singularValues[k],
+                            right[column][k], value);
+                }
+                values[row][column] = value;
             }
         }
+        return Matrix.of(values);
+    }
 
+    /**
+     * Builds a matrix with orthonormal columns using twice-reorthogonalized
+     * modified Gram-Schmidt. The dimensions used here are small benchmark
+     * setup data and are excluded from the measured operation.
+     */
+    private static double[][] orthonormalColumns(
+            int rows, int columns, SplittableRandom random) {
+        double[][] result = new double[rows][columns];
         for (int column = 0; column < columns; column++) {
-            double scale = "graded".equals(spectrum)
-                    ? 1.0 / (1.0 + column)
-                    : 1.0;
             for (int row = 0; row < rows; row++) {
-                double value = "rank-deficient".equals(spectrum)
-                        ? independent[row][column % independentColumns]
-                        : random.nextDouble(-1.0, 1.0);
-                values[row][column] = value * scale;
+                result[row][column] = random.nextDouble(-1.0, 1.0);
+            }
+            for (int pass = 0; pass < 2; pass++) {
+                for (int previous = 0; previous < column; previous++) {
+                    double projection = 0.0;
+                    for (int row = 0; row < rows; row++) {
+                        projection = Math.fma(
+                                result[row][previous], result[row][column], projection);
+                    }
+                    for (int row = 0; row < rows; row++) {
+                        result[row][column] = Math.fma(
+                                -projection, result[row][previous], result[row][column]);
+                    }
+                }
+            }
+            double norm = 0.0;
+            for (int row = 0; row < rows; row++) {
+                norm = Math.hypot(norm, result[row][column]);
+            }
+            if (!(norm > 0.0)) {
+                throw new IllegalStateException("failed to construct benchmark orthogonal factor");
+            }
+            for (int row = 0; row < rows; row++) {
+                result[row][column] /= norm;
             }
         }
-        matrix = Matrix.of(values);
+        return result;
     }
 
     @Benchmark
-    public int factor() {
-        return SingularValueDecomposition.factor(matrix).singularValues().length;
+    public void factor(Blackhole blackhole) {
+        blackhole.consume(SingularValueDecomposition.factor(matrix));
     }
 }

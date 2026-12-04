@@ -5,6 +5,29 @@ import tech.kayys.aljabr.numerics.Tolerance;
 import static org.junit.jupiter.api.Assertions.*;
 
 class LUDecompositionTest {
+
+    @Test void pivotGrowthFactorIsOneForIdentityAndScaleInvariant() {
+        Matrix identity = Matrix.identity(4);
+        Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
+
+        assertEquals(1.0, LUDecomposition.factor(identity).pivotGrowthFactor(), 1.0e-12);
+        assertEquals(1.0, LUDecomposition.factor(identity.scale(1.0e-80), zeroTolerance)
+                .pivotGrowthFactor(), 1.0e-12);
+        assertEquals(1.0, LUDecomposition.factor(identity.scale(1.0e80), zeroTolerance)
+                .pivotGrowthFactor(), 1.0e-12);
+    }
+
+    @Test void pivotGrowthFactorDetectsWilkinsonEliminationGrowth() {
+        Matrix wilkinson = Matrix.of(new double[][]{
+                {1.0, 0.0, 0.0, 1.0},
+                {-1.0, 1.0, 0.0, 1.0},
+                {-1.0, -1.0, 1.0, 1.0},
+                {-1.0, -1.0, -1.0, 1.0}
+        });
+
+        assertEquals(8.0, LUDecomposition.factor(wilkinson).pivotGrowthFactor(), 1.0e-12);
+    }
+
     @Test void solvesSystemWithPivoting() {
         Matrix a = Matrix.of(new double[][]{{0, 2}, {1, 1}});
         Vector b = Vector.of(4, 3);
@@ -22,6 +45,28 @@ class LUDecompositionTest {
         assertEquals(1.0, identity.conditionNumber1(), 1.0e-12);
         assertEquals(1.0, identity.reciprocalConditionNumber1(), 1.0e-12);
         assertEquals(1.0, scaledIdentity.conditionNumber1(), 1.0e-12);
+    }
+
+    @Test void pivotGrowthFactorIsOneForIdentityAndScaleInvariant() {
+        Matrix identity = Matrix.identity(3);
+        double expected = LUDecomposition.factor(identity).pivotGrowthFactor();
+
+        assertEquals(1.0, expected, 1.0e-12);
+        assertEquals(expected,
+                LUDecomposition.factor(identity.scale(1.0e-100)).pivotGrowthFactor(),
+                1.0e-12);
+        assertEquals(expected,
+                LUDecomposition.factor(identity.scale(1.0e100)).pivotGrowthFactor(),
+                1.0e-12);
+    }
+
+    @Test void pivotGrowthFactorMeasuresEliminationElementAmplification() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0, 1.0},
+                {1.0, -1.0}
+        });
+
+        assertEquals(2.0, LUDecomposition.factor(matrix).pivotGrowthFactor(), 1.0e-12);
     }
 
     @Test void conditionNumberUsesTheMatrixOneNormAndInverseSolves() {
@@ -127,6 +172,29 @@ class LUDecompositionTest {
         assertTrue(pivotedEstimate >= 0.5 * pivotedLu.conditionNumber1());
     }
 
+    @Test void conditionEstimatorIsScaleInvariantForIllConditionedMatrix() {
+        double[][] values = new double[5][5];
+        for (int row = 0; row < 5; row++)
+            for (int column = 0; column < 5; column++)
+                values[row][column] = 1.0 / (row + column + 1.0);
+        Matrix hilbert = Matrix.of(values);
+        Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
+
+        LUDecomposition baseline = LUDecomposition.factor(hilbert, zeroTolerance);
+        LUDecomposition smallScale = LUDecomposition.factor(hilbert.scale(1.0e-80), zeroTolerance);
+        LUDecomposition largeScale = LUDecomposition.factor(hilbert.scale(1.0e80), zeroTolerance);
+
+        double expectedEstimate = baseline.estimateConditionNumber1();
+        assertEquals(expectedEstimate, smallScale.estimateConditionNumber1(),
+                expectedEstimate * 1.0e-9);
+        assertEquals(expectedEstimate, largeScale.estimateConditionNumber1(),
+                expectedEstimate * 1.0e-9);
+        assertEquals(baseline.conditionNumber1(), smallScale.conditionNumber1(),
+                baseline.conditionNumber1() * 1.0e-9);
+        assertEquals(baseline.conditionNumber1(), largeScale.conditionNumber1(),
+                baseline.conditionNumber1() * 1.0e-9);
+    }
+
     @Test void conditionEstimatorMatchesKnownHilbertFiveConditionNumber() {
         double[][] values = new double[5][5];
         for (int row = 0; row < 5; row++)
@@ -136,6 +204,26 @@ class LUDecompositionTest {
 
         assertEquals(943656.0, decomposition.conditionNumber1(), 1.0e-3);
         assertEquals(943656.0, decomposition.estimateConditionNumber1(), 1.0e-2);
+    }
+
+    @Test void conditionEstimatorRetainsSignalForAdversarialCancellationMatrix() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {-1.0, -2.0, 0.0, 2.0, -3.0, -2.0},
+                {-3.0, 3.0, -3.0, 3.0, 1.0, -2.0},
+                {1.0, 3.0, 1.0, 2.0, -2.0, -3.0},
+                {3.0, -2.0, 2.0, -1.0, 0.0, -1.0},
+                {0.0, -1.0, 0.0, 2.0, -2.0, -2.0},
+                {1.0, -3.0, -1.0, 1.0, 0.0, -1.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+
+        double exact = decomposition.conditionNumber1();
+        double estimate = decomposition.estimateConditionNumber1();
+
+        assertEquals(157.705882352941, exact, 1.0e-9);
+        assertTrue(estimate <= exact * (1.0 + 1.0e-12));
+        assertTrue(estimate >= 0.2 * exact,
+                "orthogonal sign probe should avoid severe underestimation on this cancellation case");
     }
 
     @Test void conditionEstimatorBoundsAnAdversarialTriangularMatrix() {
@@ -367,6 +455,45 @@ class LUDecompositionTest {
         assertEquals(expected.get(1), result.solution().get(1), 1.0e-12);
     }
 
+    @Test void refinedSolveReportsIterationLimitSeparatelyFromConvergence() {
+        Matrix matrix = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 2.0}});
+        Vector rhs = Vector.of(1.0, 1.0);
+
+        IterativeRefinementOutcome limited = LUDecomposition.factor(matrix)
+                .solveRefinedWithDiagnostics(rhs, 0, 1.0e-30);
+
+        assertFalse(limited.result().converged());
+        assertEquals(0, limited.result().iterations());
+        assertEquals(IterativeRefinementTermination.ITERATION_LIMIT, limited.termination());
+    }
+
+    @Test void refinedSolveReportsStagnationSeparatelyFromIterationLimit() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e16, 1.0, -1.0e16},
+                {0.0, 1.0, 0.0},
+                {0.0, 0.0, 1.0}
+        });
+        Vector rhs = Vector.of(2.0, 1.0, 1.0);
+
+        IterativeRefinementOutcome outcome = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0))
+                .solveRefinedWithDiagnostics(rhs, 5, 1.0e-18);
+
+        assertFalse(outcome.result().converged());
+        assertEquals(1, outcome.result().iterations());
+        assertEquals(IterativeRefinementTermination.STAGNATED, outcome.termination());
+    }
+
+    @Test void refinedSolveReportsConvergedTermination() {
+        Matrix matrix = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        Vector expected = Vector.of(2.0, -1.0);
+        IterativeRefinementOutcome outcome = LUDecomposition.factor(matrix)
+                .solveRefinedWithDiagnostics(matrix.multiply(expected), 5, 1.0e-14);
+
+        assertTrue(outcome.result().converged());
+        assertEquals(IterativeRefinementTermination.CONVERGED, outcome.termination());
+    }
+
     @Test void refinementResidualRetainsSmallTermsAcrossLargeCancellation() {
         Matrix matrix = Matrix.of(new double[][]{
                 {1.0e16, 1.0, -1.0e16},
@@ -387,6 +514,32 @@ class LUDecompositionTest {
                 "a residual above the requested tolerance must not be reported as converged");
     }
 
+    @Test void refinementAcceptanceAllowsSatisfiedMetricToVaryWithinTolerance() {
+        assertTrue(LUDecomposition.isRefinementCandidateAcceptable(
+                1.0e-15, 1.0e-8,
+                5.0e-15, 1.0e-10,
+                1.0e-12),
+                "a satisfied normwise metric may vary within tolerance while componentwise error improves");
+    }
+
+    @Test void refinementAcceptanceRejectsToleranceRegressionAndStagnation() {
+        assertFalse(LUDecomposition.isRefinementCandidateAcceptable(
+                1.0e-15, 1.0e-8,
+                2.0e-12, 1.0e-10,
+                1.0e-12),
+                "a candidate must not push an already-satisfied metric above tolerance");
+        assertFalse(LUDecomposition.isRefinementCandidateAcceptable(
+                1.0e-8, 1.0e-8,
+                1.0e-8, 1.0e-8,
+                1.0e-12),
+                "a candidate with no backward-error improvement is stagnation");
+        assertFalse(LUDecomposition.isRefinementCandidateAcceptable(
+                1.0e-8, 1.0e-8,
+                1.1e-8, 1.0e-8,
+                1.0e-12),
+                "a candidate that worsens an unmet metric must be rejected");
+    }
+
     @Test void refinedSolveValidatesItsControls() {
         LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
         assertThrows(IllegalArgumentException.class,
@@ -395,6 +548,35 @@ class LUDecompositionTest {
                 () -> decomposition.solveRefined(Vector.of(1.0, 2.0), 2, 0.0));
     }
 
+
+    @Test void illConditionedHilbertSolveDistinguishesBackwardAndForwardError() {
+        int size = 5;
+        double[][] values = new double[size][size];
+        double[] expectedValues = new double[size];
+        for (int row = 0; row < size; row++) {
+            expectedValues[row] = (row % 2 == 0 ? 1.0 : -1.0) * (row + 1.0);
+            for (int column = 0; column < size; column++)
+                values[row][column] = 1.0 / (row + column + 1.0);
+        }
+        Matrix hilbert = Matrix.of(values);
+        Vector expected = Vector.of(expectedValues);
+        Vector rhs = hilbert.multiply(expected);
+        LUDecomposition decomposition = LUDecomposition.factor(
+                hilbert, new Tolerance(0.0, 0.0));
+
+        IterativeRefinementResult result = decomposition.solveRefined(rhs, 5, 1.0e-14);
+        double forwardError = result.solution().subtract(expected).norm2()
+                / expected.norm2();
+        double conditionAmplifiedBackwardError =
+                decomposition.conditionNumber1() * result.finalBackwardError();
+
+        assertTrue(Double.isFinite(result.finalBackwardError()));
+        assertTrue(Double.isFinite(result.finalComponentwiseBackwardError()));
+        assertTrue(forwardError > result.finalBackwardError(),
+                "ill-conditioning may amplify a small backward error into a larger forward error");
+        assertTrue(forwardError <= conditionAmplifiedBackwardError * 10.0 + 1.0e-12,
+                "forward error should be consistent with the condition-amplified backward-error scale");
+    }
 
     @Test void refinedSolveReportsComponentwiseBackwardErrorForIllScaledSystem() {
         Matrix a = Matrix.of(new double[][]{{1.0e-100, 0.0}, {0.0, 1.0e100}});
