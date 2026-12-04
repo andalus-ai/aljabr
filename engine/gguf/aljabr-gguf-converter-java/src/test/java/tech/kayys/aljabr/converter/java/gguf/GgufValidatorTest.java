@@ -187,6 +187,17 @@ class GgufValidatorTest {
     }
 
     @Test
+    void extendsDefaultArchitectureSchemasWithoutReplacingLlamaProfile() throws Exception {
+        GgufArchitectureSchemaRegistry schemas = GgufArchitectureSchemaRegistry.defaults()
+                .toBuilder()
+                .register("qwen2", List.of("block_count", "embedding_length"))
+                .build();
+
+        assertTrue(schemas.schemaFor("llama").isPresent());
+        assertTrue(schemas.schemaFor("qwen2").isPresent());
+    }
+
+    @Test
     void validatesCustomArchitectureSchemaPositiveIntegerFields() throws Exception {
         GgufModel model = new GgufModel();
         model.addMeta("general.architecture", GgufMetaValue.ofString("custom"));
