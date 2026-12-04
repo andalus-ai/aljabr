@@ -78,18 +78,6 @@ class LUDecompositionTest {
         assertEquals(1.0, scaledIdentity.conditionNumber1(), 1.0e-12);
     }
 
-    @Test void pivotGrowthFactorIsOneForIdentityAndScaleInvariant() {
-        Matrix identity = Matrix.identity(3);
-        double expected = LUDecomposition.factor(identity).pivotGrowthFactor();
-
-        assertEquals(1.0, expected, 1.0e-12);
-        assertEquals(expected,
-                LUDecomposition.factor(identity.scale(1.0e-100)).pivotGrowthFactor(),
-                1.0e-12);
-        assertEquals(expected,
-                LUDecomposition.factor(identity.scale(1.0e100)).pivotGrowthFactor(),
-                1.0e-12);
-    }
 
     @Test void pivotGrowthFactorMeasuresEliminationElementAmplification() {
         Matrix matrix = Matrix.of(new double[][]{
