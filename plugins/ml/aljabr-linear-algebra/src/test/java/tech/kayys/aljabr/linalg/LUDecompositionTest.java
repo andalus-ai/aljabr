@@ -650,6 +650,24 @@ class LUDecompositionTest {
         assertEquals(-4.0e-308, residual.get(1), 1.0e-322);
     }
 
+    @Test void residualAndBackwardErrorsPreserveSubnormalScale() {
+        for (double scale : new double[]{Double.MIN_VALUE, 1.0e-300, 1.0e300}) {
+            Matrix matrix = Matrix.of(new double[][]{{scale}});
+            LUDecomposition decomposition = LUDecomposition.factor(
+                    matrix, new Tolerance(0.0, 0.0));
+            Vector rhs = Vector.of(0.0);
+            Vector candidate = Vector.of(1.0);
+
+            Vector residual = decomposition.residual(rhs, candidate);
+            assertEquals(-scale, residual.get(0), 0.0,
+                    "residual must preserve the input scale, including subnormals");
+            assertEquals(1.0, decomposition.backwardError(rhs, candidate), 1.0e-14,
+                    "normwise backward error must remain scale invariant");
+            assertEquals(1.0, decomposition.componentwiseBackwardError(rhs, candidate),
+                    1.0e-14, "componentwise backward error must remain scale invariant");
+        }
+    }
+
     @Test void validatesInputsForPublicResidualDiagnostics() {
         LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
         assertThrows(NullPointerException.class,
