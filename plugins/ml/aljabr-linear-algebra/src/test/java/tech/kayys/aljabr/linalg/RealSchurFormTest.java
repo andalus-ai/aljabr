@@ -50,8 +50,8 @@ class RealSchurFormTest {
         List<Eigenvalue> values = RealSchurForm.of(t, Matrix.identity(2)).eigenvalues();
 
         assertEquals(1.0e16, values.get(0).real(), 2.0);
+        assertEquals(1.0, values.get(1).real(), 1.0e-14);
         assertEquals(0.0, values.get(1).imaginary());
-        assertTrue(Double.isFinite(values.get(1).real()));
         assertEquals(0.0, values.get(1).imaginary());
     }
 
