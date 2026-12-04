@@ -758,6 +758,24 @@ public class MetalComputeBackend implements ComputeBackend {
     }
 
     @Override
+    public Tensor max(Tensor a, int dim, boolean keepDim) {
+        return fallback("max", () -> wrap(cpuFallback.max(a, dim, keepDim)));
+    }
+
+    @Override
+    public ComputeBackend.AxisMaxReductionResult maxWithIndex(Tensor a, int dim, boolean keepDim) {
+        return fallback("maxWithIndex", () -> {
+            ComputeBackend.AxisMaxReductionResult reduction =
+                    cpuFallback.maxWithIndex(a, dim, keepDim);
+            return new ComputeBackend.AxisMaxReductionResult(
+                    wrap(reduction.values()),
+                    reduction.axis(),
+                    reduction.keepDim(),
+                    reduction.winningIndices());
+        });
+    }
+
+    @Override
     public Tensor layerNorm(Tensor input, long[] normalizedShape, Tensor weight, Tensor bias, float eps) {
         if (!isNative || input.dtype() != DType.F32)
             return fallback("layerNorm", () -> wrap(cpuFallback.layerNorm(input, normalizedShape, weight, bias, eps)));
