@@ -387,6 +387,32 @@ class LUDecompositionTest {
                 "a residual above the requested tolerance must not be reported as converged");
     }
 
+    @Test void refinementAcceptanceAllowsSatisfiedMetricToVaryWithinTolerance() {
+        assertTrue(LUDecomposition.isRefinementCandidateAcceptable(
+                1.0e-15, 1.0e-8,
+                5.0e-15, 1.0e-10,
+                1.0e-12),
+                "a satisfied normwise metric may vary within tolerance while componentwise error improves");
+    }
+
+    @Test void refinementAcceptanceRejectsToleranceRegressionAndStagnation() {
+        assertFalse(LUDecomposition.isRefinementCandidateAcceptable(
+                1.0e-15, 1.0e-8,
+                2.0e-12, 1.0e-10,
+                1.0e-12),
+                "a candidate must not push an already-satisfied metric above tolerance");
+        assertFalse(LUDecomposition.isRefinementCandidateAcceptable(
+                1.0e-8, 1.0e-8,
+                1.0e-8, 1.0e-8,
+                1.0e-12),
+                "a candidate with no backward-error improvement is stagnation");
+        assertFalse(LUDecomposition.isRefinementCandidateAcceptable(
+                1.0e-8, 1.0e-8,
+                1.1e-8, 1.0e-8,
+                1.0e-12),
+                "a candidate that worsens an unmet metric must be rejected");
+    }
+
     @Test void refinedSolveValidatesItsControls() {
         LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
         assertThrows(IllegalArgumentException.class,
