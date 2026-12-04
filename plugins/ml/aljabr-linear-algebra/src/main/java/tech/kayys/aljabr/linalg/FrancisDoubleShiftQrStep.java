@@ -139,13 +139,13 @@ public final class FrancisDoubleShiftQrStep {
                 }
             }
 
-            // Remove the chased bulge exactly. For start == 0 this clears
-            // the initial polynomial bulge; later iterations clear the
-            // bulge in the preceding column.
-            int bulgeColumn = start == 0 ? 0 : start - 1;
-            int firstBulgeRow = start == 0 ? 2 : start + 2;
-            for (int row = firstBulgeRow; row < n; row++) {
-                h[row][bulgeColumn] = 0.0;
+            // The first reflector introduces the bulge in column zero.
+            // Subsequent reflectors chase it and restore the preceding
+            // column to Hessenberg form.
+            if (start > 0) {
+                for (int row = start + 2; row < n; row++) {
+                    h[row][start - 1] = 0.0;
+                }
             }
         }
 
