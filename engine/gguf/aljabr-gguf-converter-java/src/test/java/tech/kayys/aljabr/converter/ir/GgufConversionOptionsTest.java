@@ -122,7 +122,12 @@ class GgufConversionOptionsTest {
 
             var result = new AmirGgufConversionExecutor().execute(model, plan, request);
 
-            long expectedBytes = switch (outputType) {\n                case "F16" -> 64L;\n                case "Q4_0" -> 18L;\n                case "Q8_0" -> 34L;\n                default -> throw new IllegalArgumentException(outputType);\n            };
+            long expectedBytes = switch (outputType) {
+                case "F16" -> 64L;
+                case "Q4_0" -> 18L;
+                case "Q8_0" -> 34L;
+                default -> throw new IllegalArgumentException(outputType);
+            };
             assertEquals(expectedBytes, result.payloadBytes());
             try (var reader = new tech.kayys.aljabr.converter.java.gguf.GgufReader(output)) {
                 var parsed = reader.read();
