@@ -1,0 +1,131 @@
+package tech.kayys.aljabr.ml.decomposition;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+import tech.kayys.aljabr.linalg.Matrix;
+
+class PrincipalComponentAnalysisTest {
+    @Test
+    void fitsPrincipalDirectionAndExplainedVariance() {
+        Matrix observations = Matrix.of(new double[][]{
+                {2.0, 0.0},
+                {-2.0, 0.0},
+                {0.0, 1.0},
+                {0.0, -1.0}
+        });
+
+        PrincipalComponentAnalysis pca = PrincipalComponentAnalysis.fit(observations, 2);
+
+        assertEquals(0.0, pca.mean().get(0), 0.0);
+        assertEquals(0.0, pca.mean().get(1), 0.0);
+        assertEquals(0.8, pca.explainedVarianceRatios()[0], 1.0e-12);
+        assertEquals(0.2, pca.explainedVarianceRatios()[1], 1.0e-12);
+        assertEquals(1.0, pca.totalExplainedVarianceRatio(), 1.0e-12);
+        assertEquals(2, pca.components().rows());
+        assertEquals(2, pca.components().columns());
+        assertEquals(1.0, Math.abs(pca.components().get(0, 0)), 1.0e-12);
+    }
+
+    @Test
+    void transformAndInverseTransformReconstructFullRankObservations() {
+        Matrix observations = Matrix.of(new double[][]{
+                {2.0, 0.0},
+                {-2.0, 0.0},
+                {0.0, 1.0},
+                {0.0, -1.0}
+        });
+        PrincipalComponentAnalysis pca = PrincipalComponentAnalysis.fit(observations, 2);
+
+        Matrix reconstructed = pca.inverseTransform(pca.transform(observations));
+
+        assertMatrixClose(observations, reconstructed, 1.0e-10);
+    }
+
+    @Test
+    void oneComponentProducesScoresInReducedFeatureSpace() {
+        Matrix observations = Matrix.of(new double[][]{
+                {2.0, 0.0},
+                {-2.0, 0.0},
+                {0.0, 1.0},
+                {0.0, -1.0}
+        });
+        PrincipalComponentAnalysis pca = PrincipalComponentAnalysis.fit(observations, 1);
+
+        Matrix scores = pca.transform(observations);
+        Matrix reconstructed = pca.inverseTransform(scores);
+
+        assertEquals(4, scores.rows());
+        assertEquals(1, scores.columns());
+        assertEquals(2, reconstructed.columns());
+        assertTrue(pca.totalExplainedVarianceRatio() > 0.79);
+        assertTrue(pca.totalExplainedVarianceRatio() < 0.81);
+    }
+
+    @Test
+    void constantObservationsHaveZeroExplainedVarianceRatios() {
+        Matrix observations = Matrix.of(new double[][]{
+                {3.0, -4.0},
+                {3.0, -4.0},
+                {3.0, -4.0}
+        });
+
+        PrincipalComponentAnalysis pca = PrincipalComponentAnalysis.fit(observations, 2);
+
+        assertEquals(0.0, pca.explainedVarianceRatios()[0], 0.0);
+        assertEquals(0.0, pca.explainedVarianceRatios()[1], 0.0);
+        assertEquals(0.0, pca.totalExplainedVarianceRatio(), 0.0);
+        assertMatrixClose(observations, pca.inverseTransform(pca.transform(observations)), 1.0e-12);
+    }
+
+    @Test
+    void rejectsInvalidComponentCountAndFeatureShapes() {
+        Matrix observations = Matrix.of(new double[][]{{1.0, 2.0}, {3.0, 4.0}});
+
+        assertThrows(IllegalArgumentException.class,
+                () -> PrincipalComponentAnalysis.fit(observations, 0));
+        assertThrows(IllegalArgumentException.class,
+                () -> PrincipalComponentAnalysis.fit(observations, 3));
+        assertThrows(IllegalArgumentException.class,
+                () -> PrincipalComponentAnalysis.fit(Matrix.of(new double[][]{{1.0, 2.0}}), 1));
+
+        PrincipalComponentAnalysis pca = PrincipalComponentAnalysis.fit(observations, 1);
+        assertThrows(IllegalArgumentException.class,
+                () -> pca.transform(Matrix.of(new double[][]{{1.0, 2.0, 3.0}})));
+        assertThrows(IllegalArgumentException.class,
+                () -> pca.inverseTransform(Matrix.of(new double[][]{{1.0, 2.0}})));
+    }
+
+    @Test
+    void remainsScaleInvariantForLargeAndSmallFiniteInputs() {
+        for (double scale : new double[]{1.0e100, 1.0e-100}) {
+            Matrix observations = Matrix.of(new double[][]{
+                    {2.0 * scale, 0.0},
+                    {-2.0 * scale, 0.0},
+                    {0.0, scale},
+                    {0.0, -scale}
+            });
+
+            PrincipalComponentAnalysis pca = PrincipalComponentAnalysis.fit(observations, 2);
+
+            assertEquals(0.8, pca.explainedVarianceRatios()[0], 1.0e-12);
+            assertEquals(0.2, pca.explainedVarianceRatios()[1], 1.0e-12);
+            assertMatrixClose(observations,
+                    pca.inverseTransform(pca.transform(observations)), Math.abs(scale) * 1.0e-10);
+        }
+    }
+
+    private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
+        assertEquals(expected.rows(), actual.rows());
+        assertEquals(expected.columns(), actual.columns());
+        for (int row = 0; row < expected.rows(); row++) {
+            for (int column = 0; column < expected.columns(); column++) {
+                assertEquals(expected.get(row, column), actual.get(row, column), tolerance,
+                        "mismatch at (" + row + ", " + column + ")");
+            }
+        }
+    }
+}

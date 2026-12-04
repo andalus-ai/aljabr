@@ -32,8 +32,8 @@ class GraphExecutorTest {
                 OpType.MATMUL,
                 OpType.RESHAPE, OpType.SLICE, OpType.INDEX_SELECT, OpType.INDEX_ADD,
                 OpType.CAT, OpType.FLATTEN, OpType.UNSQUEEZE, OpType.SQUEEZE, OpType.TRANSPOSE,
-                OpType.MEAN, OpType.SUM,
-                OpType.RELU, OpType.SILU, OpType.GELU, OpType.SIGMOID, OpType.TANH, OpType.EXP, OpType.LOG, OpType.POW, OpType.SIGN, OpType.SQRT);
+                OpType.MEAN, OpType.SUM, OpType.MAX,
+                OpType.RELU, OpType.SILU, OpType.GELU, OpType.SIGMOID, OpType.TANH, OpType.EXP, OpType.LOG, OpType.POW, OpType.SIGN, OpType.SQRT, OpType.ABS);
         Set<OpType> registered = EnumSet.noneOf(OpType.class);
 
         for (OpType operation : OpType.values()) {
@@ -96,12 +96,61 @@ class GraphExecutorTest {
     }
 
     @Test
+    void absVjpUsesInputSignAndReleasesTemporarySignTensor() {
+        AtomicInteger signReleases = new AtomicInteger();
+        Tensor sign = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "release" -> {
+                        signReleases.incrementAndGet();
+                        yield null;
+                    }
+                    case "toString" -> "AbsSignTensor";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        Tensor input = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "sign" -> sign;
+                    case "toString" -> "AbsInput";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+        Tensor result = tensor(new AtomicInteger());
+        Tensor gradient = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "mul" -> {
+                        assertSame(sign, args[0]);
+                        yield result;
+                    }
+                    case "toString" -> "AbsUpstreamGradient";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+
+        Tensor[] gradients = OperationBackwardFunctions.forOperation(OpType.ABS)
+                .apply(tensor(new AtomicInteger()), gradient, List.of(input), new Object[0]);
+
+        assertEquals(1, gradients.length);
+        assertSame(result, gradients[0]);
+        assertEquals(1, signReleases.get(), "the temporary sign tensor must be released");
+    }
+
+    @Test
     void siluVjpUsesAnalyticalDerivativeAndReleasesTemporaryTensors() {
         AtomicInteger releases = new AtomicInteger();
         Tensor result = tensor(new AtomicInteger());
         Tensor derivative = tensorProxy(Map.of(), releases);
         Tensor outputTerm = tensorProxy(Map.of("add", derivative), releases);
-        Tensor complement = tensor(new AtomicInteger());
+        Tensor complement = tensorProxy(Map.of(), releases);
         Tensor ones = tensorProxy(Map.of("sub", complement), releases);
         Tensor zeroBase = tensorProxy(Map.of("add", ones), releases);
         Tensor sigmoid = tensorProxy(Map.of("zerosLike", zeroBase), releases);
