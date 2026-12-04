@@ -3,6 +3,7 @@ package tech.kayys.aljabr.linalg;
 import java.util.Arrays;
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalPrecision;
+import tech.kayys.aljabr.numerics.StableNorm;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
@@ -127,9 +128,9 @@ public final class SingularValueDecomposition {
 
         double[] norms = new double[n];
         for (int j = 0; j < n; j++) {
-            double norm = 0.0;
-            for (int i = 0; i < m; i++) norm = Math.hypot(norm, b[i][j]);
-            norms[j] = norm;
+            StableNorm norm = new StableNorm();
+            for (int i = 0; i < m; i++) norm.add(b[i][j]);
+            norms[j] = norm.value();
         }
 
         Integer[] order = new Integer[n];
@@ -191,8 +192,9 @@ public final class SingularValueDecomposition {
                         candidate[row] = Math.fma(-projection, u[row][previous], candidate[row]);
                 }
             }
-            double norm = 0.0;
-            for (double value : candidate) norm = Math.hypot(norm, value);
+            StableNorm candidateNorm = new StableNorm();
+            for (double value : candidate) candidateNorm.add(value);
+            double norm = candidateNorm.value();
             if (norm > 1.0e-12) {
                 for (int row = 0; row < u.length; row++) u[row][column] = candidate[row] / norm;
                 return;
@@ -369,10 +371,9 @@ public final class SingularValueDecomposition {
         Matrix residual = originalMatrix.multiply(solutionMatrix).subtract(rightHandSides);
         double[] residualNorms = new double[rhsCount];
         for (int column = 0; column < rhsCount; column++) {
-            double norm = 0.0;
-            for (int row = 0; row < residual.rows(); row++)
-                norm = Math.hypot(norm, residual.get(row, column));
-            residualNorms[column] = norm;
+            StableNorm norm = new StableNorm();
+            for (int row = 0; row < residual.rows(); row++) norm.add(residual.get(row, column));
+            residualNorms[column] = norm.value();
         }
 
         int numericalRank = rank();
