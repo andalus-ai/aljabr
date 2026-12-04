@@ -132,26 +132,12 @@ public final class OnlineDescriptiveStatistics {
         double mean = scale == 0.0 ? 0.0 : normalizedMean * scale;
         double populationVariance = count == 0 || normalizedM2 == 0.0
                 ? 0.0
-                : scaleProduct(normalizedM2 / count, scale);
+                : StatisticsScaling.product(normalizedM2 / count, scale, scale, "variance");
         double sampleVariance = count > 1
-                ? scaleProduct(normalizedM2 / (count - 1.0), scale)
+                ? StatisticsScaling.product(normalizedM2 / (count - 1.0), scale, scale, "variance")
                 : Double.NaN;
         return new DescriptiveStatistics.Summary(count, mean, populationVariance,
                 sampleVariance, minimum, maximum);
     }
 
-    private static double scaleProduct(double normalizedVariance, double scale) {
-        if (normalizedVariance == 0.0 || scale == 0.0) return 0.0;
-        int varianceExponent = Math.getExponent(normalizedVariance);
-        int scaleExponent = Math.getExponent(scale);
-        double mantissa = Math.scalb(normalizedVariance, -varianceExponent)
-                * Math.scalb(scale, -scaleExponent)
-                * Math.scalb(scale, -scaleExponent);
-        double result = Math.scalb(mantissa,
-                varianceExponent + 2 * scaleExponent);
-        if (!Double.isFinite(result)) {
-            throw new ArithmeticException("variance exceeds the finite double range");
-        }
-        return result;
-    }
 }
