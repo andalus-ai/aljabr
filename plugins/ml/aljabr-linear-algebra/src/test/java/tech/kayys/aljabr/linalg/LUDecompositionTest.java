@@ -367,6 +367,26 @@ class LUDecompositionTest {
         assertEquals(expected.get(1), result.solution().get(1), 1.0e-12);
     }
 
+    @Test void refinementResidualRetainsSmallTermsAcrossLargeCancellation() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e16, 1.0, -1.0e16},
+                {0.0, 1.0, 0.0},
+                {0.0, 0.0, 1.0}
+        });
+        Vector rightHandSide = Vector.of(2.0, 1.0, 1.0);
+
+        IterativeRefinementResult result = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0))
+                .solveRefined(rightHandSide, 0, 1.0e-18);
+
+        assertTrue(result.initialBackwardError() > 0.0,
+                "compensated residual must retain the unit residual hidden by cancellation");
+        assertTrue(result.initialBackwardError() < 1.0e-16);
+        assertTrue(result.initialComponentwiseBackwardError() > 0.0);
+        assertFalse(result.converged(),
+                "a residual above the requested tolerance must not be reported as converged");
+    }
+
     @Test void refinedSolveValidatesItsControls() {
         LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
         assertThrows(IllegalArgumentException.class,
