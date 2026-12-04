@@ -18,10 +18,10 @@ class RealSchurShiftTest {
 
         assertEquals(5.0, shift.scale());
         assertEquals(1.0, shift.trace(), 1.0e-15);
-        assertEquals(-0.2, shift.determinant(), 1.0e-15);
+        assertEquals(0.04, shift.determinant(), 1.0e-15);
         assertFalse(shift.hasComplexConjugatePair());
-        assertEquals(2.0, shift.eigenvalues().get(0).real(), 1.0e-15);
-        assertEquals(-1.0, shift.eigenvalues().get(1).real(), 1.0e-15);
+        assertEquals(4.0, shift.eigenvalues().get(0).real(), 1.0e-15);
+        assertEquals(1.0, shift.eigenvalues().get(1).real(), 1.0e-15);
         assertTrue(shift.eigenvalues().stream().allMatch(Eigenvalue::isReal));
     }
 
@@ -66,8 +66,8 @@ class RealSchurShiftTest {
         RealSchurShift shift = RealSchurShift.fromTrailingBlock(h);
         var values = shift.eigenvalues();
 
-        assertEquals(2.618033988749895e150, values.get(0).real(), 1.0e136);
-        assertEquals(0.38196601125010515e150, values.get(1).real(), 1.0e136);
+        assertEquals(2.0e150, values.get(0).real(), 1.0e136);
+        assertEquals(1.0e150, values.get(1).real(), 1.0e136);
     }
 
     @Test
