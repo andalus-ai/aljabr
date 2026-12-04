@@ -177,11 +177,10 @@ final class CpuReductionExecution {
         }
         Shape outputShape = new Shape(outDims);
         long outputElements = outputShape.numel();
-        HostAccessibleStorage output = outputAllocator.apply(
-                Math.multiplyExact(outputElements, (long) Float.BYTES));
-        long[] winningIndices = new long[Math.toIntExact(outputElements)];
+        int outputLength = Math.toIntExact(outputElements);
+        long[] winningIndices = new long[outputLength];
+        float[] maximumValues = new float[outputLength];
         MemorySegment source = CpuTensorStorageAccess.segment(a);
-        MemorySegment destination = output.segment();
         TensorLayout layout = a.layout();
 
         long outerSize = 1;
@@ -213,10 +212,15 @@ final class CpuReductionExecution {
                         winningIndex = logicalIndex;
                     }
                 }
-                destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(outputIndex, Float.BYTES), maximum);
+                maximumValues[Math.toIntExact(outputIndex)] = maximum;
                 winningIndices[Math.toIntExact(outputIndex)] = winningIndex;
             }
+        }
+        HostAccessibleStorage output = outputAllocator.apply(
+                Math.multiplyExact(outputElements, (long) Float.BYTES));
+        MemorySegment destination = output.segment();
+        for (int i = 0; i < outputLength; i++) {
+            destination.set(ValueLayout.JAVA_FLOAT, Math.multiplyExact((long) i, Float.BYTES), maximumValues[i]);
         }
         return new tech.kayys.aljabr.core.backend.ComputeBackend.AxisMaxReductionResult(
                 outputFactory.create(outputShape, output), axis, keepDim, winningIndices);
