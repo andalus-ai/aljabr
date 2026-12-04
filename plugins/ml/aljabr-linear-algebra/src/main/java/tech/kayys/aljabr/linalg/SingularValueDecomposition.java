@@ -41,6 +41,17 @@ public final class SingularValueDecomposition {
     public static SingularValueDecomposition factor(Matrix matrix, Tolerance tolerance) {
         Objects.requireNonNull(matrix, "matrix");
         Objects.requireNonNull(tolerance, "tolerance");
+        // Validate before transposing wide matrices so diagnostics always
+        // report coordinates in the caller's original matrix orientation.
+        for (int row = 0; row < matrix.rows(); row++) {
+            for (int column = 0; column < matrix.columns(); column++) {
+                double value = matrix.get(row, column);
+                if (!Double.isFinite(value)) {
+                    throw new IllegalArgumentException(
+                            "matrix entries must be finite; found " + value + " at (" + row + ", " + column + ")");
+                }
+            }
+        }
         int m = matrix.rows(), n = matrix.columns();
         if (m >= n) return factorTall(matrix, tolerance);
 
