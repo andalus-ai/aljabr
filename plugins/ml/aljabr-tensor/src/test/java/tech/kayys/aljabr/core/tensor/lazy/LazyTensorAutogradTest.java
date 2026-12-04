@@ -34,7 +34,7 @@ class LazyTensorAutogradTest {
     }
 
     @Test
-    void backwardRejectsOperationsWithoutRegisteredVjp() {
+    void backwardPropagatesGradientThroughRegisteredReluVjp() {
         CpuBackend backend = new CpuBackend();
         Tensor leafValue = TensorFactory.of(new float[] { 2.0f }, backend, 1);
         leafValue.setRequiresGrad(true);
@@ -42,9 +42,8 @@ class LazyTensorAutogradTest {
         Tensor output = leaf.relu();
 
         try {
-            UnsupportedOperationException error =
-                    assertThrows(UnsupportedOperationException.class, output::backward);
-            assertEquals(true, error.getMessage().contains("No autograd rule registered for operation RELU"));
+            output.backward();
+            assertEquals(1.0f, leaf.grad().item(), 1.0e-6f);
         } finally {
             output.release();
             leafValue.release();
