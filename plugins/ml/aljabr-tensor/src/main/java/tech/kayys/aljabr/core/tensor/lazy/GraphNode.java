@@ -124,6 +124,10 @@ public final class GraphNode {
         this.operationMetadata = Objects.requireNonNull(operationMetadata, "operationMetadata");
     }
 
+    public Object getOperationMetadata() {
+        return operationMetadata;
+    }
+
     /**
      * Returns operation arguments with runtime metadata appended when present.
      * The returned array is always independent of the node's stored arguments.
