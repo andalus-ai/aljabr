@@ -414,6 +414,14 @@ public class LazyTensor implements Tensor {
     }
 
     @Override
+    public Tensor max() {
+        if (shape().numel() == 0) {
+            throw new IllegalArgumentException("Max is undefined for an empty tensor");
+        }
+        return op(OpType.MAX, List.of(this), new Object[0], new Shape(1), this.dtype());
+    }
+
+    @Override
     public Tensor abs() {
         return op(OpType.ABS, List.of(this), new Object[0], this.shape(), this.dtype());
     }

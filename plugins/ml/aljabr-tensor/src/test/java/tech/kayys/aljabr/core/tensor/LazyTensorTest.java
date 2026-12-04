@@ -590,7 +590,7 @@ public class LazyTensorTest {
         assertTrue(((LazyTensor) arithmeticResult).getNode().hasBackwardFunction());
 
         Tensor activationResult = lazy1.relu();
-        assertFalse(((LazyTensor) activationResult).getNode().hasBackwardFunction());
+        assertTrue(((LazyTensor) activationResult).getNode().hasBackwardFunction());
 
         Tensor indexValues = new DummyTensor(2) {
             @Override

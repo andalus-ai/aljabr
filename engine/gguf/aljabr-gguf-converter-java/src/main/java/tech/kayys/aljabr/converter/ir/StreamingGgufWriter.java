@@ -25,9 +25,9 @@ import java.util.Objects;
 /**
  * Metadata-first GGUF v3 writer that streams tensor payloads from source files.
  *
- * <p>Only the GGUF header and metadata are buffered. Tensor data is copied with
- * a bounded direct buffer, so peak heap use does not grow with model size.
- * Source offsets supplied to this writer are absolute container offsets.
+ * <p>Only the GGUF header and metadata are buffered. Tensor data is copied or
+ * transformed through bounded buffers, so peak heap use does not grow with model
+ * size. Source offsets supplied to this writer are absolute container offsets.
  */
 public final class StreamingGgufWriter {
     private static final int MAGIC = 0x46554747;
@@ -38,7 +38,8 @@ public final class StreamingGgufWriter {
     private StreamingGgufWriter() {}
 
     public record TensorPayload(
-            String name, long[] shape, GgmlType type, Path source, long sourceOffset, long length) {
+            String name, long[] shape, GgmlType type, Path source, long sourceOffset,
+            long sourceLength, long length, GgufTensorPayloadTransformer transformer) {
         public TensorPayload {
             if (name == null || name.isBlank()) throw new IllegalArgumentException("tensor name must not be blank");
             shape = Objects.requireNonNull(shape, "shape").clone();
@@ -46,7 +47,10 @@ public final class StreamingGgufWriter {
             for (long dimension : shape) if (dimension <= 0) throw new IllegalArgumentException("tensor dimensions must be positive");
             Objects.requireNonNull(type, "type");
             source = Objects.requireNonNull(source, "source").toAbsolutePath().normalize();
-            if (sourceOffset < 0 || length < 0) throw new IllegalArgumentException("source range must be non-negative");
+            if (sourceOffset < 0 || sourceLength < 0 || length < 0) throw new IllegalArgumentException("source range must be non-negative");
+        }
+        public TensorPayload(String name, long[] shape, GgmlType type, Path source, long sourceOffset, long length) {
+            this(name, shape, type, source, sourceOffset, length, length, null);
         }
         @Override public long[] shape() { return shape.clone(); }
     }
@@ -108,18 +112,26 @@ public final class StreamingGgufWriter {
                 writeFully(destination, ByteBuffer.wrap(header));
                 writePadding(destination, dataStart - header.length);
                 ByteBuffer copyBuffer = ByteBuffer.allocateDirect(COPY_BUFFER_BYTES);
-                long writtenRelative = 0;
                 for (TensorPayload tensor : orderedTensors) {
                     long targetOffset = Math.addExact(dataStart, offsets.get(tensor.name()));
                     writePadding(destination, targetOffset - destination.position());
                     try (FileChannel source = FileChannel.open(tensor.source(), StandardOpenOption.READ)) {
-                        long sourceEnd = Math.addExact(tensor.sourceOffset(), tensor.length());
+                        long sourceEnd = Math.addExact(tensor.sourceOffset(), tensor.sourceLength());
                         if (sourceEnd > source.size()) {
                             throw new IOException("Tensor '" + tensor.name() + "' source range exceeds file: " + tensor.source());
                         }
-                        copyRange(source, tensor.sourceOffset(), tensor.length(), destination, copyBuffer);
+                        long payloadStart = destination.position();
+                        if (tensor.transformer() == null) {
+                            copyRange(source, tensor.sourceOffset(), tensor.sourceLength(), destination, copyBuffer);
+                        } else {
+                            tensor.transformer().transform(source, tensor.sourceOffset(), tensor.sourceLength(), destination);
+                        }
+                        long actualLength = destination.position() - payloadStart;
+                        if (actualLength != tensor.length()) {
+                            throw new IOException("Tensor '" + tensor.name() + "' encoder wrote "
+                                    + actualLength + " bytes; expected " + tensor.length());
+                        }
                     }
-                    writtenRelative = Math.addExact(offsets.get(tensor.name()), tensor.length());
                 }
                 long expectedFileSize = Math.addExact(dataStart, relativeOffset);
                 if (destination.position() > expectedFileSize) {

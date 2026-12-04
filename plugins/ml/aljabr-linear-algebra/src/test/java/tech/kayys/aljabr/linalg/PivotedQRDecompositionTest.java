@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.linalg;
 
 import org.junit.jupiter.api.Test;
+import tech.kayys.aljabr.numerics.Tolerance;
 import static org.junit.jupiter.api.Assertions.*;
 
 class PivotedQRDecompositionTest {
