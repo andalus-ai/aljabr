@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import tech.kayys.aljabr.audio.encoder.AudioEncoderPipeline;
+import tech.kayys.aljabr.audio.encoder.AudioEncoderStage;
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
@@ -18,6 +20,10 @@ import tech.kayys.aljabr.models.qwen3asr.Qwen3AsrConfig.AudioEncoderConfig;
  * and projector remain tensor operations. The caller supplies model-facing
  * log-Mel features; audio decoding and codec handling belong to Suling.</p>
  *
+ * <p>Model-specific preprocessing and chunk geometry remain here. The tensor
+ * stage sequence and intermediate tensor lifetime are delegated to Aljabr's
+ * reusable audio-encoder pipeline.</p>
+ *
  * <p>This instance owns the subsampler, transformer layers, and output head.
  * Close it to release their retained checkpoint tensor handles.</p>
  */
@@ -27,6 +33,7 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
     private final Qwen3AsrConvSubsampler subsampler;
     private final List<Qwen3AsrTensorAudioEncoderLayer> layers;
     private final Qwen3AsrTensorAudioEncoderOutputHead outputHead;
+    private final AudioEncoderPipeline<EncoderContext> pipeline;
     private final int melFramesPerChunk;
     private final int encodedFramesPerChunk;
     private final int chunksPerAttentionWindow;
@@ -64,6 +71,7 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
             System.arraycopy(rows[row], 0, positionTable,
                     row * config.modelDimension(), config.modelDimension());
         }
+        pipeline = createPipeline();
     }
 
     /**
@@ -76,33 +84,63 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
     public EncoderOutput compute(float[][] logMel, int validMelFrames) {
         int paddedFrames = validateInput(logMel, validMelFrames);
         int chunkCount = ceilDiv(validMelFrames, melFramesPerChunk);
-        Tensor melChunks = buildMelChunks(logMel, paddedFrames, chunkCount);
-        try (melChunks;
-             Tensor subsampled = subsampler.compute(melChunks);
-             Tensor positioned = addChunkPositions(subsampled, chunkCount);
-             Tensor packed = packValidTokens(positioned, validMelFrames, chunkCount)) {
-            int[] boundaries = attentionBoundaries(validMelFrames, chunkCount);
-            Tensor hidden = packed;
-            boolean ownsHidden = false;
-            try {
-                for (Qwen3AsrTensorAudioEncoderLayer layer : layers) {
-                    Tensor next = layer.compute(hidden, boundaries);
-                    if (ownsHidden) hidden.release();
-                    hidden = next;
-                    ownsHidden = true;
-                }
-                Tensor projected = outputHead.compute(hidden);
-                if (projected.shape().rank() != 2
-                        || projected.shape().dim(0) != hidden.shape().dim(0)
-                        || projected.shape().dim(1) != config.outputDimension()) {
-                    projected.release();
-                    throw new IllegalStateException("Qwen3-ASR output head returned an invalid tensor shape");
-                }
-                return new EncoderOutput(projected, boundaries, validChunkTokenCounts(validMelFrames, chunkCount));
-            } finally {
-                if (ownsHidden) hidden.release();
+        int[] boundaries = attentionBoundaries(validMelFrames, chunkCount);
+        int[] tokenCounts = validChunkTokenCounts(validMelFrames, chunkCount);
+        EncoderContext context = new EncoderContext(
+                chunkCount, validMelFrames, boundaries, tokenCounts);
+
+        try (Tensor melChunks = buildMelChunks(logMel, paddedFrames, chunkCount)) {
+            Tensor encoded = pipeline.compute(melChunks, context);
+            if (encoded.shape().rank() != 2
+                    || encoded.shape().dim(0) != boundaries[boundaries.length - 1]
+                    || encoded.shape().dim(1) != config.outputDimension()) {
+                encoded.release();
+                throw new IllegalStateException("Qwen3-ASR audio encoder pipeline returned an invalid tensor shape");
             }
+            return new EncoderOutput(encoded, boundaries, tokenCounts);
         }
+    }
+
+    private AudioEncoderPipeline<EncoderContext> createPipeline() {
+        List<AudioEncoderStage<EncoderContext>> stages = new ArrayList<>(layers.size() + 4);
+        stages.add(new AudioEncoderStage<>() {
+            @Override public String name() { return "convolutional-subsampler"; }
+            @Override public Tensor compute(Tensor input, EncoderContext context) {
+                return subsampler.compute(input);
+            }
+            @Override public void close() { subsampler.close(); }
+        });
+        stages.add(new AudioEncoderStage<>() {
+            @Override public String name() { return "chunk-position-encoding"; }
+            @Override public Tensor compute(Tensor input, EncoderContext context) {
+                return addChunkPositions(input, context.chunkCount());
+            }
+        });
+        stages.add(new AudioEncoderStage<>() {
+            @Override public String name() { return "valid-token-packing"; }
+            @Override public Tensor compute(Tensor input, EncoderContext context) {
+                return packValidTokens(input, context.validMelFrames(), context.chunkCount());
+            }
+        });
+        for (int index = 0; index < layers.size(); index++) {
+            Qwen3AsrTensorAudioEncoderLayer layer = layers.get(index);
+            String name = "transformer-layer-" + index;
+            stages.add(new AudioEncoderStage<>() {
+                @Override public String name() { return name; }
+                @Override public Tensor compute(Tensor input, EncoderContext context) {
+                    return layer.compute(input, context.cumulativeSequenceLengths());
+                }
+                @Override public void close() { layer.close(); }
+            });
+        }
+        stages.add(new AudioEncoderStage<>() {
+            @Override public String name() { return "output-projection"; }
+            @Override public Tensor compute(Tensor input, EncoderContext context) {
+                return outputHead.compute(input);
+            }
+            @Override public void close() { outputHead.close(); }
+        });
+        return new AudioEncoderPipeline<>(stages);
     }
 
     private Tensor buildMelChunks(float[][] logMel, int paddedFrames, int chunkCount) {
@@ -215,28 +253,24 @@ public final class Qwen3AsrTensorAudioEncoder implements AutoCloseable {
 
     @Override
     public void close() {
-        RuntimeException failure = null;
-        for (Qwen3AsrTensorAudioEncoderLayer layer : layers) {
-            try {
-                layer.close();
-            } catch (RuntimeException closeFailure) {
-                if (failure == null) failure = closeFailure;
-                else failure.addSuppressed(closeFailure);
-            }
+        pipeline.close();
+    }
+
+    private record EncoderContext(
+            int chunkCount,
+            int validMelFrames,
+            int[] cumulativeSequenceLengths,
+            int[] validChunkTokenCounts) {
+        private EncoderContext {
+            cumulativeSequenceLengths = cumulativeSequenceLengths.clone();
+            validChunkTokenCounts = validChunkTokenCounts.clone();
         }
-        try {
-            outputHead.close();
-        } catch (RuntimeException closeFailure) {
-            if (failure == null) failure = closeFailure;
-            else failure.addSuppressed(closeFailure);
+        @Override public int[] cumulativeSequenceLengths() {
+            return cumulativeSequenceLengths.clone();
         }
-        try {
-            subsampler.close();
-        } catch (RuntimeException closeFailure) {
-            if (failure == null) failure = closeFailure;
-            else failure.addSuppressed(closeFailure);
+        @Override public int[] validChunkTokenCounts() {
+            return validChunkTokenCounts.clone();
         }
-        if (failure != null) throw failure;
     }
 
     /** Output tensor ownership belongs to the caller; metadata arrays are defensive copies. */
