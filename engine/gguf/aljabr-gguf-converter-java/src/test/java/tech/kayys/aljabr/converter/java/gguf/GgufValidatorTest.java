@@ -169,6 +169,72 @@ class GgufValidatorTest {
     }
 
     @Test
+    void appliesCustomArchitectureSchemaRequirements() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("qwen2"));
+        model.addMeta("qwen2.embedding_length", GgufMetaValue.ofUInt32(4096));
+        model.setTensorData(new byte[0]);
+        GgufArchitectureSchemaRegistry schemas = GgufArchitectureSchemaRegistry.builder()
+                .register("qwen2", List.of("block_count", "embedding_length"))
+                .build();
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "missing-qwen2-required-dimension.gguf"), schemas);
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("Missing required metadata: qwen2.block_count")));
+    }
+
+    @Test
+    void extendsDefaultArchitectureSchemasWithoutReplacingLlamaProfile() throws Exception {
+        GgufArchitectureSchemaRegistry schemas = GgufArchitectureSchemaRegistry.defaults()
+                .toBuilder()
+                .register("qwen2", List.of("block_count", "embedding_length"))
+                .build();
+
+        assertTrue(schemas.schemaFor("llama").isPresent());
+        assertTrue(schemas.schemaFor("qwen2").isPresent());
+    }
+
+    @Test
+    void validatesCustomArchitectureSchemaPositiveIntegerFields() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("custom"));
+        model.addMeta("custom.hidden_size", GgufMetaValue.ofFloat32(1024.5f));
+        model.setTensorData(new byte[0]);
+        GgufArchitectureSchemaRegistry schemas = GgufArchitectureSchemaRegistry.builder()
+                .register("custom", List.of("hidden_size"))
+                .build();
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "invalid-custom-dimension.gguf"), schemas);
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("custom.hidden_size")
+                        && error.contains("positive integer")));
+    }
+
+    @Test
+    void defaultArchitectureSchemaPreservesLlamaRequirements() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("llama"));
+        model.addMeta("llama.block_count", GgufMetaValue.ofUInt32(32));
+        model.addMeta("llama.embedding_length", GgufMetaValue.ofUInt32(4096));
+        model.addMeta("llama.feed_forward_length", GgufMetaValue.ofUInt32(11008));
+        model.addMeta("llama.attention.head_count", GgufMetaValue.ofUInt32(32));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "missing-llama-context-length.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("Missing required metadata: llama.context_length")));
+    }
+
+    @Test
     void rejectsSpecialTokenIdOutsideVocabulary() throws Exception {
         GgufModel model = modelWithTensors(List.of());
         model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
