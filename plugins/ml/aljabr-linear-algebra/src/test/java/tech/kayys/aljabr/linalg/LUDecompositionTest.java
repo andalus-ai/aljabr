@@ -6,6 +6,22 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LUDecompositionTest {
 
+    @Test void conditionEstimatorsFallBackWhenIntermediateProbesOverflow() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e-308, 1.0e-308},
+                {0.0, -1.0e-308}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0));
+
+        assertEquals(4.0, decomposition.conditionNumber1(), 1.0e-12);
+        assertEquals(4.0, decomposition.conditionNumberInfinity(), 1.0e-12);
+        assertEquals(4.0, decomposition.estimateConditionNumber1(), 1.0e-12);
+        assertEquals(4.0, decomposition.estimateConditionNumberInfinity(), 1.0e-12);
+        assertEquals(0.25, decomposition.estimateReciprocalConditionNumber1(), 1.0e-12);
+        assertEquals(0.25, decomposition.estimateReciprocalConditionNumberInfinity(), 1.0e-12);
+    }
+
     @Test void conditionDiagnosticsRemainFiniteWhenMatrixNormsOverflow() {
         Matrix matrix = Matrix.of(new double[][]{
                 {1.0e308, 1.0e308},
