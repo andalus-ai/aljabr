@@ -20,8 +20,8 @@ class RealSchurShiftTest {
         assertEquals(1.0, shift.trace(), 1.0e-15);
         assertEquals(0.04, shift.determinant(), 1.0e-15);
         assertFalse(shift.hasComplexConjugatePair());
-        assertEquals(4.0, shift.eigenvalues().get(0).real(), 1.0e-15);
-        assertEquals(1.0, shift.eigenvalues().get(1).real(), 1.0e-15);
+        assertEquals((5.0 + Math.sqrt(21.0)) / 2.0, shift.eigenvalues().get(0).real(), 1.0e-15);
+        assertEquals((5.0 - Math.sqrt(21.0)) / 2.0, shift.eigenvalues().get(1).real(), 1.0e-15);
         assertTrue(shift.eigenvalues().stream().allMatch(Eigenvalue::isReal));
     }
 
