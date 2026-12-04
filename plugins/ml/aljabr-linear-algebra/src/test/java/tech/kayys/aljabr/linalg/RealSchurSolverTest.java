@@ -1,0 +1,67 @@
+package tech.kayys.aljabr.linalg;
+
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class RealSchurSolverTest {
+
+    @Test
+    void decomposesMatrixWithRealAndComplexEigenvalueBlocks() {
+        Matrix input = Matrix.of(new double[][]{
+                {4.0, 1.0, -2.0, 2.0},
+                {1.0, 2.0, 0.0, 1.0},
+                {0.0, 3.0, 1.0, -1.0},
+                {0.0, 0.0, 2.0, 1.0}
+        });
+
+        RealSchurSolver.Result result = RealSchurSolver.decompose(input, 2000, 1.0e-14);
+
+        assertTrue(result.converged(), "iteration should converge");
+        assertTrue(result.residualNorm() < 1.0e-10);
+        assertTrue(result.orthogonalityError() < 1.0e-12);
+        assertEquals(4, result.eigenvalues().size());
+        assertDoesNotThrow(result::asSchurForm);
+    }
+
+    @Test
+    void preservesAlreadyQuasiTriangularMatrixWithoutQrSteps() {
+        Matrix input = Matrix.of(new double[][]{
+                {2.0, 1.0, 3.0},
+                {0.0, 1.0, -2.0},
+                {0.0, 2.0, 1.0}
+        });
+
+        RealSchurSolver.Result result = RealSchurSolver.decompose(input, 10, 1.0e-14);
+
+        assertTrue(result.converged());
+        assertEquals(0, result.iterations());
+        assertTrue(result.residualNorm() < 1.0e-12);
+        assertEquals(3, result.eigenvalues().size());
+    }
+
+    @Test
+    void reportsNonConvergenceWhenIterationBudgetIsZero() {
+        Matrix input = Matrix.of(new double[][]{
+                {1.0, 2.0, 3.0},
+                {4.0, 5.0, 6.0},
+                {0.0, 7.0, 8.0}
+        });
+
+        RealSchurSolver.Result result = RealSchurSolver.decompose(input, 0, 0.0);
+
+        assertFalse(result.converged());
+        assertThrows(IllegalStateException.class, result::asSchurForm);
+    }
+
+    @Test
+    void rejectsInvalidIterationSettingsAndNonSquareInput() {
+        assertThrows(IllegalArgumentException.class, () ->
+                RealSchurSolver.decompose(Matrix.of(new double[][]{{1.0, 2.0}})));
+        Matrix square = Matrix.identity(2);
+        assertThrows(IllegalArgumentException.class, () ->
+                RealSchurSolver.decompose(square, -1, 1.0e-12));
+        assertThrows(IllegalArgumentException.class, () ->
+                RealSchurSolver.decompose(square, 10, Double.NaN));
+    }
+}
