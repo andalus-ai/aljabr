@@ -40,8 +40,12 @@ public class SingularValueDecompositionBenchmark {
     @Param({"random", "graded", "ill-conditioned", "rank-deficient"})
     public String spectrum;
 
+    @Param({"1", "4", "16"})
+    public int rhsCount;
+
     private Matrix matrix;
     private Matrix rightHandSides;
+    private Vector rightHandSide;
     private SingularValueDecomposition decomposition;
 
     @Setup(Level.Trial)
@@ -57,7 +61,13 @@ public class SingularValueDecompositionBenchmark {
         matrix = "random".equals(spectrum)
                 ? randomMatrix(rows, columns, random)
                 : prescribedSpectrumMatrix(rows, columns, random, spectrum);
-        rightHandSides = randomMatrix(rows, 4, new SplittableRandom(0x535644524853L));
+        rightHandSides = randomMatrix(rows, rhsCount, new SplittableRandom(0x535644524853L));
+        double[] vectorValues = new double[rows];
+        SplittableRandom vectorRandom = new SplittableRandom(0x535644564543L);
+        for (int row = 0; row < rows; row++) {
+            vectorValues[row] = vectorRandom.nextDouble(-1.0, 1.0);
+        }
+        rightHandSide = Vector.of(vectorValues);
         // Pre-factor once for solve/pseudoinverse benchmarks so those methods
         // measure the downstream operation rather than repeating factorization.
         decomposition = SingularValueDecomposition.factor(matrix);
@@ -157,6 +167,12 @@ public class SingularValueDecompositionBenchmark {
     @Benchmark
     public void solve(Blackhole blackhole) {
         blackhole.consume(decomposition.solve(rightHandSides));
+    }
+
+    /** Measures the single-vector least-squares API without matrix residual diagnostics. */
+    @Benchmark
+    public void solveVector(Blackhole blackhole) {
+        blackhole.consume(decomposition.solve(rightHandSide));
     }
 
     /** Measures materialization of the tolerance-truncated Moore-Penrose inverse. */
