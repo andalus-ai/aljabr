@@ -78,7 +78,6 @@ class LUDecompositionTest {
         assertEquals(1.0, scaledIdentity.conditionNumber1(), 1.0e-12);
     }
 
-
     @Test void pivotGrowthFactorMeasuresEliminationElementAmplification() {
         Matrix matrix = Matrix.of(new double[][]{
                 {1.0, 1.0},
