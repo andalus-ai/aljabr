@@ -48,7 +48,14 @@ numerical architecture.
 ## Current integration
 
 Qwen3-Omni's tensor transformer stack uses this pipeline with a typed
-`int[]` attention-window context. The Qwen model still owns the meaning and
-construction of those boundaries. Additional encoder families can adopt the
-same contract when their stage boundaries align; no forced migration is
-required.
+`int[]` attention-window context. Qwen3-ASR now uses the same contract for
+its convolutional subsampler, chunk-reset positions, valid-token packing,
+window-bounded transformer layers, and output projection. Its typed context
+retains the model-specific chunk count, valid frame count, and attention
+boundaries.
+
+These are two concrete consumers with different stage graphs and context
+shapes. The shared abstraction standardizes composition and tensor lifetime;
+it does not merge their checkpoint formats, numerical attention behavior,
+or chunking rules. Additional encoder families can adopt the contract when
+their stage boundaries align; no forced migration is required.
