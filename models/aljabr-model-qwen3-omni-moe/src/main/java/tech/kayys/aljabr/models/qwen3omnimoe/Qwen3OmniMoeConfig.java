@@ -197,8 +197,8 @@ public record Qwen3OmniMoeConfig(
             requirePositive(codebookDimension, codebookSize, decoderDimension, hiddenSize,
                     intermediateSize, layers, attentionHeads, keyValueHeads, quantizers,
                     semanticCodebookSize, vectorQuantizationHiddenDimension);
-            if (hiddenSize != attentionHeads * (hiddenSize / attentionHeads)) {
-                throw new IllegalArgumentException("Invalid Code2Wav attention dimensions");
+            if (hiddenSize % attentionHeads != 0 || hiddenSize % keyValueHeads != 0) {
+                throw new IllegalArgumentException("Code2Wav hidden size must be divisible by attention and KV heads");
             }
             upsampleRates = List.copyOf(Objects.requireNonNull(upsampleRates, "upsampleRates"));
             upsamplingRatios = List.copyOf(Objects.requireNonNull(upsamplingRatios, "upsamplingRatios"));
