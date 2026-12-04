@@ -127,6 +127,29 @@ class LUDecompositionTest {
         assertTrue(pivotedEstimate >= 0.5 * pivotedLu.conditionNumber1());
     }
 
+    @Test void conditionEstimatorIsScaleInvariantForIllConditionedMatrix() {
+        double[][] values = new double[5][5];
+        for (int row = 0; row < 5; row++)
+            for (int column = 0; column < 5; column++)
+                values[row][column] = 1.0 / (row + column + 1.0);
+        Matrix hilbert = Matrix.of(values);
+        Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
+
+        LUDecomposition baseline = LUDecomposition.factor(hilbert, zeroTolerance);
+        LUDecomposition smallScale = LUDecomposition.factor(hilbert.scale(1.0e-80), zeroTolerance);
+        LUDecomposition largeScale = LUDecomposition.factor(hilbert.scale(1.0e80), zeroTolerance);
+
+        double expectedEstimate = baseline.estimateConditionNumber1();
+        assertEquals(expectedEstimate, smallScale.estimateConditionNumber1(),
+                expectedEstimate * 1.0e-9);
+        assertEquals(expectedEstimate, largeScale.estimateConditionNumber1(),
+                expectedEstimate * 1.0e-9);
+        assertEquals(baseline.conditionNumber1(), smallScale.conditionNumber1(),
+                baseline.conditionNumber1() * 1.0e-9);
+        assertEquals(baseline.conditionNumber1(), largeScale.conditionNumber1(),
+                baseline.conditionNumber1() * 1.0e-9);
+    }
+
     @Test void conditionEstimatorMatchesKnownHilbertFiveConditionNumber() {
         double[][] values = new double[5][5];
         for (int row = 0; row < 5; row++)
