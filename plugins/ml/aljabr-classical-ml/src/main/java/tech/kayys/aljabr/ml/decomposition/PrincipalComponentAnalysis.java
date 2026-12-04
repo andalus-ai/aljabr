@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import tech.kayys.aljabr.linalg.Matrix;
 import tech.kayys.aljabr.linalg.SingularValueDecomposition;
+import tech.kayys.aljabr.linalg.SymmetricEigenDecomposition;
 import tech.kayys.aljabr.linalg.Vector;
 import tech.kayys.aljabr.numerics.Tolerance;
 
@@ -85,6 +86,76 @@ public final class PrincipalComponentAnalysis {
 
         return new PrincipalComponentAnalysis(
                 Vector.of(means), Matrix.of(directions), selectedSingularValues, ratios, featureCount);
+    }
+
+    /**
+     * Builds a PCA model from a sample covariance matrix and its observation
+     * count. Package-private so streaming PCA can reuse the same fitted model
+     * contract without materializing the original observations.
+     */
+    static PrincipalComponentAnalysis fitFromCovariance(
+            Vector mean, Matrix covariance, long sampleCount, int componentCount) {
+        Objects.requireNonNull(mean, "mean");
+        Objects.requireNonNull(covariance, "covariance");
+        if (sampleCount < 2) {
+            throw new IllegalArgumentException("PCA requires at least two observations");
+        }
+        int features = covariance.rows();
+        if (covariance.columns() != features || mean.size() != features) {
+            throw new IllegalArgumentException("mean and covariance dimensions must agree");
+        }
+        if (componentCount < 1 || componentCount > features) {
+            throw new IllegalArgumentException(
+                    "componentCount must be between 1 and " + features);
+        }
+
+        SymmetricEigenDecomposition decomposition = SymmetricEigenDecomposition.factor(covariance);
+        double[] eigenvalues = decomposition.eigenvalues();
+        double maximumMagnitude = 0.0;
+        for (double eigenvalue : eigenvalues) {
+            maximumMagnitude = Math.max(maximumMagnitude, Math.abs(eigenvalue));
+        }
+        double negativeRoundoff = maximumMagnitude == 0.0
+                ? 0.0
+                : Math.ulp(maximumMagnitude) * Math.max(16.0, features * 16.0);
+        for (int i = 0; i < eigenvalues.length; i++) {
+            if (eigenvalues[i] < -negativeRoundoff) {
+                throw new ArithmeticException("covariance matrix is not positive semidefinite");
+            }
+            if (eigenvalues[i] < 0.0) eigenvalues[i] = 0.0;
+        }
+
+        double maximum = 0.0;
+        for (double eigenvalue : eigenvalues) maximum = Math.max(maximum, eigenvalue);
+        double scaledTotal = 0.0;
+        if (maximum > 0.0) {
+            for (double eigenvalue : eigenvalues) {
+                double scaled = eigenvalue / maximum;
+                scaledTotal = Math.fma(scaled, 1.0, scaledTotal);
+            }
+        }
+
+        double[] selectedSingularValues = new double[componentCount];
+        double[] ratios = new double[componentCount];
+        double[][] directions = new double[features][componentCount];
+        double sampleScale = Math.sqrt(sampleCount - 1.0);
+        for (int component = 0; component < componentCount; component++) {
+            double singularValue = Math.sqrt(eigenvalues[component]) * sampleScale;
+            if (!Double.isFinite(singularValue)) {
+                throw new ArithmeticException("PCA singular value exceeds the finite double range");
+            }
+            selectedSingularValues[component] = singularValue;
+            if (maximum > 0.0) {
+                double scaled = eigenvalues[component] / maximum;
+                ratios[component] = scaled / scaledTotal;
+            }
+            for (int feature = 0; feature < features; feature++) {
+                directions[feature][component] =
+                        decomposition.eigenvectors().get(feature, component);
+            }
+        }
+        return new PrincipalComponentAnalysis(
+                mean, Matrix.of(directions), selectedSingularValues, ratios, features);
     }
 
     /**
