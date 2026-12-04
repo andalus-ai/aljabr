@@ -147,10 +147,10 @@ public final class RealSchurSolver {
             previousActiveEnd = activeEnd;
             previousSubdiagonal = subdiagonal;
 
-            Matrix embedded = embedOrthogonal(n, blockStart, localOrthogonal);
-            h = embedded.transpose().multiply(h).multiply(embedded);
-            h = enforceHessenberg(h);
-            q = q.multiply(embedded);
+            SchurSimilarityUpdate.Result updated =
+                    SchurSimilarityUpdate.apply(h, q, blockStart, localOrthogonal);
+            h = enforceHessenberg(updated.transformed());
+            q = updated.orthogonal();
             iterations++;
         }
 
