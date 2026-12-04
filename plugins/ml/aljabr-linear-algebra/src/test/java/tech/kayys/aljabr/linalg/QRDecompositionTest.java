@@ -45,6 +45,42 @@ class QRDecompositionTest {
         assertEquals(0.9 * Math.sqrt(2.0), decomposition.rankThreshold(), 1.0e-12);
     }
 
+    @Test
+    void rejectsVectorLeastSquaresSolutionThatOverflowsDoublePrecision() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-309}});
+        Vector b = Vector.of(1.0);
+
+        QRDecomposition decomposition = QRDecomposition.factor(a);
+
+        ArithmeticException error = assertThrows(ArithmeticException.class,
+                () -> decomposition.solveLeastSquares(b));
+        assertTrue(error.getMessage().contains("row 0"));
+    }
+
+    @Test
+    void rejectsMatrixLeastSquaresSolutionThatOverflowsDoublePrecision() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-309}});
+        Matrix b = Matrix.of(new double[][]{{1.0, 2.0}});
+
+        QRDecomposition decomposition = QRDecomposition.factor(a);
+
+        ArithmeticException error = assertThrows(ArithmeticException.class,
+                () -> decomposition.solveLeastSquares(b));
+        assertTrue(error.getMessage().contains("row 0"));
+        assertTrue(error.getMessage().contains("right-hand-side column 0"));
+    }
+
+    @Test
+    void preservesFiniteLeastSquaresSolutionNearDoublePrecisionLimit() {
+        Matrix a = Matrix.of(new double[][]{{1.0e-308}});
+        Vector b = Vector.of(1.0);
+
+        Vector solution = QRDecomposition.factor(a).solveLeastSquares(b);
+
+        assertTrue(Double.isFinite(solution.get(0)));
+        assertEquals(1.0e308, solution.get(0), 1.0e294);
+    }
+
     @Test void solvesWellConditionedSmallScaleLeastSquaresWithDefaultTolerance() {
         Matrix a = Matrix.of(new double[][]{{1e-15, 1e-15}, {1e-15, 2e-15}, {1e-15, 3e-15}});
         Vector b = Vector.of(1e-15, 2e-15, 2e-15);
