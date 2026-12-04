@@ -37,11 +37,29 @@ public final class Qwen3OmniMoeAudioChunkPlanner {
         }
     }
 
-    /** Returns the number of valid positions after the three audio Conv2D stages. */
+    /**
+     * Returns the checkpoint's chunk-aware output length for the default
+     * 100-frame Qwen3-Omni chunk geometry (n_window=50).
+     */
     public static int convolutionOutputLength(int inputFrames) {
-        if (inputFrames < 0) {
-            throw new IllegalArgumentException("inputFrames must not be negative");
+        return convolutionOutputLength(inputFrames, 100);
+    }
+
+    /**
+     * Returns the output length when each full input chunk is convolved
+     * independently and a final partial chunk is padded before convolution.
+     */
+    public static int convolutionOutputLength(int inputFrames, int chunkFrames) {
+        if (inputFrames < 0 || chunkFrames <= 0) {
+            throw new IllegalArgumentException("inputFrames must be non-negative and chunkFrames must be positive");
         }
+        int fullChunks = inputFrames / chunkFrames;
+        int remainder = inputFrames % chunkFrames;
+        return Math.addExact(Math.multiplyExact(fullChunks, convolutionStageOutputLength(chunkFrames)),
+                convolutionStageOutputLength(remainder));
+    }
+
+    private static int convolutionStageOutputLength(int inputFrames) {
         int first = ceilDiv(inputFrames, 2);
         int second = ceilDiv(first, 2);
         return ceilDiv(second, 2);
@@ -55,7 +73,7 @@ public final class Qwen3OmniMoeAudioChunkPlanner {
         if (featureFrames <= 0) {
             throw new IllegalArgumentException("featureFrames must be positive");
         }
-        int totalTokens = convolutionOutputLength(featureFrames);
+        int totalTokens = convolutionOutputLength(featureFrames, chunkFrames);
         if (totalTokens > maximumSourcePositions) {
             throw new IllegalArgumentException("audio feature sequence produces " + totalTokens
                     + " positions, exceeding maximumSourcePositions=" + maximumSourcePositions);
@@ -70,7 +88,7 @@ public final class Qwen3OmniMoeAudioChunkPlanner {
 
         for (int index = 0; index < chunkCount; index++) {
             int validFrames = Math.min(chunkFrames, featureFrames - sourceFrameOffset);
-            int validTokens = convolutionOutputLength(validFrames);
+            int validTokens = convolutionStageOutputLength(validFrames);
             if (validTokens > maximumChunkTokens) {
                 throw new IllegalStateException("chunk token length exceeds padded convolution output");
             }
