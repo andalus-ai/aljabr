@@ -256,6 +256,49 @@ public final class SingularValueDecomposition {
     }
 
     /**
+     * Materializes the tolerance-truncated Moore-Penrose pseudoinverse.
+     *
+     * <p>The returned matrix has shape {@code columns(A)-by-rows(A)} and is
+     * formed as {@code V * Sigma+ * U^T}. Singular directions at or below
+     * {@link #rankThreshold()} are omitted. Prefer {@link #solve(Matrix)} when
+     * applying the pseudoinverse to only a small number of right-hand sides,
+     * since this method allocates the full inverse matrix.</p>
+     *
+     * @return the Moore-Penrose pseudoinverse of the factored matrix
+     * @throws ArithmeticException if a retained reciprocal or result is outside
+     *         the finite {@code double} range
+     */
+    public Matrix pseudoInverse() {
+        int rows = originalMatrix.columns();
+        int columns = originalMatrix.rows();
+        double[][] inverse = new double[rows][columns];
+        for (int component = 0; component < singularValues.length; component++) {
+            double sigma = singularValues[component];
+            if (sigma <= rankThreshold) continue;
+            double reciprocal = 1.0 / sigma;
+            if (!Double.isFinite(reciprocal)) {
+                throw new ArithmeticException("pseudoinverse singular value reciprocal is outside the finite double range");
+            }
+            for (int row = 0; row < rows; row++) {
+                double scaledRightVector = v.get(row, component) * reciprocal;
+                for (int column = 0; column < columns; column++) {
+                    inverse[row][column] = Math.fma(
+                            scaledRightVector, u.get(column, component), inverse[row][column]);
+                }
+            }
+        }
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                if (!Double.isFinite(inverse[row][column])) {
+                    throw new ArithmeticException("pseudoinverse entry is outside the finite double range at ("
+                            + row + ", " + column + ")");
+                }
+            }
+        }
+        return Matrix.of(inverse);
+    }
+
+    /**
      * Solves {@code A*X ~= B} using the tolerance-truncated Moore-Penrose
      * pseudoinverse. Rank-deficient systems are supported and produce
      * minimum-Euclidean-norm solutions independently for each RHS column.
