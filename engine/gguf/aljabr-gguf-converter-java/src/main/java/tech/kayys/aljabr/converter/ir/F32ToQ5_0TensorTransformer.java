@@ -67,19 +67,18 @@ final class F32ToQ5_0TensorTransformer implements GgufTensorPayloadTransformer {
             }
             float inverseScale = scale == 0.0f ? 0.0f : 1.0f / scale;
             int highBits = 0;
+            byte[] packedValues = new byte[BLOCK_VALUES / 2];
             output.clear();
             output.putShort(halfScale);
-            int packedValuesOffset = output.position();
             for (int i = 0; i < BLOCK_VALUES / 2; i++) {
                 int low = quantize(values[i], inverseScale);
                 int high = quantize(values[i + BLOCK_VALUES / 2], inverseScale);
-                output.put((byte) ((low & 0x0F) | ((high & 0x0F) << 4)));
+                packedValues[i] = (byte) ((low & 0x0F) | ((high & 0x0F) << 4));
                 highBits |= ((low >>> 4) & 1) << i;
                 highBits |= ((high >>> 4) & 1) << (i + BLOCK_VALUES / 2);
             }
-            output.position(Short.BYTES);
             output.putInt(highBits);
-            output.position(packedValuesOffset + BLOCK_VALUES / 2);
+            output.put(packedValues);
             output.flip();
             writeFully(target, output);
             position += SOURCE_BLOCK_BYTES;
