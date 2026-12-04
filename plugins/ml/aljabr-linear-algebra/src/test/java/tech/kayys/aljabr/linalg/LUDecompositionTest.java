@@ -367,6 +367,45 @@ class LUDecompositionTest {
         assertEquals(expected.get(1), result.solution().get(1), 1.0e-12);
     }
 
+    @Test void refinedSolveReportsIterationLimitSeparatelyFromConvergence() {
+        Matrix matrix = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 2.0}});
+        Vector rhs = Vector.of(1.0, 1.0);
+
+        IterativeRefinementOutcome limited = LUDecomposition.factor(matrix)
+                .solveRefinedWithDiagnostics(rhs, 0, 1.0e-30);
+
+        assertFalse(limited.result().converged());
+        assertEquals(0, limited.result().iterations());
+        assertEquals(IterativeRefinementTermination.ITERATION_LIMIT, limited.termination());
+    }
+
+    @Test void refinedSolveReportsStagnationSeparatelyFromIterationLimit() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e16, 1.0, -1.0e16},
+                {0.0, 1.0, 0.0},
+                {0.0, 0.0, 1.0}
+        });
+        Vector rhs = Vector.of(2.0, 1.0, 1.0);
+
+        IterativeRefinementOutcome outcome = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0))
+                .solveRefinedWithDiagnostics(rhs, 5, 1.0e-18);
+
+        assertFalse(outcome.result().converged());
+        assertEquals(1, outcome.result().iterations());
+        assertEquals(IterativeRefinementTermination.STAGNATED, outcome.termination());
+    }
+
+    @Test void refinedSolveReportsConvergedTermination() {
+        Matrix matrix = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        Vector expected = Vector.of(2.0, -1.0);
+        IterativeRefinementOutcome outcome = LUDecomposition.factor(matrix)
+                .solveRefinedWithDiagnostics(matrix.multiply(expected), 5, 1.0e-14);
+
+        assertTrue(outcome.result().converged());
+        assertEquals(IterativeRefinementTermination.CONVERGED, outcome.termination());
+    }
+
     @Test void refinementResidualRetainsSmallTermsAcrossLargeCancellation() {
         Matrix matrix = Matrix.of(new double[][]{
                 {1.0e16, 1.0, -1.0e16},
