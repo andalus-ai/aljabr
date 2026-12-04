@@ -623,7 +623,7 @@ class LUDecompositionTest {
         Vector approximate = Vector.of(2.0, -0.9);
 
         Vector residual = decomposition.residual(rhs, approximate);
-        assertEquals(0.1, residual.get(0), 1.0e-14);
+        assertEquals(-0.1, residual.get(0), 1.0e-14);
         assertEquals(-0.3, residual.get(1), 1.0e-14);
         assertTrue(decomposition.backwardError(rhs, approximate) > 0.0);
         assertTrue(decomposition.componentwiseBackwardError(rhs, approximate) > 0.0);
