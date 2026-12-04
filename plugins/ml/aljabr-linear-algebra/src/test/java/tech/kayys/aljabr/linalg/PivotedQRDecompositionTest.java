@@ -6,6 +6,32 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PivotedQRDecompositionTest {
     @Test
+    void exposesNumericalRankDiagnostics() {
+        Tolerance tolerance = Tolerance.relativeOnly(1.0e-10);
+        Matrix fullRankMatrix = Matrix.of(new double[][]{
+                {3.0, 0.0},
+                {0.0, 2.0},
+                {0.0, 0.0}
+        });
+        PivotedQRDecomposition fullRank = PivotedQRDecomposition.factor(fullRankMatrix, tolerance);
+        assertEquals(2, fullRank.rank());
+        assertTrue(fullRank.isFullColumnRank());
+        assertEquals(0, fullRank.nullity());
+        assertEquals(tolerance.relative() * fullRankMatrix.normInfinity(),
+                fullRank.rankThreshold(), 1.0e-15);
+
+        Matrix rankDeficientMatrix = Matrix.of(new double[][]{
+                {1.0, 2.0},
+                {2.0, 4.0},
+                {3.0, 6.0}
+        });
+        PivotedQRDecomposition rankDeficient = PivotedQRDecomposition.factor(rankDeficientMatrix, tolerance);
+        assertEquals(1, rankDeficient.rank());
+        assertFalse(rankDeficient.isFullColumnRank());
+        assertEquals(1, rankDeficient.nullity());
+    }
+
+    @Test
     void reconstructsColumnPermutedMatrix() {
         Matrix a = Matrix.of(new double[][]{
                 {1.0, 100.0, 2.0},
