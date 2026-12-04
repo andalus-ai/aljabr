@@ -68,6 +68,11 @@ public final class QRDecomposition {
         return new QRDecomposition(qr, tau, m, n, threshold);
     }
 
+    /** Returns the absolute pivot threshold used to detect numerical rank deficiency. */
+    public double rankThreshold() {
+        return threshold;
+    }
+
     public Matrix r() {
         double[][] result = new double[columns][columns];
         for (int i = 0; i < columns; i++)
