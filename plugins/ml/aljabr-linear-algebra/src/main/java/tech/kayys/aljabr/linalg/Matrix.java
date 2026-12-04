@@ -2,6 +2,7 @@ package tech.kayys.aljabr.linalg;
 
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalChecks;
+import tech.kayys.aljabr.numerics.StableNorm;
 
 /** Immutable dense row-major matrix with finite double-precision elements. */
 public final class Matrix {
@@ -100,6 +101,20 @@ public final class Matrix {
             for (int column = 0; column < columns; column++)
                 result[row] = Math.fma(values[row][column], vector.get(column), result[row]);
         return Vector.of(result);
+    }
+
+    /**
+     * Maximum Euclidean column norm, computed with scaled sum-of-squares
+     * accumulation to avoid avoidable intermediate overflow and underflow.
+     */
+    double maxColumnNorm() {
+        double maximum = 0.0;
+        for (int column = 0; column < columns; column++) {
+            StableNorm norm = new StableNorm();
+            for (int row = 0; row < rows; row++) norm.add(values[row][column]);
+            maximum = Math.max(maximum, norm.value());
+        }
+        return maximum;
     }
 
     /** Maximum absolute row sum, the induced infinity norm. */

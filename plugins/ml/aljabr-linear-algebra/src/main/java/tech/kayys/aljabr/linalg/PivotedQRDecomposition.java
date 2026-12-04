@@ -52,7 +52,8 @@ public final class PivotedQRDecomposition {
         double[] tau = new double[n];
         int[] permutation = new int[n];
         for (int j = 0; j < n; j++) permutation[j] = j;
-        double threshold = tolerance.absolute() + matrix.scaledNormInfinity(tolerance.relative());
+        // Use the largest original column 2-norm as the relative rank scale.
+        double threshold = tolerance.absolute() + tolerance.relative() * matrix.maxColumnNorm();
         int rank = 0;
 
         for (int k = 0; k < n; k++) {

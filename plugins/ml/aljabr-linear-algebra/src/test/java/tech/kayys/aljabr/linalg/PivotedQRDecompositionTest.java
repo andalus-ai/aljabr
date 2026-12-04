@@ -6,6 +6,14 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PivotedQRDecompositionTest {
     @Test
+    void usesLargestColumnNormForRankCutoff() {
+        Matrix matrix = Matrix.of(new double[][]{{1.0, 1.0}, {1.0, -1.0}});
+        Tolerance tolerance = Tolerance.relativeOnly(0.9);
+
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(matrix, tolerance);
+
+        assertEquals(2, decomposition.rank());
+        assertEquals(0.9 * Math.sqrt(2.0), decomposition.rankThreshold(), 1.0e-12);
     void exposesNumericalRankDiagnostics() {
         Tolerance tolerance = Tolerance.relativeOnly(1.0e-10);
         Matrix fullRankMatrix = Matrix.of(new double[][]{
