@@ -169,9 +169,11 @@ Batch-wide padding remains a batching concern and should be handled by a
 future batch planner rather than hidden in this single-sample planner.
 
 This convolution increment is now followed by the tensor-backed transformer path:
-`Qwen3OmniMoeAudioSinusoidalPositions` adds the fixed sinusoidal table to each
-chunk independently; `Qwen3OmniMoeAudioTransformerLayer` implements one
-pre-normalized non-causal attention + GELU feed-forward layer; and
+`Qwen3OmniMoeAudioSinusoidalPositions` is a thin model adapter over the shared
+`aljabr-nn` `SinusoidalPositionEncoding`; positions are broadcast to each
+chunk independently. `Qwen3OmniMoeAudioTransformerLayer` composes model-specific
+pre-normalization and GELU feed-forward behavior around the shared
+`aljabr-nn` `MultiHeadSelfAttention`; and
 `Qwen3OmniMoeAudioTransformerStack` executes all configured layers followed
 by `ln_post`, `proj1`, GELU, and `proj2`. The stack accepts packed,
 position-enriched valid tokens and explicit cumulative attention-window
