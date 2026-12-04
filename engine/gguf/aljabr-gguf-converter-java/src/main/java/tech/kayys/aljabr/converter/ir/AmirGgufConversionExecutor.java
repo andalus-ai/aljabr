@@ -59,8 +59,8 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
         GgufConversionOptions options = GgufConversionOptions.from(request);
 
         Path target = Path.of(request.output()).toAbsolutePath().normalize();
-        Map<String, GgufMetaValue> metadata = metadata(model);
         List<StreamingGgufWriter.TensorPayload> tensors = new ArrayList<>(model.tensors().size());
+        List<TensorDescriptor> tensorsWithPreservedTypeMetadata = new ArrayList<>();
         long payloadBytes = 0L;
         for (TensorDescriptor tensor : model.tensors()) {
             PayloadReference payload = tensor.payload();
@@ -108,8 +108,12 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
             tensors.add(new StreamingGgufWriter.TensorPayload(
                     tensor.name(), shape, targetType, source, offset,
                     payload.length(), outputLength, transformer));
+            if (transformer == null) {
+                tensorsWithPreservedTypeMetadata.add(tensor);
+            }
         }
 
+        Map<String, GgufMetaValue> metadata = metadata(model, tensorsWithPreservedTypeMetadata);
         StreamingGgufWriter.WriteResult written = StreamingGgufWriter.write(
                 target, metadata, tensors, ggufAlignment(model));
         return new ConversionExecutionResult(
@@ -201,7 +205,8 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
         return (int) alignment;
     }
 
-    private static Map<String, GgufMetaValue> metadata(ModelDescriptor model) {
+    private static Map<String, GgufMetaValue> metadata(
+            ModelDescriptor model, List<TensorDescriptor> tensorsWithPreservedTypeMetadata) {
         Map<String, GgufMetaValue> result = new LinkedHashMap<>();
         result.put("general.architecture", GgufMetaValue.ofString(model.architecture()));
         result.put("general.name", GgufMetaValue.ofString(model.identity().id()));
@@ -214,7 +219,10 @@ public final class AmirGgufConversionExecutor implements ModelConversionExecutor
                 putUnique(result, "aljabr.source.metadata." + key, GgufMetaValue.ofString(value)));
         model.extensions().forEach((key, value) ->
                 putUnique(result, "aljabr.source.extension." + key, GgufMetaValue.ofString(value)));
-        AmirTensorTypeCodec.encode(model.tensors()).forEach((key, value) ->
+        // A transformed tensor's source TensorType must not override the target dtype
+        // parsed from the GGUF tensor header. Preserve the rich envelope only for
+        // tensors whose storage representation was not changed.
+        AmirTensorTypeCodec.encode(tensorsWithPreservedTypeMetadata).forEach((key, value) ->
                 putUnique(result, key, GgufMetaValue.ofString(value)));
         for (TensorDescriptor tensor : model.tensors()) {
             tensor.extensions().forEach((key, value) ->
