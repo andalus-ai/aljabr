@@ -369,65 +369,7 @@ public final class LUDecomposition {
 
     /** Estimates ||A^-T||_1 by applying the 1-norm estimator to A-transpose. */
     private InverseNormEstimate estimateInverseNormInfinity() {
-        int n = size();
-        double[] x = new double[n];
-        java.util.Arrays.fill(x, 1.0 / n);
-        double estimate = 0.0;
-        int previousIndex = -1;
-        int iterations = 0;
-        ConditionNumberEstimate.Termination termination = ConditionNumberEstimate.Termination.ITERATION_LIMIT;
-
-        for (int iteration = 0; iteration < 8; iteration++) {
-            iterations++;
-            Vector y = solveTranspose(Vector.of(x));
-            estimate = Math.max(estimate, oneNorm(y));
-            double[] signs = new double[n];
-            for (int i = 0; i < n; i++) signs[i] = y.get(i) < 0.0 ? -1.0 : 1.0;
-
-            Vector z = solve(Vector.of(signs));
-            int index = 0;
-            double largest = Math.abs(z.get(0));
-            for (int i = 1; i < n; i++) {
-                double candidate = Math.abs(z.get(i));
-                if (candidate > largest) {
-                    largest = candidate;
-                    index = i;
-                }
-            }
-            double dualProduct = 0.0;
-            for (int i = 0; i < n; i++)
-                dualProduct = Math.fma(z.get(i), x[i], dualProduct);
-            if (index == previousIndex) {
-                termination = ConditionNumberEstimate.Termination.REPEATED_INDEX;
-                break;
-            }
-            if (largest <= dualProduct) {
-                termination = ConditionNumberEstimate.Termination.DUALITY_GAP;
-                break;
-            }
-
-            previousIndex = index;
-            java.util.Arrays.fill(x, 0.0);
-            x[index] = 1.0;
-        }
-
-        // Deterministic probes reduce common underestimation cases.
-        double denominator = 0.0;
-        for (int i = 0; i < n; i++) {
-            x[i] = (i % 2 == 0 ? 1.0 : -1.0) * (1.0 + (double) i / Math.max(1, n - 1));
-            denominator += Math.abs(x[i]);
-        }
-        for (int i = 0; i < n; i++) x[i] /= denominator;
-        estimate = Math.max(estimate, oneNorm(solveTranspose(Vector.of(x))));
-
-        denominator = 0.0;
-        for (int i = 0; i < n; i++) {
-            x[i] = (Integer.bitCount(i) & 1) == 0 ? 1.0 : -1.0;
-            denominator += 1.0;
-        }
-        for (int i = 0; i < n; i++) x[i] /= denominator;
-        estimate = Math.max(estimate, oneNorm(solveTranspose(Vector.of(x))));
-        return new InverseNormEstimate(estimate, iterations, termination);
+        return estimateInverseNorm(true);
     }
 
     /**
@@ -495,6 +437,18 @@ public final class LUDecomposition {
     }
 
     private InverseNormEstimate estimateInverseNormOne() {
+        return estimateInverseNorm(false);
+    }
+
+    /**
+     * Applies the bounded Hager-style 1-norm estimator to either A^-1 or A^-T.
+     *
+     * <p>When {@code transpose} is false, the primary probe solves with A and
+     * the dual probe solves with A-transpose. When true, those directions are
+     * reversed. Keeping the direction switch here ensures both condition
+     * estimators share identical iteration, termination, and follow-up probes.</p>
+     */
+    private InverseNormEstimate estimateInverseNorm(boolean transpose) {
         int n = size();
         double[] x = new double[n];
         java.util.Arrays.fill(x, 1.0 / n);
@@ -505,12 +459,12 @@ public final class LUDecomposition {
 
         for (int iteration = 0; iteration < 8; iteration++) {
             iterations++;
-            Vector y = solve(Vector.of(x));
+            Vector y = solveForEstimator(Vector.of(x), transpose);
             estimate = Math.max(estimate, oneNorm(y));
             double[] signs = new double[n];
             for (int i = 0; i < n; i++) signs[i] = y.get(i) < 0.0 ? -1.0 : 1.0;
 
-            Vector z = solveTranspose(Vector.of(signs));
+            Vector z = solveForEstimator(Vector.of(signs), !transpose);
             int index = 0;
             double largest = Math.abs(z.get(0));
             for (int i = 1; i < n; i++) {
@@ -537,26 +491,28 @@ public final class LUDecomposition {
             x[index] = 1.0;
         }
 
-        // A deterministic alternating probe improves estimates for matrices
-        // where the standard positive starting vector misses a dominant column.
+        // Deterministic probes reduce common underestimation cases for both norms.
         double denominator = 0.0;
         for (int i = 0; i < n; i++) {
             x[i] = (i % 2 == 0 ? 1.0 : -1.0) * (1.0 + (double) i / Math.max(1, n - 1));
             denominator += Math.abs(x[i]);
         }
         for (int i = 0; i < n; i++) x[i] /= denominator;
-        estimate = Math.max(estimate, oneNorm(solve(Vector.of(x))));
+        estimate = Math.max(estimate, oneNorm(solveForEstimator(Vector.of(x), transpose)));
 
-        // A second, orthogonal sign pattern catches cancellation cases that
-        // can defeat both the positive Hager start and the alternating probe.
         denominator = 0.0;
         for (int i = 0; i < n; i++) {
             x[i] = (Integer.bitCount(i) & 1) == 0 ? 1.0 : -1.0;
             denominator += 1.0;
         }
         for (int i = 0; i < n; i++) x[i] /= denominator;
-        estimate = Math.max(estimate, oneNorm(solve(Vector.of(x))));
+        estimate = Math.max(estimate, oneNorm(solveForEstimator(Vector.of(x), transpose)));
         return new InverseNormEstimate(estimate, iterations, termination);
+    }
+
+    /** Selects the primary inverse direction for the shared norm estimator. */
+    private Vector solveForEstimator(Vector rightHandSide, boolean transpose) {
+        return transpose ? solveTranspose(rightHandSide) : solve(rightHandSide);
     }
 
     private record InverseNormEstimate(
