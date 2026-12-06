@@ -182,15 +182,20 @@ class OnlineMultivariateStatisticsTest {
                 });
         double[] meanBefore = accumulator.mean();
         Matrix covarianceBefore = accumulator.covariance();
+        long originalCount = accumulator.count();
 
         accumulator.merge(accumulator);
 
-        assertEquals(6, accumulator.count());
+        assertEquals(2 * originalCount, accumulator.count());
         Matrix covarianceAfter = accumulator.covariance();
+        // Duplicating each observation doubles the centered sum of products,
+        // while the unbiased sample denominator changes from n - 1 to 2n - 1.
+        double sampleCovarianceScale = 2.0 * (originalCount - 1.0)
+                / (2.0 * originalCount - 1.0);
         for (int row = 0; row < 2; row++) {
             assertEquals(meanBefore[row], accumulator.mean()[row], 0.0);
             for (int column = 0; column < 2; column++) {
-                assertEquals(covarianceBefore.get(row, column),
+                assertEquals(covarianceBefore.get(row, column) * sampleCovarianceScale,
                         covarianceAfter.get(row, column), 1.0e-12);
                 assertEquals(covarianceAfter.get(row, column),
                         covarianceAfter.get(column, row), 0.0);
