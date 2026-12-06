@@ -545,4 +545,31 @@ class PivotedQRDecompositionTest {
         assertEquals(Double.POSITIVE_INFINITY, decomposition.diagonalConditionEstimate());
     }
 
+    @Test
+    void reportsRankBoundaryRatioForTruncatedFactorization() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0, 0.0},
+                {0.0, 0.5e-6},
+                {0.0, 0.0},
+                {0.0, 0.0}
+        });
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(
+                matrix, Tolerance.relativeOnly(1.0e-6));
+
+        assertEquals(1, decomposition.rank());
+        assertEquals(0.5, decomposition.discardedToRetainedPivotRatio(), 1.0e-12);
+        assertTrue(decomposition.discardedToRetainedPivotRatio() < 1.0);
+    }
+
+    @Test
+    void rankBoundaryRatioDefinesFullAndZeroRankCases() {
+        PivotedQRDecomposition fullRank = PivotedQRDecomposition.factor(
+                Matrix.of(new double[][]{{2.0, 0.0}, {0.0, 1.0}, {0.0, 0.0}}));
+        assertEquals(0.0, fullRank.discardedToRetainedPivotRatio());
+
+        PivotedQRDecomposition zeroRank = PivotedQRDecomposition.factor(
+                Matrix.of(new double[][]{{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}}));
+        assertEquals(Double.POSITIVE_INFINITY, zeroRank.discardedToRetainedPivotRatio());
+    }
+
 }
