@@ -8,7 +8,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.ServiceLoader;
 import java.util.Set;
-import java.util.stream.Collectors;
 
 /**
  * Dependency-light entry point for optional Aljabr capabilities.
@@ -108,6 +107,32 @@ public final class AljabrSdk {
     }
 
     /**
+     * Finds a capability by its stable identifier.
+     *
+     * @param capabilityId stable capability identifier
+     * @return capability when registered
+     */
+    public Optional<SdkCapability> find(String capabilityId) {
+        Objects.requireNonNull(capabilityId, "capabilityId");
+        return Optional.ofNullable(byId.get(capabilityId.trim()));
+    }
+
+    /**
+     * Requires a capability by its stable identifier.
+     *
+     * @param capabilityId stable capability identifier
+     * @return registered capability
+     * @throws IllegalStateException when the capability is unavailable
+     */
+    public SdkCapability require(String capabilityId) {
+        Objects.requireNonNull(capabilityId, "capabilityId");
+        String id = capabilityId.trim();
+        return find(id).orElseThrow(() -> new IllegalStateException(
+                "Aljabr capability '" + id
+                        + "' is not available. Add its optional SDK integration artifact."));
+    }
+
+    /**
      * Returns the registered capabilities in deterministic registration order.
      *
      * @return immutable capability collection
@@ -150,6 +175,10 @@ public final class AljabrSdk {
             String id = Objects.requireNonNull(capability.id(), "capability id").trim();
             if (id.isEmpty()) {
                 throw new IllegalArgumentException("SDK capability id must not be blank");
+            }
+            if (!id.equals(capability.id())) {
+                throw new IllegalArgumentException(
+                        "SDK capability id must not contain leading or trailing whitespace");
             }
 
             @SuppressWarnings("unchecked")
