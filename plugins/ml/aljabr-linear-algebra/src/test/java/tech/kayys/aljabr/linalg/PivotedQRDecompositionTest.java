@@ -557,7 +557,7 @@ class PivotedQRDecompositionTest {
                 matrix, Tolerance.relativeOnly(1.0e-6));
 
         assertEquals(1, decomposition.rank());
-        assertEquals(0.5, decomposition.discardedToRetainedPivotRatio(), 1.0e-12);
+        assertEquals(0.5e-6, decomposition.discardedToRetainedPivotRatio(), 1.0e-12);
         assertTrue(decomposition.discardedToRetainedPivotRatio() < 1.0);
     }
 
