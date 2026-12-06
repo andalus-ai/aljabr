@@ -100,8 +100,6 @@ final class ColumnOps {
             if (item.dataType() != type) throw new IllegalArgumentException("Column type mismatch for " + item.name());
             size = Math.addExact(size, item.size());
         }
-        int[] indices = new int[size];
-        java.util.Arrays.fill(indices, -1);
         return switch (type) {
             case INT64 -> {
                 long[] values = new long[size];
