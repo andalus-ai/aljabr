@@ -261,6 +261,26 @@ class PrincipalComponentAnalysisTest {
         assertEquals(2, twoComponents.componentCountForExplainedVariance(1.0));
     }
 
+    @Test
+    void inverseTransformRejectsNonFiniteScoresWithCoordinates() {
+        Matrix observations = Matrix.of(new double[][] {
+                {2.0, 0.0}, {-2.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}
+        });
+        PrincipalComponentAnalysis model = PrincipalComponentAnalysis.fit(observations, 2);
+
+        for (double invalid : new double[] {
+                Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY
+        }) {
+            Matrix invalidScores = Matrix.of(new double[][] {
+                    {0.0, 0.0}, {1.0, invalid}
+            });
+            IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                    () -> model.inverseTransform(invalidScores));
+            assertTrue(failure.getMessage().contains("scores must be finite"));
+            assertTrue(failure.getMessage().contains("(1, 1)"));
+        }
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
