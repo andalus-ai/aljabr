@@ -24,6 +24,134 @@ public final class DataFrame {
     public boolean hasColumn(String name){return columns.containsKey(name);}
     public Series column(String name){Series value=columns.get(Objects.requireNonNull(name));if(value==null)throw new IllegalArgumentException("Unknown column: "+name);return value;}
     public Row row(int index){checkRow(index);return new Row(this,index);}
+    /** Concatenates frames vertically; every frame must have identical ordered names and types. */
+    public static DataFrame concat(DataFrame... frames) {
+        Objects.requireNonNull(frames, "frames");
+        if (frames.length == 0) throw new IllegalArgumentException("At least one frame is required");
+        DataFrame first = Objects.requireNonNull(frames[0], "frames[0]");
+        long totalRows = 0;
+        for (int i = 0; i < frames.length; i++) {
+            DataFrame frame = Objects.requireNonNull(frames[i], "frames[" + i + "]");
+            if (!frame.columnNames().equals(first.columnNames()))
+                throw new IllegalArgumentException("Schema mismatch at frame " + i + ": expected "
+                        + first.columnNames() + " but got " + frame.columnNames());
+            for (String name : first.columnNames())
+                if (frame.column(name).dataType() != first.column(name).dataType())
+                    throw new IllegalArgumentException("Type mismatch for column '" + name + "'");
+            totalRows = Math.addExact(totalRows, frame.rowCount);
+        }
+        if (first.columnCount() == 0) {
+            if (totalRows > Integer.MAX_VALUE) throw new ArithmeticException("Concatenated row count exceeds int capacity");
+            return new DataFrame(Map.of(), (int) totalRows);
+        }
+        List<Series> combined = new java.util.ArrayList<>();
+        for (String name : first.columnNames()) {
+            List<Series> parts = new java.util.ArrayList<>(frames.length);
+            for (DataFrame frame : frames) parts.add(frame.column(name));
+            combined.add(new Series(name, ColumnOps.concat(parts)));
+        }
+        return DataFrame.of(combined.toArray(Series[]::new));
+    }
+
+    /**
+     * Joins on identically named key columns. Null keys never match, following SQL semantics.
+     * Output order is left-major for INNER/LEFT/FULL_OUTER and right-major for RIGHT;
+     * FULL_OUTER appends unmatched right rows in their original order.
+     * Conflicting right-side non-key columns receive a _right suffix.
+     */
+    public DataFrame join(DataFrame right, JoinType type, String... keyColumns) {
+        Objects.requireNonNull(right, "right");
+        Objects.requireNonNull(type, "type");
+        Objects.requireNonNull(keyColumns, "keyColumns");
+        if (keyColumns.length == 0) throw new IllegalArgumentException("At least one join key is required");
+        String[] keys = keyColumns.clone();
+        java.util.LinkedHashSet<String> unique = new java.util.LinkedHashSet<>();
+        for (String key : keys) {
+            column(key);
+            right.column(key);
+            if (!unique.add(key)) throw new IllegalArgumentException("Duplicate join key: " + key);
+            if (column(key).dataType() != right.column(key).dataType())
+                throw new IllegalArgumentException("Join key type mismatch for '" + key + "'");
+        }
+
+        Map<List<Object>, List<Integer>> rightIndex = index(right, keys);
+        Map<List<Object>, List<Integer>> leftIndex = type == JoinType.RIGHT ? index(this, keys) : Map.of();
+        List<Integer> leftRows = new java.util.ArrayList<>();
+        List<Integer> rightRows = new java.util.ArrayList<>();
+        boolean[] matchedRight = new boolean[right.rowCount];
+
+        if (type == JoinType.RIGHT) {
+            for (int r = 0; r < right.rowCount; r++) {
+                List<Object> key = joinKey(right, keys, r);
+                List<Integer> matches = key == null ? null : leftIndex.get(key);
+                if (matches == null) {
+                    leftRows.add(-1); rightRows.add(r);
+                } else {
+                    for (int l : matches) { leftRows.add(l); rightRows.add(r); }
+                }
+            }
+        } else {
+            for (int l = 0; l < rowCount; l++) {
+                List<Object> key = joinKey(this, keys, l);
+                List<Integer> matches = key == null ? null : rightIndex.get(key);
+                if (matches == null) {
+                    if (type == JoinType.LEFT || type == JoinType.FULL_OUTER) {
+                        leftRows.add(l); rightRows.add(-1);
+                    }
+                } else {
+                    for (int r : matches) {
+                        leftRows.add(l); rightRows.add(r); matchedRight[r] = true;
+                    }
+                }
+            }
+            if (type == JoinType.FULL_OUTER)
+                for (int r = 0; r < right.rowCount; r++)
+                    if (!matchedRight[r]) { leftRows.add(-1); rightRows.add(r); }
+        }
+
+        int[] leftSelection = leftRows.stream().mapToInt(Integer::intValue).toArray();
+        int[] rightSelection = rightRows.stream().mapToInt(Integer::intValue).toArray();
+        LinkedHashMap<String, Series> output = new LinkedHashMap<>();
+        for (String name : columnNames()) {
+            Column values = unique.contains(name)
+                    ? ColumnOps.takeCoalesced(column(name).values(), right.column(name).values(),
+                            leftSelection, rightSelection)
+                    : ColumnOps.takeNullable(column(name).values(), leftSelection);
+            output.put(name, new Series(name, values));
+        }
+        for (String name : right.columnNames()) {
+            if (unique.contains(name)) continue;
+            String outputName = name;
+            if (output.containsKey(outputName)) {
+                outputName = name + "_right";
+                int suffix = 2;
+                while (output.containsKey(outputName)) outputName = name + "_right" + suffix++;
+            }
+            output.put(outputName, new Series(outputName,
+                    ColumnOps.takeNullable(right.column(name).values(), rightSelection)));
+        }
+        return DataFrame.of(output.values().toArray(Series[]::new));
+    }
+
+    private static Map<List<Object>, List<Integer>> index(DataFrame frame, String[] keys) {
+        Map<List<Object>, List<Integer>> result = new LinkedHashMap<>();
+        for (int row = 0; row < frame.rowCount; row++) {
+            List<Object> key = joinKey(frame, keys, row);
+            if (key != null) result.computeIfAbsent(key, ignored -> new java.util.ArrayList<>()).add(row);
+        }
+        return result;
+    }
+
+    private static List<Object> joinKey(DataFrame frame, String[] keys, int row) {
+        List<Object> values = new java.util.ArrayList<>(keys.length);
+        for (String key : keys) {
+            Object value = frame.column(key).get(row);
+            if (value == null) return null;
+            values.add(value);
+        }
+        return List.copyOf(values);
+    }
+
     /** Groups rows by one or more columns, preserving first-seen group order. */
     public GroupedDataFrame groupBy(String... keyColumns) {
         Objects.requireNonNull(keyColumns, "keyColumns");

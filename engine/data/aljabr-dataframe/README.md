@@ -38,10 +38,25 @@ var selected = frame.filter(row -> (double) row.get("score") >= 0.9)
     .select("id", "label").sortBy("id", true);
 ```
 
+## Joins and concatenation
+
+```java
+var appended = DataFrame.concat(training, validation);
+var matched = customers.join(orders, JoinType.LEFT, "customer_id");
+var reconciled = oldSnapshot.join(newSnapshot, JoinType.FULL_OUTER, "record_id");
+```
+
+- concat is vertical and requires the same ordered column names and exact logical types.
+- INNER, LEFT, RIGHT, and FULL_OUTER joins support one or multiple identically named keys.
+- Null join keys do not match (SQL-style semantics); unmatched rows are retained according to the join type.
+- INNER/LEFT/FULL_OUTER results are left-major; RIGHT results are right-major. FULL_OUTER appends unmatched right rows in right input order.
+- Key columns appear once. Conflicting right-side non-key names receive a _right suffix, with a numeric suffix if needed.
+- Joins preserve source column types and represent missing-side values as null.
+
 ## JDK and representation strategy
 
 The project targets JDK 28. In the current JDK 28 early-access specification, Valhalla value objects (JEP 401) are a preview feature. We should experiment with them only behind an explicit opt-in build/profile and keep the default artifacts free of preview flags until the feature is finalized. Good candidates include immutable group-key tuples, compact shape/stride descriptors, and numeric metadata. Adoption requires benchmarks showing lower allocation or better locality, plus compatibility tests. Public API contracts must not depend on preview-only representations. The current implementation therefore uses ordinary Java types and explicit primitive column storage.
 
 ## Scope and semantics
 
-This is an eager in-memory foundation, not a claim of full pandas compatibility. Joins, index semantics, CSV/Parquet/Arrow adapters, chunked/streaming execution, and Tensor interop remain separately testable extensions. The core stays small and independently installable.
+This is an eager in-memory foundation, not a claim of full pandas compatibility. Index semantics, CSV/Parquet/Arrow adapters, chunked/streaming execution, and Tensor interop remain separately testable extensions. The core stays small and independently installable.
