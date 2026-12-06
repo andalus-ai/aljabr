@@ -3,7 +3,7 @@
 # Capture comparable SVD JFR profiles for random and ill-conditioned inputs.
 #
 # Usage:
-#   scripts/profile-svd.sh [dimension] [shape] [output-directory]
+#   bash scripts/profile-svd.sh [dimension] [shape] [output-directory]
 #
 # Defaults:
 #   dimension=256, shape=tall, output-directory=build/svd-jfr
