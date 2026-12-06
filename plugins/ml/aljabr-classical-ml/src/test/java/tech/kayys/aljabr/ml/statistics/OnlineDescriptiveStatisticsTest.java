@@ -86,4 +86,61 @@ class OnlineDescriptiveStatisticsTest {
         assertEquals(3.0, source.summary().mean());
         assertEquals(2, source.count());
     }
+
+    @Test
+    void partitionMergeOrderMatchesBatchForLargeOffsetValues() {
+        double[] values = {
+                1.0e150,
+                1.0e150 + 1.0e135,
+                1.0e150 + 2.0e135,
+                1.0e150 + 3.0e135,
+                1.0e150 + 4.0e135,
+                1.0e150 + 5.0e135
+        };
+        DescriptiveStatistics.Summary expected = DescriptiveStatistics.summarize(values);
+
+        OnlineDescriptiveStatistics first = new OnlineDescriptiveStatistics()
+                .addAll(new double[] {values[0]});
+        OnlineDescriptiveStatistics middle = new OnlineDescriptiveStatistics()
+                .addAll(new double[] {values[1], values[2], values[3]});
+        OnlineDescriptiveStatistics last = new OnlineDescriptiveStatistics()
+                .addAll(new double[] {values[4], values[5]});
+
+        OnlineDescriptiveStatistics forward = new OnlineDescriptiveStatistics()
+                .merge(first).merge(middle).merge(last);
+        OnlineDescriptiveStatistics reverse = new OnlineDescriptiveStatistics()
+                .merge(last).merge(middle).merge(first);
+
+        assertSummaryClose(expected, forward.summary());
+        assertSummaryClose(expected, reverse.summary());
+        assertSummaryClose(forward.summary(), reverse.summary());
+    }
+
+    private static void assertSummaryClose(
+            DescriptiveStatistics.Summary expected,
+            DescriptiveStatistics.Summary actual) {
+        assertEquals(expected.count(), actual.count());
+        assertEquals(expected.mean(), actual.mean(), Math.abs(expected.mean()) * 1.0e-14);
+        assertEquals(expected.populationVariance(), actual.populationVariance(),
+                Math.abs(expected.populationVariance()) * 1.0e-12);
+        assertEquals(expected.sampleVariance(), actual.sampleVariance(),
+                Math.abs(expected.sampleVariance()) * 1.0e-12);
+        assertEquals(expected.minimum(), actual.minimum());
+        assertEquals(expected.maximum(), actual.maximum());
+    }
+
+    @Test
+    void selfMergeDuplicatesTheObservationSetWithoutAliasing() {
+        OnlineDescriptiveStatistics accumulator = new OnlineDescriptiveStatistics()
+                .addAll(new double[] {1.0, 2.0, 4.0});
+        DescriptiveStatistics.Summary before = accumulator.summary();
+
+        accumulator.merge(accumulator);
+
+        assertEquals(6, accumulator.count());
+        assertEquals(before.mean(), accumulator.summary().mean(), 0.0);
+        assertEquals(before.populationVariance(), accumulator.summary().populationVariance(), 1.0e-14);
+        assertEquals(before.minimum(), accumulator.summary().minimum());
+        assertEquals(before.maximum(), accumulator.summary().maximum());
+    }
 }
