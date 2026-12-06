@@ -126,4 +126,30 @@ class DataFrameRelationalTest {
         assertThrows(IllegalArgumentException.class, () -> left.join(right, JoinType.INNER));
         assertThrows(IllegalArgumentException.class, () -> left.join(right, JoinType.INNER, "missing"));
     }
+    @Test
+    void concatSupportsBooleanColumnsAndZeroColumnFrames() {
+        DataFrame first = DataFrame.of(
+                Series.of("flag", true, false),
+                Series.of("id", 1L, 2L));
+        DataFrame second = DataFrame.of(
+                new Series("flag", BooleanColumn.nullable(new Boolean[]{null, true})),
+                Series.of("id", 3L, 4L));
+        DataFrame result = DataFrame.concat(first, second);
+        assertEquals(4, result.rowCount());
+        assertNull(result.row(2).get("flag"));
+        assertTrue((boolean) result.row(3).get("flag"));
+
+        DataFrame noColumns = DataFrame.empty();
+        assertEquals(0, DataFrame.concat(noColumns, noColumns).rowCount());
+    }
+
+    @Test
+    void rightJoinRetainsDuplicateMatchesInLeftInputOrder() {
+        DataFrame left = DataFrame.of(Series.of("id", 2L, 2L), Series.of("left_value", "first", "second"));
+        DataFrame right = DataFrame.of(Series.of("id", 2L));
+        DataFrame result = left.join(right, JoinType.RIGHT, "id");
+        assertEquals("first", result.row(0).get("left_value"));
+        assertEquals("second", result.row(1).get("left_value"));
+    }
+
 }
