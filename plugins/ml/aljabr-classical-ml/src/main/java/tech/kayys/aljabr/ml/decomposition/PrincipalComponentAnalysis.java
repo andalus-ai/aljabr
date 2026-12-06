@@ -225,9 +225,14 @@ public final class PrincipalComponentAnalysis {
                     + components.columns());
         }
         double[][] unwhitened = scores.toArray();
-        for (double[] row : unwhitened) {
-            for (int j = 0; j < row.length; j++) {
-                row[j] = whiteningScales[j] == 0.0 ? 0.0 : row[j] / whiteningScales[j];
+        for (int i = 0; i < unwhitened.length; i++) {
+            for (int j = 0; j < unwhitened[i].length; j++) {
+                double score = unwhitened[i][j];
+                if (!Double.isFinite(score)) {
+                    throw new IllegalArgumentException(
+                            "scores must be finite; found " + score + " at (" + i + ", " + j + ")");
+                }
+                unwhitened[i][j] = whiteningScales[j] == 0.0 ? 0.0 : score / whiteningScales[j];
             }
         }
         double[][] reconstructed = Matrix.of(unwhitened).multiply(components.transpose()).toArray();
