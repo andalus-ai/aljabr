@@ -684,6 +684,28 @@ class LUDecompositionTest {
                 quality.conditionAmplifiedBackwardError(), 1.0e-15);
     }
 
+    @Test void solveAssessmentRemainsScaleInvariantAcrossExtremeFiniteScales() {
+        Matrix base = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        Vector rhs = Vector.of(7.0, 1.0);
+        Vector candidate = Vector.of(2.0, -0.9);
+        LUSolveQuality reference = LUDecomposition.factor(base).assessSolve(rhs, candidate);
+
+        for (double scale : new double[]{1.0e-200, 1.0e200}) {
+            Matrix scaled = base.scale(scale);
+            Vector scaledRhs = rhs.scale(scale);
+            LUSolveQuality actual = LUDecomposition.factor(scaled).assessSolve(scaledRhs, candidate);
+
+            assertEquals(reference.normwiseBackwardError(), actual.normwiseBackwardError(), 1.0e-14);
+            assertEquals(reference.componentwiseBackwardError(),
+                    actual.componentwiseBackwardError(), 1.0e-14);
+            assertEquals(reference.estimatedConditionNumber1(),
+                    actual.estimatedConditionNumber1(), 1.0e-12);
+            assertEquals(reference.pivotGrowthFactor(), actual.pivotGrowthFactor(), 1.0e-14);
+            assertEquals(reference.conditionAmplifiedBackwardError(),
+                    actual.conditionAmplifiedBackwardError(), 1.0e-12);
+        }
+    }
+
     @Test void solveAssessmentHandlesExactSolutionsAndValidatesInputs() {
         LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
         Vector exact = Vector.of(2.0, -1.0);
