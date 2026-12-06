@@ -1,0 +1,80 @@
+package tech.kayys.aljabr.dataframe;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.BitSet;
+import org.junit.jupiter.api.Test;
+
+class GroupedDataFrameTest {
+    @Test
+    void groupsMultipleKeysInFirstSeenOrderAndIncludesNullKeys() {
+        DataFrame frame = DataFrame.of(
+                Series.of("region", "west", "east", "west", null, "west"),
+                Series.of("kind", "a", "a", "b", "a", "a"),
+                Series.of("amount", 10L, 20L, 30L, 40L, 50L));
+
+        DataFrame grouped = frame.groupBy("region", "kind").countRows();
+
+        assertEquals(4, grouped.rowCount());
+        assertEquals("west", grouped.row(0).get("region"));
+        assertEquals("east", grouped.row(1).get("region"));
+        assertEquals("b", grouped.row(2).get("kind"));
+        assertNull(grouped.row(3).get("region"));
+        assertEquals(1L, grouped.row(3).get("row_count"));
+    }
+
+    @Test
+    void aggregatesIgnoreNullsAndKeepAllNullResultsNull() {
+        BitSet nulls = new BitSet();
+        nulls.set(1);
+        nulls.set(2);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "b"),
+                new Series("value", LongColumn.nullable(new long[]{5, 0, 0}, nulls)));
+
+        DataFrame sums = frame.groupBy("group").sum("value");
+        assertEquals(5L, sums.row(0).get("value_sum"));
+        assertNull(sums.row(1).get("value_sum"));
+
+        DataFrame means = frame.groupBy("group").mean("value");
+        assertEquals(5.0, (double) means.row(0).get("value_mean"), 0.0);
+        assertNull(means.row(1).get("value_mean"));
+
+        DataFrame counts = frame.groupBy("group").count("value");
+        assertEquals(1L, counts.row(0).get("value_count"));
+        assertEquals(0L, counts.row(1).get("value_count"));
+    }
+
+    @Test
+    void floatingPointAggregationUsesCompensatedAccumulation() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a"),
+                Series.of("value", 1.0e16, 1.0, -1.0e16));
+
+        assertEquals(1.0, (double) frame.groupBy("group").sum("value").row(0).get("value_sum"), 0.0);
+    }
+
+    @Test
+    void int64SumDetectsOverflow() {
+        DataFrame frame = DataFrame.of(Series.of("group", "a", "a"),
+                Series.of("value", Long.MAX_VALUE, 1L));
+        assertThrows(ArithmeticException.class, () -> frame.groupBy("group").sum("value"));
+    }
+
+    @Test
+    void emptyInputProducesEmptyGroupedResult() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", new String[0]),
+                Series.of("value", new long[0]));
+        assertEquals(0, frame.groupBy("group").countRows().rowCount());
+    }
+
+    @Test
+    void rejectsInvalidKeysAndNonNumericAggregates() {
+        DataFrame frame = DataFrame.of(Series.of("group", "a"), Series.of("label", "x"));
+        assertThrows(IllegalArgumentException.class, frame::groupBy);
+        assertThrows(IllegalArgumentException.class, () -> frame.groupBy("missing"));
+        assertThrows(IllegalArgumentException.class, () -> frame.groupBy("group", "group"));
+        assertThrows(IllegalArgumentException.class, () -> frame.groupBy("group").sum("label"));
+    }
+}
