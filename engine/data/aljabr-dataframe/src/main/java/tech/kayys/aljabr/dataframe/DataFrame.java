@@ -116,7 +116,6 @@ public final class DataFrame {
             int[] selection = leftSelection;
             if (unique.contains(name)) {
                 selection = leftSelection.clone();
-                int keyPosition = java.util.Arrays.asList(keys).indexOf(name);
                 for (int i = 0; i < selection.length; i++)
                     if (selection[i] < 0) selection[i] = rightSelection[i];
                 output.put(name, new Series(name, ColumnOps.takeNullable(column(name).values(), selection)));
