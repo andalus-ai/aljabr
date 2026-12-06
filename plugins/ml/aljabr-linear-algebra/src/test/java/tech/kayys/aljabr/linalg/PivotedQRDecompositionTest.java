@@ -59,6 +59,52 @@ class PivotedQRDecompositionTest {
     }
 
     @Test
+    void reportsLargestDiscardedColumnNormAtRankBoundary() {
+        Tolerance tolerance = Tolerance.relativeOnly(1.0e-6);
+        Matrix belowThreshold = Matrix.of(new double[][]{
+                {1.0, 0.0},
+                {0.0, 0.5e-6},
+                {0.0, 0.0},
+                {0.0, 0.0}
+        });
+
+        PivotedQRDecomposition truncated = PivotedQRDecomposition.factor(belowThreshold, tolerance);
+
+        assertEquals(1, truncated.rank());
+        assertEquals(1.0e-6, truncated.rankThreshold(), 1.0e-18);
+        assertEquals(0.5e-6, truncated.largestDiscardedColumnNorm(), 1.0e-18);
+        assertTrue(truncated.largestDiscardedColumnNorm() <= truncated.rankThreshold());
+
+        Matrix aboveThreshold = Matrix.of(new double[][]{
+                {1.0, 0.0},
+                {0.0, 2.0e-6},
+                {0.0, 0.0},
+                {0.0, 0.0}
+        });
+        PivotedQRDecomposition fullRank = PivotedQRDecomposition.factor(aboveThreshold, tolerance);
+        assertEquals(2, fullRank.rank());
+        assertEquals(0.0, fullRank.largestDiscardedColumnNorm());
+    }
+
+    @Test
+    void discardedColumnNormDiagnosticScalesWithInput() {
+        Tolerance tolerance = Tolerance.relativeOnly(1.0e-6);
+        for (double scale : new double[]{1.0e-100, 1.0, 1.0e100}) {
+            Matrix matrix = Matrix.of(new double[][]{
+                    {scale, 0.0},
+                    {0.0, scale * 0.5e-6},
+                    {0.0, 0.0}
+            });
+            PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(matrix, tolerance);
+
+            assertEquals(1, decomposition.rank());
+            assertEquals(scale * 0.5e-6, decomposition.largestDiscardedColumnNorm(),
+                    Math.abs(scale * 0.5e-6) * 1.0e-12);
+            assertTrue(decomposition.largestDiscardedColumnNorm() <= decomposition.rankThreshold());
+        }
+    }
+
+    @Test
     void reconstructsColumnPermutedMatrix() {
         Matrix a = Matrix.of(new double[][]{
                 {1.0, 100.0, 2.0},
