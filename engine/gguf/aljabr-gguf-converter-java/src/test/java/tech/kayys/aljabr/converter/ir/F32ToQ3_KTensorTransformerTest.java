@@ -39,7 +39,7 @@ class F32ToQ3_KTensorTransformerTest {
     }
 
     @Test
-    void matchesPinnedGgmlQ3KReferenceFixture() throws Exception {
+    void matchesReferenceDerivedQ3KFixture() throws Exception {
         float[] values = new float[256];
         for (int i = 0; i < values.length; i++) {
             values[i] = (float) (Math.sin(i * 0.17) * 3.0);
@@ -58,7 +58,7 @@ class F32ToQ3_KTensorTransformerTest {
         String digest = HexFormat.of().formatHex(
                 MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(target)));
         assertEquals("ea1fd57d8d76043b01c473f58a167096e9fa704401239b229aa4545270d9610d", digest,
-                "Q3_K output must match the pinned GGML reference fixture");
+                "Q3_K output must match the reference-derived GGML fixture");
     }
 
     @Test
