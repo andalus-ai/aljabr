@@ -6,6 +6,18 @@ This document defines the cross-repository contract for quantized tensor data ex
 
 The contract is intentionally separate from any one quantization algorithm. GPTQ, AWQ, AutoRound, NF4, FP8, INT8, and future formats may use it when their representation is fully specified and validated.
 
+## Current Java-native GGUF conversion coverage
+
+The GGUF converter includes streaming F32 encoders for F16, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0. This is a conversion capability statement, not a claim that every AQLI execution backend has a native kernel for each storage type.
+
+Q3_K uses 256-value super-blocks stored in 110 bytes:
+- 32-byte high-bit mask, 64-byte packed two-bit low quants, 12-byte packed six-bit group scales, and a 2-byte F16 super-block scale.
+- Sixteen groups of sixteen values use signed three-bit levels in the range [-4, 3].
+- Group scales use the GGML Q3 reference quantizer and are packed as signed six-bit values.
+- The Java encoder streams one super-block at a time and rejects incomplete blocks and non-finite F32 values.
+
+The Q3_K byte layout and reference algorithm are pinned to llama.cpp revision `a274a3948fa5c917d54a3f28fe8af74bca513688`. Reference parity tests are required before treating this encoder as production-validated.
+
 ## Ownership
 
 | Responsibility | Owner | Required behavior |
