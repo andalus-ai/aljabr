@@ -500,8 +500,11 @@ public final class LUDecomposition {
         java.util.Arrays.fill(x, 1.0 / n);
         double estimate = 0.0;
         int previousIndex = -1;
+        int iterations = 0;
+        ConditionNumberEstimate.Termination termination = ConditionNumberEstimate.Termination.ITERATION_LIMIT;
 
         for (int iteration = 0; iteration < 8; iteration++) {
+            iterations++;
             Vector y = solve(Vector.of(x));
             estimate = Math.max(estimate, oneNorm(y));
             double[] signs = new double[n];
@@ -520,7 +523,14 @@ public final class LUDecomposition {
             double dualProduct = 0.0;
             for (int i = 0; i < n; i++)
                 dualProduct = Math.fma(z.get(i), x[i], dualProduct);
-            if (index == previousIndex || largest <= dualProduct) break;
+            if (index == previousIndex) {
+                termination = ConditionNumberEstimate.Termination.REPEATED_INDEX;
+                break;
+            }
+            if (largest <= dualProduct) {
+                termination = ConditionNumberEstimate.Termination.DUALITY_GAP;
+                break;
+            }
 
             previousIndex = index;
             java.util.Arrays.fill(x, 0.0);
