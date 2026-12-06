@@ -198,7 +198,9 @@ final class F32ToQ3_KTensorTransformer implements GgufTensorPayloadTransformer {
         if (!Float.isFinite(value) || Math.abs(value) > 4_194_303.0f) {
             throw new IOException("Q3_K quantization intermediate is outside GGML nearest_int range");
         }
-        return (int) Math.rint(value);
+        // Match GGML's float32 magic-constant rounding, including tie behavior.
+        int roundedBits = Float.floatToRawIntBits(value + 12_582_912.0f);
+        return (roundedBits & 0x007fffff) - 0x00400000;
     }
 
     private static int clamp(int value, int minimum, int maximum) {
