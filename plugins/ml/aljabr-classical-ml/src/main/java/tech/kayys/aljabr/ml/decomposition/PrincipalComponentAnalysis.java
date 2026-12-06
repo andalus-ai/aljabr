@@ -312,7 +312,7 @@ public final class PrincipalComponentAnalysis {
                 retainedRatios, featureScales, retainedWhitening, retainedDiagnostics, featureCount);
     }
 
-    private static void validateVarianceTarget(double targetVariance) {
+    static void validateVarianceTarget(double targetVariance) {
         if (!Double.isFinite(targetVariance) || targetVariance <= 0.0 || targetVariance > 1.0) {
             throw new IllegalArgumentException("targetVariance must be finite and in (0, 1]");
         }
