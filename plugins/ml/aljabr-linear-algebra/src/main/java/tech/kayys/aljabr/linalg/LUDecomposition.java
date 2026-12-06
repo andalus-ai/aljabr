@@ -328,7 +328,7 @@ public final class LUDecomposition {
         if (size() <= 2) return conditionNumberInfinity();
         double inverseNormEstimate;
         try {
-            inverseNormEstimate = estimateInverseNormInfinity();
+            inverseNormEstimate = estimateInverseNormInfinity().value();
         } catch (ArithmeticException unrepresentable) {
             // Hager probes can overflow even when every inverse row is representable.
             // Preserve the estimator's useful result by falling back to the exact diagnostic.
@@ -344,16 +344,19 @@ public final class LUDecomposition {
     public ConditionNumberEstimate estimateConditionNumberInfinityWithDiagnostics() {
         if (size() <= 2) {
             return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.INFINITY,
-                    conditionNumberInfinity(), ConditionNumberEstimate.Method.EXACT_SMALL_SYSTEM);
+                    conditionNumberInfinity(), ConditionNumberEstimate.Method.EXACT_SMALL_SYSTEM,
+                    0, ConditionNumberEstimate.Termination.NOT_APPLICABLE);
         }
         try {
-            double inverseNorm = estimateInverseNormInfinity();
+            InverseNormEstimate inverseNorm = estimateInverseNormInfinity();
             return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.INFINITY,
-                    conditionFromLogNorms(logInfinityNorm(originalMatrix), Math.log(inverseNorm)),
-                    ConditionNumberEstimate.Method.HAGER_STYLE);
+                    conditionFromLogNorms(logInfinityNorm(originalMatrix), Math.log(inverseNorm.value())),
+                    ConditionNumberEstimate.Method.HAGER_STYLE, inverseNorm.iterations(),
+                    inverseNorm.termination());
         } catch (ArithmeticException unrepresentable) {
             return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.INFINITY,
-                    conditionNumberInfinity(), ConditionNumberEstimate.Method.EXACT_FALLBACK);
+                    conditionNumberInfinity(), ConditionNumberEstimate.Method.EXACT_FALLBACK,
+                    0, ConditionNumberEstimate.Termination.NOT_APPLICABLE);
         }
     }
 
@@ -365,14 +368,17 @@ public final class LUDecomposition {
 
 
     /** Estimates ||A^-T||_1 by applying the 1-norm estimator to A-transpose. */
-    private double estimateInverseNormInfinity() {
+    private InverseNormEstimate estimateInverseNormInfinity() {
         int n = size();
         double[] x = new double[n];
         java.util.Arrays.fill(x, 1.0 / n);
         double estimate = 0.0;
         int previousIndex = -1;
+        int iterations = 0;
+        ConditionNumberEstimate.Termination termination = ConditionNumberEstimate.Termination.ITERATION_LIMIT;
 
         for (int iteration = 0; iteration < 8; iteration++) {
+            iterations++;
             Vector y = solveTranspose(Vector.of(x));
             estimate = Math.max(estimate, oneNorm(y));
             double[] signs = new double[n];
@@ -391,7 +397,14 @@ public final class LUDecomposition {
             double dualProduct = 0.0;
             for (int i = 0; i < n; i++)
                 dualProduct = Math.fma(z.get(i), x[i], dualProduct);
-            if (index == previousIndex || largest <= dualProduct) break;
+            if (index == previousIndex) {
+                termination = ConditionNumberEstimate.Termination.REPEATED_INDEX;
+                break;
+            }
+            if (largest <= dualProduct) {
+                termination = ConditionNumberEstimate.Termination.DUALITY_GAP;
+                break;
+            }
 
             previousIndex = index;
             java.util.Arrays.fill(x, 0.0);
@@ -414,7 +427,7 @@ public final class LUDecomposition {
         }
         for (int i = 0; i < n; i++) x[i] /= denominator;
         estimate = Math.max(estimate, oneNorm(solveTranspose(Vector.of(x))));
-        return estimate;
+        return new InverseNormEstimate(estimate, iterations, termination);
     }
 
     /**
@@ -443,7 +456,7 @@ public final class LUDecomposition {
         if (size() <= 2) return conditionNumber1();
         double inverseNormEstimate;
         try {
-            inverseNormEstimate = estimateInverseNormOne();
+            inverseNormEstimate = estimateInverseNormOne().value();
         } catch (ArithmeticException unrepresentable) {
             // Hager probes can overflow even when every inverse column is representable.
             // Preserve the estimator's useful result by falling back to the exact diagnostic.
@@ -459,16 +472,19 @@ public final class LUDecomposition {
     public ConditionNumberEstimate estimateConditionNumber1WithDiagnostics() {
         if (size() <= 2) {
             return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.ONE,
-                    conditionNumber1(), ConditionNumberEstimate.Method.EXACT_SMALL_SYSTEM);
+                    conditionNumber1(), ConditionNumberEstimate.Method.EXACT_SMALL_SYSTEM,
+                    0, ConditionNumberEstimate.Termination.NOT_APPLICABLE);
         }
         try {
-            double inverseNorm = estimateInverseNormOne();
+            InverseNormEstimate inverseNorm = estimateInverseNormOne();
             return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.ONE,
-                    conditionFromLogNorms(logMatrixNormOne, Math.log(inverseNorm)),
-                    ConditionNumberEstimate.Method.HAGER_STYLE);
+                    conditionFromLogNorms(logMatrixNormOne, Math.log(inverseNorm.value())),
+                    ConditionNumberEstimate.Method.HAGER_STYLE, inverseNorm.iterations(),
+                    inverseNorm.termination());
         } catch (ArithmeticException unrepresentable) {
             return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.ONE,
-                    conditionNumber1(), ConditionNumberEstimate.Method.EXACT_FALLBACK);
+                    conditionNumber1(), ConditionNumberEstimate.Method.EXACT_FALLBACK,
+                    0, ConditionNumberEstimate.Termination.NOT_APPLICABLE);
         }
     }
 
@@ -478,7 +494,7 @@ public final class LUDecomposition {
         return estimate == Double.POSITIVE_INFINITY ? 0.0 : 1.0 / estimate;
     }
 
-    private double estimateInverseNormOne() {
+    private InverseNormEstimate estimateInverseNormOne() {
         int n = size();
         double[] x = new double[n];
         java.util.Arrays.fill(x, 1.0 / n);
@@ -530,8 +546,11 @@ public final class LUDecomposition {
         }
         for (int i = 0; i < n; i++) x[i] /= denominator;
         estimate = Math.max(estimate, oneNorm(solve(Vector.of(x))));
-        return estimate;
+        return new InverseNormEstimate(estimate, iterations, termination);
     }
+
+    private record InverseNormEstimate(
+            double value, int iterations, ConditionNumberEstimate.Termination termination) { }
 
     private static double oneNorm(Vector vector) {
         double sum = 0.0;
