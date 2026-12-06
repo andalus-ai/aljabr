@@ -273,6 +273,27 @@ class GgufValidatorTest {
     }
 
     @Test
+    void rejectsGemma4PerLayerArraysWithWrongLayerCount() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("gemma4"));
+        model.addMeta("gemma4.block_count", GgufMetaValue.ofUInt32(3));
+        model.addMeta("gemma4.embedding_length", GgufMetaValue.ofUInt32(512));
+        model.addMeta("gemma4.attention.head_count", GgufMetaValue.ofUInt32(8));
+        model.addMeta("gemma4.context_length", GgufMetaValue.ofUInt32(4096));
+        model.addMeta("gemma4.vocab_size", GgufMetaValue.ofUInt32(32000));
+        model.addMeta("gemma4.feed_forward_length", GgufMetaValue.ofUInt32Array(List.of(1024, 2048)));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "wrong-gemma4-layer-array-length.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("gemma4.feed_forward_length")
+                        && error.contains("one value per gemma4.block_count layer")));
+    }
+
+    @Test
     void rejectsInvalidGemma4PerLayerDimensionArrayValues() throws Exception {
         GgufModel model = new GgufModel();
         model.addMeta("general.architecture", GgufMetaValue.ofString("gemma4"));
