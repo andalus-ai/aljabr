@@ -743,6 +743,37 @@ public final class LUDecomposition {
      * individual absolute products or their sum exceed the double range.
      */
     /**
+     * Assesses a candidate solution using backward error, estimated conditioning,
+     * and LU element growth diagnostics.
+     *
+     * <p>The condition-amplified backward error is a scale indicator, not a
+     * certified forward-error bound: the Hager-style condition estimate may
+     * underestimate the exact condition number. Pivot growth is reported
+     * separately because it describes elimination stability, not problem
+     * conditioning, and is not multiplied into the error indicator.</p>
+     *
+     * @param rightHandSide right-hand side vector
+     * @param solution candidate solution vector
+     * @return immutable solve-quality diagnostics
+     */
+    public LUSolveQuality assessSolve(Vector rightHandSide, Vector solution) {
+        Objects.requireNonNull(rightHandSide, "rightHandSide");
+        Objects.requireNonNull(solution, "solution");
+        double normwiseError = backwardError(rightHandSide, solution);
+        double componentwiseError = componentwiseBackwardError(rightHandSide, solution);
+        double conditionEstimate = estimateConditionNumber1();
+        double amplifiedError = multiplyNonNegative(conditionEstimate, normwiseError);
+        return new LUSolveQuality(normwiseError, componentwiseError,
+                conditionEstimate, pivotGrowthFactor(), amplifiedError);
+    }
+
+    private static double multiplyNonNegative(double left, double right) {
+        if (left == 0.0 || right == 0.0) return 0.0;
+        if (left > Double.MAX_VALUE / right) return Double.POSITIVE_INFINITY;
+        return left * right;
+    }
+
+    /**
      * Computes the maximum componentwise backward error
      * {@code max_i |r_i| / (|b_i| + sum_j |a_ij| |x_j|)}.
      *
