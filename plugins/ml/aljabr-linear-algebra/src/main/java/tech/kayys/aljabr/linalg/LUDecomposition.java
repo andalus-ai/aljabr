@@ -337,6 +337,26 @@ public final class LUDecomposition {
         return conditionFromLogNorms(logInfinityNorm(originalMatrix), Math.log(inverseNormEstimate));
     }
 
+    /**
+     * Returns condition-estimate provenance for the matrix infinity norm.
+     * The estimate is diagnostic and is not a certified bound.
+     */
+    public ConditionNumberEstimate estimateConditionNumberInfinityWithDiagnostics() {
+        if (size() <= 2) {
+            return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.INFINITY,
+                    conditionNumberInfinity(), ConditionNumberEstimate.Method.EXACT_SMALL_SYSTEM);
+        }
+        try {
+            double inverseNorm = estimateInverseNormInfinity();
+            return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.INFINITY,
+                    conditionFromLogNorms(logInfinityNorm(originalMatrix), Math.log(inverseNorm)),
+                    ConditionNumberEstimate.Method.HAGER_STYLE);
+        } catch (ArithmeticException unrepresentable) {
+            return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.INFINITY,
+                    conditionNumberInfinity(), ConditionNumberEstimate.Method.EXACT_FALLBACK);
+        }
+    }
+
     /** Returns the reciprocal of {@link #estimateConditionNumberInfinity()}. */
     public double estimateReciprocalConditionNumberInfinity() {
         double estimate = estimateConditionNumberInfinity();
@@ -430,6 +450,26 @@ public final class LUDecomposition {
             return conditionNumber1();
         }
         return conditionFromLogNorms(logMatrixNormOne, Math.log(inverseNormEstimate));
+    }
+
+    /**
+     * Returns condition-estimate provenance for the matrix 1-norm.
+     * The estimate is diagnostic and is not a certified bound.
+     */
+    public ConditionNumberEstimate estimateConditionNumber1WithDiagnostics() {
+        if (size() <= 2) {
+            return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.ONE,
+                    conditionNumber1(), ConditionNumberEstimate.Method.EXACT_SMALL_SYSTEM);
+        }
+        try {
+            double inverseNorm = estimateInverseNormOne();
+            return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.ONE,
+                    conditionFromLogNorms(logMatrixNormOne, Math.log(inverseNorm)),
+                    ConditionNumberEstimate.Method.HAGER_STYLE);
+        } catch (ArithmeticException unrepresentable) {
+            return new ConditionNumberEstimate(ConditionNumberEstimate.Norm.ONE,
+                    conditionNumber1(), ConditionNumberEstimate.Method.EXACT_FALLBACK);
+        }
     }
 
     /** Returns the reciprocal of {@link #estimateConditionNumber1()}. */
