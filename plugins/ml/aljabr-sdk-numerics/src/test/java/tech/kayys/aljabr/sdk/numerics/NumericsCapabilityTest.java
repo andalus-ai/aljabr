@@ -23,7 +23,7 @@ class NumericsCapabilityTest {
         var first = numerics.random(42L);
         var second = numerics.random(42L);
         assertEquals(first.nextLong(), second.nextLong());
-        assertEquals(2.0, numerics.requirePositiveFinite(2.0, "value"));
+        assertEquals(2.0, numerics.requirePositiveFinite(2.0, "value"), 0.0);
         assertThrows(IllegalArgumentException.class,
                 () -> numerics.requireFinite(Double.NaN, "value"));
     }
