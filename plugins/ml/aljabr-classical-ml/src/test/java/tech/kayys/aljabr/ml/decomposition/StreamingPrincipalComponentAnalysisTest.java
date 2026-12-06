@@ -153,6 +153,17 @@ class StreamingPrincipalComponentAnalysisTest {
     }
 
     @Test
+    void validatesExplainedVarianceTargetBeforeCheckingStreamState() {
+        StreamingPrincipalComponentAnalysis empty = new StreamingPrincipalComponentAnalysis(2);
+
+        assertThrows(IllegalArgumentException.class, () -> empty.fitForExplainedVariance(0.0));
+        assertThrows(IllegalArgumentException.class, () -> empty.fitForExplainedVariance(1.01));
+        assertThrows(IllegalArgumentException.class,
+                () -> empty.fitForExplainedVariance(Double.POSITIVE_INFINITY));
+        assertThrows(IllegalStateException.class, () -> empty.fitForExplainedVariance(0.8));
+    }
+
+    @Test
     void varianceSelectionHonorsOptionsAndRejectsInvalidTargets() {
         double[][] values = {
                 {0.0, 0.0}, {1.0, 100.0}, {2.0, 0.0}, {3.0, -100.0},
