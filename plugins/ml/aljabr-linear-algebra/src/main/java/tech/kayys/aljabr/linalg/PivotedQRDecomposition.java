@@ -26,9 +26,11 @@ public final class PivotedQRDecomposition {
     private final int columns;
     private final int rank;
     private final double threshold;
+    private final double largestDiscardedColumnNorm;
 
     private PivotedQRDecomposition(double[][] qr, double[] tau, int[] permutation,
-                                   int rows, int columns, int rank, double threshold) {
+                                   int rows, int columns, int rank, double threshold,
+                                   double largestDiscardedColumnNorm) {
         this.qr = qr;
         this.tau = tau;
         this.permutation = permutation;
@@ -36,6 +38,7 @@ public final class PivotedQRDecomposition {
         this.columns = columns;
         this.rank = rank;
         this.threshold = threshold;
+        this.largestDiscardedColumnNorm = largestDiscardedColumnNorm;
     }
 
     public static PivotedQRDecomposition factor(Matrix matrix) {
@@ -56,6 +59,7 @@ public final class PivotedQRDecomposition {
         // This is a cheap column-space scale, not the spectral norm used by SVD.
         double threshold = tolerance.absolute() + tolerance.relative() * matrix.maxColumnNorm();
         int rank = 0;
+        double largestDiscardedColumnNorm = 0.0;
 
         for (int k = 0; k < n; k++) {
             int pivot = k;
@@ -69,7 +73,10 @@ public final class PivotedQRDecomposition {
             }
             if (!Double.isFinite(largestNorm))
                 throw new ArithmeticException("non-finite trailing column norm during pivoted QR at column " + k);
-            if (largestNorm <= threshold) break;
+            if (largestNorm <= threshold) {
+                largestDiscardedColumnNorm = largestNorm;
+                break;
+            }
 
             if (pivot != k) {
                 for (int i = 0; i < m; i++) {
@@ -100,7 +107,8 @@ public final class PivotedQRDecomposition {
             }
             rank++;
         }
-        return new PivotedQRDecomposition(qr, tau, permutation, m, n, rank, threshold);
+        return new PivotedQRDecomposition(
+                qr, tau, permutation, m, n, rank, threshold, largestDiscardedColumnNorm);
     }
 
     private static double columnNorm(double[][] values, int firstRow, int rows, int column) {
@@ -125,6 +133,18 @@ public final class PivotedQRDecomposition {
      */
     public double rankThreshold() {
         return threshold;
+    }
+
+    /**
+     * Returns the largest trailing column 2-norm at the rank-stopping point.
+     *
+     * <p>This is zero when every column is retained. Otherwise it is the
+     * largest remaining residual column norm when pivot selection stopped,
+     * and therefore is less than or equal to {@link #rankThreshold()}.
+     * It is a QR residual-column diagnostic, not a singular-value estimate.</p>
+     */
+    public double largestDiscardedColumnNorm() {
+        return largestDiscardedColumnNorm;
     }
 
     /** Whether all columns are retained by the numerical-rank decision. */
