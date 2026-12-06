@@ -94,7 +94,7 @@ public final class Qwen3OmniMoeCodePredictorGenerator {
     }
 
     private void validateSingleFrameInput(Tensor tensor, String name) {
-        predictor.validateInput(tensor);
+        predictor.validateTalkerHidden(tensor);
         if (tensor.shape().rank() != 2
                 || tensor.shape().dim(0) != 1
                 || tensor.shape().dim(1) != predictor.talkerHiddenSize()) {
