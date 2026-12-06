@@ -319,19 +319,42 @@ public final class PivotedQRDecomposition {
     }
 
     /**
+     * Largest absolute diagonal entry among the retained pivots.
+     * Returns zero when the estimated rank is zero.
+     */
+    public double largestRetainedDiagonalMagnitude() {
+        double largest = 0.0;
+        for (int i = 0; i < rank; i++) {
+            largest = Math.max(largest, Math.abs(qr[i][i]));
+        }
+        return largest;
+    }
+
+    /**
+     * Smallest absolute diagonal entry among the retained pivots.
+     * Returns zero when the estimated rank is zero.
+     */
+    public double smallestRetainedDiagonalMagnitude() {
+        if (rank == 0) return 0.0;
+        double smallest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < rank; i++) {
+            smallest = Math.min(smallest, Math.abs(qr[i][i]));
+        }
+        return smallest;
+    }
+
+    /**
      * Returns max(|R(i,i)|)/min(|R(i,i)|) over the estimated leading rank.
-     * This inexpensive diagonal ratio is a conditioning indicator, not a
-     * rigorous condition-number estimate. Zero-rank factors return infinity.
+     *
+     * <p>This is the spread of retained pivot magnitudes, not a condition
+     * number or guaranteed bound for the condition number of A. Off-diagonal
+     * entries of R also affect conditioning. Use it as a low-cost warning
+     * signal alongside the residual and rank diagnostics. Zero-rank factors
+     * return positive infinity; the ratio may also overflow for extreme
+     * diagonal spreads.</p>
      */
     public double diagonalConditionEstimate() {
         if (rank == 0) return Double.POSITIVE_INFINITY;
-        double largest = 0.0;
-        double smallest = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < rank; i++) {
-            double diagonal = Math.abs(qr[i][i]);
-            largest = Math.max(largest, diagonal);
-            smallest = Math.min(smallest, diagonal);
-        }
-        return largest / smallest;
+        return largestRetainedDiagonalMagnitude() / smallestRetainedDiagonalMagnitude();
     }
 }
