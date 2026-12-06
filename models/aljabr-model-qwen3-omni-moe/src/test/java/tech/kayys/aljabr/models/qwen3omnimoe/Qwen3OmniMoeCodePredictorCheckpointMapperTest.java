@@ -22,6 +22,10 @@ class Qwen3OmniMoeCodePredictorCheckpointMapperTest {
         assertEquals(expected.size(), mapping.parameterBindings().size());
         assertTrue(mapping.parameterBindings().containsKey(
                 "talker.code_predictor.model.codec_embedding.0.weight"));
+        assertArrayEquals(new int[]{2048, 2048},
+                expected.get("code_predictor.model.codec_embedding.0.weight").shape());
+        assertArrayEquals(new int[]{1024, 2048},
+                expected.get("code_predictor.small_to_mtp_projection.weight").shape());
         assertTrue(mapping.parameterBindings().containsKey(
                 "talker.code_predictor.lm_head.2.weight"));
         assertEquals("code_predictor.model.layers.0.self_attn.q_norm.weight",
@@ -79,7 +83,7 @@ class Qwen3OmniMoeCodePredictorCheckpointMapperTest {
 
     private static Qwen3OmniMoeConfig.TalkerConfig talkerConfig() {
         var text = new Qwen3OmniMoeConfig.TextConfig(
-                1024, 2048, 384, 768, 20, 16, 2, 128,
+                2048, 2048, 384, 768, 20, 16, 2, 128,
                 128, 6, 3072, 65536, 1.0e-6, 1_000_000.0);
         var predictor = new Qwen3OmniMoeConfig.CodePredictorConfig(
                 1024, 3072, 2, 16, 8, 128, 4, 2048);

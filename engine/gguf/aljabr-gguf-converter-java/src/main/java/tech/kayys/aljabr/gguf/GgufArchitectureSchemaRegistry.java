@@ -22,6 +22,15 @@ public final class GgufArchitectureSchemaRegistry {
                     "feed_forward_length",
                     "attention.head_count",
                     "context_length"))
+            // Gemma 4 emits feed_forward_length and attention.head_count_kv
+            // as per-layer arrays for heterogeneous layer configurations.
+            // Keep the required profile to scalar dimensions emitted by the mapper.
+            .register("gemma4", List.of(
+                    "block_count",
+                    "embedding_length",
+                    "attention.head_count",
+                    "context_length",
+                    "vocab_size"))
             .build();
 
     private final Map<String, ArchitectureSchema> schemas;
