@@ -19,6 +19,8 @@ class AljabrSdkTest {
 
         assertTrue(sdk.find(TestCapability.class).isPresent());
         assertEquals(capability, sdk.require(TestCapability.class));
+        assertEquals(capability, sdk.require("numerics"));
+        assertTrue(sdk.find("numerics").isPresent());
         assertEquals(java.util.Set.of("numerics"), sdk.capabilityIds());
         assertEquals(1, sdk.capabilities().size());
     }
@@ -55,6 +57,12 @@ class AljabrSdkTest {
     void rejectsBlankCapabilityIdentifiers() {
         assertThrows(IllegalArgumentException.class,
                 () -> AljabrSdk.builder().register(new TestCapability("  ")));
+    }
+
+    @Test
+    void rejectsCapabilityIdentifiersWithSurroundingWhitespace() {
+        assertThrows(IllegalArgumentException.class,
+                () -> AljabrSdk.builder().register(new TestCapability(" numerics ")));
     }
 
     private record TestCapability(String id) implements SdkCapability {
