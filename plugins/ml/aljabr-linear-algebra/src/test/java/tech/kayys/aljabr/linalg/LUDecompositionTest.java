@@ -6,6 +6,43 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class LUDecompositionTest {
 
+    @Test void conditionEstimateDiagnosticsReportExactSmallSystemStrategy() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.of(new double[][]{
+                {2.0, 1.0}, {1.0, 3.0}
+        }));
+
+        ConditionNumberEstimate one = decomposition.estimateConditionNumber1WithDiagnostics();
+        ConditionNumberEstimate infinity = decomposition.estimateConditionNumberInfinityWithDiagnostics();
+
+        assertEquals(ConditionNumberEstimate.Norm.ONE, one.norm());
+        assertEquals(ConditionNumberEstimate.Norm.INFINITY, infinity.norm());
+        assertEquals(ConditionNumberEstimate.Method.EXACT_SMALL_SYSTEM, one.method());
+        assertEquals(ConditionNumberEstimate.Method.EXACT_SMALL_SYSTEM, infinity.method());
+        assertEquals(decomposition.conditionNumber1(), one.value(), 0.0);
+        assertEquals(decomposition.conditionNumberInfinity(), infinity.value(), 0.0);
+        assertFalse(one.certified());
+        assertFalse(infinity.certified());
+    }
+
+    @Test void conditionEstimateDiagnosticsIdentifyHagerStyleEstimates() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {4.0, 1.0, 0.5},
+                {2.0, 3.0, 0.25},
+                {0.5, 0.0, 2.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+
+        ConditionNumberEstimate one = decomposition.estimateConditionNumber1WithDiagnostics();
+        ConditionNumberEstimate infinity = decomposition.estimateConditionNumberInfinityWithDiagnostics();
+
+        assertEquals(ConditionNumberEstimate.Method.HAGER_STYLE, one.method());
+        assertEquals(ConditionNumberEstimate.Method.HAGER_STYLE, infinity.method());
+        assertEquals(decomposition.estimateConditionNumber1(), one.value(), 0.0);
+        assertEquals(decomposition.estimateConditionNumberInfinity(), infinity.value(), 0.0);
+        assertFalse(one.certified());
+        assertFalse(infinity.certified());
+    }
+
     @Test void conditionEstimatorsFallBackWhenIntermediateProbesOverflow() {
         Matrix matrix = Matrix.of(new double[][]{
                 {1.0e-308, 1.0e-308},
