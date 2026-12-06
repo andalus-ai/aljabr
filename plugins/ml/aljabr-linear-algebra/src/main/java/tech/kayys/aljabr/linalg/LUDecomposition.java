@@ -1,6 +1,8 @@
 package tech.kayys.aljabr.linalg;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalPrecision;
 import tech.kayys.aljabr.numerics.Tolerance;
@@ -753,13 +755,54 @@ public final class LUDecomposition {
     public LUSolveQuality assessSolve(Vector rightHandSide, Vector solution) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
         Objects.requireNonNull(solution, "solution");
+        return assessSolve(rightHandSide, solution,
+                estimateConditionNumber1(), pivotGrowthFactor());
+    }
+
+    /**
+     * Assesses corresponding columns of multiple right-hand sides and candidate
+     * solutions. Matrix columns are independent systems sharing this factorization.
+     *
+     * <p>The condition estimate and pivot growth are computed once and reused
+     * across all columns. The returned list is immutable and preserves column order.</p>
+     *
+     * @param rightHandSides matrix whose columns are right-hand sides
+     * @param solutions matrix whose columns are candidate solutions
+     * @return one quality assessment per corresponding column
+     */
+    public List<LUSolveQuality> assessSolve(Matrix rightHandSides, Matrix solutions) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        Objects.requireNonNull(solutions, "solutions");
+        if (rightHandSides.rows() != size() || solutions.rows() != size())
+            throw new IllegalArgumentException("right-hand side and solution row counts must equal matrix size");
+        if (rightHandSides.columns() != solutions.columns())
+            throw new IllegalArgumentException("right-hand side and solution column counts must match");
+
+        double conditionEstimate = estimateConditionNumber1();
+        double growth = pivotGrowthFactor();
+        List<LUSolveQuality> assessments = new ArrayList<>(rightHandSides.columns());
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            double[] rhsValues = new double[size()];
+            double[] solutionValues = new double[size()];
+            for (int row = 0; row < size(); row++) {
+                rhsValues[row] = rightHandSides.get(row, column);
+                solutionValues[row] = solutions.get(row, column);
+            }
+            assessments.add(assessSolve(Vector.of(rhsValues), Vector.of(solutionValues),
+                    conditionEstimate, growth));
+        }
+        return List.copyOf(assessments);
+    }
+
+    private LUSolveQuality assessSolve(
+            Vector rightHandSide, Vector solution,
+            double conditionEstimate, double growth) {
         Vector residual = residual(rightHandSide, solution);
         double normwiseError = backwardError(rightHandSide, solution, residual);
         double componentwiseError = componentwiseBackwardError(rightHandSide, solution, residual);
-        double conditionEstimate = estimateConditionNumber1();
         double amplifiedError = multiplyNonNegative(conditionEstimate, normwiseError);
         return new LUSolveQuality(normwiseError, componentwiseError,
-                conditionEstimate, pivotGrowthFactor(), amplifiedError);
+                conditionEstimate, growth, amplifiedError);
     }
 
     private static double multiplyNonNegative(double left, double right) {
