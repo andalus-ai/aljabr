@@ -64,6 +64,9 @@ public final class Qwen3OmniMoeCodePredictorLayer extends NNModule {
         }
 
         String prefix = "code_predictor.model.layers." + layerIndex + ".";
+        validateParameterShapes(checkpointParameters, prefix, computeBackend(),
+                hiddenSize, queryWidth, Math.multiplyExact(keyValueHeads, headDimension),
+                headDimension, config.intermediateSize());
         inputNorm = registerModule("inputNorm",
                 new RMSNorm(required(checkpointParameters, prefix + "input_layernorm.weight"),
                         (float) talker.text().rmsNormEpsilon()));
@@ -154,6 +157,34 @@ public final class Qwen3OmniMoeCodePredictorLayer extends NNModule {
 
     private static Tensor required(Map<String, Tensor> parameters, String name) {
         return Objects.requireNonNull(parameters.get(name), "Missing checkpoint parameter: " + name);
+    }
+
+    private static void validateParameterShapes(
+            Map<String, Tensor> parameters, String prefix, ComputeBackend backend,
+            int hidden, int queryWidth, int keyValueWidth, int headDimension, int intermediate) {
+        requireShape(parameters, prefix + "input_layernorm.weight", backend, hidden);
+        requireShape(parameters, prefix + "self_attn.q_proj.weight", backend, queryWidth, hidden);
+        requireShape(parameters, prefix + "self_attn.k_proj.weight", backend, keyValueWidth, hidden);
+        requireShape(parameters, prefix + "self_attn.v_proj.weight", backend, keyValueWidth, hidden);
+        requireShape(parameters, prefix + "self_attn.q_norm.weight", backend, headDimension);
+        requireShape(parameters, prefix + "self_attn.k_norm.weight", backend, headDimension);
+        requireShape(parameters, prefix + "self_attn.o_proj.weight", backend, hidden, queryWidth);
+        requireShape(parameters, prefix + "post_attention_layernorm.weight", backend, hidden);
+        requireShape(parameters, prefix + "mlp.gate_proj.weight", backend, intermediate, hidden);
+        requireShape(parameters, prefix + "mlp.up_proj.weight", backend, intermediate, hidden);
+        requireShape(parameters, prefix + "mlp.down_proj.weight", backend, hidden, intermediate);
+    }
+
+    private static void requireShape(
+            Map<String, Tensor> parameters, String name, ComputeBackend backend, long... dimensions) {
+        Tensor tensor = required(parameters, name);
+        if (tensor.backend() != backend) {
+            throw new IllegalArgumentException("Checkpoint parameter '" + name + "' uses a different backend");
+        }
+        if (!java.util.Arrays.equals(tensor.shape().dims(), dimensions)) {
+            throw new IllegalArgumentException("Checkpoint parameter '" + name + "' must have shape "
+                    + java.util.Arrays.toString(dimensions) + ", got " + tensor.shape());
+        }
     }
 
     public int hiddenSize() { return hiddenSize; }
