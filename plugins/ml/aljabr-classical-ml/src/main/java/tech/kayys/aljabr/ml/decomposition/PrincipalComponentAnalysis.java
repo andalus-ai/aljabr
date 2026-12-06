@@ -277,9 +277,15 @@ public final class PrincipalComponentAnalysis {
         if (cumulative.length == 0 || cumulative[cumulative.length - 1] == 0.0) {
             throw new IllegalStateException("cannot select components from zero-variance data");
         }
-        if (targetVariance == 1.0) return cumulative.length;
+        // Allow only a small accumulation-rounding margin; never report a
+        // component count that cannot meet the requested target from this model.
+        double roundingAllowance = Math.ulp(1.0) * Math.max(4, cumulative.length * 4);
+        if (cumulative[cumulative.length - 1] + roundingAllowance < targetVariance) {
+            throw new IllegalStateException(
+                    "retained components do not reach the requested explained-variance target");
+        }
         for (int i = 0; i < cumulative.length; i++) {
-            if (cumulative[i] >= targetVariance) return i + 1;
+            if (cumulative[i] + roundingAllowance >= targetVariance) return i + 1;
         }
         return cumulative.length;
     }
