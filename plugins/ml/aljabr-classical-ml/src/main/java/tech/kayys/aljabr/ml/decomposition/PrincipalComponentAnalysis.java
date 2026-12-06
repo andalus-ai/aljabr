@@ -359,9 +359,15 @@ public final class PrincipalComponentAnalysis {
     private static Matrix center(Matrix matrix, double[] means) {
         double[][] values = matrix.toArray();
         for (int i = 0; i < values.length; i++) for (int j = 0; j < means.length; j++) {
-            values[i][j] -= means[j];
+            double observation = values[i][j];
+            if (!Double.isFinite(observation)) {
+                throw new IllegalArgumentException(
+                        "observations must be finite; found " + observation + " at (" + i + ", " + j + ")");
+            }
+            values[i][j] = observation - means[j];
             if (!Double.isFinite(values[i][j])) {
-                throw new ArithmeticException("centered observation is outside finite double range");
+                throw new ArithmeticException(
+                        "centered observation is outside finite double range at (" + i + ", " + j + ")");
             }
         }
         return Matrix.of(values);
