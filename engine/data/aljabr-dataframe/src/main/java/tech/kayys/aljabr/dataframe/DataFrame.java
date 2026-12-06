@@ -24,6 +24,18 @@ public final class DataFrame {
     public boolean hasColumn(String name){return columns.containsKey(name);}
     public Series column(String name){Series value=columns.get(Objects.requireNonNull(name));if(value==null)throw new IllegalArgumentException("Unknown column: "+name);return value;}
     public Row row(int index){checkRow(index);return new Row(this,index);}
+    /** Groups rows by one or more columns, preserving first-seen group order. */
+    public GroupedDataFrame groupBy(String... keyColumns) {
+        Objects.requireNonNull(keyColumns, "keyColumns");
+        if (keyColumns.length == 0) throw new IllegalArgumentException("At least one group key is required");
+        String[] keys = keyColumns.clone();
+        java.util.LinkedHashSet<String> unique = new java.util.LinkedHashSet<>();
+        for (String key : keys) {
+            column(key);
+            if (!unique.add(key)) throw new IllegalArgumentException("Duplicate group key: " + key);
+        }
+        return new GroupedDataFrame(this, keys);
+    }
     public DataFrame select(String... names){Objects.requireNonNull(names);LinkedHashMap<String,Series> selected=new LinkedHashMap<>();for(String name:names){Series value=column(name);if(selected.putIfAbsent(name,value)!=null)throw new IllegalArgumentException("Duplicate selected column: "+name);}return new DataFrame(selected,rowCount);}
     public DataFrame withColumn(Series series){Objects.requireNonNull(series);if(series.size()!=rowCount)throw new IllegalArgumentException("Column '"+series.name()+"' has "+series.size()+" rows; expected "+rowCount);LinkedHashMap<String,Series> copy=new LinkedHashMap<>(columns);copy.put(series.name(),series);return new DataFrame(copy,rowCount);}
     public DataFrame drop(String... names){Objects.requireNonNull(names);LinkedHashMap<String,Series> copy=new LinkedHashMap<>(columns);for(String name:names)if(copy.remove(Objects.requireNonNull(name))==null)throw new IllegalArgumentException("Unknown column: "+name);return new DataFrame(copy,rowCount);}
