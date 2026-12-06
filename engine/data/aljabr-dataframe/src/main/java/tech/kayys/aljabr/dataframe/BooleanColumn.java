@@ -1,0 +1,17 @@
+package tech.kayys.aljabr.dataframe;
+
+import java.util.BitSet;
+import java.util.Objects;
+
+/** Immutable bit-packed BOOLEAN column with a separate null bitmap. */
+public final class BooleanColumn implements Column {
+    private final BitSet values,nulls; private final int size;
+    private BooleanColumn(BitSet values,BitSet nulls,int size){this.values=(BitSet)values.clone();this.nulls=(BitSet)nulls.clone();this.size=size;if(this.values.length()>size||this.nulls.length()>size)throw new IllegalArgumentException("Bitmap exceeds column length");}
+    public static BooleanColumn of(boolean... values){Objects.requireNonNull(values);BitSet bits=new BitSet(values.length);for(int i=0;i<values.length;i++)if(values[i])bits.set(i);return new BooleanColumn(bits,new BitSet(),values.length);}
+    public static BooleanColumn nullable(Boolean[] values){Objects.requireNonNull(values);BitSet bits=new BitSet(values.length),missing=new BitSet(values.length);for(int i=0;i<values.length;i++){if(values[i]==null)missing.set(i);else if(values[i])bits.set(i);}return new BooleanColumn(bits,missing,values.length);}
+    public boolean getBoolean(int index){check(index);if(nulls.get(index))throw new IllegalStateException("Value at index "+index+" is null");return values.get(index);}
+    public DataType dataType(){return DataType.BOOLEAN;} public int size(){return size;}
+    public boolean isNull(int index){check(index);return nulls.get(index);} public Object getObject(int index){return isNull(index)?null:values.get(index);}
+    public BooleanColumn take(int[] indices){Objects.requireNonNull(indices);BitSet out=new BitSet(indices.length),missing=new BitSet(indices.length);for(int i=0;i<indices.length;i++){check(indices[i]);if(values.get(indices[i]))out.set(i);if(nulls.get(indices[i]))missing.set(i);}return new BooleanColumn(out,missing,indices.length);}
+    private void check(int i){if(i<0||i>=size)throw new IndexOutOfBoundsException("index="+i+", size="+size);}
+}
