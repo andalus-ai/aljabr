@@ -1,6 +1,8 @@
 package tech.kayys.aljabr.linalg;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalPrecision;
 import tech.kayys.aljabr.numerics.Tolerance;
@@ -737,11 +739,78 @@ public final class LUDecomposition {
     }
 
     /**
-     * Maximum componentwise backward error:
-     * max_i |r_i| / (|b_i| + sum_j |a_ij| |x_j|).
-     * Log-sum-exp accumulation keeps denominator evaluation finite even when
-     * individual absolute products or their sum exceed the double range.
+     * Assesses a candidate solution using backward error, estimated conditioning,
+     * and LU element growth diagnostics.
+     *
+     * <p>The condition-amplified backward error is a scale indicator, not a
+     * certified forward-error bound: the Hager-style condition estimate may
+     * underestimate the exact condition number. Pivot growth is reported
+     * separately because it describes elimination stability, not problem
+     * conditioning, and is not multiplied into the error indicator.</p>
+     *
+     * @param rightHandSide right-hand side vector
+     * @param solution candidate solution vector
+     * @return immutable solve-quality diagnostics
      */
+    public LUSolveQuality assessSolve(Vector rightHandSide, Vector solution) {
+        Objects.requireNonNull(rightHandSide, "rightHandSide");
+        Objects.requireNonNull(solution, "solution");
+        return assessSolve(rightHandSide, solution,
+                estimateConditionNumber1(), pivotGrowthFactor());
+    }
+
+    /**
+     * Assesses corresponding columns of multiple right-hand sides and candidate
+     * solutions. Matrix columns are independent systems sharing this factorization.
+     *
+     * <p>The condition estimate and pivot growth are computed once and reused
+     * across all columns. The returned list is immutable and preserves column order.</p>
+     *
+     * @param rightHandSides matrix whose columns are right-hand sides
+     * @param solutions matrix whose columns are candidate solutions
+     * @return one quality assessment per corresponding column
+     */
+    public List<LUSolveQuality> assessSolve(Matrix rightHandSides, Matrix solutions) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        Objects.requireNonNull(solutions, "solutions");
+        if (rightHandSides.rows() != size() || solutions.rows() != size())
+            throw new IllegalArgumentException("right-hand side and solution row counts must equal matrix size");
+        if (rightHandSides.columns() != solutions.columns())
+            throw new IllegalArgumentException("right-hand side and solution column counts must match");
+
+        double conditionEstimate = estimateConditionNumber1();
+        double growth = pivotGrowthFactor();
+        List<LUSolveQuality> assessments = new ArrayList<>(rightHandSides.columns());
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            double[] rhsValues = new double[size()];
+            double[] solutionValues = new double[size()];
+            for (int row = 0; row < size(); row++) {
+                rhsValues[row] = rightHandSides.get(row, column);
+                solutionValues[row] = solutions.get(row, column);
+            }
+            assessments.add(assessSolve(Vector.of(rhsValues), Vector.of(solutionValues),
+                    conditionEstimate, growth));
+        }
+        return List.copyOf(assessments);
+    }
+
+    private LUSolveQuality assessSolve(
+            Vector rightHandSide, Vector solution,
+            double conditionEstimate, double growth) {
+        Vector residual = residual(rightHandSide, solution);
+        double normwiseError = backwardError(rightHandSide, solution, residual);
+        double componentwiseError = componentwiseBackwardError(rightHandSide, solution, residual);
+        double amplifiedError = multiplyNonNegative(conditionEstimate, normwiseError);
+        return new LUSolveQuality(normwiseError, componentwiseError,
+                conditionEstimate, growth, amplifiedError);
+    }
+
+    private static double multiplyNonNegative(double left, double right) {
+        if (left == 0.0 || right == 0.0) return 0.0;
+        if (left > Double.MAX_VALUE / right) return Double.POSITIVE_INFINITY;
+        return left * right;
+    }
+
     /**
      * Computes the maximum componentwise backward error
      * {@code max_i |r_i| / (|b_i| + sum_j |a_ij| |x_j|)}.
@@ -754,7 +823,12 @@ public final class LUDecomposition {
      * @return maximum componentwise backward error
      */
     public double componentwiseBackwardError(Vector rightHandSide, Vector solution) {
-        Vector residual = residual(rightHandSide, solution);
+        return componentwiseBackwardError(rightHandSide, solution,
+                residual(rightHandSide, solution));
+    }
+
+    private double componentwiseBackwardError(
+            Vector rightHandSide, Vector solution, Vector residual) {
         double maximum = 0.0;
         for (int row = 0; row < size(); row++) {
             double residualValue = Math.abs(residual.get(row));
@@ -794,7 +868,10 @@ public final class LUDecomposition {
      * @return normwise backward error
      */
     public double backwardError(Vector rightHandSide, Vector solution) {
-        Vector residual = residual(rightHandSide, solution);
+        return backwardError(rightHandSide, solution, residual(rightHandSide, solution));
+    }
+
+    private double backwardError(Vector rightHandSide, Vector solution, Vector residual) {
         double logResidualNorm = Double.NEGATIVE_INFINITY;
         double logRightHandSideNorm = Double.NEGATIVE_INFINITY;
         double logSolutionNorm = Double.NEGATIVE_INFINITY;
