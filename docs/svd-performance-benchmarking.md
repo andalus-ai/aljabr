@@ -107,6 +107,52 @@ output filename for each run so a new measurement does not overwrite the
 baseline. JSON results make it possible to compare benchmark parameters and
 primary/secondary metrics without scraping console output.
 
+## Profile factorization hotspots with Java Flight Recorder
+
+JMH 1.37 includes a Java Flight Recorder profiler, so no additional profiler
+dependency is needed. Use a focused parameter selection to keep the recording
+small and make the expensive factorization the measured operation:
+
+```bash
+./gradlew :plugins:ml:aljabr-linear-algebra:jmh \
+  "-Pjmh.include=.*SingularValueDecompositionBenchmark.factor" \
+  -Pjmh.params=shape=tall,dimension=256,spectrum=ill-conditioned \
+  -Pjmh.prof=jfr:dir=build/svd-jfr,configName=profile
+```
+
+The JFR profiler starts a recording for each selected JMH benchmark trial and
+prints the generated recording paths in the benchmark output. With the command
+above, recordings are written below `build/svd-jfr`. The default `profile`
+configuration captures CPU samples and allocation-related events. Open the
+`.jfr` file in Java Mission Control (JMC), or inspect it with the JDK tools:
+
+```bash
+jfr summary path/to/profile.jfr
+jfr print --events jdk.ExecutionSample,jdk.ObjectAllocationSample path/to/profile.jfr
+```
+
+Compare at least a random and an ill-conditioned or rank-deficient profile
+using the same shape and dimension. In JMC, inspect CPU hot methods and
+allocation stacks separately. In particular, determine whether time is
+concentrated in pairwise column reductions, rotations, result sorting, or
+orthonormal completion; attribute allocations to their call sites rather than
+assuming the largest temporary-looking data structure is responsible.
+
+For a lightweight sampled Java-stack view, JMH also provides the `stack`
+profiler:
+
+```bash
+./gradlew :plugins:ml:aljabr-linear-algebra:jmh \
+  "-Pjmh.include=.*SingularValueDecompositionBenchmark.factor" \
+  -Pjmh.params=shape=tall,dimension=256,spectrum=ill-conditioned \
+  -Pjmh.prof=stack
+```
+
+The stack profiler is a sampling aid, not a substitute for JFR's event and
+allocation analysis. JFR requires a full JDK with the matching `jcmd`
+executable available alongside the benchmark JVM. Profiling adds overhead, so
+use it to locate hotspots; use the unprofiled JMH run for latency comparisons.
+
 ## Optimization decision gates
 
 1. Capture baseline latency and allocation rate for tall, wide, square,
