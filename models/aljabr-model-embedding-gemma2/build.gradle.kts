@@ -10,12 +10,9 @@ dependencies {
     api(project(":spi:aljabr-spi-model"))
     implementation(project(":spi:aljabr-spi-inference"))
     implementation(project(":spi:aljabr-spi-tokenizer"))
-<<<<<<< HEAD
-=======
     implementation(project(":engine:audio:aljabr-audio-core"))
     implementation(project(":models:aljabr-model-common"))
     implementation(project(":models:aljabr-model-embedding-common"))
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     implementation("com.fasterxml.jackson.core:jackson-databind:2.16.1")
     implementation(group = "jakarta.enterprise", name = "jakarta.enterprise.cdi-api")
     implementation(group = "jakarta.inject", name = "jakarta.inject-api")

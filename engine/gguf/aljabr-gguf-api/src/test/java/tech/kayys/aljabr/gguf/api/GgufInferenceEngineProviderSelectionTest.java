@@ -119,10 +119,7 @@ class GgufInferenceEngineProviderSelectionTest {
         try (GgufInferenceEngine engine = new GgufInferenceEngine(
                 List.of(ready), event -> { }, events::add)) {
             engine.loadModel("model", model, Map.of());
-<<<<<<< HEAD
-=======
             events.clear(); // Exclude model setup; this test asserts inference lifecycle only.
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             InferenceRequest request = InferenceRequest.builder()
                     .model("model")
                     .prompt("private prompt must not be captured")
@@ -159,13 +156,9 @@ class GgufInferenceEngineProviderSelectionTest {
                     .build();
 
             assertThrows(InferenceException.class, () -> engine.execute("model", request));
-<<<<<<< HEAD
-            assertEquals(1, engine.executionObserverFailureCount());
-=======
             // The observer fails independently during provider probing, model loading,
             // and inference execution. Each lifecycle scope is counted once.
             assertEquals(3, engine.executionObserverFailureCount());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         } finally {
             Files.deleteIfExists(model);
         }

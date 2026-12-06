@@ -4,20 +4,14 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.gguf.api.GgufModelDescriptor;
 import tech.kayys.aljabr.gguf.api.GgufTensorDescriptor;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.gguf.core.GgmlType;
 import tech.kayys.aljabr.gguf.loader.GGUFModel;
 import tech.kayys.aljabr.gguf.loader.GGUFParser;
 import tech.kayys.aljabr.gguf.loader.GGUFReader;
 import tech.kayys.aljabr.gguf.loader.GGUFTensorInfo;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.gguf.loader.GgufModelDescriptorAdapter;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.spi.model.ir.ModelDocument;
 import tech.kayys.aljabr.spi.model.ir.PayloadReference;
 import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
@@ -87,12 +81,8 @@ public final class GgufModelDocumentAdapter {
         Map<String, String> metadata = new LinkedHashMap<>();
         Map<String, String> extensions = new LinkedHashMap<>();
 
-<<<<<<< HEAD
-        String architecture = stringValue(rawMetadata.get("general.architecture"), "unknown");
-=======
         GgufModelDescriptor descriptor = GgufModelDescriptorAdapter.inspect(model);
         String architecture = descriptor.architecture() == null ? "unknown" : descriptor.architecture();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         metadata.put("general.architecture", architecture);
         metadata.put("gguf.version", Integer.toString(model.version()));
         metadata.put("gguf.alignment", Integer.toString(alignment(rawMetadata)));
@@ -105,17 +95,6 @@ public final class GgufModelDocumentAdapter {
 
         List<TensorDescriptor> tensors = new ArrayList<>(model.tensors().size());
         for (GGUFTensorInfo info : model.tensors()) {
-<<<<<<< HEAD
-            GgmlType type;
-            try {
-                type = GgmlType.fromId(info.typeId());
-            } catch (IllegalArgumentException exception) {
-                throw new IOException("Unsupported GGUF tensor type " + info.typeId()
-                        + " for tensor " + info.name(), exception);
-            }
-
-            List<Long> shape = java.util.Arrays.stream(info.shape()).boxed().toList();
-=======
             GgufTensorDescriptor tensorDescriptor = descriptor.tensorDescriptors().get(info.name());
             if (tensorDescriptor == null) {
                 throw new IOException("GGUF descriptor is missing tensor " + info.name());
@@ -130,7 +109,6 @@ public final class GgufModelDocumentAdapter {
             }
 
             List<Long> shape = tensorDescriptor.dimensions();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             long absoluteOffset;
             long payloadEnd;
             try {
@@ -160,11 +138,7 @@ public final class GgufModelDocumentAdapter {
                     "unknown",
                     quantization,
                     payload,
-<<<<<<< HEAD
-                    Map.of("gguf.type-id", Integer.toString(info.typeId()),
-=======
                     Map.of("gguf.type-id", Integer.toString(tensorDescriptor.ggmlTypeId()),
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                             "gguf.dimension-order", "ggml-fastest-first")));
         }
 
@@ -185,13 +159,6 @@ public final class GgufModelDocumentAdapter {
         }
     }
 
-<<<<<<< HEAD
-    private static String stringValue(Object value, String fallback) {
-        return value instanceof String text && !text.isBlank() ? text : fallback;
-    }
-
-=======
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static int alignment(Map<String, Object> metadata) {
         Object value = metadata.getOrDefault("general.alignment", 32);
         return value instanceof Number number ? number.intValue() : 32;

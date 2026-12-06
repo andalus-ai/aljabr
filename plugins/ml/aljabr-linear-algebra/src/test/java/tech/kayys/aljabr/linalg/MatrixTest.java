@@ -30,10 +30,6 @@ class MatrixTest {
         assertThrows(IllegalArgumentException.class,
                 () -> Matrix.of(new double[][]{{1, 2}}).multiply(Matrix.of(new double[][]{{1, 2}})));
     }
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
     @Test void rejectsNonFiniteMatrixEntriesWithTheirCoordinates() {
         IllegalArgumentException nan = assertThrows(IllegalArgumentException.class,
                 () -> Matrix.of(new double[][]{{1.0, Double.NaN}}));
@@ -50,7 +46,6 @@ class MatrixTest {
         assertEquals(1.9e298, matrix.scaledNormInfinity(1.0e-10), 1.0e283);
     }
 
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     @Test void vectorNormRemainsStableAtExtremeMagnitudes() {
         double largeNorm = Vector.of(1.0e308, 1.0e308).norm2();
         assertTrue(Double.isFinite(largeNorm));
@@ -68,5 +63,4 @@ class MatrixTest {
         assertEquals(0.0, empty.dot(empty));
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

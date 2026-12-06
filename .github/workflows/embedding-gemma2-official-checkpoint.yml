@@ -8,8 +8,6 @@ on:
         required: false
         type: boolean
         default: false
-<<<<<<< HEAD
-=======
       run_parity:
         description: "Generate Hugging Face reference features and compare every Java image feature"
         required: false
@@ -25,7 +23,6 @@ on:
         required: false
         type: boolean
         default: false
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 permissions:
   contents: read
@@ -38,11 +35,7 @@ jobs:
   official-checkpoint:
     name: Verify google/embeddinggemma-2 (Java 25)
     runs-on: ubuntu-latest
-<<<<<<< HEAD
-    timeout-minutes: 90
-=======
     timeout-minutes: 180
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     steps:
       - name: Checkout Aljabr
@@ -55,15 +48,6 @@ jobs:
           java-version: "25"
           cache: gradle
 
-<<<<<<< HEAD
-      - name: Download, verify, and map official checkpoint
-        shell: bash
-        env:
-          GRADLE_OPTS: -Xmx4G
-        run: |
-          set -euo pipefail
-          if [[ "${{ inputs.run_forward }}" == "true" ]]; then
-=======
       - name: Set up Python for optional Hugging Face reference
         if: ${{ inputs.run_parity || inputs.run_audio_parity }}
         uses: actions/setup-python@v5
@@ -96,7 +80,6 @@ jobs:
           elif [[ "${{ inputs.run_parity }}" == "true" ]]; then
             bash scripts/test-embeddinggemma2-official-checkpoint.sh --parity
           elif [[ "${{ inputs.run_forward }}" == "true" ]]; then
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             bash scripts/test-embeddinggemma2-official-checkpoint.sh --forward
           else
             bash scripts/test-embeddinggemma2-official-checkpoint.sh
@@ -111,8 +94,5 @@ jobs:
           path: |
             engine/safetensor/aljabr-safetensor-embedding-gemma2/build/test-results/test/**
             engine/safetensor/aljabr-safetensor-embedding-gemma2/build/reports/tests/test/**
-<<<<<<< HEAD
-=======
             .cache/embeddinggemma2/vision-reference.json
             .cache/embeddinggemma2/audio-reference.json
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563

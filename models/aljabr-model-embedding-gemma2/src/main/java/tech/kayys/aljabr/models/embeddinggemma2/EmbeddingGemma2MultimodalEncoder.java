@@ -62,12 +62,6 @@ public final class EmbeddingGemma2MultimodalEncoder {
         if (images.isEmpty()) {
             throw new IllegalArgumentException("at least one image is required");
         }
-<<<<<<< HEAD
-        // Validate and embed text before running the (potentially expensive) vision tower.
-        float[][] textEmbeddings = EmbeddingGemma2MultimodalInputAssembler.embedTextTokens(
-                textBackbone, inputIds, imageTokenId, padTokenId);
-        List<float[][]> imageFeatures = visionPipeline.encodeBatch(images);
-=======
         if (inputIds.length == 0) {
             throw new IllegalArgumentException("inputIds must not be empty");
         }
@@ -80,7 +74,6 @@ public final class EmbeddingGemma2MultimodalEncoder {
         var processorOutput = visionPipeline.preprocess(images);
         validateImagePlaceholderCount(inputIds, imageTokenId, processorOutput.numSoftTokensPerImage());
         List<float[][]> imageFeatures = visionPipeline.encodeBatch(processorOutput);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         float[][] mergedEmbeddings = EmbeddingGemma2MultimodalInputAssembler.replaceImagePlaceholders(
                 textEmbeddings, inputIds, imageTokenId, imageFeatures);
         return textBackbone.encodeEmbeddings(mergedEmbeddings, validTokens, positionIds);
@@ -116,8 +109,6 @@ public final class EmbeddingGemma2MultimodalEncoder {
         return EmbeddingGemma2MeanPooler.meanPool(tokenStates, poolingMask);
     }
 
-<<<<<<< HEAD
-=======
 
     static void validateImagePlaceholderCount(int[] inputIds, int imageTokenId, int[] softTokenCounts) {
         Objects.requireNonNull(inputIds, "inputIds must not be null");
@@ -143,7 +134,6 @@ public final class EmbeddingGemma2MultimodalEncoder {
         }
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static int[] sequentialPositions(int length) {
         int[] positions = new int[length];
         for (int index = 0; index < length; index++) positions[index] = index;

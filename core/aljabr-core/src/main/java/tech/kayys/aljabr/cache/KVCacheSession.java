@@ -17,20 +17,13 @@ import java.util.Objects;
  * cross-thread synchronization. A session should normally be confined to one
  * active model sequence.</p>
  */
-<<<<<<< HEAD
-public final class KVCacheSession {
-=======
 public final class KVCacheSession
         implements KVCacheSharingCapability, KVCacheBufferSharingCapability {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     private final KVCacheStorage storage;
     private final boolean[] currentPositionWritten;
     private int committedLength;
-<<<<<<< HEAD
-=======
     private int activeReadViews;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     public KVCacheSession(KVCacheStorage storage) {
         this.storage = Objects.requireNonNull(storage, "storage");
@@ -43,16 +36,6 @@ public final class KVCacheSession
     }
 
     /** Number of sequence positions visible to attention reads. */
-<<<<<<< HEAD
-    public int committedLength() {
-        return committedLength;
-    }
-
-    /** Writes one layer/position, including positions not yet committed. */
-    public void write(int layer, int position,
-            float[] key, int keyOffset, float[] value, int valueOffset) {
-        checkWritablePosition(position);
-=======
     public synchronized int committedLength() {
         return committedLength;
     }
@@ -169,22 +152,15 @@ public final class KVCacheSession
             float[] key, int keyOffset, float[] value, int valueOffset) {
         checkWritablePosition(position);
         checkWritablePrefixIsNotBorrowed(position, 1);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         storage.write(layer, position, key, keyOffset, value, valueOffset);
         markCurrentPositionWritten(layer, position);
     }
 
     /** Writes a contiguous layer range, commonly used by prefill. */
-<<<<<<< HEAD
-    public void writeRange(int layer, int firstPosition, int tokenCount,
-            float[] keys, int keysOffset, float[] values, int valuesOffset) {
-        checkWritableRange(firstPosition, tokenCount);
-=======
     public synchronized void writeRange(int layer, int firstPosition, int tokenCount,
             float[] keys, int keysOffset, float[] values, int valuesOffset) {
         checkWritableRange(firstPosition, tokenCount);
         checkWritablePrefixIsNotBorrowed(firstPosition, tokenCount);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         storage.writeRange(layer, firstPosition, tokenCount,
                 keys, keysOffset, values, valuesOffset);
         if (tokenCount > 0 && firstPosition <= committedLength
@@ -240,8 +216,6 @@ public final class KVCacheSession
         storage.readValueRange(layer, firstPosition, tokenCount, destination, destinationOffset);
     }
 
-<<<<<<< HEAD
-=======
     /**
      * Delivers the requested attention-visible range as contiguous K/V blocks.
      *
@@ -270,7 +244,6 @@ public final class KVCacheSession
         consumer.accept(firstPosition, tokenCount, keys, values, 0);
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private void checkAttentionReadRange(int layer, int firstPosition, int tokenCount) {
         int checkedLayer = checkedLayer(layer);
         int visibleLimit = committedLength + 1;
@@ -308,11 +281,7 @@ public final class KVCacheSession
      * <p>The caller is responsible for ensuring every layer has been written
      * for the newly committed positions before invoking this method.</p>
      */
-<<<<<<< HEAD
-    public void commit(int newCommittedLength) {
-=======
     public synchronized void commit(int newCommittedLength) {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         if (newCommittedLength < committedLength
                 || newCommittedLength > layout().maxSequenceLength()) {
             throw new IllegalArgumentException(
@@ -326,14 +295,10 @@ public final class KVCacheSession
      * Discards the suffix beginning at {@code newLength}, clearing its storage
      * across all layers and reducing the visible sequence length.
      */
-<<<<<<< HEAD
-    public void truncate(int newLength) {
-=======
     public synchronized void truncate(int newLength) {
         if (activeReadViews > 0) {
             throw new IllegalStateException("Cannot truncate KV cache while read-only views are open");
         }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         if (newLength < 0 || newLength > committedLength) {
             throw new IllegalArgumentException(
                     "Truncation length must be within the committed sequence");
@@ -344,14 +309,10 @@ public final class KVCacheSession
     }
 
     /** Clears all storage and resets the visible sequence length. */
-<<<<<<< HEAD
-    public void reset() {
-=======
     public synchronized void reset() {
         if (activeReadViews > 0) {
             throw new IllegalStateException("Cannot reset KV cache while read-only views are open");
         }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         storage.clear();
         committedLength = 0;
         clearCurrentPositionWrites();

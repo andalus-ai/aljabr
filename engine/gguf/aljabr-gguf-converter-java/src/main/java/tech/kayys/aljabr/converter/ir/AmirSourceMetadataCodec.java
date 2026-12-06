@@ -27,17 +27,10 @@ final class AmirSourceMetadataCodec {
         stored.forEach((key, value) -> {
             if (AmirTensorTypeCodec.isEncodedKey(key)
                     || key.startsWith(AmirTypedMetadataCodec.PREFIX)
-<<<<<<< HEAD
-                    || AmirArchitectureDescriptorCodec.isEncodedKey(key)) {
-                return;
-            } else if (key.startsWith(METADATA_PREFIX)) {
-                putUnique(metadata, key.substring(METADATA_PREFIX.length()), value, "source metadata");
-=======
                     || AmirModelLayerCodec.isEncodedKey(key)) {
                 return;
             } else if (key.startsWith(METADATA_PREFIX)) {
                 putConsistent(metadata, key.substring(METADATA_PREFIX.length()), value, "source metadata");
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             } else if (key.startsWith(EXTENSION_PREFIX)) {
                 putUnique(extensions, key.substring(EXTENSION_PREFIX.length()), value, "source extension");
             } else if (key.startsWith(TENSOR_PREFIX)) {
@@ -51,11 +44,7 @@ final class AmirSourceMetadataCodec {
                 putUnique(tensorExtensions.computeIfAbsent(tensorName, ignored -> new LinkedHashMap<>()),
                         extensionName, value, "tensor extension for " + tensorName);
             } else {
-<<<<<<< HEAD
-                putUnique(metadata, key, value, "metadata");
-=======
                 putConsistent(metadata, key, value, "metadata");
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
         });
 
@@ -67,12 +56,8 @@ final class AmirSourceMetadataCodec {
             restored.add(new TensorDescriptor(tensor.name(), tensor.dataType(), tensor.shape(),
                     tensor.layout(), tensor.quantization(), tensor.payload(), merged, tensor.tensorType()));
         }
-<<<<<<< HEAD
-        return new Decoded(Map.copyOf(metadata), Map.copyOf(extensions), List.copyOf(restored));
-=======
         List<TensorDescriptor> withTypedInformation = AmirTensorTypeCodec.restore(stored, restored);
         return new Decoded(Map.copyOf(metadata), Map.copyOf(extensions), withTypedInformation);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     private static String decodePart(String encoded, String sourceKey) {
@@ -85,12 +70,6 @@ final class AmirSourceMetadataCodec {
         }
     }
 
-<<<<<<< HEAD
-    static void putUnique(Map<String, String> target, String key, String value, String kind) {
-        if (key.isBlank()) throw new IllegalArgumentException(kind + " key must not be blank");
-        if (target.putIfAbsent(key, value) != null) {
-            throw new IllegalArgumentException("Duplicate " + kind + " key: " + key);
-=======
     private static void putConsistent(Map<String, String> target, String key, String value, String kind) {
         if (key.isBlank()) throw new IllegalArgumentException(kind + " key must not be blank");
         String previous = target.putIfAbsent(key, value);
@@ -104,7 +83,6 @@ final class AmirSourceMetadataCodec {
         String existing = target.putIfAbsent(key, value);
         if (existing != null && !existing.equals(value)) {
             throw new IllegalArgumentException("Conflicting duplicate " + kind + " key: " + key);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
     }
 

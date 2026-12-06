@@ -3,13 +3,10 @@ package tech.kayys.aljabr.core.memory;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.lang.foreign.Arena;
-<<<<<<< HEAD
-=======
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import org.junit.jupiter.api.Test;
 
 class ManagedArenaTest {
@@ -51,8 +48,6 @@ class ManagedArenaTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void retainRacingWithFinalCloseNeverResurrectsOrOverReleasesArena() throws Exception {
         try (ExecutorService executor = Executors.newFixedThreadPool(2)) {
             for (int iteration = 0; iteration < 64; iteration++) {
@@ -101,14 +96,11 @@ class ManagedArenaTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsNullArena() {
         assertThrows(NullPointerException.class, () -> new ManagedArena(null));
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void preservesCoreCompatibilityFactoriesAndRawAccessor() {
         ManagedArena created = ManagedArena.create();
         assertSame(created.arena(), created.raw());
@@ -134,7 +126,6 @@ class ManagedArenaTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void confinedArenaRemainsConfinedDespiteReferenceCounting() {
         ManagedArena managed = ManagedArena.ofConfined();
         var segment = managed.allocate(8);

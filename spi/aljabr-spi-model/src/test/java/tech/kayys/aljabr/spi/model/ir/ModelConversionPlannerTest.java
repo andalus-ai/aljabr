@@ -62,8 +62,6 @@ class ModelConversionPlannerTest {
                 capability("GGUF", CompatibilityReport.ConversionFidelity.FULL))));
     }
 
-<<<<<<< HEAD
-=======
 
     @Test
     void includesTargetProviderTransformationStepsInPlan() {
@@ -95,7 +93,6 @@ class ModelConversionPlannerTest {
         assertEquals(List.of(step), plan.transformations());
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static TargetFormatCapability capability(
             String format, CompatibilityReport.ConversionFidelity fidelity) {
         return new TargetFormatCapability() {

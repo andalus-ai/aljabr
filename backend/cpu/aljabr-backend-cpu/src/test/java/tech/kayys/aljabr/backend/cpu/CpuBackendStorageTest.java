@@ -116,8 +116,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void flattenPreservesRegularGappedStrideSequenceAsView() {
         HostStorage storage = new HostStorage(
                 99f, 1f, 0f, 2f, 0f, 3f, 0f, 4f, 0f, 5f, 0f, 6f, 88f);
@@ -191,7 +189,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void broadcastOperationsReadStridedOperandsWithStorageOffsets() {
         HostStorage leftStorage = new HostStorage(99f, 1f, 99f, 2f);
         HostStorage rightStorage = new HostStorage(99f, 10f, 20f);
@@ -289,8 +286,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void catHandlesEmptyInputsAtBothBoundariesAndAllEmptyInputs() {
         HostStorage leadingStorage = new HostStorage();
         HostStorage valuesStorage = new HostStorage(1f, 2f, 3f, 4f);
@@ -353,7 +348,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void catReadsStridedInputsWhenConcatenatingAlongInnerAxis() {
         HostStorage firstStorage = new HostStorage(99f, 1f, 99f, 2f);
         HostStorage secondStorage = new HostStorage(3f, 99f, 4f);
@@ -529,8 +523,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void emptySliceAtMultipleDimensionBoundariesClampsOffsetToStorageCapacity() {
         HostStorage storage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
         DefaultTensor input = new DefaultTensor(
@@ -553,7 +545,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void bufferBackedContiguousSliceKeepsLegacyBufferAccessorWorking() {
         CpuBuffer buffer = new CpuBuffer(4L * Float.BYTES);
         for (int i = 0; i < 4; i++) {
@@ -866,8 +857,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void transposeCreatesStrideSwappedViewAndRetainsOffsetStorage() {
         HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f);
         DefaultTensor input = new DefaultTensor(
@@ -893,7 +882,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void transposeRejectsInvalidAxesBeforeAllocatingOutput() {
         HostStorage storage = new HostStorage(1f, 2f, 3f, 4f);
         DefaultTensor input = tensor(storage, 2, 2);
@@ -940,8 +928,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void squeezeAndUnsqueezePreserveStridesOffsetsAndSharedStorage() {
         HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f, 88f);
         DefaultTensor input = new DefaultTensor(
@@ -974,7 +960,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void squeezeRetainsOneElementVectorForAllSingletonAndScalarInputs() {
         HostStorage singletonStorage = new HostStorage(9f);
         DefaultTensor singletonInput = tensor(singletonStorage, 1, 1);
@@ -1576,8 +1561,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void splitEmptyAxisReturnsEmptyViewsAndReleasesSharedStorage() {
         HostStorage storage = new HostStorage();
         DefaultTensor input = tensor(storage, 2, 0);
@@ -1620,7 +1603,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void splitNormalizesNegativeAxisAndPreservesNonContiguousLogicalOrder() {
         HostStorage storage = new HostStorage(1f, 5f, 2f, 6f, 3f, 7f, 4f, 8f);
         DefaultTensor input = new DefaultTensor(
@@ -1676,8 +1658,6 @@ class CpuBackendStorageTest {
 
 
     @Test
-<<<<<<< HEAD
-=======
     void indexSelectPreservesDuplicateIndicesAndRequestedOrderWithNegativeAxis() {
         HostStorage sourceStorage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
         HostStorage indexStorage = new HostStorage(0f, 0f, 0f);
@@ -1702,7 +1682,6 @@ class CpuBackendStorageTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void indexAddAccumulatesRepeatedIndicesAndReadsOffsetStridedInputs() {
         HostStorage destinationStorage = new HostStorage(99f, 10f, 20f, 30f, 40f, 50f, 60f);
         HostStorage sourceStorage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f);
@@ -1742,8 +1721,6 @@ class CpuBackendStorageTest {
         assertEquals(0, indexStorage.references());
     }
 
-<<<<<<< HEAD
-=======
 
     @Test
     void batchedMatmulBroadcastsLeadingBatchDimensionsWithDifferentRanks() {
@@ -1932,5 +1909,4 @@ class CpuBackendStorageTest {
         assertEquals(0, storage.references());
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

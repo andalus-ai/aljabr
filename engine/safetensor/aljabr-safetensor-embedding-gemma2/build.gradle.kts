@@ -28,9 +28,6 @@ publishing {
     repositories { mavenLocal() }
 }
 
-<<<<<<< HEAD
-tasks.withType<Test>().configureEach { useJUnitPlatform() }
-=======
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     // The opt-in official checkpoint test materializes large BF16 tensors as Java arrays.
@@ -40,4 +37,3 @@ tasks.withType<Test>().configureEach {
         maxHeapSize = "4g"
     }
 }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563

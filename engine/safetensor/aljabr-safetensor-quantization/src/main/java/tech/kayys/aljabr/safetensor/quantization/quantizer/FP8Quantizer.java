@@ -12,10 +12,7 @@ package tech.kayys.aljabr.safetensor.quantization.quantizer;
 import org.jboss.logging.Logger;
 import tech.kayys.aljabr.safetensor.core.tensor.AccelTensor;
 import tech.kayys.aljabr.safetensor.quantization.QuantConfig;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.safetensor.quantization.QuantizationStrategy;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.safetensor.quantization.QuantizationEngine;
 
 /**
@@ -164,11 +161,7 @@ public class FP8Quantizer implements Quantizer {
 
     @Override
     public boolean supports(QuantConfig config) {
-<<<<<<< HEAD
-        return config.getStrategy() == QuantizationEngine.QuantStrategy.FP8;
-=======
         return config != null && config.getQuantizationStrategy() == QuantizationStrategy.FP8;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     // ─────────────────────────────────────────────────────────────────────────

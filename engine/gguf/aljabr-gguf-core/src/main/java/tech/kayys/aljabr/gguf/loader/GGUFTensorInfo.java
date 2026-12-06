@@ -3,9 +3,6 @@ package tech.kayys.aljabr.gguf.loader;
 import io.quarkus.runtime.annotations.RegisterForReflection;
 
 /**
-<<<<<<< HEAD
- * Metadata and offset for a single tensor within a GGUF file.
-=======
  * Parsed GGUF tensor file-layout metadata.
  *
  * <p>{@code offset} is relative to the GGUF tensor-data section and
@@ -14,7 +11,6 @@ import io.quarkus.runtime.annotations.RegisterForReflection;
  * the type ID to a backend/runtime type. Use {@code GgufTensorDescriptor}
  * for the public structural inspection contract.
  *
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  * @author bhangun
  */
 @RegisterForReflection

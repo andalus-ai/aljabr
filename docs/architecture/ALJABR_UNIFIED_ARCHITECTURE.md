@@ -198,10 +198,7 @@ This document consolidates direction; the following documents remain the detaile
 - [Modular Distribution Architecture](MODULAR_DISTRIBUTION.md) — artifact selection, BOM, providers and packaging.
 - [Gradle Distribution Audit](GRADLE_DISTRIBUTION_AUDIT.md) — static build/publication configuration findings.
 - [Implementation Boundary Audit](PHASE_0_2_IMPLEMENTATION_BOUNDARY_AUDIT.md) — current static findings for inference SPI ownership, format API placement, legacy integrations and build conventions.
-<<<<<<< HEAD
-=======
 - [Implementation Cohesion Audit](IMPLEMENTATION_COHESION_AUDIT.md) — source-level triage of large execution, backend, model-configuration and accelerator integration classes.
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 - [Research and Training Readiness](RESEARCH_TRAINING_READINESS.md) — autograd and training readiness limitations.
 - [Tafkir–Aljabr Dependency Direction](TAFKIR_ALJABR_DEPENDENCY_DIRECTION.md) — training integration boundary.
 - [Quantized Tensor Interoperability](QUANTIZED_TENSOR_INTEROPERABILITY.md) — quantized tensor interoperability.
@@ -334,8 +331,6 @@ First minimize the resolved dependency graph. JPMS/jlink, GraalVM Native Image a
 ## 18. Updated competitive principle
 
 Aljabr's differentiation is not a claim that Java universally replaces Python. It is a coherent Java-native computational platform: one set of Aljabr-owned semantics across scientific and AI workloads, strong static typing and IDE support, explicit resource ownership, optional high-performance providers, integrated diagnostics, modular distribution and interoperability with the JVM ecosystem. Evaluate this through comparable developer tasks, correctness, performance, memory behavior, portability and deployment complexity.
-<<<<<<< HEAD
-=======
 
 
 ## Audio and speech capability boundary
@@ -362,4 +357,3 @@ The audio engine supports explicit channel-mixing clipping policies and named wi
 ## External audio codec integration
 
 Aljabr's audio engine owns model-facing PCM contracts and reusable computational transforms, not media containers or codec implementations. Suling is an independent Java codec/media project and may be integrated through an optional adapter once its published artifact and compatibility policy are stable. Keep codec/container dependencies out of Aljabr's audio SPI, audio core and model modules. Provider PCM must cross an explicit ownership boundary; model code must also accept caller-supplied PCM without a codec provider.
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563

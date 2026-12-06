@@ -5,14 +5,6 @@ import tech.kayys.aljabr.spi.model.ModelFamilyCapability;
 import tech.kayys.aljabr.spi.model.ModelFamilyDescriptor;
 import tech.kayys.aljabr.spi.model.ModelFamilyPlugin;
 import tech.kayys.aljabr.spi.model.ModelTokenizerDescriptor;
-<<<<<<< HEAD
-
-import java.util.List;
-import java.util.Map;
-
-@ApplicationScoped
-public class WhisperModelFamilyPlugin implements ModelFamilyPlugin {
-=======
 import tech.kayys.aljabr.spi.model.ModelTokenizerKind;
 
 import java.nio.file.Path;
@@ -31,24 +23,10 @@ import java.util.Map;
 public final class WhisperModelFamilyPlugin implements ModelFamilyPlugin {
 
     public static final String FAMILY_ID = "whisper";
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     @Override
     public ModelFamilyDescriptor descriptor() {
         return new ModelFamilyDescriptor(
-<<<<<<< HEAD
-                "whisper",
-                "OpenAI Whisper",
-                List.of("whisper"),
-                List.of("WhisperForConditionalGeneration", "WhisperModel",
-                        "WhisperEncoder", "WhisperForAudioClassification"),
-                List.of(ModelFamilyCapability.TOKENIZER),
-                Map.of(
-                        "bundle_profile", "metadata_only",
-                        "tokenizer", "byte_level_bpe",
-                        "direct_safetensor", "pending_audio_encoder_decoder_runtime",
-                        "version", "0.1.0-SNAPSHOT"));
-=======
                 FAMILY_ID,
                 "OpenAI Whisper",
                 List.of("whisper"),
@@ -74,14 +52,10 @@ public final class WhisperModelFamilyPlugin implements ModelFamilyPlugin {
     @Override
     public boolean matchesCheckpoint(Path modelDirectory) {
         return WhisperCheckpointInspector.isWhisperCheckpoint(modelDirectory);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public List<ModelTokenizerDescriptor> tokenizerDescriptors() {
-<<<<<<< HEAD
-        return List.of(ModelTokenizerDescriptor.huggingFaceBpe("whisper-byte-level-bpe"));
-=======
         return List.of(new ModelTokenizerDescriptor(
                 "whisper-byte-level-bpe",
                 ModelTokenizerKind.HUGGING_FACE_BPE,
@@ -90,6 +64,5 @@ public final class WhisperModelFamilyPlugin implements ModelFamilyPlugin {
                         "pre_tokenizer", "gpt2-byte-level",
                         "task_prompt", "whisper",
                         "supported_tasks", "transcribe,translate")));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 }

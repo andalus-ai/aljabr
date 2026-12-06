@@ -19,8 +19,6 @@ class EmbeddingGemma2AudioInputTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void preservesModelAmplitudePolicyInsteadOfClampingInputChannels() {
         var result = EmbeddingGemma2AudioInput.prepare(
                 new float[] {2.0f, 0.0f}, 2, 16_000, 16_000);
@@ -28,7 +26,6 @@ class EmbeddingGemma2AudioInputTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void resamplesEightKhzPcmToSixteenKhz() {
         float[] input = new float[800];
         for (int i = 0; i < input.length; i++) {
@@ -42,10 +39,6 @@ class EmbeddingGemma2AudioInputTest {
         for (float sample : result.samples()) {
             assertTrue(Float.isFinite(sample));
         }
-<<<<<<< HEAD
-        // Away from the boundary, interpolation should preserve a unit-scale tone.
-=======
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         assertTrue(Math.abs(result.samples()[400]) < 1.1f);
     }
 
@@ -64,8 +57,6 @@ class EmbeddingGemma2AudioInputTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void retainsBlackmanWindowNumericalReferenceSamples() {
         float[] input = new float[32];
         for (int index = 0; index < input.length; index++) {
@@ -80,7 +71,6 @@ class EmbeddingGemma2AudioInputTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsIncompleteFramesAndInvalidSamples() {
         assertThrows(IllegalArgumentException.class,
                 () -> EmbeddingGemma2AudioInput.prepare(new float[] {1, 2, 3}, 2, 16_000, 16_000));

@@ -20,12 +20,9 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-<<<<<<< HEAD
-=======
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.CompletableFuture;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -33,8 +30,6 @@ import static org.junit.jupiter.api.Assertions.*;
 class GgufInferenceEngineDelegationTest {
 
     @Test
-<<<<<<< HEAD
-=======
     void asyncInferenceUsesOneDeferredSynchronousLifecycleScope() throws Exception {
         Path model = Files.createTempFile("gguf-async-infer-lifecycle", ".gguf");
         List<ExecutionEvent> events = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -68,7 +63,6 @@ class GgufInferenceEngineDelegationTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void delegatesStreamingToBackend() throws Exception {
         Path model = Files.createTempFile("gguf-stream", ".gguf");
         AtomicBoolean streamCalled = new AtomicBoolean();
@@ -507,8 +501,6 @@ class GgufInferenceEngineDelegationTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void duplicateModelIdIsRejectedWithoutReplacingOrClosingRegisteredBackend() throws Exception {
         Path model = Files.createTempFile("gguf-duplicate-model-id", ".gguf");
         List<ExecutionEvent> events = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -546,7 +538,6 @@ class GgufInferenceEngineDelegationTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void modelLoadEmitsLifecycleEventsWithoutModelPathMetadata() throws Exception {
         Path model = Files.createTempFile("gguf-model-load", ".gguf");
         List<ExecutionEvent> events = new java.util.ArrayList<>();
@@ -611,8 +602,6 @@ class GgufInferenceEngineDelegationTest {
         }
     }
 
-<<<<<<< HEAD
-=======
     @Test
     void closeAttemptsEveryBackendAndPreservesFailuresAndUnloadEvents() throws Exception {
         Path firstModel = Files.createTempFile("gguf-close-first", ".gguf");
@@ -889,7 +878,6 @@ class GgufInferenceEngineDelegationTest {
         }
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static GgufBackendProvider provider(BackendFactory factory) {
         return new GgufBackendProvider() {
             @Override public String id() { return "test"; }
@@ -923,10 +911,6 @@ class GgufInferenceEngineDelegationTest {
                 return backend;
             }
         };
-<<<<<<< HEAD
-        GgufInferenceEngine engine = new GgufInferenceEngine(
-                List.of(provider), tech.kayys.aljabr.diagnostics.ProviderDecisionObserver.NOOP, observer);
-=======
         // Model setup is outside the operation under test. Keep its load lifecycle
         // from polluting assertions for inference, streaming, embedding, and unload.
         ExecutionObserver operationObserver = event -> {
@@ -936,7 +920,6 @@ class GgufInferenceEngineDelegationTest {
         };
         GgufInferenceEngine engine = new GgufInferenceEngine(
                 List.of(provider), tech.kayys.aljabr.diagnostics.ProviderDecisionObserver.NOOP, operationObserver);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         engine.loadModel("model", model, Map.of("gguf.backend", "test"));
         return engine;
     }

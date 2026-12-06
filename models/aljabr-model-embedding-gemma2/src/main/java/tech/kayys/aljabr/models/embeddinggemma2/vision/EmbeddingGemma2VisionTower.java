@@ -177,18 +177,11 @@ public final class EmbeddingGemma2VisionTower {
         if (paddedPatchCount % poolingArea != 0) {
             throw new IllegalArgumentException("processor padded patch count must be divisible by pooling kernel area");
         }
-<<<<<<< HEAD
-        int outputLength = paddedPatchCount / poolingArea;
-=======
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         float[][][] pixels = processorOutput.pixelValues();
         int[][][] positions = processorOutput.imagePositionIds();
         int[] expectedSoftTokens = processorOutput.numSoftTokensPerImage();
         List<float[][]> imageFeatures = new ArrayList<>(processorOutput.imageCount());
         for (int image = 0; image < processorOutput.imageCount(); image++) {
-<<<<<<< HEAD
-            VisionOutput visionOutput = encode(pixels[image], positions[image], outputLength);
-=======
             int validPatchCount = Math.multiplyExact(expectedSoftTokens[image], poolingArea);
             if (validPatchCount > paddedPatchCount) {
                 throw new IllegalArgumentException("processor metadata for image " + image
@@ -209,7 +202,6 @@ public final class EmbeddingGemma2VisionTower {
             float[][] validPixels = java.util.Arrays.copyOf(pixels[image], validPatchCount);
             int[][] validPositions = java.util.Arrays.copyOf(positions[image], validPatchCount);
             VisionOutput visionOutput = encode(validPixels, validPositions, expectedSoftTokens[image]);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             float[][] visionTokens = visionOutput.hiddenStates();
             if (visionTokens.length != expectedSoftTokens[image]) {
                 throw new IllegalArgumentException("processor metadata for image " + image + " declares "

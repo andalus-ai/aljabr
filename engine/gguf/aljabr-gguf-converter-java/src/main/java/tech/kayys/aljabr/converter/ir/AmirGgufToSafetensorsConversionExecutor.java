@@ -1,10 +1,5 @@
 package tech.kayys.aljabr.converter.ir;
 
-<<<<<<< HEAD
-import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter;
-import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter.TensorSpec;
-=======
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ConversionExecutionResult;
 import tech.kayys.aljabr.spi.model.ir.ConversionPlan;
@@ -16,66 +11,30 @@ import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
 
 import java.io.IOException;
 import java.net.URI;
-<<<<<<< HEAD
-import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
-import java.nio.channels.FileChannel;
-import java.nio.channels.WritableByteChannel;
-import java.nio.file.AtomicMoveNotSupportedException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
-import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Base64;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Locale;
-=======
 import java.nio.file.Path;
 import tech.kayys.aljabr.safetensor.utils.StreamingSafetensorWriter.TensorSpec;
 import java.util.ArrayList;
 import java.util.List;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import java.util.Map;
 import java.util.Objects;
 
 /**
  * Converts GGUF tensor payloads into Safetensors using bounded-memory streaming.
  *
-<<<<<<< HEAD
- * <p>F32/F16/BF16/F64 and integer scalar payloads are copied without changing
- * their representation. IQ4_NL, IQ4_XS, Q2_K, Q3_K, Q4_K, Q4_0, Q4_1, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0 are dequantized to F32. Other quantized
-=======
  * <p>F8_E4M3/F8_E5M2, F32/F16/BF16/F64 and integer scalar payloads are copied without changing
  * their representation. Q1_0, MXFP4, NVFP4, TQ1_0, TQ2_0, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_S, IQ3_XXS, IQ4_NL, IQ4_XS, Q2_0, Q2_K, Q3_K, Q4_K, Q4_0, Q4_1, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0 are dequantized to F32. Other quantized
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  * GGML encodings are rejected until a verified decoder is available.
  *
  * <p>GGUF scalar and array metadata is retained in a versioned, type-tagged
  * Safetensors metadata envelope. Opaque AMIR extensions are retained as
-<<<<<<< HEAD
- * namespaced strings. Typed graph, asset, and component layers are not
- * representable in the Safetensors file and are reported.
-=======
  * namespaced strings. Versioned envelopes preserve typed assets and
  * components without graph bindings; graph collections and graph-bound
  * components remain explicitly reported.
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  */
 public final class AmirGgufToSafetensorsConversionExecutor implements ModelConversionExecutor {
 
     private static final String SOURCE_FORMAT = "gguf";
     private static final String TARGET_FORMAT = "safetensors";
-<<<<<<< HEAD
-    private static final int COPY_BUFFER_BYTES = 1024 * 1024;
-    private static final int BLOCKS_PER_BATCH = 1024;
-    private static final int[] IQ4_NL_VALUES = {
-            -127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113
-    };
-=======
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     @Override
     public boolean supports(String sourceFormat, String targetFormat) {
@@ -89,11 +48,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         Objects.requireNonNull(model, "model must not be null");
         Objects.requireNonNull(plan, "plan must not be null");
         Objects.requireNonNull(request, "request must not be null");
-<<<<<<< HEAD
-        validatePlan(model, plan, request);
-=======
         SafetensorsTransformationDispatcher.AppliedPlan transformations = validatePlan(model, plan, request);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         if (!"file".equalsIgnoreCase(request.output().getScheme())) {
             throw new IOException("Safetensors executor requires a file: output URI: " + request.output());
@@ -117,10 +72,6 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             if (target.equals(source)) {
                 throw new IOException("Output must not replace a source GGUF container: " + source);
             }
-<<<<<<< HEAD
-            TensorEncoding encoding = encoding(tensor);
-            validatePayload(tensor, payload, source, encoding);
-=======
             String tensorPath = "/tensors/" + pointerSegment(tensor.name());
             if (SafetensorsTensorEncodingRegistry.isDequantized(tensor.dataType())) {
                 transformations.require(tensorPath + "/dataType", tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.DEQUANTIZE);
@@ -132,7 +83,6 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             }
             SafetensorsTensorPayloadWriter.TensorEncoding encoding = SafetensorsTensorPayloadWriter.encoding(tensor);
             SafetensorsTensorPayloadWriter.validatePayload(tensor, payload, source, encoding);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             try {
                 outputBytes = Math.addExact(outputBytes, encoding.outputBytes(tensor));
             } catch (ArithmeticException overflow) {
@@ -141,31 +91,6 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             specs.add(new TensorSpec(
                     tensor.name(),
                     encoding.safetensorsDtype(),
-<<<<<<< HEAD
-                    safetensorsShape(tensor),
-                    encoding.outputBytes(tensor),
-                    channel -> writePayload(payload, source, tensor, encoding, channel)));
-        }
-
-        Map<String, String> metadata = metadata(model);
-        Path parent = target.getParent();
-        Files.createDirectories(parent);
-        Path temporary = Files.createTempFile(parent, "aljabr-gguf-conversion-", ".partial");
-        boolean committed = false;
-        try {
-            StreamingSafetensorWriter.write(temporary, specs, metadata);
-            try {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } catch (AtomicMoveNotSupportedException unsupported) {
-                Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
-            }
-            committed = true;
-        } finally {
-            if (!committed) {
-                Files.deleteIfExists(temporary);
-            }
-        }
-=======
                     safetensorsShape(tensor, transformations),
                     encoding.outputBytes(tensor),
                     channel -> SafetensorsTensorPayloadWriter.writePayload(payload, source, tensor, encoding, channel)));
@@ -174,41 +99,20 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         Map<String, String> metadata = SafetensorsMetadataEncoder.encode(model, transformations);
         SafetensorsFileWriter.writeAtomically(target, specs, metadata);
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         return new ConversionExecutionResult(
                 SOURCE_FORMAT, TARGET_FORMAT, target.toUri(), specs.size(), outputBytes,
                 plan.compatibility(), untransferredKeys(model));
     }
 
-<<<<<<< HEAD
-    private static void validatePlan(ModelDescriptor model, ConversionPlan plan, ConversionRequest request)
-            throws IOException {
-=======
     private static SafetensorsTransformationDispatcher.AppliedPlan validatePlan(
             ModelDescriptor model, ConversionPlan plan, ConversionRequest request) throws IOException {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         if (!SOURCE_FORMAT.equalsIgnoreCase(model.sourceFormat())
                 || !SOURCE_FORMAT.equalsIgnoreCase(plan.sourceFormat())
                 || !TARGET_FORMAT.equalsIgnoreCase(plan.targetFormat())
                 || !plan.sourceIdentity().equals(model.identity())) {
             throw new IOException("Conversion plan does not match this GGUF model and Safetensors target");
         }
-<<<<<<< HEAD
-        CompatibilityReport.ConversionFidelity fidelity = plan.compatibility().fidelity();
-        if (fidelity == CompatibilityReport.ConversionFidelity.UNSUPPORTED) {
-            throw new IOException("Conversion plan is UNSUPPORTED: " + plan.compatibility().diagnostics());
-        }
-        boolean hasLossyQuantization = model.tensors().stream().anyMatch(tensor ->
-                isDequantizedType(tensor.dataType()));
-        boolean hasFlattenedLegacyMetadata = model.extensions().keySet().stream()
-                .anyMatch(key -> key.startsWith("gguf.metadata."));
-        boolean partial = hasUnrepresentableLayers(model)
-                || model.architecture().equalsIgnoreCase("unknown")
-                || hasLossyQuantization || hasFlattenedLegacyMetadata;
-        if (partial && fidelity != CompatibilityReport.ConversionFidelity.PARTIAL) {
-            throw new IOException("Dequantization, legacy flattened metadata, or unrepresented AMIR layers require a PARTIAL plan");
-=======
         SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
         if (!plan.transformations().isEmpty()
                 && !plan.transformations().equals(capability.planTransformations(model))) {
@@ -224,510 +128,10 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                 && fidelity == CompatibilityReport.ConversionFidelity.FULL) {
             throw new IOException("The target capability profile requires PARTIAL fidelity: "
                     + assessed.diagnostics());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
         if (fidelity == CompatibilityReport.ConversionFidelity.PARTIAL && !request.acknowledgePartial()) {
             throw new IOException("GGUF-to-Safetensors conversion is PARTIAL; explicit acknowledgement is required");
         }
-<<<<<<< HEAD
-    }
-
-    private static TensorEncoding encoding(TensorDescriptor tensor) throws IOException {
-        String dtype = tensor.dataType().toUpperCase(Locale.ROOT);
-        return switch (dtype) {
-            case "F32", "F16", "BF16", "F64", "I8", "I16", "I32", "I64" ->
-                    TensorEncoding.raw(dtype, bytesPerElement(dtype));
-            case "IQ4_NL" -> TensorEncoding.dequantized("IQ4_NL", 18, 32);
-            case "IQ4_XS" -> TensorEncoding.dequantized("IQ4_XS", 136, 256);
-            case "Q2_K" -> TensorEncoding.dequantized("Q2_K", 84, 256);
-            case "Q3_K" -> TensorEncoding.dequantized("Q3_K", 110, 256);
-            case "Q4_K" -> TensorEncoding.dequantized("Q4_K", 144, 256);
-            case "Q5_K" -> TensorEncoding.dequantized("Q5_K", 176, 256);
-            case "Q4_0" -> TensorEncoding.dequantized("Q4_0", 18, 32);
-            case "Q4_1" -> TensorEncoding.dequantized("Q4_1", 20, 32);
-            case "Q5_0" -> TensorEncoding.dequantized("Q5_0", 22, 32);
-            case "Q5_1" -> TensorEncoding.dequantized("Q5_1", 24, 32);
-            case "Q8_0" -> TensorEncoding.dequantized("Q8_0", 34, 32);
-            case "Q6_K" -> TensorEncoding.dequantized("Q6_K", 210, 256);
-            default -> throw new IOException("No verified GGUF-to-Safetensors decoder for dtype '"
-                    + tensor.dataType() + "' (tensor " + tensor.name() + ")");
-        };
-    }
-
-    private static boolean isDequantizedType(String dtype) {
-        return switch (dtype.toUpperCase(Locale.ROOT)) {
-            case "IQ4_NL", "IQ4_XS", "Q2_K", "Q3_K", "Q4_K", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q5_K", "Q6_K", "Q8_0" -> true;
-            default -> false;
-        };
-    }
-
-    private static int bytesPerElement(String dtype) {
-        return switch (dtype) {
-            case "I8" -> 1;
-            case "F16", "BF16", "I16" -> 2;
-            case "F32", "I32" -> 4;
-            case "F64", "I64" -> 8;
-            default -> throw new IllegalArgumentException("Unsupported scalar dtype " + dtype);
-        };
-    }
-
-    private static void validatePayload(
-            TensorDescriptor tensor, PayloadReference payload, Path source, TensorEncoding encoding)
-            throws IOException {
-        long elements = 1L;
-        try {
-            if (tensor.shape().isEmpty() || tensor.shape().stream().anyMatch(d -> d == null || d <= 0L)) {
-                throw new IOException("Tensor dimensions must be positive: " + tensor.name());
-            }
-            for (long dimension : tensor.shape()) {
-                elements = Math.multiplyExact(elements, dimension);
-            }
-            if (encoding.dequantized() && elements % encoding.elementsPerBlock() != 0L) {
-                throw new IOException("Tensor '" + tensor.name() + "' element count must be divisible by "
-                        + encoding.elementsPerBlock() + " for " + encoding.ggmlType());
-            }
-            long expectedInput = encoding.inputBytes(elements);
-            long expectedOutput = encoding.outputBytes(elements);
-            if (payload.length() != expectedInput) {
-                throw new IOException("Tensor '" + tensor.name() + "' declares " + payload.length()
-                        + " input bytes but " + encoding.ggmlType() + " requires " + expectedInput);
-            }
-            long end = Math.addExact(payload.offset(), payload.length());
-            if (!Files.isRegularFile(source) || end > Files.size(source)) {
-                throw new IOException("Tensor '" + tensor.name() + "' payload range exceeds source file");
-            }
-            if (expectedOutput <= 0L) {
-                throw new IOException("Tensor output size must be positive: " + tensor.name());
-            }
-        } catch (ArithmeticException overflow) {
-            throw new IOException("Tensor shape or payload size overflows for " + tensor.name(), overflow);
-        }
-    }
-
-    private static void writePayload(
-            PayloadReference payload, Path source, TensorDescriptor tensor,
-            TensorEncoding encoding, WritableByteChannel output) throws IOException {
-        try (FileChannel input = FileChannel.open(source, StandardOpenOption.READ)) {
-            if (encoding.dequantized()) {
-                dequantize(input, payload.offset(), tensor.shape(), encoding, output);
-            } else {
-                copy(input, payload.offset(), payload.length(), output);
-            }
-        }
-    }
-
-    private static void copy(FileChannel input, long offset, long length, WritableByteChannel output)
-            throws IOException {
-        ByteBuffer buffer = ByteBuffer.allocateDirect(COPY_BUFFER_BYTES);
-        long position = offset;
-        long remaining = length;
-        while (remaining > 0L) {
-            checkInterrupted();
-            buffer.clear();
-            buffer.limit((int) Math.min(buffer.capacity(), remaining));
-            int read = input.read(buffer, position);
-            if (read < 0) throw new IOException("Unexpected end of GGUF tensor payload");
-            if (read == 0) continue;
-            buffer.flip();
-            writeFully(output, buffer);
-            position += read;
-            remaining -= read;
-        }
-    }
-
-    private static void dequantize(
-            FileChannel input, long offset, List<Long> shape, TensorEncoding encoding,
-            WritableByteChannel output) throws IOException {
-        String type = encoding.ggmlType();
-        long elements = 1L;
-        for (long dimension : shape) elements = Math.multiplyExact(elements, dimension);
-        int blockBytes = encoding.scalarBytes();
-        int valuesPerBlock = encoding.elementsPerBlock();
-        long blocks = elements / valuesPerBlock;
-        byte[] source = new byte[blockBytes * BLOCKS_PER_BATCH];
-        ByteBuffer values = ByteBuffer.allocateDirect(valuesPerBlock * Float.BYTES * BLOCKS_PER_BATCH)
-                .order(ByteOrder.LITTLE_ENDIAN);
-        long block = 0L;
-        while (block < blocks) {
-            checkInterrupted();
-            int count = (int) Math.min(BLOCKS_PER_BATCH, blocks - block);
-            int bytes = count * blockBytes;
-            ByteBuffer packed = ByteBuffer.wrap(source, 0, bytes);
-            readFully(input, packed, offset + block * blockBytes);
-            values.clear();
-            for (int i = 0; i < count; i++) {
-                int base = i * blockBytes;
-                if (type.equals("IQ4_NL")) {
-                    dequantizeIQ4NLBlock(source, base, values);
-                    continue;
-                }
-                if (type.equals("IQ4_XS")) {
-                    dequantizeIQ4XSBlock(source, base, values);
-                    continue;
-                }
-                if (type.equals("Q2_K")) {
-                    dequantizeQ2KBlock(source, base, values, i * valuesPerBlock);
-                    continue;
-                }
-                if (type.equals("Q3_K")) {
-                    dequantizeQ3KBlock(source, base, values, i * valuesPerBlock);
-                    continue;
-                }
-                if (type.equals("Q4_K")) {
-                    dequantizeQ4KBlock(source, base, values, i * valuesPerBlock);
-                    continue;
-                }
-                if (type.equals("Q5_K")) {
-                    dequantizeQ5KBlock(source, base, values, i * valuesPerBlock);
-                    continue;
-                }
-                if (type.equals("Q6_K")) {
-                    dequantizeQ6KBlock(source, base, values, i * valuesPerBlock);
-                    continue;
-                }
-                float scale = halfToFloat(source[base] & 0xff, source[base + 1] & 0xff);
-                if (type.equals("Q8_0")) {
-                    for (int j = 0; j < 32; j++) {
-                        values.putFloat(source[base + 2 + j] * scale);
-                    }
-                    continue;
-                }
-
-                float minimum = switch (type) {
-                    case "Q4_1", "Q5_1" -> halfToFloat(source[base + 2] & 0xff, source[base + 3] & 0xff);
-                    default -> 0.0f;
-                };
-                int highBitsOffset = type.equals("Q5_0") ? base + 2 : base + 4;
-                int quantizedValuesOffset = switch (type) {
-                    case "Q4_0" -> base + 2;
-                    case "Q4_1" -> base + 4;
-                    case "Q5_0" -> base + 6;
-                    case "Q5_1" -> base + 8;
-                    default -> throw new IOException("Unsupported dequantization type: " + type);
-                };
-                long highBits = type.startsWith("Q5") ? readUInt32LE(source, highBitsOffset) : 0L;
-                for (int j = 0; j < 16; j++) {
-                    int packedValue = source[quantizedValuesOffset + j] & 0xff;
-                    int quantized = packedValue & 0x0f;
-                    if (type.startsWith("Q5")) quantized |= (int) ((highBits >>> j) & 1L) << 4;
-                    values.putFloat(dequantizeValue(type, quantized, scale, minimum));
-                }
-                for (int j = 0; j < 16; j++) {
-                    int packedValue = source[quantizedValuesOffset + j] & 0xff;
-                    int quantized = packedValue >>> 4;
-                    if (type.startsWith("Q5")) quantized |= (int) ((highBits >>> (j + 16)) & 1L) << 4;
-                    values.putFloat(dequantizeValue(type, quantized, scale, minimum));
-                }
-            }
-            if (type.equals("Q2_K") || type.equals("Q3_K") || type.equals("Q4_K") || type.equals("Q5_K") || type.equals("Q6_K")) {
-                values.position(0);
-                values.limit(count * valuesPerBlock * Float.BYTES);
-            } else {
-                values.flip();
-            }
-            writeFully(output, values);
-            block += count;
-        }
-    }
-
-    /**
-     * GGML block_iq4_nl layout: fp16 scale followed by sixteen packed nibble pairs.
-     * The nonlinear codebook maps each nibble to a signed integer before scaling.
-     */
-    private static void dequantizeIQ4NLBlock(byte[] source, int base, ByteBuffer output) {
-        float scale = halfToFloat(source[base] & 0xff, source[base + 1] & 0xff);
-        int quantizedOffset = base + 2;
-        for (int i = 0; i < 16; i++) {
-            int packed = source[quantizedOffset + i] & 0xff;
-            output.putFloat(scale * IQ4_NL_VALUES[packed & 0x0f]);
-        }
-        for (int i = 0; i < 16; i++) {
-            int packed = source[quantizedOffset + i] & 0xff;
-            output.putFloat(scale * IQ4_NL_VALUES[packed >>> 4]);
-        }
-    }
-
-    /**
-     * GGML block_iq4_xs layout: fp16 super-block scale, uint16 packed scale high bits,
-     * four bytes of packed scale low nibbles, then 128 bytes of IQ4_NL codebook indices.
-     * Each of the eight 32-value groups has a signed six-bit scale (stored with bias 32).
-     */
-    private static void dequantizeIQ4XSBlock(byte[] source, int base, ByteBuffer output) {
-        float superBlockScale = halfToFloat(source[base] & 0xff, source[base + 1] & 0xff);
-        int packedHighScales = (source[base + 2] & 0xff) | ((source[base + 3] & 0xff) << 8);
-        int lowScalesOffset = base + 4;
-        int quantizedOffset = base + 8;
-        for (int group = 0; group < 8; group++) {
-            int packedLow = source[lowScalesOffset + group / 2] & 0xff;
-            int lowScale = (packedLow >>> (4 * (group & 1))) & 0x0f;
-            int highScale = (packedHighScales >>> (2 * group)) & 0x03;
-            int scale = lowScale | (highScale << 4);
-            float groupScale = superBlockScale * (scale - 32);
-            int groupQuantizedOffset = quantizedOffset + group * 16;
-            for (int i = 0; i < 16; i++) {
-                int packed = source[groupQuantizedOffset + i] & 0xff;
-                output.putFloat(groupScale * IQ4_NL_VALUES[packed & 0x0f]);
-            }
-            for (int i = 0; i < 16; i++) {
-                int packed = source[groupQuantizedOffset + i] & 0xff;
-                output.putFloat(groupScale * IQ4_NL_VALUES[packed >>> 4]);
-            }
-        }
-    }
-
-    /**
-     * GGML block_q2_K layout: scales[16], qs[64], fp16 d, fp16 dmin.
-     * Four 2-bit planes are unpacked into sequential groups of 32 values.
-     */
-    private static void dequantizeQ2KBlock(byte[] source, int base, ByteBuffer output, int blockIndex) {
-        float d = halfToFloat(source[base + 80] & 0xff, source[base + 81] & 0xff);
-        float min = halfToFloat(source[base + 82] & 0xff, source[base + 83] & 0xff);
-        int outputBase = blockIndex * 256;
-        for (int half = 0; half < 2; half++) {
-            int scaleBase = base + half * 8;
-            int quantizedBase = base + 16 + half * 32;
-            for (int plane = 0; plane < 4; plane++) {
-                int shift = plane * 2;
-                int outputGroup = outputBase + half * 128 + plane * 32;
-                writeQ2KGroup(source, quantizedBase, scaleBase + plane * 2,
-                        shift, d, min, output, outputGroup);
-                writeQ2KGroup(source, quantizedBase + 16, scaleBase + plane * 2 + 1,
-                        shift, d, min, output, outputGroup + 16);
-            }
-        }
-    }
-
-    private static void writeQ2KGroup(
-            byte[] source, int quantizedOffset, int scaleOffset, int shift,
-            float d, float min, ByteBuffer output, int outputOffset) {
-        int scale = source[scaleOffset] & 0xff;
-        float dl = d * (scale & 0x0f);
-        float ml = min * (scale >>> 4);
-        for (int i = 0; i < 16; i++) {
-            int quantized = ((source[quantizedOffset + i] & 0xff) >>> shift) & 0x03;
-            output.putFloat((outputOffset + i) * Float.BYTES, dl * quantized - ml);
-        }
-    }
-
-    /**
-     * GGML block_q3_K layout: hmask[32], qs[64], scales[12], fp16 d.
-     * The 12 packed scale bytes encode sixteen signed 6-bit subgroup scales.
-     */
-    private static void dequantizeQ3KBlock(byte[] source, int base, ByteBuffer output, int blockIndex) {
-        int hmaskOffset = base;
-        int quantizedOffset = base + 32;
-        int scalesOffset = base + 96;
-        float d = halfToFloat(source[base + 108] & 0xff, source[base + 109] & 0xff);
-        int[] scales = unpackQ3KScales(source, scalesOffset);
-        int outputBase = blockIndex * 256;
-
-        for (int half = 0; half < 2; half++) {
-            int qBase = quantizedOffset + half * 32;
-            int hBase = hmaskOffset + half * 16;
-            for (int plane = 0; plane < 4; plane++) {
-                int shift = plane * 2;
-                int mask = 1 << plane;
-                for (int lane = 0; lane < 2; lane++) {
-                    int scaleIndex = half * 8 + plane * 2 + lane;
-                    float scale = d * (scales[scaleIndex] - 32);
-                    int qLane = qBase + lane * 16;
-                    int out = outputBase + half * 128 + plane * 32 + lane * 16;
-                    for (int i = 0; i < 16; i++) {
-                        int low = ((source[qLane + i] & 0xff) >>> shift) & 0x03;
-                        int highMask = source[hBase + lane * 16 + i] & 0xff;
-                        int signedQuant = low - ((highMask & mask) != 0 ? 0 : 4);
-                        output.putFloat((out + i) * Float.BYTES, scale * signedQuant);
-                    }
-                }
-            }
-        }
-    }
-
-    private static int[] unpackQ3KScales(byte[] source, int offset) {
-        int[] scales = new int[16];
-        for (int i = 0; i < 4; i++) {
-            int packedLow = source[offset + i] & 0xff;
-            int packedHigh = source[offset + i + 4] & 0xff;
-            int packedTop = source[offset + i + 8] & 0xff;
-            scales[i] = (packedLow & 0x0f) | ((packedTop & 0x03) << 4);
-            scales[i + 4] = (packedHigh & 0x0f) | (((packedTop >>> 2) & 0x03) << 4);
-            scales[i + 8] = ((packedLow >>> 4) & 0x0f) | (((packedTop >>> 4) & 0x03) << 4);
-            scales[i + 12] = ((packedHigh >>> 4) & 0x0f) | (((packedTop >>> 6) & 0x03) << 4);
-        }
-        return scales;
-    }
-
-    /**
-     * GGML block_q4_K layout: fp16 d, fp16 dmin, scales[12], qs[128].
-     * Eight 32-value groups use unsigned 4-bit values and independent 6-bit
-     * scale/minimum factors. GGML emits each pair of groups from low/high nibbles.
-     */
-    private static void dequantizeQ4KBlock(byte[] source, int base, ByteBuffer output, int blockIndex) {
-        float d = halfToFloat(source[base] & 0xff, source[base + 1] & 0xff);
-        float dmin = halfToFloat(source[base + 2] & 0xff, source[base + 3] & 0xff);
-        int[] scales = new int[8];
-        int[] mins = new int[8];
-        unpackQ4KScalesAndMins(source, base + 4, scales, mins);
-
-        int outputBase = blockIndex * 256;
-        int quantizedBase = base + 16;
-        for (int iteration = 0; iteration < 4; iteration++) {
-            int firstGroup = iteration * 2;
-            float firstScale = d * scales[firstGroup];
-            float firstMin = dmin * mins[firstGroup];
-            float secondScale = d * scales[firstGroup + 1];
-            float secondMin = dmin * mins[firstGroup + 1];
-            int quantizedOffset = quantizedBase + iteration * 32;
-            int outputOffset = outputBase + iteration * 64;
-
-            for (int i = 0; i < 32; i++) {
-                int packed = source[quantizedOffset + i] & 0xff;
-                output.putFloat((outputOffset + i) * Float.BYTES,
-                        firstScale * (packed & 0x0f) - firstMin);
-                output.putFloat((outputOffset + 32 + i) * Float.BYTES,
-                        secondScale * (packed >>> 4) - secondMin);
-            }
-        }
-    }
-
-    /**
-     * Unpacks GGML get_scale_min_k4's eight 6-bit scales and eight 6-bit minima.
-     */
-    private static void unpackQ4KScalesAndMins(
-            byte[] source, int offset, int[] scales, int[] mins) {
-        for (int i = 0; i < 4; i++) {
-            int scaleLow = source[offset + i] & 0xff;
-            int minLow = source[offset + i + 4] & 0xff;
-            int packedHigh = source[offset + i + 8] & 0xff;
-
-            scales[i] = scaleLow & 0x3f;
-            mins[i] = minLow & 0x3f;
-            scales[i + 4] = (packedHigh & 0x0f) | ((scaleLow >>> 6) << 4);
-            mins[i + 4] = ((packedHigh >>> 4) & 0x0f) | ((minLow >>> 6) << 4);
-        }
-    }
-
-    /**
-     * GGML block_q5_K layout: fp16 d, fp16 dmin, scales[12], qh[32], qs[128].
-     * The high-bit plane is shared by four 64-value segments; each segment
-     * selects a different two-bit pair from each qh byte.
-     */
-    private static void dequantizeQ5KBlock(byte[] source, int base, ByteBuffer output, int blockIndex) {
-        float d = halfToFloat(source[base] & 0xff, source[base + 1] & 0xff);
-        float dmin = halfToFloat(source[base + 2] & 0xff, source[base + 3] & 0xff);
-        int[] scales = new int[8];
-        int[] mins = new int[8];
-        unpackQ4KScalesAndMins(source, base + 4, scales, mins);
-
-        int highBitsOffset = base + 16;
-        int quantizedOffset = base + 48;
-        int outputBase = blockIndex * 256;
-        for (int segment = 0; segment < 4; segment++) {
-            int lowMask = 1 << (segment * 2);
-            int highMask = 2 << (segment * 2);
-            int firstGroup = segment * 2;
-            float firstScale = d * scales[firstGroup];
-            float firstMin = dmin * mins[firstGroup];
-            float secondScale = d * scales[firstGroup + 1];
-            float secondMin = dmin * mins[firstGroup + 1];
-            int qOffset = quantizedOffset + segment * 32;
-            int outputOffset = outputBase + segment * 64;
-
-            for (int i = 0; i < 32; i++) {
-                int packed = source[qOffset + i] & 0xff;
-                int high = source[highBitsOffset + i] & 0xff;
-                int lowValue = (packed & 0x0f) | ((high & lowMask) != 0 ? 16 : 0);
-                int highValue = (packed >>> 4) | ((high & highMask) != 0 ? 16 : 0);
-                output.putFloat((outputOffset + i) * Float.BYTES,
-                        firstScale * lowValue - firstMin);
-                output.putFloat((outputOffset + 32 + i) * Float.BYTES,
-                        secondScale * highValue - secondMin);
-            }
-        }
-    }
-
-    /**
-     * GGML block_q6_K layout: ql[128], qh[64], scales[16], fp16 d.
-     * Each 128-value half stores four interleaved 32-value lanes.
-     */
-    private static void dequantizeQ6KBlock(byte[] source, int base, ByteBuffer output, int blockIndex) {
-        float d = halfToFloat(source[base + 208] & 0xff, source[base + 209] & 0xff);
-        int outputBase = blockIndex * 256;
-        for (int half = 0; half < 2; half++) {
-            int qlBase = base + half * 64;
-            int qhBase = base + 128 + half * 32;
-            int scaleBase = base + 192 + half * 8;
-            for (int lane = 0; lane < 32; lane++) {
-                int packedHigh = source[qhBase + lane] & 0xff;
-                int scaleGroup = lane / 16;
-                int low0 = source[qlBase + lane] & 0xff;
-                int low1 = source[qlBase + lane + 32] & 0xff;
-                int q1 = (low0 & 0x0f) | ((packedHigh & 0x03) << 4);
-                int q2 = (low1 & 0x0f) | (((packedHigh >>> 2) & 0x03) << 4);
-                int q3 = (low0 >>> 4) | (((packedHigh >>> 4) & 0x03) << 4);
-                int q4 = (low1 >>> 4) | (((packedHigh >>> 6) & 0x03) << 4);
-                putQ6Value(output, outputBase + lane, d, source[scaleBase + scaleGroup], q1);
-                putQ6Value(output, outputBase + lane + 32, d, source[scaleBase + scaleGroup + 2], q2);
-                putQ6Value(output, outputBase + lane + 64, d, source[scaleBase + scaleGroup + 4], q3);
-                putQ6Value(output, outputBase + lane + 96, d, source[scaleBase + scaleGroup + 6], q4);
-            }
-        }
-    }
-
-    private static void putQ6Value(ByteBuffer output, int index, float d, byte scale, int quantized) {
-        output.putFloat(index * Float.BYTES, d * scale * (quantized - 32));
-    }
-
-    private static float dequantizeValue(String type, int quantized, float scale, float minimum) {
-        return switch (type) {
-            case "Q4_0" -> (quantized - 8) * scale;
-            case "Q4_1", "Q5_1" -> quantized * scale + minimum;
-            case "Q5_0" -> (quantized - 16) * scale;
-            default -> throw new IllegalArgumentException("Unsupported quantization type: " + type);
-        };
-    }
-
-    private static long readUInt32LE(byte[] bytes, int offset) {
-        return (bytes[offset] & 0xffL)
-                | ((bytes[offset + 1] & 0xffL) << 8)
-                | ((bytes[offset + 2] & 0xffL) << 16)
-                | ((bytes[offset + 3] & 0xffL) << 24);
-    }
-
-    private static float halfToFloat(int low, int high) {
-        return Float.float16ToFloat((short) (low | (high << 8)));
-    }
-
-    private static void readFully(FileChannel channel, ByteBuffer buffer, long position) throws IOException {
-        while (buffer.hasRemaining()) {
-            int read = channel.read(buffer, position);
-            if (read < 0) throw new IOException("Unexpected end of GGUF tensor payload");
-            if (read == 0) continue;
-            position += read;
-        }
-    }
-
-    private static void writeFully(WritableByteChannel channel, ByteBuffer buffer) throws IOException {
-        while (buffer.hasRemaining()) channel.write(buffer);
-    }
-
-    private static void checkInterrupted() throws IOException {
-        if (Thread.currentThread().isInterrupted()) {
-            throw new IOException("GGUF-to-Safetensors conversion interrupted");
-        }
-    }
-
-    /**
-     * GGUF stores dimensions in ggml order (dimension zero is contiguous /
-     * fastest-changing). Safetensors consumers use the conventional outermost-
-     * to-innermost shape order, so the dimensions must always be reversed.
-     *
-     * <p>This is a metadata-only transformation: the payload byte sequence is
-     * intentionally copied unchanged.
-     */
-    private static List<Long> safetensorsShape(TensorDescriptor tensor) {
-        if (tensor.shape().size() < 2) {
-=======
         return SafetensorsTransformationDispatcher.dispatch(plan);
     }
 
@@ -737,7 +141,6 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         if (tensor.shape().size() < 2
                 || !transformations.has("/tensors/" + pointerSegment(tensor.name()) + "/shape",
                         tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.REWRITE)) {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             return tensor.shape();
         }
         List<Long> reversed = new ArrayList<>(tensor.shape());
@@ -745,53 +148,6 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         return List.copyOf(reversed);
     }
 
-<<<<<<< HEAD
-    private static Map<String, String> metadata(ModelDescriptor model) {
-        Map<String, String> values = new LinkedHashMap<>();
-        values.put("aljabr.source.format", SOURCE_FORMAT);
-        values.put("aljabr.source.architecture", model.architecture());
-        model.metadata().forEach((key, value) ->
-                AmirSourceMetadataCodec.putUnique(values, "aljabr.source.metadata." + key, value,
-                        "Safetensors source metadata"));
-        model.extensions().forEach((key, value) ->
-                AmirSourceMetadataCodec.putUnique(values, "aljabr.source.extension." + key, value,
-                        "Safetensors source extension"));
-        AmirTypedMetadataCodec.encode(model.typedMetadata()).forEach((key, value) ->
-                AmirSourceMetadataCodec.putUnique(values, key, value, "Safetensors typed metadata"));
-        AmirTensorTypeCodec.encode(model.tensors()).forEach((key, value) ->
-                AmirSourceMetadataCodec.putUnique(values, key, value, "Safetensors typed tensor metadata"));
-        model.architectureDescriptor().ifPresent(descriptor ->
-                AmirSourceMetadataCodec.putUnique(values, AmirArchitectureDescriptorCodec.KEY,
-                        AmirArchitectureDescriptorCodec.encode(descriptor), "Safetensors architecture descriptor"));
-        for (TensorDescriptor tensor : model.tensors()) {
-            tensor.extensions().forEach((key, value) -> AmirSourceMetadataCodec.putUnique(values,
-                    "aljabr.source.tensor." + keyPart(tensor.name()) + "." + keyPart(key), value,
-                    "Safetensors tensor extension"));
-        }
-        return Map.copyOf(values);
-    }
-
-    private static String keyPart(String value) {
-        return Base64.getUrlEncoder().withoutPadding().encodeToString(value.getBytes(StandardCharsets.UTF_8));
-    }
-
-    private static boolean hasUnrepresentableLayers(ModelDescriptor model) {
-        return model.graphCollection().isPresent()
-                || model.assetCollection().isPresent() || model.componentCollection().isPresent();
-    }
-
-    private static List<String> untransferredKeys(ModelDescriptor model) {
-        List<String> keys = new ArrayList<>();
-        model.graphCollection().ifPresent(ignored -> keys.add("model:graphCollection"));
-        model.assetCollection().ifPresent(ignored -> keys.add("model:assetCollection"));
-        model.componentCollection().ifPresent(ignored -> keys.add("model:componentCollection"));
-        model.extensions().keySet().stream()
-                .filter(key -> key.startsWith("gguf.metadata."))
-                .sorted()
-                .forEach(key -> keys.add("model:legacy-typed-metadata:"
-                        + key.substring("gguf.metadata.".length())));
-        return List.copyOf(keys);
-=======
     private static String pointerSegment(String value) {
         return value.replace("~", "~0").replace("/", "~1");
     }
@@ -802,7 +158,6 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
                 .sorted()
                 .map(key -> "model:legacy-typed-metadata:" + key.substring("gguf.metadata.".length()))
                 .toList();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     private static Path filePath(URI source) throws IOException {
@@ -816,27 +171,4 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
         }
     }
 
-<<<<<<< HEAD
-    private record TensorEncoding(
-            String ggmlType, String safetensorsDtype, int scalarBytes, boolean dequantized, int elementsPerBlock) {
-        static TensorEncoding raw(String dtype, int scalarBytes) {
-            return new TensorEncoding(dtype, dtype, scalarBytes, false, 1);
-        }
-        static TensorEncoding dequantized(String type, int blockBytes, int elementsPerBlock) {
-            return new TensorEncoding(type, "F32", blockBytes, true, elementsPerBlock);
-        }
-        long inputBytes(long elements) {
-            return dequantized ? Math.multiplyExact(elements / elementsPerBlock, scalarBytes)
-                    : Math.multiplyExact(elements, scalarBytes);
-        }
-        long outputBytes(TensorDescriptor tensor) {
-            return outputBytes(tensor.shape().stream().mapToLong(Long::longValue)
-                    .reduce(1L, Math::multiplyExact));
-        }
-        long outputBytes(long elements) {
-            return Math.multiplyExact(elements, dequantized ? Float.BYTES : scalarBytes);
-        }
-    }
-=======
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

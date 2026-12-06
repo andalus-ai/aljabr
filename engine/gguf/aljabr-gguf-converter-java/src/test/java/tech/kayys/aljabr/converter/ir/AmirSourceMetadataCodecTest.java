@@ -20,12 +20,8 @@ class AmirSourceMetadataCodecTest {
                 "general.architecture", "llama",
                 "aljabr.source.metadata.vendor.metadata/key", "metadata-value",
                 "aljabr.source.extension.vendor.extension", "extension-value",
-<<<<<<< HEAD
-                "aljabr.source.tensor." + tensor + "." + extension, "tensor-value"),
-=======
                 "aljabr.source.tensor." + tensor + "." + extension, "tensor-value",
                 AmirTypedMetadataCodec.PREFIX + "dGVzdA", "{\"kind\":\"STRING\",\"value\":\"typed\"}"),
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 List.of(new TensorDescriptor("weight/主", "F32", List.of(2L),
                         "contiguous", null, null)));
 
@@ -37,17 +33,12 @@ class AmirSourceMetadataCodecTest {
     }
 
     @Test
-<<<<<<< HEAD
-    void rejectsCollisionBetweenRestoredAndNativeMetadataKeys() {
-        String prefix = "aljabr.source.metadata.";
-=======
     void acceptsIdempotentNativeAndNamespacedMetadataButRejectsConflicts() {
         String prefix = "aljabr.source.metadata.";
         var decoded = AmirSourceMetadataCodec.decode(
                 Map.of("vendor.key", "same", prefix + "vendor.key", "same"), List.of());
         assertEquals(Map.of("vendor.key", "same"), decoded.metadata());
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         assertThrows(IllegalArgumentException.class, () -> AmirSourceMetadataCodec.decode(
                 Map.of("vendor.key", "native", prefix + "vendor.key", "restored"), List.of()));
     }

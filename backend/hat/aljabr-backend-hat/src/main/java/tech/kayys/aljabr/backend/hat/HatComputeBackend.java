@@ -37,10 +37,7 @@ import jdk.incubator.code.Reflect;
 public class HatComputeBackend implements ComputeBackend {
     private static final Logger LOG = Logger.getLogger(HatComputeBackend.class);
     private final CpuBackend cpuFallback;
-<<<<<<< HEAD
-=======
     private final boolean ownsCpuFallback;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     /*
      * HAT's Java multi-threaded backend reuses mutable dispatch state, and
@@ -51,23 +48,6 @@ public class HatComputeBackend implements ComputeBackend {
     private final Object hatExecutionLock = new Object();
     private hat.Accelerator accelerator;
 
-<<<<<<< HEAD
-    public HatComputeBackend() {
-        this(new CpuBackend());
-    }
-
-    /**
-     * Creates a HAT backend using the supplied, explicitly owned CPU fallback.
-     * Provider sessions may expose this same fallback instance under its own
-     * backend id so operation-support metadata resolves to an actual backend.
-     */
-    public HatComputeBackend(CpuBackend cpuFallback) {
-        LOG.info("Initializing HAT Compute Backend...");
-        this.cpuFallback = java.util.Objects.requireNonNull(cpuFallback, "cpuFallback");
-        LOG.info("HAT Compute Backend initialized successfully with CPU fallback.");
-    }
-
-=======
     /**
      * Creates a HAT backend with a CPU fallback owned by this backend.
      */
@@ -105,7 +85,6 @@ public class HatComputeBackend implements ComputeBackend {
         }
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private UnsupportedOperationException unimplemented(String op) {
         return new UnsupportedOperationException("HAT backend does not yet implement: " + op);
     }
@@ -400,14 +379,10 @@ public class HatComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor dropout(Tensor input, float p, boolean training) {
-<<<<<<< HEAD
-        return cpuFallback.dropout(input, p, training);
-=======
         if (!training || p == 0f) {
             return input;
         }
         return cpuFallback.dropout(input, p, true);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override

@@ -59,11 +59,6 @@ class AmirModelConversionFacadeRoundTripTest {
                 reverse.model().tensors().get(0).extensions().get("vendor.key/雪"));
         assertEquals(expectedTensorType(),
                 reverse.model().tensors().get(0).tensorType().orElseThrow());
-<<<<<<< HEAD
-        assertTrue(reverse.model().metadata().keySet().stream()
-                .noneMatch(AmirTensorTypeCodec::isEncodedKey));
-=======
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         var reverseResult = facade.execute(reverse, ConversionRequest.to(restored.toUri()));
         assertEquals(1, reverseResult.tensorCount());
         assertEquals(expectedPayload.length, reverseResult.payloadBytes());
@@ -91,11 +86,7 @@ class AmirModelConversionFacadeRoundTripTest {
     void safetensorsToSafetensorsPreservesTypedTensorInformation() throws Exception {
         byte[] payload = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
                 .putFloat(4.0f).putFloat(5.0f).array();
-<<<<<<< HEAD
-        Path source = writeSafetensors("typed-source.safetensors", payload, false);
-=======
         Path source = writeSafetensors("typed-source.safetensors", payload, null, false);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         Path output = temporaryDirectory.resolve("typed-copy.safetensors");
         ModelConversionFacade facade = facade();
 
@@ -122,11 +113,7 @@ class AmirModelConversionFacadeRoundTripTest {
                         Map.of("vendor.config", "opaque")),
                 java.util.Set.of("causal-attention"),
                 Map.of("vendor.architecture", "custom"));
-<<<<<<< HEAD
-        Path source = writeSafetensors("architecture-source.safetensors", payload, false, architecture);
-=======
         Path source = writeSafetensors("architecture-source.safetensors", payload, architecture);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         Path gguf = temporaryDirectory.resolve("architecture.gguf");
         Path restoredFile = temporaryDirectory.resolve("architecture-restored.safetensors");
         ModelConversionFacade facade = facade();
@@ -148,12 +135,8 @@ class AmirModelConversionFacadeRoundTripTest {
 
     @Test
     void unsupportedTargetIsReportedBeforeAnyOutputIsCreated() throws Exception {
-<<<<<<< HEAD
-        byte[] payload = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putFloat(3.0f).array();
-=======
         byte[] payload = ByteBuffer.allocate(8).order(ByteOrder.LITTLE_ENDIAN)
                 .putFloat(3.0f).putFloat(4.0f).array();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         Path source = writeSafetensors("unsupported.safetensors", payload);
         Path output = temporaryDirectory.resolve("must-not-exist.bin");
         ModelConversionFacade facade = facade();
@@ -184,17 +167,6 @@ class AmirModelConversionFacadeRoundTripTest {
     }
 
     private Path writeSafetensors(String name, byte[] payload) throws Exception {
-<<<<<<< HEAD
-        return writeSafetensors(name, payload, true, null);
-    }
-
-    private Path writeSafetensors(String name, byte[] payload, boolean includeOpaqueExtensions) throws Exception {
-        return writeSafetensors(name, payload, includeOpaqueExtensions, null);
-    }
-
-    private Path writeSafetensors(String name, byte[] payload, boolean includeOpaqueExtensions,
-            ArchitectureDescriptor architectureDescriptor) throws Exception {
-=======
         return writeSafetensors(name, payload, null, true);
     }
 
@@ -206,7 +178,6 @@ class AmirModelConversionFacadeRoundTripTest {
     private Path writeSafetensors(
             String name, byte[] payload, ArchitectureDescriptor architecture,
             boolean includeOpaqueExtensions) throws Exception {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         JsonObject tensor = new JsonObject();
         tensor.addProperty("dtype", "F32");
         var shape = new com.google.gson.JsonArray();
@@ -218,18 +189,11 @@ class AmirModelConversionFacadeRoundTripTest {
         tensor.add("data_offsets", offsets);
 
         JsonObject metadata = new JsonObject();
-<<<<<<< HEAD
-        metadata.addProperty("general.architecture", "llama");
-        if (architectureDescriptor != null) {
-            metadata.addProperty(AmirArchitectureDescriptorCodec.KEY,
-                    AmirArchitectureDescriptorCodec.encode(architectureDescriptor));
-=======
         metadata.addProperty("general.architecture",
                 architecture == null ? "llama" : architecture.id());
         if (architecture != null) {
             metadata.addProperty(AmirArchitectureDescriptorCodec.KEY,
                     AmirArchitectureDescriptorCodec.encode(architecture));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
         if (includeOpaqueExtensions) {
             metadata.addProperty("aljabr.source.metadata.vendor.metadata/key", "original-value");

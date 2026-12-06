@@ -35,23 +35,14 @@ class AmirTensorTypeCodecTest {
         Map<String, String> encoded = AmirTensorTypeCodec.encode(List.of(source));
         List<TensorDescriptor> restored = AmirTensorTypeCodec.restore(encoded,
                 List.of(new TensorDescriptor("weight/主", "F16", List.of(128L, 32L),
-<<<<<<< HEAD
-                        "unknown", null, null)));
-
-        assertEquals(Optional.of(type), restored.get(0).tensorType());
-        assertEquals(List.of(128L, 32L), restored.get(0).shape());
-=======
                         "unknown", null, null, Map.of("source", "extension"))));
 
         assertEquals(Optional.of(type), restored.get(0).tensorType());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         assertEquals("extension", restored.get(0).extensions().get("source"));
         assertTrue(AmirTensorTypeCodec.isEncodedKey(encoded.keySet().iterator().next()));
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void decodesOlderEnvelopeWithOmittedOptionalFields() {
         var quantization = new QuantizationDescriptor("vendor.per-axis-int8", TensorDataType.I8,
                 OptionalInt.empty(), Optional.empty(), OptionalLong.empty(), Map.of());
@@ -76,7 +67,6 @@ class AmirTensorTypeCodecTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsTypedMetadataForUnknownTensor() {
         String key = AmirTensorTypeCodec.encode(List.of(
                 TensorDescriptor.typed("known", TensorType.of(TensorDataType.F32, TensorShape.scalar()),

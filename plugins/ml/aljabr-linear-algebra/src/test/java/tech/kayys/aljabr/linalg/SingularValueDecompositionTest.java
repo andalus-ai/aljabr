@@ -42,9 +42,6 @@ class SingularValueDecompositionTest {
         assertEquals(0.4, x.get(1), 1e-8);
     }
 
-<<<<<<< HEAD
-=======
-
     @Test void remainsStableAcrossVeryLargeAndSmallFiniteScales() {
         Matrix base = Matrix.of(new double[][]{{3, 1}, {1, 3}, {1, 1}});
         SingularValueDecomposition reference = SingularValueDecomposition.factor(base);
@@ -77,10 +74,6 @@ class SingularValueDecompositionTest {
                     decomposition.v().transpose().multiply(decomposition.v()), 1.0e-9);
         }
     }
-
-<<<<<<< HEAD
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
-=======
 
     @Test void preservesLeftVectorNormalizationWhenSingularValuesUnderflow() {
         Matrix tiny = Matrix.of(new double[][]{{1.0e-300, 0.0}, {0.0, 1.0e-300}, {0.0, 0.0}});
@@ -321,7 +314,6 @@ class SingularValueDecompositionTest {
         assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-10);
     }
 
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
@@ -330,8 +322,6 @@ class SingularValueDecompositionTest {
                 assertEquals(expected.get(i, j), actual.get(i, j), tolerance,
                         "mismatch at (" + i + ", " + j + ")");
     }
-<<<<<<< HEAD
-=======
     @Test void retainsRankForWellConditionedSmallScaleMatrix() {
         Matrix a = Matrix.of(new double[][]{{3e-15, 1e-15}, {1e-15, 3e-15}, {1e-15, 1e-15}});
         SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
@@ -392,10 +382,6 @@ class SingularValueDecompositionTest {
         assertMatrixClose(Matrix.identity(columns), svd.u().transpose().multiply(svd.u()), 1e-9);
         assertMatrixClose(Matrix.identity(columns), svd.v().transpose().multiply(svd.v()), 1e-9);
     }
-
-<<<<<<< HEAD
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
-=======
 
     @Test void solvesMultipleRightHandSidesWithRankDeficientMinimumNormSolutions() {
         Matrix a = Matrix.of(new double[][]{{1, 2}, {2, 4}, {3, 6}});
@@ -476,5 +462,4 @@ class SingularValueDecompositionTest {
         assertTrue(Double.isInfinite(zero.effectiveConditionNumber()));
     }
 
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
 }

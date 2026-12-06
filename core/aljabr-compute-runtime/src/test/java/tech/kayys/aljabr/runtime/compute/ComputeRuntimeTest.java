@@ -36,8 +36,6 @@ class ComputeRuntimeTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void exposesProviderCapabilityInspectionAndGuardsClosedRuntime() {
         ComputeRuntime runtime = ComputeRuntime.open("andalus/cpu");
         assertEquals(tech.kayys.aljabr.spi.provider.OperationSupport.UNKNOWN,
@@ -48,7 +46,6 @@ class ComputeRuntimeTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void selectsTheOnlyBackendWhenNoBackendIdIsSpecified() {
         ComputeBackend backend = backendStub();
         assertSame(backend, ComputeRuntime.selectBackend(Map.of("provider-default", backend), null).backend());

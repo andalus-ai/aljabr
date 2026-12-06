@@ -8,11 +8,8 @@ import org.junit.jupiter.api.Test;
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.core.nn.GEGLU;
 import tech.kayys.aljabr.models.diffusion.stable.StableDiffusionTransformerConfig;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 class SpatialTransformerBackendTest {
 
@@ -83,15 +80,11 @@ class SpatialTransformerBackendTest {
             Tensor context = TensorFactory.of(new float[36], backend, 1, 3, 12);
             Tensor output = null;
             try {
-<<<<<<< HEAD
-                assertThat(transformer.children()).containsKey("context_projection");
-=======
                 assertThat(transformer.children()).containsKey("transformer_blocks.0");
                 BasicTransformerBlock block = transformer.transformerBlocks().get(0);
                 assertThat(block.children()).containsKey("attn2");
                 assertThat(block.children().get("ff_net_primary")).isInstanceOf(GEGLU.class);
                 assertThat(block.children()).doesNotContainKey("context_projection");
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 output = transformer.forward(input, context);
                 assertThat(output.shape().dims()).containsExactly(1L, 32L, 1L, 1L);
                 assertThat(output.backend()).isSameAs(backend);
@@ -104,8 +97,6 @@ class SpatialTransformerBackendTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void supportsConfigurableTransformerDepth() {
         CpuBackend backend = new CpuBackend();
         try (SpatialTransformer transformer = new SpatialTransformer(backend, 32, 2, 8, 12, 3)) {
@@ -129,7 +120,6 @@ class SpatialTransformerBackendTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsInvalidArchitectureDimensions() {
         CpuBackend backend = new CpuBackend();
         assertThatThrownBy(() -> new SpatialTransformer(backend, 30, 2, 8, 12))

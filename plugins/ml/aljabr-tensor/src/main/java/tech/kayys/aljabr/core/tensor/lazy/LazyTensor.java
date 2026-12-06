@@ -362,20 +362,11 @@ public class LazyTensor implements Tensor {
         if (indices.requiresGrad()) {
             throw new IllegalArgumentException("index-select indices cannot require gradients");
         }
-<<<<<<< HEAD
-        if (requiresGrad()) {
-            throw new UnsupportedOperationException(
-                    "indexSelect autograd is not available until scatter-add VJP support is implemented");
-        }
-=======
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return op(OpType.INDEX_SELECT, List.of(this, indices),
                 new Object[] { plan.axis() }, plan.outputShape(), dtype());
     }
 
     @Override
-<<<<<<< HEAD
-=======
     public Tensor indexAdd(int axis, Tensor indices, Tensor source) {
         ensureOpen();
         java.util.Objects.requireNonNull(indices, "indices");
@@ -398,7 +389,6 @@ public class LazyTensor implements Tensor {
     }
 
     @Override
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public Tensor slice(long[] offsets, long[] sizes) {
         return op(OpType.SLICE, List.of(this), new Object[] { offsets, sizes }, new Shape(sizes), this.dtype());
     }

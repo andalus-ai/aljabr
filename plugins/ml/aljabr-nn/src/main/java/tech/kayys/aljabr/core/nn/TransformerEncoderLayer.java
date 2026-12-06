@@ -1,17 +1,11 @@
 package tech.kayys.aljabr.core.nn;
 
-<<<<<<< HEAD
-=======
 import java.util.Objects;
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 
 /**
-<<<<<<< HEAD
- * Transformer encoder layer API.
-=======
  * Post-norm transformer encoder layer with batch-first sequence layout.
  *
  * <p>The layer composes reusable attention, linear, and layer-normalization
@@ -20,21 +14,17 @@ import tech.kayys.aljabr.core.tensor.Tensor;
  * layout, matching {@link MultiheadAttention}. Dropout is currently not
  * applied; callers should use this implementation for deterministic inference
  * until a backend-neutral dropout operation is available.</p>
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  */
 public class TransformerEncoderLayer extends NNModule {
     private final int dModel;
     private final int nHead;
     private final int dimFeedforward;
     private final float dropout;
-<<<<<<< HEAD
-=======
     private final MultiheadAttention selfAttention;
     private final Linear feedForwardIn;
     private final Linear feedForwardOut;
     private final LayerNorm attentionNorm;
     private final LayerNorm feedForwardNorm;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     /** @deprecated Use the constructor that accepts an explicit compute backend. */
     @Deprecated(since = "0.2.0", forRemoval = true)
@@ -44,9 +34,6 @@ public class TransformerEncoderLayer extends NNModule {
 
     public TransformerEncoderLayer(ComputeBackend backend, int dModel, int nHead,
             int dimFeedforward, float dropout) {
-<<<<<<< HEAD
-        super(backend);
-=======
         this(backend, dModel, nHead, dimFeedforward, dropout, 1.0e-5f);
     }
 
@@ -64,19 +51,11 @@ public class TransformerEncoderLayer extends NNModule {
         if (!Float.isFinite(layerNormEpsilon) || layerNormEpsilon <= 0.0f) {
             throw new IllegalArgumentException("layerNormEpsilon must be finite and positive");
         }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         this.dModel = dModel;
         this.nHead = nHead;
         this.dimFeedforward = dimFeedforward;
         this.dropout = dropout;
 
-<<<<<<< HEAD
-        registerModule("self_attn", new MultiheadAttention(backend, dModel, nHead));
-        registerModule("linear1", new Linear(backend, dModel, dimFeedforward));
-        registerModule("linear2", new Linear(backend, dimFeedforward, dModel));
-        registerModule("norm1", new LayerNorm(backend, dModel));
-        registerModule("norm2", new LayerNorm(backend, dModel));
-=======
         selfAttention = registerModule("self_attn", new MultiheadAttention(backend, dModel, nHead));
         feedForwardIn = registerModule("linear1", new Linear(backend, dModel, dimFeedforward));
         feedForwardOut = registerModule("linear2", new Linear(backend, dimFeedforward, dModel));
@@ -84,17 +63,10 @@ public class TransformerEncoderLayer extends NNModule {
                 new LayerNorm(backend, new long[] {dModel}, layerNormEpsilon, true));
         feedForwardNorm = registerModule("norm2",
                 new LayerNorm(backend, new long[] {dModel}, layerNormEpsilon, true));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor forward(Tensor input) {
-<<<<<<< HEAD
-        validateInputBackend(input);
-        // Forward composition remains a placeholder pending the transformer op implementation.
-        return input;
-    }
-=======
         return forward(input, null);
     }
 
@@ -180,5 +152,4 @@ public class TransformerEncoderLayer extends NNModule {
     public int nHead() { return nHead; }
     public int dimFeedforward() { return dimFeedforward; }
     public float dropout() { return dropout; }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

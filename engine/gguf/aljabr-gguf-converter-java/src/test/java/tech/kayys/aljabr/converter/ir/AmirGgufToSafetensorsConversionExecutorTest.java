@@ -57,8 +57,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
                 .get("aljabr.source.architecture").getAsString());
     }
 
-<<<<<<< HEAD
-=======
 
     @Test
     void executesCapabilityPlannedTensorAndMetadataRewrites() throws Exception {
@@ -208,7 +206,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
         assertArrayEquals(values, java.util.Arrays.copyOfRange(file, dataStart, dataStart + values.length));
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     @Test
     void reversesGgmlFastestFirstDimensionsWithoutReorderingPayload() throws Exception {
         byte[] values = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
@@ -255,8 +252,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void dequantizesNVFP4UsingFourUE4M3SubBlockScales() throws Exception {
         byte[] block = new byte[36];
         block[0] = 0x40; // UE4M3 2.0; GGML's half-scale convention gives 1.0
@@ -463,7 +458,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void dequantizesQ4ZeroBlocksToF32InGgmlElementOrder() throws Exception {
         byte[] block = new byte[18];
         block[0] = 0;
@@ -489,8 +483,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void dequantizesQ2ZeroBlocksUsingTwoBitCodesInGgmlElementOrder() throws Exception {
         byte[] block = new byte[18];
         block[1] = 0x40; // fp16 scale = 2
@@ -516,7 +508,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void dequantizesQ8ZeroBlocksToF32() throws Exception {
         byte[] block = new byte[34];
         block[0] = 0;
@@ -605,10 +596,7 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     void dequantizesQ2KBlockUsingFourBitPlanesAndPerGroupScaleAndMinimum() throws Exception {
         byte[] block = new byte[84];
         for (int i = 0; i < 16; i++) block[i] = (byte) ((i + 1) * 0x11);
-<<<<<<< HEAD
-=======
         block[15] = 0x48; // final subgroup uses scale 8 and minimum 4 (both four-bit fields)
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         java.util.Arrays.fill(block, 16, 80, (byte) 0xe4); // packed 2-bit values: 0, 1, 2, 3
         block[81] = 0x3c; // fp16 d = 1
         block[83] = 0x40; // fp16 dmin = 2
@@ -676,19 +664,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
                 .slice().order(ByteOrder.LITTLE_ENDIAN);
 
         assertEquals(-4.0f, values.getFloat(0 * Float.BYTES), 0.0f);
-<<<<<<< HEAD
-        assertEquals(1.0f, values.getFloat(1 * Float.BYTES), 0.0f);
-        assertEquals(2.0f, values.getFloat(2 * Float.BYTES), 0.0f);
-        assertEquals(3.0f, values.getFloat(3 * Float.BYTES), 0.0f);
-        assertEquals(2.0f, values.getFloat(17 * Float.BYTES), 0.0f);
-        assertEquals(3.0f, values.getFloat(33 * Float.BYTES), 0.0f);
-        assertEquals(4.0f, values.getFloat(49 * Float.BYTES), 0.0f);
-        assertEquals(5.0f, values.getFloat(65 * Float.BYTES), 0.0f);
-        assertEquals(8.0f, values.getFloat(113 * Float.BYTES), 0.0f);
-        assertEquals(9.0f, values.getFloat(129 * Float.BYTES), 0.0f);
-        assertEquals(12.0f, values.getFloat(177 * Float.BYTES), 0.0f);
-        assertEquals(16.0f, values.getFloat(241 * Float.BYTES), 0.0f);
-=======
         assertEquals(0.0f, values.getFloat(1 * Float.BYTES), 0.0f);
         assertEquals(3.0f, values.getFloat(32 * Float.BYTES), 0.0f);
         assertEquals(4.0f, values.getFloat(48 * Float.BYTES), 0.0f);
@@ -857,7 +832,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
         }
         // The next 32-value group uses the second packed scale nibble (3x).
         assertEquals(21.0f, values.getFloat(32 * Float.BYTES), 0.0f); // grid[256][0] = 7, scaled by 3
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Test
@@ -1059,8 +1033,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void dequantizesMultipleKQuantBlocksAtTheirCorrectOutputOffsets() throws Exception {
         byte[] payload = new byte[84 * 2];
         payload[84 + 81] = 0x3c; // second Q2_K block has fp16 d = 1
@@ -1085,7 +1057,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void requiresAcknowledgementForLossyDequantization() throws Exception {
         byte[] block = new byte[18];
         Path source = writeContainer(block);
@@ -1111,8 +1082,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void dequantizesIq2XsUsingCanonicalGridAndSubgroupScale() throws Exception {
         byte[] block = new byte[74];
         block[1] = 0x3c; // fp16 scale = 1
@@ -1141,7 +1110,6 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsUnsupportedQuantizationWithoutCreatingOutput() throws Exception {
         byte[] payload = new byte[66];
         Path source = writeContainer(payload);
@@ -1183,11 +1151,7 @@ class AmirGgufToSafetensorsConversionExecutorTest {
         ModelDescriptor restored = new AmirModelDescriptorReader().read(output);
         assertEquals(typed, restored.typedMetadata());
         assertEquals("llama", restored.architecture());
-<<<<<<< HEAD
-        assertEquals("llama", restored.metadata().get("aljabr.source.metadata.general.architecture"));
-=======
         assertEquals("llama", restored.metadata().get("general.architecture"));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         Path ggufOutput = temporaryDirectory.resolve("typed-metadata-roundtrip.gguf");
         var ggufPlan = new ConversionPlan(restored.identity(), "safetensors", "gguf",

@@ -52,8 +52,6 @@ class EmbeddingGemma2MultimodalCheckpointMapperTest {
                                 "embed_vision.unexpected.weight",
                                 new CheckpointTensor(new int[]{1}, new float[]{1f}))));
     }
-<<<<<<< HEAD
-=======
     @Test
     void mapsHuggingFaceAudioProjectionAndComposesEmbedder() {
         var tensors = Map.of(
@@ -99,5 +97,4 @@ class EmbeddingGemma2MultimodalCheckpointMapperTest {
                                 new CheckpointTensor(new int[]{1}, new float[]{1f}))));
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

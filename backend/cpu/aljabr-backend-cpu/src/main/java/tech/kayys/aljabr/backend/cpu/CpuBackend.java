@@ -3,11 +3,8 @@ package tech.kayys.aljabr.backend.cpu;
 import tech.kayys.aljabr.backend.cpu.ops.CpuOps;
 import tech.kayys.aljabr.backend.cpu.ops.MatmulCpu;
 import tech.kayys.aljabr.core.backend.ComputeBackend;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.cache.KVCacheSession;
 import tech.kayys.aljabr.cache.KVCacheAttentionBackend;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.core.tensor.*;
 import tech.kayys.aljabr.core.tensor.internal.TensorOperationValidator;
 import tech.kayys.aljabr.diagnostics.DiagnosticSink;
@@ -28,11 +25,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * Incubator Vector API where available. An optional {@link OffHeapBufferPool}
  * recycles off-heap memory across execution steps.</p>
  */
-<<<<<<< HEAD
-public final class CpuBackend implements ComputeBackend {
-=======
 public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     /** Defines whether this backend is responsible for closing an injected pool. */
     public enum PoolOwnership { BORROWED, OWNED }
@@ -41,15 +34,12 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     private final PoolOwnership poolOwnership;
     private final TensorAllocator outputAllocator;
     private final AtomicBoolean closed = new AtomicBoolean();
-<<<<<<< HEAD
-=======
     private final CpuAttentionExecution attentionExecution;
     private final CpuSpatialExecution spatialExecution;
     private final CpuReductionExecution reductionExecution;
     private final CpuNormalizationExecution normalizationExecution;
     private final CpuIndexSelectExecution indexSelectExecution;
     private final CpuIndexAddExecution indexAddExecution;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     public CpuBackend() {
         this(null, PoolOwnership.BORROWED, null);
@@ -81,15 +71,12 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             throw new IllegalArgumentException("An owned pool must not be null");
         }
         this.outputAllocator = outputAllocator != null ? outputAllocator : this::allocate;
-<<<<<<< HEAD
-=======
         this.attentionExecution = new CpuAttentionExecution(this, this::allocateOutput, this::out);
         this.spatialExecution = new CpuSpatialExecution(this::allocateOutput, this::out);
         this.reductionExecution = new CpuReductionExecution(this::allocateOutput, this::out);
         this.normalizationExecution = new CpuNormalizationExecution(this::allocateOutput, this::out);
         this.indexSelectExecution = new CpuIndexSelectExecution(this);
         this.indexAddExecution = new CpuIndexAddExecution(this);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
@@ -107,11 +94,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
      * CPU kernels currently require host-accessible segments; device-local
      * storage belongs to a different backend implementation.
      */
-<<<<<<< HEAD
-    private HostAccessibleStorage allocateOutput(long byteSize) {
-=======
     HostAccessibleStorage allocateOutput(long byteSize) {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         if (closed.get()) {
             throw new IllegalStateException("CPU backend is closed");
         }
@@ -157,15 +140,11 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     }
 
     private DefaultTensor out(Shape shape, HostAccessibleStorage buf) {
-<<<<<<< HEAD
-        return new DefaultTensor(shape, DType.F32, DeviceType.CPU, buf, this);
-=======
         return out(shape, DType.F32, buf);
     }
 
     DefaultTensor out(Shape shape, DType dtype, HostAccessibleStorage buf) {
         return new DefaultTensor(shape, dtype, DeviceType.CPU, buf, this);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
     // ── Arithmetic ────────────────────────────────────────────────────────────
 
@@ -396,8 +375,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         return MemorySegment.ofArray(packed);
     }
 
-<<<<<<< HEAD
-=======
     /**
      * Creates a storage-sharing shape view while balancing the retained storage
      * reference if tensor construction fails.
@@ -451,7 +428,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         return outputStrides;
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     // ── Shape ops ────────────────────────────────────────────────────────────
 
     @Override
@@ -464,12 +440,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         }
 
         TensorLayout inputLayout = a.layout();
-<<<<<<< HEAD
-        if (!inputLayout.isContiguous()) {
-            throw new UnsupportedOperationException(
-                    "CPU reshape of a non-contiguous tensor requires materialization; "
-                            + "input layout=" + inputLayout);
-=======
         // Reshaping to the identical logical shape cannot change element
         // order, so preserve even a non-contiguous view and its storage offset.
         if (a.shape().equals(outputShape)) {
@@ -494,7 +464,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             } finally {
                 materialized.release();
             }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
 
         // A contiguous tensor may still be a view with a non-zero storage
@@ -550,11 +519,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         // A slice is a logical sub-view of the input: preserve its physical
         // strides and advance the storage offset by the requested coordinates.
         // This works for contiguous, offset, and already-strided input tensors.
-<<<<<<< HEAD
-        TensorLayout outputLayout = new TensorLayout(outShape, inputStrides, outputOffset);
-        hostStorage(a); // Reject device-only storage at the CPU boundary.
-        TensorStorage storage = a.storage();
-=======
         HostAccessibleStorage storage = hostStorage(a); // Reject device-only storage at the CPU boundary.
         if (outShape.numel() == 0) {
             // Empty views address no elements. Clamp their otherwise-unused
@@ -563,7 +527,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             outputOffset = Math.min(outputOffset, storageElements);
         }
         TensorLayout outputLayout = new TensorLayout(outShape, inputStrides, outputOffset);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         storage.retain();
         try {
             return new DefaultTensor(
@@ -601,170 +564,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     }
 
     @Override
-<<<<<<< HEAD
-    public Tensor indexAdd(Tensor input, int axis, Tensor indices, Tensor source) {
-        Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(indices, "indices");
-        Objects.requireNonNull(source, "source");
-        TensorOperationValidator.IndexAddPlan plan =
-                TensorOperationValidator.validateIndexAdd(input.shape(), indices.shape(), source.shape(), axis);
-        if (input.backend() != this || indices.backend() != this || source.backend() != this) {
-            throw new IllegalArgumentException("CPU indexAdd requires all tensors to use this backend");
-        }
-        if (input.dtype() != DType.F32 || source.dtype() != DType.F32) {
-            throw new UnsupportedOperationException(
-                    "CPU indexAdd currently supports F32 destination and source tensors; destination="
-                            + input.dtype() + ", source=" + source.dtype());
-        }
-        if (indices.dtype() != DType.I32) {
-            throw new IllegalArgumentException(
-                    "CPU indexAdd indices must use I32; actual dtype=" + indices.dtype());
-        }
-
-        int[] selected = new int[Math.toIntExact(indices.numel())];
-        MemorySegment indexSegment = seg(indices);
-        long[] indexDimensions = indices.shape().dims();
-        TensorLayout indexLayout = indices.layout();
-        for (int i = 0; i < selected.length; i++) {
-            long elementOffset = CpuTensorLayoutAccess.logicalElementOffset(
-                    indexDimensions, indexLayout, i);
-            selected[i] = indexSegment.get(
-                    ValueLayout.JAVA_INT, Math.multiplyExact(elementOffset, Integer.BYTES));
-        }
-        long[] dimensions = input.shape().dims();
-        int selectedAxis = plan.axis();
-        long axisSize = dimensions[selectedAxis];
-        for (int i = 0; i < selected.length; i++) {
-            if (selected[i] < 0 || selected[i] >= axisSize) {
-                throw new IndexOutOfBoundsException(
-                        "index-add index " + selected[i] + " at position " + i
-                                + " is outside axis " + selectedAxis + " with size " + axisSize);
-            }
-        }
-
-        long outer = 1;
-        long inner = 1;
-        for (int i = 0; i < selectedAxis; i++) {
-            outer = Math.multiplyExact(outer, dimensions[i]);
-        }
-        for (int i = selectedAxis + 1; i < dimensions.length; i++) {
-            inner = Math.multiplyExact(inner, dimensions[i]);
-        }
-        long outputElements = plan.outputShape().numel();
-        HostAccessibleStorage output = allocateOutput(
-                Math.multiplyExact(outputElements, (long) Float.BYTES));
-        try {
-            MemorySegment destination = output.segment();
-            MemorySegment inputSegment = seg(input);
-            MemorySegment sourceSegment = seg(source);
-            TensorLayout inputLayout = input.layout();
-            TensorLayout sourceLayout = source.layout();
-
-            for (long logicalIndex = 0; logicalIndex < outputElements; logicalIndex++) {
-                float value = CpuTensorLayoutAccess.readLogical(
-                        inputSegment, dimensions, inputLayout, logicalIndex);
-                destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(logicalIndex, Float.BYTES), value);
-            }
-
-            long sourceAxisSize = selected.length;
-            long destinationAxisStride = Math.multiplyExact(axisSize, inner);
-            long sourceAxisStride = Math.multiplyExact(sourceAxisSize, inner);
-            long destinationIndex = 0;
-            for (long outerIndex = 0; outerIndex < outer; outerIndex++) {
-                for (int selectedIndex : selected) {
-                    long destinationBase = Math.addExact(
-                            Math.multiplyExact(outerIndex, destinationAxisStride),
-                            Math.multiplyExact((long) selectedIndex, inner));
-                    long sourceBase = Math.addExact(
-                            Math.multiplyExact(outerIndex, sourceAxisStride),
-                            Math.multiplyExact(destinationIndex, inner));
-                    for (long innerIndex = 0; innerIndex < inner; innerIndex++) {
-                        long outputOffset = Math.multiplyExact(
-                                Math.addExact(destinationBase, innerIndex), Float.BYTES);
-                        long sourceLogicalIndex = Math.addExact(sourceBase, innerIndex);
-                        float current = destination.get(ValueLayout.JAVA_FLOAT, outputOffset);
-                        float addition = CpuTensorLayoutAccess.readLogical(
-                                sourceSegment, source.shape().dims(), sourceLayout, sourceLogicalIndex);
-                        destination.set(ValueLayout.JAVA_FLOAT, outputOffset, current + addition);
-                    }
-                    destinationIndex++;
-                }
-                destinationIndex = 0;
-            }
-            return out(plan.outputShape(), output);
-        } catch (RuntimeException | Error failure) {
-            output.release();
-            throw failure;
-        }
-    }
-
-    @Override
-    public Tensor indexSelect(Tensor input, int axis, Tensor indices) {
-        Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(indices, "indices");
-        TensorOperationValidator.IndexSelectPlan plan =
-                TensorOperationValidator.validateIndexSelect(input.shape(), indices.shape(), axis);
-        if (input.backend() != this || indices.backend() != this) {
-            throw new IllegalArgumentException("CPU indexSelect requires both tensors to use this backend");
-        }
-        if (input.dtype() != DType.F32) {
-            throw new UnsupportedOperationException(
-                    "CPU indexSelect currently supports F32 source tensors; actual dtype=" + input.dtype());
-        }
-        if (indices.dtype() != DType.I32) {
-            throw new IllegalArgumentException(
-                    "CPU indexSelect indices must use I32; actual dtype=" + indices.dtype());
-        }
-
-        int[] selected = indices.toIntArray();
-        long axisSize = input.shape().dim(plan.axis());
-        for (int i = 0; i < selected.length; i++) {
-            if (selected[i] < 0 || selected[i] >= axisSize) {
-                throw new IndexOutOfBoundsException(
-                        "index-select index " + selected[i] + " at position " + i
-                                + " is outside axis " + plan.axis() + " with size " + axisSize);
-            }
-        }
-
-        long[] dimensions = input.shape().dims();
-        int selectedAxis = plan.axis();
-        long outer = 1;
-        long inner = 1;
-        for (int i = 0; i < selectedAxis; i++) {
-            outer = Math.multiplyExact(outer, dimensions[i]);
-        }
-        for (int i = selectedAxis + 1; i < dimensions.length; i++) {
-            inner = Math.multiplyExact(inner, dimensions[i]);
-        }
-        long outputElements = plan.outputShape().numel();
-        HostAccessibleStorage output = allocateOutput(
-                Math.multiplyExact(outputElements, (long) Float.BYTES));
-        try {
-            MemorySegment source = seg(input);
-            MemorySegment destination = output.segment();
-            long[] sourceDimensions = input.shape().dims();
-            TensorLayout sourceLayout = input.layout();
-            long destinationIndex = 0;
-            for (long outerIndex = 0; outerIndex < outer; outerIndex++) {
-                for (int selectedIndex : selected) {
-                    long sourceBase = Math.multiplyExact(
-                            Math.addExact(Math.multiplyExact(outerIndex, axisSize), selectedIndex), inner);
-                    for (long innerIndex = 0; innerIndex < inner; innerIndex++) {
-                        float value = CpuTensorLayoutAccess.readLogical(
-                                source, sourceDimensions, sourceLayout,
-                                Math.addExact(sourceBase, innerIndex));
-                        destination.set(ValueLayout.JAVA_FLOAT,
-                                Math.multiplyExact(destinationIndex++, Float.BYTES), value);
-                    }
-                }
-            }
-            return out(plan.outputShape(), output);
-        } catch (RuntimeException | Error failure) {
-            output.release();
-            throw failure;
-        }
-=======
     public Tensor indexSelect(Tensor input, int axis, Tensor indices) {
         return indexSelectExecution.indexSelect(input, axis, indices);
     }
@@ -772,15 +571,12 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     @Override
     public Tensor indexAdd(Tensor input, int axis, Tensor indices, Tensor source) {
         return indexAddExecution.indexAdd(input, axis, indices, source);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor flatten(Tensor a) {
         Objects.requireNonNull(a, "input");
         Shape outputShape = TensorOperationValidator.validateFlatten(a.shape());
-<<<<<<< HEAD
-=======
 
         // Flattening is a view when all non-singleton dimensions form one
         // constant-stride logical sequence. This includes gapped storage
@@ -809,17 +605,11 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
                 return shapeView(a, outputShape, new long[] {flattenedStride});
             }
         }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return reshape(a, outputShape.dims());
     }
 
     @Override
     public Tensor unsqueeze(Tensor a, int dim) {
-<<<<<<< HEAD
-        TensorOperationValidator.UnsqueezePlan plan =
-                TensorOperationValidator.validateUnsqueeze(a.shape(), dim);
-        return reshape(a, plan.outputShape().dims());
-=======
         Objects.requireNonNull(a, "input");
         TensorOperationValidator.UnsqueezePlan plan =
                 TensorOperationValidator.validateUnsqueeze(a.shape(), dim);
@@ -837,15 +627,10 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         System.arraycopy(inputStrides, axis, outputStrides, axis + 1,
                 inputStrides.length - axis);
         return shapeView(a, plan.outputShape(), outputStrides);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor squeeze(Tensor a) {
-<<<<<<< HEAD
-        Shape outputShape = TensorOperationValidator.validateSqueeze(a.shape());
-        return reshape(a, outputShape.dims());
-=======
         Objects.requireNonNull(a, "input");
         Shape outputShape = TensorOperationValidator.validateSqueeze(a.shape());
         if (a.dtype().isQuantized()) {
@@ -867,7 +652,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             outputStrides[0] = 1L;
         }
         return shapeView(a, outputShape, outputStrides);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
@@ -885,54 +669,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
                 TensorOperationValidator.validateTranspose(a.shape(), d0, d1);
         d0 = plan.axis0();
         d1 = plan.axis1();
-<<<<<<< HEAD
-        if (a.dtype() != DType.F32) {
-            throw new UnsupportedOperationException(
-                    "CPU transpose currently supports F32 tensors only; actual dtype is " + a.dtype());
-        }
-
-        int rank = a.shape().rank();
-        Shape outShape = plan.outputShape();
-        long[] outDims = outShape.dims();
-        long total = outShape.numel();
-        long outputBytes = Math.multiplyExact(total, Float.BYTES);
-        HostAccessibleStorage outBuf = allocateOutput(outputBytes);
-        try {
-            TensorLayout inputLayout = a.layout();
-            long[] inputStrides = inputLayout.strides();
-            long storageOffset = inputLayout.storageOffset();
-            long[] outputStrides = TensorLayout.contiguous(outShape).strides();
-            MemorySegment src = seg(a);
-            MemorySegment dst = outBuf.segment();
-            long[] cursor = new long[rank];
-
-            for (long element = 0; element < total; element++) {
-                long inputIndex = storageOffset;
-                long outputIndex = 0;
-                for (int dimension = 0; dimension < rank; dimension++) {
-                    int inputDimension = dimension == d0 ? d1
-                            : dimension == d1 ? d0 : dimension;
-                    inputIndex = Math.addExact(inputIndex,
-                            Math.multiplyExact(cursor[dimension], inputStrides[inputDimension]));
-                    outputIndex = Math.addExact(outputIndex,
-                            Math.multiplyExact(cursor[dimension], outputStrides[dimension]));
-                }
-                long inputByteOffset = Math.multiplyExact(inputIndex, Float.BYTES);
-                long outputByteOffset = Math.multiplyExact(outputIndex, Float.BYTES);
-                dst.set(ValueLayout.JAVA_FLOAT, outputByteOffset,
-                        src.get(ValueLayout.JAVA_FLOAT, inputByteOffset));
-
-                for (int dimension = rank - 1; dimension >= 0; dimension--) {
-                    if (++cursor[dimension] < outDims[dimension]) {
-                        break;
-                    }
-                    cursor[dimension] = 0;
-                }
-            }
-            return out(outShape, outBuf);
-        } catch (RuntimeException | Error failure) {
-            outBuf.release();
-=======
         if (a.dtype().isQuantized()) {
             throw new UnsupportedOperationException(
                     "CPU transpose does not yet support block-quantized tensors; actual dtype is " + a.dtype());
@@ -956,7 +692,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
                     new TensorLayout(outShape, outputStrides, inputLayout.storageOffset()));
         } catch (RuntimeException | Error failure) {
             storage.release();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             throw failure;
         }
     }
@@ -1048,170 +783,16 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
 
     @Override
     public Tensor softmax(Tensor a) {
-<<<<<<< HEAD
-        Objects.requireNonNull(a, "tensor must not be null");
-        return softmax(a, a.shape().rank() - 1);
-=======
         return reductionExecution.softmax(a);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor softmax(Tensor a, int dim) {
-<<<<<<< HEAD
-        return normalizeAlongSuffix(a, dim, false);
-=======
         return reductionExecution.softmax(a, dim);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor logSoftmax(Tensor a, int dim) {
-<<<<<<< HEAD
-        return normalizeAlongSuffix(a, dim, true);
-    }
-
-    /**
-     * Computes softmax or log-softmax over the flattened suffix beginning at {@code dim}.
-     * This preserves the existing CPU backend axis convention while gathering inputs
-     * through their logical tensor layout.
-     */
-    private Tensor normalizeAlongSuffix(Tensor a, int dim, boolean logarithmic) {
-        Objects.requireNonNull(a, "tensor must not be null");
-        CpuTensorLayoutAccess.requireF32(a);
-        Shape shape = a.shape();
-        long[] dimensions = shape.dims();
-        int rank = dimensions.length;
-        if (rank == 0) {
-            throw new IllegalArgumentException("Normalization axis requires a tensor with rank greater than zero");
-        }
-        int normalizedDim = dim < 0 ? rank + dim : dim;
-        if (normalizedDim < 0 || normalizedDim >= rank) {
-            throw new IllegalArgumentException(
-                    "Normalization axis " + dim + " is out of range for tensor rank " + rank);
-        }
-
-        long rowLength = 1;
-        for (int axis = normalizedDim; axis < rank; axis++) {
-            rowLength = Math.multiplyExact(rowLength, dimensions[axis]);
-        }
-        long rowCount = 1;
-        for (int axis = 0; axis < normalizedDim; axis++) {
-            rowCount = Math.multiplyExact(rowCount, dimensions[axis]);
-        }
-
-        long elements = shape.numel();
-        HostAccessibleStorage output = allocateOutput(
-                Math.multiplyExact(elements, (long) Float.BYTES));
-        if (elements == 0) {
-            return out(shape, output);
-        }
-
-        MemorySegment source = seg(a);
-        MemorySegment destination = output.segment();
-        TensorLayout layout = a.layout();
-        if (!logarithmic && layout.isContiguous() && layout.storageOffset() == 0
-                && rowLength <= Integer.MAX_VALUE) {
-            int contiguousRowLength = Math.toIntExact(rowLength);
-            for (long row = 0; row < rowCount; row++) {
-                CpuOps.softmax(source, destination, Math.multiplyExact(row, rowLength),
-                        contiguousRowLength);
-            }
-            return out(shape, output);
-        }
-
-        for (long row = 0; row < rowCount; row++) {
-            long rowStart = Math.multiplyExact(row, rowLength);
-            float max = Float.NEGATIVE_INFINITY;
-            for (long column = 0; column < rowLength; column++) {
-                long logicalIndex = Math.addExact(rowStart, column);
-                max = Math.max(max, CpuTensorLayoutAccess.readLogical(
-                        source, dimensions, layout, logicalIndex));
-            }
-
-            double exponentialSum = 0d;
-            for (long column = 0; column < rowLength; column++) {
-                long logicalIndex = Math.addExact(rowStart, column);
-                float value = CpuTensorLayoutAccess.readLogical(
-                        source, dimensions, layout, logicalIndex);
-                exponentialSum += Math.exp((double) value - max);
-            }
-            double logNormalizer = Math.log(exponentialSum);
-            float inverseSum = (float) (1d / exponentialSum);
-            for (long column = 0; column < rowLength; column++) {
-                long logicalIndex = Math.addExact(rowStart, column);
-                float value = CpuTensorLayoutAccess.readLogical(
-                        source, dimensions, layout, logicalIndex);
-                float result = logarithmic
-                        ? (float) ((double) value - max - logNormalizer)
-                        : (float) (Math.exp((double) value - max) * inverseSum);
-                destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(logicalIndex, Float.BYTES), result);
-            }
-        }
-        return out(shape, output);
-    }
-
-    @Override
-    public Tensor layerNorm(Tensor input, long[] normalizedShape, Tensor weight, Tensor bias, float eps) {
-        Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(normalizedShape, "normalizedShape");
-        CpuTensorLayoutAccess.requireF32(input);
-        requireNormalizationEpsilon(eps);
-        Shape shape = input.shape();
-        long[] dimensions = shape.dims();
-        if (normalizedShape.length == 0 || normalizedShape.length > dimensions.length) {
-            throw new IllegalArgumentException("normalizedShape must be a non-empty suffix of the input shape");
-        }
-        long hiddenDim = 1;
-        for (int i = 0; i < normalizedShape.length; i++) {
-            long expected = normalizedShape[i];
-            long actual = dimensions[dimensions.length - normalizedShape.length + i];
-            if (expected <= 0 || expected != actual) {
-                throw new IllegalArgumentException("normalizedShape must match the trailing input dimensions");
-            }
-            hiddenDim = Math.multiplyExact(hiddenDim, expected);
-        }
-        validateNormParameter(weight, hiddenDim, "weight");
-        validateNormParameter(bias, hiddenDim, "bias");
-        long elements = shape.numel();
-        HostAccessibleStorage output = allocateOutput(Math.multiplyExact(elements, (long) Float.BYTES));
-        if (elements == 0) return out(shape, output);
-
-        MemorySegment source = seg(input), destination = output.segment();
-        MemorySegment scale = weight == null ? null : seg(weight);
-        MemorySegment shift = bias == null ? null : seg(bias);
-        TensorLayout layout = input.layout();
-        long rows = elements / hiddenDim;
-        for (long row = 0; row < rows; row++) {
-            long rowStart = Math.multiplyExact(row, hiddenDim);
-            double sum = 0d;
-            for (long column = 0; column < hiddenDim; column++) {
-                sum += CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
-                        Math.addExact(rowStart, column));
-            }
-            double mean = sum / hiddenDim;
-            double squaredDifferenceSum = 0d;
-            for (long column = 0; column < hiddenDim; column++) {
-                double difference = CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
-                        Math.addExact(rowStart, column)) - mean;
-                squaredDifferenceSum += difference * difference;
-            }
-            float inverseStd = (float) (1d / Math.sqrt(squaredDifferenceSum / hiddenDim + eps));
-            for (long column = 0; column < hiddenDim; column++) {
-                long logicalIndex = Math.addExact(rowStart, column);
-                float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex);
-                float normalized = (value - (float) mean) * inverseStd;
-                if (scale != null) normalized *= scale.get(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(column, Float.BYTES));
-                if (shift != null) normalized += shift.get(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(column, Float.BYTES));
-                destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(logicalIndex, Float.BYTES), normalized);
-            }
-        }
-        return out(shape, output);
-=======
         return reductionExecution.logSoftmax(a, dim);
     }
 
@@ -1220,75 +801,11 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     @Override
     public Tensor layerNorm(Tensor input, long[] normalizedShape, Tensor weight, Tensor bias, float eps) {
         return normalizationExecution.layerNorm(input, normalizedShape, weight, bias, eps);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor rmsNorm(Tensor input, Tensor weight, float eps) {
-<<<<<<< HEAD
-        Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(weight, "weight");
-        CpuTensorLayoutAccess.requireF32(input);
-        CpuTensorLayoutAccess.requireF32(weight);
-        requireNormalizationEpsilon(eps);
-        if (weight.shape().rank() != 1) {
-            throw new IllegalArgumentException("RMSNorm weight must be a rank-1 vector");
-        }
-        long hiddenDim = weight.shape().dim(0);
-        if (hiddenDim <= 0 || input.shape().rank() == 0
-                || input.shape().dim(input.shape().rank() - 1) != hiddenDim) {
-            throw new IllegalArgumentException("RMSNorm weight length must match the input's final dimension");
-        }
-        validateNormParameter(weight, hiddenDim, "weight");
-        long elements = input.numel();
-        HostAccessibleStorage output = allocateOutput(Math.multiplyExact(elements, (long) Float.BYTES));
-        if (elements == 0) return out(input.shape(), output);
-
-        MemorySegment source = seg(input), scale = seg(weight), destination = output.segment();
-        long[] dimensions = input.shape().dims();
-        TensorLayout layout = input.layout();
-        long rows = elements / hiddenDim;
-        for (long row = 0; row < rows; row++) {
-            long rowStart = Math.multiplyExact(row, hiddenDim);
-            double sumSquares = 0d;
-            for (long column = 0; column < hiddenDim; column++) {
-                float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
-                        Math.addExact(rowStart, column));
-                sumSquares += (double) value * value;
-            }
-            float inverseRms = (float) (1d / Math.sqrt(sumSquares / hiddenDim + eps));
-            for (long column = 0; column < hiddenDim; column++) {
-                long logicalIndex = Math.addExact(rowStart, column);
-                float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex);
-                float gamma = scale.get(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(column, Float.BYTES));
-                destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(logicalIndex, Float.BYTES), (value * inverseRms) * gamma);
-            }
-        }
-        return out(input.shape(), output);
-    }
-
-    private static void validateNormParameter(Tensor parameter, long expectedElements, String name) {
-        if (parameter == null) return;
-        CpuTensorLayoutAccess.requireF32(parameter);
-        if (parameter.numel() != expectedElements) {
-            throw new IllegalArgumentException(name + " must contain " + expectedElements
-                    + " elements; got " + parameter.numel());
-        }
-        TensorLayout layout = parameter.layout();
-        if (!layout.isContiguous() || layout.storageOffset() != 0) {
-            throw new IllegalArgumentException(name + " must use contiguous zero-offset storage");
-        }
-    }
-
-    private static void requireNormalizationEpsilon(float eps) {
-        if (!Float.isFinite(eps) || eps < 0f) {
-            throw new IllegalArgumentException("Normalization epsilon must be finite and non-negative");
-        }
-=======
         return normalizationExecution.rmsNorm(input, weight, eps);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
@@ -1433,115 +950,8 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     public Tensor batchNorm(Tensor input, Tensor weight, Tensor bias,
             Tensor runningMean, Tensor runningVar,
             boolean training, float momentum, float eps) {
-<<<<<<< HEAD
-        Objects.requireNonNull(input, "input");
-        CpuTensorLayoutAccess.requireF32(input);
-        if (input.shape().rank() < 2) {
-            throw new IllegalArgumentException("BatchNorm input must have rank >= 2 ([N, C, ...])");
-        }
-        if (!Float.isFinite(momentum) || momentum < 0f || momentum > 1f) {
-            throw new IllegalArgumentException("BatchNorm momentum must be finite and in [0, 1]");
-        }
-        if (!Float.isFinite(eps) || eps < 0f) {
-            throw new IllegalArgumentException("BatchNorm epsilon must be finite and non-negative");
-        }
-
-        long[] dimensions = input.shape().dims();
-        long batches = dimensions[0];
-        long channels = dimensions[1];
-        if (channels <= 0) {
-            throw new IllegalArgumentException("BatchNorm channel dimension must be positive");
-        }
-        long spatialSize = 1;
-        for (int i = 2; i < dimensions.length; i++) {
-            spatialSize = Math.multiplyExact(spatialSize, dimensions[i]);
-        }
-        long samplesPerChannel = Math.multiplyExact(batches, spatialSize);
-        validateBatchNormVector(weight, channels, "weight");
-        validateBatchNormVector(bias, channels, "bias");
-        if ((runningMean == null) != (runningVar == null)) {
-            throw new IllegalArgumentException("runningMean and runningVar must either both be present or both be null");
-        }
-        validateBatchNormVector(runningMean, channels, "runningMean");
-        validateBatchNormVector(runningVar, channels, "runningVar");
-        long elements = input.numel();
-        HostAccessibleStorage output = allocateOutput(Math.multiplyExact(elements, (long) Float.BYTES));
-        if (elements == 0) return out(input.shape(), output);
-
-        MemorySegment source = seg(input);
-        MemorySegment destination = output.segment();
-        MemorySegment scale = weight == null ? null : seg(weight);
-        MemorySegment shift = bias == null ? null : seg(bias);
-        MemorySegment means = runningMean == null ? null : seg(runningMean);
-        MemorySegment variances = runningVar == null ? null : seg(runningVar);
-        TensorLayout layout = input.layout();
-
-        for (long channel = 0; channel < channels; channel++) {
-            double mean;
-            double variance;
-            if (training || means == null) {
-                double sum = 0d;
-                double sumSquares = 0d;
-                for (long batch = 0; batch < batches; batch++) {
-                    long base = Math.multiplyExact(
-                            Math.addExact(Math.multiplyExact(batch, channels), channel), spatialSize);
-                    for (long spatial = 0; spatial < spatialSize; spatial++) {
-                        float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
-                                Math.addExact(base, spatial));
-                        sum += value;
-                        sumSquares += (double) value * value;
-                    }
-                }
-                mean = sum / samplesPerChannel;
-                variance = Math.max(0d, sumSquares / samplesPerChannel - mean * mean);
-
-                if (training && means != null) {
-                    double runningVariance = samplesPerChannel > 1
-                            ? variance * samplesPerChannel / (samplesPerChannel - 1d)
-                            : variance;
-                    long parameterOffset = Math.multiplyExact(channel, Float.BYTES);
-                    float oldMean = means.get(ValueLayout.JAVA_FLOAT, parameterOffset);
-                    float oldVariance = variances.get(ValueLayout.JAVA_FLOAT, parameterOffset);
-                    if (!Float.isFinite(oldMean) || !Float.isFinite(oldVariance) || oldVariance < 0f) {
-                        throw new IllegalArgumentException(
-                                "BatchNorm running statistics must be finite and variance non-negative");
-                    }
-                    means.set(ValueLayout.JAVA_FLOAT, parameterOffset,
-                            (float) ((1d - momentum) * oldMean + momentum * mean));
-                    variances.set(ValueLayout.JAVA_FLOAT, parameterOffset,
-                            (float) ((1d - momentum) * oldVariance + momentum * runningVariance));
-                }
-            } else {
-                long parameterOffset = Math.multiplyExact(channel, Float.BYTES);
-                mean = means.get(ValueLayout.JAVA_FLOAT, parameterOffset);
-                variance = variances.get(ValueLayout.JAVA_FLOAT, parameterOffset);
-                if (!Double.isFinite(mean) || !Double.isFinite(variance) || variance < 0d) {
-                    throw new IllegalArgumentException("BatchNorm running statistics must be finite and variance non-negative");
-                }
-            }
-
-            float inverseStd = (float) (1d / Math.sqrt(variance + eps));
-            float gamma = scale == null ? 1f
-                    : scale.get(ValueLayout.JAVA_FLOAT, Math.multiplyExact(channel, Float.BYTES));
-            float beta = shift == null ? 0f
-                    : shift.get(ValueLayout.JAVA_FLOAT, Math.multiplyExact(channel, Float.BYTES));
-            for (long batch = 0; batch < batches; batch++) {
-                long base = Math.multiplyExact(
-                        Math.addExact(Math.multiplyExact(batch, channels), channel), spatialSize);
-                for (long spatial = 0; spatial < spatialSize; spatial++) {
-                    long logicalIndex = Math.addExact(base, spatial);
-                    float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex);
-                    float normalized = (float) ((value - mean) * inverseStd) * gamma + beta;
-                    destination.set(ValueLayout.JAVA_FLOAT,
-                            Math.multiplyExact(logicalIndex, Float.BYTES), normalized);
-                }
-            }
-        }
-        return out(input.shape(), output);
-=======
         return normalizationExecution.batchNorm(
                 input, weight, bias, runningMean, runningVar, training, momentum, eps);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     private static void copyLogicalToContiguous(
@@ -1554,185 +964,33 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         }
     }
 
-<<<<<<< HEAD
-    private static void validateBatchNormVector(Tensor tensor, long channels, String name) {
-        if (tensor == null) return;
-        CpuTensorLayoutAccess.requireF32(tensor);
-        if (tensor.shape().rank() != 1 || tensor.shape().dim(0) != channels) {
-            throw new IllegalArgumentException(name + " must be a rank-1 vector of length " + channels);
-        }
-        TensorLayout layout = tensor.layout();
-        if (!layout.isContiguous() || layout.storageOffset() != 0) {
-            throw new IllegalArgumentException(name + " must use contiguous zero-offset storage");
-        }
-    }
-=======
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     // ── Reductions ────────────────────────────────────────────────────────────
 
     @Override
     public Tensor sum(Tensor a) {
-<<<<<<< HEAD
-        Objects.requireNonNull(a, "tensor must not be null");
-        CpuTensorLayoutAccess.requireF32(a);
-        MemorySegment source = seg(a);
-        TensorLayout layout = a.layout();
-        float total;
-        if (layout.isContiguous() && layout.storageOffset() == 0) {
-            total = CpuOps.reduceSum(source, a.numel());
-        } else {
-            total = 0f;
-            long[] dimensions = a.shape().dims();
-            for (long i = 0; i < a.numel(); i++) {
-                total += CpuTensorLayoutAccess.readLogical(source, dimensions, layout, i);
-            }
-        }
-        HostAccessibleStorage o = allocateOutput(Float.BYTES);
-        o.segment().set(ValueLayout.JAVA_FLOAT, 0, total);
-        return out(new Shape(1), o);
-=======
         return reductionExecution.sum(a);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor sum(Tensor a, int dim, boolean keepDim) {
-<<<<<<< HEAD
-        return reduceAlongDim(a, dim, keepDim, true);
-=======
         return reductionExecution.sum(a, dim, keepDim);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor mean(Tensor a) {
-<<<<<<< HEAD
-        Objects.requireNonNull(a, "tensor must not be null");
-        if (a.numel() == 0) {
-            throw new IllegalArgumentException("Mean is undefined for an empty tensor");
-        }
-        CpuTensorLayoutAccess.requireF32(a);
-        MemorySegment source = seg(a);
-        TensorLayout layout = a.layout();
-        float total;
-        if (layout.isContiguous() && layout.storageOffset() == 0) {
-            total = CpuOps.reduceSum(source, a.numel());
-        } else {
-            total = 0f;
-            long[] dimensions = a.shape().dims();
-            for (long i = 0; i < a.numel(); i++) {
-                total += CpuTensorLayoutAccess.readLogical(source, dimensions, layout, i);
-            }
-        }
-        HostAccessibleStorage o = allocateOutput(Float.BYTES);
-        o.segment().set(ValueLayout.JAVA_FLOAT, 0, total / a.numel());
-        return out(new Shape(1), o);
-=======
         return reductionExecution.mean(a);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor mean(Tensor a, int dim, boolean keepDim) {
-<<<<<<< HEAD
-        return reduceAlongDim(a, dim, keepDim, false);
-=======
         return reductionExecution.mean(a, dim, keepDim);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor max(Tensor a) {
-<<<<<<< HEAD
-        Objects.requireNonNull(a, "tensor must not be null");
-        CpuTensorLayoutAccess.requireF32(a);
-        MemorySegment source = seg(a);
-        TensorLayout layout = a.layout();
-        float best;
-        if (layout.isContiguous() && layout.storageOffset() == 0) {
-            best = CpuOps.reduceMax(source, a.numel());
-        } else {
-            best = Float.NEGATIVE_INFINITY;
-            long[] dimensions = a.shape().dims();
-            for (long i = 0; i < a.numel(); i++) {
-                best = Math.max(best,
-                        CpuTensorLayoutAccess.readLogical(source, dimensions, layout, i));
-            }
-        }
-        HostAccessibleStorage o = allocateOutput(Float.BYTES);
-        o.segment().set(ValueLayout.JAVA_FLOAT, 0, best);
-        return out(new Shape(1), o);
-    }
-
-    /** Shared reduce-along-dim logic for sum and mean. */
-    private Tensor reduceAlongDim(Tensor a, int dim, boolean keepDim, boolean isSum) {
-        Objects.requireNonNull(a, "tensor must not be null");
-        CpuTensorLayoutAccess.requireF32(a);
-        long[] inDims = a.shape().dims();
-        int rank = inDims.length;
-        if (rank == 0) {
-            throw new IllegalArgumentException("Axis reduction requires a tensor with rank greater than zero");
-        }
-        int normalizedDim = dim < 0 ? rank + dim : dim;
-        if (normalizedDim < 0 || normalizedDim >= rank) {
-            throw new IllegalArgumentException(
-                    "Reduction axis " + dim + " is out of range for tensor rank " + rank);
-        }
-        dim = normalizedDim;
-        long dimLen = inDims[dim];
-        if (!isSum && dimLen == 0) {
-            throw new IllegalArgumentException("Mean is undefined for an empty reduction dimension");
-        }
-
-        long[] outDims = new long[keepDim ? rank : rank - 1];
-        int outIdx = 0;
-        for (int d = 0; d < rank; d++) {
-            if (d == dim && !keepDim) {
-                continue;
-            }
-            outDims[outIdx++] = (d == dim) ? 1 : inDims[d];
-        }
-        Shape outShape = new Shape(outDims);
-        HostAccessibleStorage outBuf = allocateOutput(
-                Math.multiplyExact(outShape.numel(), (long) Float.BYTES));
-        MemorySegment source = seg(a);
-        MemorySegment destination = outBuf.segment();
-        TensorLayout layout = a.layout();
-
-        long outerSize = 1;
-        long innerSize = 1;
-        for (int d = 0; d < dim; d++) {
-            outerSize = Math.multiplyExact(outerSize, inDims[d]);
-        }
-        for (int d = dim + 1; d < rank; d++) {
-            innerSize = Math.multiplyExact(innerSize, inDims[d]);
-        }
-
-        for (long outer = 0; outer < outerSize; outer++) {
-            for (long inner = 0; inner < innerSize; inner++) {
-                float accumulator = 0f;
-                for (long reduced = 0; reduced < dimLen; reduced++) {
-                    long logicalInputIndex = Math.addExact(
-                            Math.multiplyExact(Math.addExact(
-                                    Math.multiplyExact(outer, dimLen), reduced), innerSize), inner);
-                    accumulator += CpuTensorLayoutAccess.readLogical(
-                            source, inDims, layout, logicalInputIndex);
-                }
-                if (!isSum) {
-                    accumulator /= dimLen;
-                }
-                long outputIndex = Math.addExact(
-                        Math.multiplyExact(outer, innerSize), inner);
-                destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(outputIndex, Float.BYTES), accumulator);
-            }
-        }
-        return out(outShape, outBuf);
-=======
         return reductionExecution.max(a);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
@@ -1841,9 +1099,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             tech.kayys.aljabr.backend.cpu.ops.DequantizeOps.dequantizeQ8_0(seg(a), outBuf.segment(), n);
         } else if (a.dtype() == DType.Q4_0 && dtype == DType.F32) {
             tech.kayys.aljabr.backend.cpu.ops.DequantizeOps.dequantizeQ4_0(seg(a), outBuf.segment(), n);
-<<<<<<< HEAD
-        } else {
-=======
         } else if (a.dtype() == DType.I32 && dtype == DType.F32) {
             MemorySegment source = seg(a);
             MemorySegment destination = outBuf.segment();
@@ -1859,7 +1114,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             }
         } else {
             outBuf.release();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             throw new UnsupportedOperationException("cast from " + a.dtype() + " to " + dtype + " not supported yet");
         }
 
@@ -1994,275 +1248,11 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
 
     @Override
     public Tensor attention(Tensor Q, Tensor K, Tensor V) {
-<<<<<<< HEAD
-        return attention(Q, K, V, null, false);
-=======
         return attentionExecution.attention(Q, K, V);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor attention(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
-<<<<<<< HEAD
-        if (Q == null || K == null || V == null) throw new IllegalArgumentException("attention Q, K, and V must not be null");
-        if (Q.backend() != this || K.backend() != this || V.backend() != this)
-            throw new IllegalArgumentException("attention tensors must belong to this CPU backend instance");
-        if (Q.dtype() != DType.F32 || K.dtype() != DType.F32 || V.dtype() != DType.F32)
-            throw new UnsupportedOperationException("CPU attention currently supports F32 tensors only");
-        int rank = Q.shape().rank();
-        if (rank == 2 && additiveMask == null && !causal) {
-            if (K.shape().rank() != 2 || V.shape().rank() != 2
-                    || Q.shape().dim(0) != K.shape().dim(0) || K.shape().dim(0) != V.shape().dim(0)
-                    || Q.shape().dim(1) != K.shape().dim(1) || K.shape().dim(1) != V.shape().dim(1))
-                throw new IllegalArgumentException("rank-2 attention expects matching [sequence, headDim] Q/K/V");
-            return FlashAttentionCpu.forward(Q, K, V, Runtime.getRuntime().availableProcessors());
-        }
-        if (rank != 4 || K.shape().rank() != 4 || V.shape().rank() != 4)
-            throw new IllegalArgumentException("masked attention expects rank-4 [B,H,S,D] Q/K/V tensors");
-        long batch=Q.shape().dim(0), heads=Q.shape().dim(1), queryLength=Q.shape().dim(2), headDim=Q.shape().dim(3), keyLength=K.shape().dim(2);
-        if (batch<=0 || heads<=0 || queryLength<=0 || keyLength<=0 || headDim<=0
-                || K.shape().dim(0)!=batch || K.shape().dim(1)!=heads || K.shape().dim(3)!=headDim
-                || V.shape().dim(0)!=batch || V.shape().dim(1)!=heads || V.shape().dim(2)!=keyLength || V.shape().dim(3)!=headDim)
-            throw new IllegalArgumentException("rank-4 attention expects Q[B,H,Sq,D], K/V[B,H,Sk,D] with matching B/H/D");
-        if (additiveMask != null && (additiveMask.backend()!=this || additiveMask.dtype()!=DType.F32
-                || additiveMask.shape().rank()!=2 || additiveMask.shape().dim(0)!=queryLength
-                || additiveMask.shape().dim(1)!=keyLength))
-            throw new IllegalArgumentException("additive attention mask must be F32 [queryLength, keyLength] on this backend");
-        MemorySegment mask = additiveMask == null ? null : CpuTensorLayoutAccess.contiguousF32(additiveMask);
-        if (mask != null) {
-            validateAttentionMask(mask, queryLength, keyLength);
-        }
-        Shape outputShape=new Shape(batch,heads,queryLength,headDim);
-        HostAccessibleStorage output=allocateOutput(Math.multiplyExact(outputShape.numel(),Float.BYTES));
-        MemorySegment q=CpuTensorLayoutAccess.contiguousF32(Q), k=CpuTensorLayoutAccess.contiguousF32(K),
-                v=CpuTensorLayoutAccess.contiguousF32(V), out=output.segment();
-        float scale=(float)(1.0/Math.sqrt(headDim));
-        int groupCount = Math.toIntExact(Math.multiplyExact(batch, heads));
-        try {
-            if (shouldParallelizeAttention(groupCount, queryLength, keyLength, headDim)) {
-                // The common ForkJoinPool bounds CPU attention workers globally
-                // across backend instances and concurrent inference requests.
-                java.util.stream.IntStream.range(0, groupCount).parallel().forEach(group ->
-                        computeAttentionGroup(q, k, v, mask, out, group, group,
-                                queryLength, keyLength, headDim, scale, causal));
-            } else {
-                for (int group = 0; group < groupCount; group++) {
-                    computeAttentionGroup(q, k, v, mask, out, group, group,
-                            queryLength, keyLength, headDim, scale, causal);
-                }
-            }
-            return out(outputShape, output);
-        } catch (RuntimeException | Error failure) {
-            output.release();
-            throw failure;
-        }
-    }
-
-
-    @Override
-    public Tensor attentionGqa(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
-        if (Q == null || K == null || V == null) {
-            throw new IllegalArgumentException("attention Q, K, and V must not be null");
-        }
-        if (Q.backend() != this || K.backend() != this || V.backend() != this) {
-            throw new IllegalArgumentException("attention tensors must belong to this CPU backend instance");
-        }
-        if (Q.dtype() != DType.F32 || K.dtype() != DType.F32 || V.dtype() != DType.F32) {
-            throw new UnsupportedOperationException("CPU attention currently supports F32 tensors only");
-        }
-        if (Q.shape().rank() != 4 || K.shape().rank() != 4 || V.shape().rank() != 4) {
-            throw new IllegalArgumentException("GQA expects rank-4 [B,H,S,D] Q/K/V tensors");
-        }
-
-        long batch = Q.shape().dim(0);
-        long queryHeads = Q.shape().dim(1);
-        long queryLength = Q.shape().dim(2);
-        long headDim = Q.shape().dim(3);
-        long keyValueHeads = K.shape().dim(1);
-        long keyLength = K.shape().dim(2);
-
-        if (batch <= 0 || queryHeads <= 0 || keyValueHeads <= 0
-                || queryLength <= 0 || keyLength <= 0 || headDim <= 0
-                || queryHeads % keyValueHeads != 0
-                || K.shape().dim(0) != batch || V.shape().dim(0) != batch
-                || K.shape().dim(3) != headDim || V.shape().dim(1) != keyValueHeads
-                || V.shape().dim(2) != keyLength || V.shape().dim(3) != headDim) {
-            throw new IllegalArgumentException(
-                    "GQA expects Q[B,Hq,Sq,D], K/V[B,Hkv,Sk,D] with Hq divisible by Hkv");
-        }
-
-        if (additiveMask != null && (additiveMask.backend() != this
-                || additiveMask.dtype() != DType.F32
-                || additiveMask.shape().rank() != 2
-                || additiveMask.shape().dim(0) != queryLength
-                || additiveMask.shape().dim(1) != keyLength)) {
-            throw new IllegalArgumentException(
-                    "GQA additive attention mask must be F32 [queryLength, keyLength] on this backend");
-        }
-
-        MemorySegment mask = additiveMask == null ? null : CpuTensorLayoutAccess.contiguousF32(additiveMask);
-        if (mask != null) validateAttentionMask(mask, queryLength, keyLength);
-
-        Shape outputShape = new Shape(batch, queryHeads, queryLength, headDim);
-        HostAccessibleStorage output =
-                allocateOutput(Math.multiplyExact(outputShape.numel(), Float.BYTES));
-        MemorySegment q = CpuTensorLayoutAccess.contiguousF32(Q),
-                k = CpuTensorLayoutAccess.contiguousF32(K),
-                v = CpuTensorLayoutAccess.contiguousF32(V), out = output.segment();
-        float scale = (float) (1.0 / Math.sqrt(headDim));
-        int groupCount = Math.toIntExact(Math.multiplyExact(batch, queryHeads));
-        int queriesPerKeyValueHead = Math.toIntExact(queryHeads / keyValueHeads);
-        try {
-            if (shouldParallelizeAttention(groupCount, queryLength, keyLength, headDim)) {
-                java.util.stream.IntStream.range(0, groupCount).parallel().forEach(group -> {
-                    int queryHead = group % Math.toIntExact(queryHeads);
-                    int keyValueHead = queryHead / queriesPerKeyValueHead;
-                    computeAttentionGroup(q, k, v, mask, out, group,
-                            (group / Math.toIntExact(queryHeads))
-                                    * Math.toIntExact(keyValueHeads) + keyValueHead,
-                            queryLength, keyLength, headDim, scale, causal);
-                });
-            } else {
-                for (int group = 0; group < groupCount; group++) {
-                    int queryHead = group % Math.toIntExact(queryHeads);
-                    int keyValueHead = queryHead / queriesPerKeyValueHead;
-                    computeAttentionGroup(q, k, v, mask, out, group,
-                            (group / Math.toIntExact(queryHeads))
-                                    * Math.toIntExact(keyValueHeads) + keyValueHead,
-                            queryLength, keyLength, headDim, scale, causal);
-                }
-            }
-            return out(outputShape, output);
-        } catch (RuntimeException | Error failure) {
-            output.release();
-            throw failure;
-        }
-    }
-
-    /**
-     * Validates a shared additive mask once before attention work is scheduled.
-     * The same mask is reused by every batch/head group, so validation must not
-     * be repeated in each group's query/key hot loop.
-     */
-    private static void validateAttentionMask(
-            MemorySegment mask, long queryLength, long keyLength) {
-        long elements = Math.multiplyExact(queryLength, keyLength);
-        for (long index = 0; index < elements; index++) {
-            float value = mask.get(ValueLayout.JAVA_FLOAT, index * Float.BYTES);
-            if (Float.isNaN(value) || value == Float.POSITIVE_INFINITY) {
-                throw new IllegalArgumentException(
-                        "attention mask values must not be NaN or positive infinity");
-            }
-        }
-    }
-
-    /**
-     * Avoid parallel scheduling for small attention workloads where task
-     * coordination costs more than processing independent batch/head groups.
-     */
-    private static boolean shouldParallelizeAttention(
-            int groupCount, long queryLength, long keyLength, long headDim) {
-        if (groupCount < 2) {
-            return false;
-        }
-        long work = groupCount;
-        if (work > Long.MAX_VALUE / queryLength) {
-            return true;
-        }
-        work *= queryLength;
-        if (work > Long.MAX_VALUE / keyLength) {
-            return true;
-        }
-        work *= keyLength;
-        if (work > Long.MAX_VALUE / headDim) {
-            return true;
-        }
-        work *= headDim;
-        return work >= (1L << 18);
-    }
-
-    /** Computes one independent [batch, head] attention group. */
-    private static void computeAttentionGroup(
-            MemorySegment q,
-            MemorySegment k,
-            MemorySegment v,
-            MemorySegment mask,
-            MemorySegment out,
-            int group,
-            int keyGroup,
-            long queryLength,
-            long keyLength,
-            long headDim,
-            float scale,
-            boolean causal) {
-        int dimension = Math.toIntExact(headDim);
-        long qBase = (long) group * queryLength * dimension;
-        long kBase = (long) keyGroup * keyLength * dimension;
-        double[] weightedValues = new double[dimension];
-
-        for (long qi = 0; qi < queryLength; qi++) {
-            java.util.Arrays.fill(weightedValues, 0d);
-            float runningMax = Float.NEGATIVE_INFINITY;
-            double denominator = 0d;
-            long causalLimit = keyLength - queryLength + qi;
-            long maskRowOffset = qi * keyLength * Float.BYTES;
-
-            // Online softmax: keep only the running normalization and weighted
-            // value sum; no query-sized score/probability array is allocated.
-            // Bound the loop directly so causally excluded keys incur neither
-            // an inner-loop branch nor an additive-mask memory read.
-            long keyLimit = causal ? Math.min(keyLength, causalLimit + 1) : keyLength;
-            for (long ki = 0; ki < keyLimit; ki++) {
-                float additive = mask == null ? 0f
-                        : mask.get(ValueLayout.JAVA_FLOAT, maskRowOffset + ki * Float.BYTES);
-                if (additive == Float.NEGATIVE_INFINITY) {
-                    continue;
-                }
-
-                float score = CpuAttentionOps.dot(
-                        q, (qBase + qi * dimension) * Float.BYTES,
-                        k, (kBase + ki * dimension) * Float.BYTES,
-                        dimension) * scale + additive;
-
-                float nextMax;
-                double previousScale;
-                double currentScale;
-                if (Float.isFinite(score)) {
-                    if (score > runningMax) {
-                        previousScale = Math.exp(runningMax - score);
-                        currentScale = 1d;
-                        nextMax = score;
-                    } else {
-                        previousScale = 1d;
-                        currentScale = Math.exp(score - runningMax);
-                        nextMax = runningMax;
-                    }
-                } else {
-                    // Preserve the existing exceptional-value behavior.
-                    nextMax = Math.max(runningMax, score);
-                    previousScale = runningMax == Float.NEGATIVE_INFINITY
-                            ? 0d : Math.exp(runningMax - nextMax);
-                    currentScale = Math.exp(score - nextMax);
-                }
-                denominator = denominator * previousScale + currentScale;
-
-                for (int d = 0; d < dimension; d++) {
-                    float valueAtKey = v.get(ValueLayout.JAVA_FLOAT,
-                            (kBase + ki * dimension + d) * Float.BYTES);
-                    weightedValues[d] = weightedValues[d] * previousScale
-                            + currentScale * valueAtKey;
-                }
-                runningMax = nextMax;
-            }
-
-            for (int d = 0; d < dimension; d++) {
-                float result = denominator == 0d
-                        ? 0f : (float) (weightedValues[d] / denominator);
-                out.set(ValueLayout.JAVA_FLOAT,
-                        (qBase + qi * dimension + d) * Float.BYTES, result);
-            }
-        }
-=======
         return attentionExecution.attention(Q, K, V, additiveMask, causal);
     }
 
@@ -2297,7 +1287,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         return CpuKVCacheStreamingAttention.compute(
                 session, layer, query, queryHeadIndex, queryHeadCount,
                 queryPosition, firstKeyPosition, tokenCount, causal);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     // ── Conv / Pool ───────────────────────────────────────────────────────────
@@ -2305,274 +1294,25 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     @Override
     public Tensor conv2d(Tensor input, Tensor weight, Tensor bias,
             int stride, int padding, int dilation, int groups) {
-<<<<<<< HEAD
-        Objects.requireNonNull(input, "input");
-        Objects.requireNonNull(weight, "weight");
-        if (input.shape().rank() != 4 || weight.shape().rank() != 4) {
-            throw new IllegalArgumentException("conv2d expects rank-4 NCHW input and OIHW weight");
-        }
-        CpuTensorLayoutAccess.requireF32(input);
-        CpuTensorLayoutAccess.requireF32(weight);
-        if (bias != null) {
-            if (bias.shape().rank() != 1) {
-                throw new IllegalArgumentException("conv2d bias must be a rank-1 [C_out] tensor");
-            }
-            CpuTensorLayoutAccess.requireF32(bias);
-        }
-        if (stride <= 0 || dilation <= 0 || padding < 0 || groups <= 0) {
-            throw new IllegalArgumentException(
-                    "stride and dilation must be positive; padding must be non-negative; groups must be positive");
-        }
-
-        long batch = input.shape().dim(0);
-        long inputChannels = input.shape().dim(1);
-        long inputHeight = input.shape().dim(2);
-        long inputWidth = input.shape().dim(3);
-        long outputChannels = weight.shape().dim(0);
-        long channelsPerGroup = weight.shape().dim(1);
-        long kernelHeight = weight.shape().dim(2);
-        long kernelWidth = weight.shape().dim(3);
-
-        if (inputChannels <= 0 || inputHeight <= 0 || inputWidth <= 0
-                || outputChannels <= 0 || kernelHeight <= 0 || kernelWidth <= 0) {
-            throw new IllegalArgumentException("conv2d channel and spatial dimensions must be positive");
-        }
-        if (inputChannels % groups != 0 || outputChannels % groups != 0
-                || channelsPerGroup != inputChannels / groups) {
-            throw new IllegalArgumentException(
-                    "conv2d groups must divide input/output channels and weight shape must be [C_out, C_in/groups, kH, kW]");
-        }
-        if (bias != null && bias.shape().dim(0) != outputChannels) {
-            throw new IllegalArgumentException("conv2d bias length must equal output channels");
-        }
-
-        long effectiveKernelHeight = Math.addExact(Math.multiplyExact((long) dilation, kernelHeight - 1), 1L);
-        long effectiveKernelWidth = Math.addExact(Math.multiplyExact((long) dilation, kernelWidth - 1), 1L);
-        long paddedHeight = Math.addExact(inputHeight, Math.multiplyExact(2L, padding));
-        long paddedWidth = Math.addExact(inputWidth, Math.multiplyExact(2L, padding));
-        if (effectiveKernelHeight > paddedHeight || effectiveKernelWidth > paddedWidth) {
-            throw new IllegalArgumentException("conv2d effective kernel exceeds padded input dimensions");
-        }
-        long outputHeight = (paddedHeight - effectiveKernelHeight) / stride + 1;
-        long outputWidth = (paddedWidth - effectiveKernelWidth) / stride + 1;
-        Shape outputShape = new Shape(batch, outputChannels, outputHeight, outputWidth);
-        long outputBytes = Math.multiplyExact(outputShape.numel(), Float.BYTES);
-        HostAccessibleStorage output = allocateOutput(outputBytes);
-
-        MemorySegment inputSegment = seg(input);
-        MemorySegment weightSegment = seg(weight);
-        MemorySegment biasSegment = bias == null ? null : seg(bias);
-        MemorySegment outputSegment = output.segment();
-        long[] inputDimensions = input.shape().dims();
-        long[] weightDimensions = weight.shape().dims();
-        long[] biasDimensions = bias == null ? null : bias.shape().dims();
-        TensorLayout inputLayout = input.layout();
-        TensorLayout weightLayout = weight.layout();
-        TensorLayout biasLayout = bias == null ? null : bias.layout();
-        long outputChannelsPerGroup = outputChannels / groups;
-
-        for (long n = 0; n < batch; n++) {
-            for (long outputChannel = 0; outputChannel < outputChannels; outputChannel++) {
-                long group = outputChannel / outputChannelsPerGroup;
-                long inputChannelStart = group * channelsPerGroup;
-                float biasValue = bias == null ? 0f : CpuTensorLayoutAccess.readLogical(
-                        biasSegment, biasDimensions, biasLayout, outputChannel);
-                for (long outputY = 0; outputY < outputHeight; outputY++) {
-                    for (long outputX = 0; outputX < outputWidth; outputX++) {
-                        float accumulator = biasValue;
-                        for (long inputChannelInGroup = 0;
-                                inputChannelInGroup < channelsPerGroup; inputChannelInGroup++) {
-                            long inputChannel = inputChannelStart + inputChannelInGroup;
-                            for (long kernelY = 0; kernelY < kernelHeight; kernelY++) {
-                                long inputY = outputY * stride - padding + kernelY * dilation;
-                                if (inputY < 0 || inputY >= inputHeight) continue;
-                                for (long kernelX = 0; kernelX < kernelWidth; kernelX++) {
-                                    long inputX = outputX * stride - padding + kernelX * dilation;
-                                    if (inputX < 0 || inputX >= inputWidth) continue;
-                                    long inputIndex = ((n * inputChannels + inputChannel)
-                                            * inputHeight + inputY) * inputWidth + inputX;
-                                    long weightIndex = ((outputChannel * channelsPerGroup
-                                            + inputChannelInGroup) * kernelHeight + kernelY)
-                                            * kernelWidth + kernelX;
-                                    float inputValue = CpuTensorLayoutAccess.readLogical(
-                                            inputSegment, inputDimensions, inputLayout, inputIndex);
-                                    float weightValue = CpuTensorLayoutAccess.readLogical(
-                                            weightSegment, weightDimensions, weightLayout, weightIndex);
-                                    accumulator += inputValue * weightValue;
-                                }
-                            }
-                        }
-                        long outputIndex = ((n * outputChannels + outputChannel)
-                                * outputHeight + outputY) * outputWidth + outputX;
-                        outputSegment.set(ValueLayout.JAVA_FLOAT,
-                                outputIndex * Float.BYTES, accumulator);
-                    }
-                }
-            }
-        }
-        return out(outputShape, output);
-=======
         return spatialExecution.conv2d(input, weight, bias, stride, padding, dilation, groups);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor upsampleNearest2d(Tensor input, int outputH, int outputW) {
-<<<<<<< HEAD
-        requireSpatialInput(input, "upsampleNearest2d");
-        if (outputH <= 0 || outputW <= 0) {
-            throw new IllegalArgumentException("output height and width must be positive");
-        }
-        long batch = input.shape().dim(0);
-        long channels = input.shape().dim(1);
-        long inputH = input.shape().dim(2);
-        long inputW = input.shape().dim(3);
-        if (inputH <= 0 || inputW <= 0) {
-            throw new IllegalArgumentException("input height and width must be positive");
-        }
-
-        Shape outputShape = new Shape(batch, channels, outputH, outputW);
-        HostAccessibleStorage output = allocateOutput(Math.multiplyExact(outputShape.numel(), Float.BYTES));
-        MemorySegment source = seg(input);
-        MemorySegment destination = output.segment();
-        long[] dimensions = input.shape().dims();
-        TensorLayout layout = input.layout();
-
-        for (long n = 0; n < batch; n++) {
-            for (long c = 0; c < channels; c++) {
-                for (int oh = 0; oh < outputH; oh++) {
-                    long ih = Math.min(inputH - 1, (long) oh * inputH / outputH);
-                    for (int ow = 0; ow < outputW; ow++) {
-                        long iw = Math.min(inputW - 1, (long) ow * inputW / outputW);
-                        long logicalIndex = ((n * channels + c) * inputH + ih) * inputW + iw;
-                        long destinationIndex = ((n * channels + c) * outputH + oh) * outputW + ow;
-                        destination.set(ValueLayout.JAVA_FLOAT, destinationIndex * Float.BYTES,
-                                CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex));
-                    }
-                }
-            }
-        }
-        return out(outputShape, output);
-=======
         return spatialExecution.upsampleNearest2d(input, outputH, outputW);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor maxPool2d(Tensor input, int kernelSize, int stride, int padding) {
-<<<<<<< HEAD
-        requireSpatialInput(input, "maxPool2d");
-        if (kernelSize <= 0 || stride <= 0 || padding < 0) {
-            throw new IllegalArgumentException("kernel size and stride must be positive; padding must be non-negative");
-        }
-        long nSize = input.shape().dim(0);
-        long channels = input.shape().dim(1);
-        long height = input.shape().dim(2);
-        long width = input.shape().dim(3);
-        long outH = (height + 2L * padding - kernelSize) / stride + 1;
-        long outW = (width + 2L * padding - kernelSize) / stride + 1;
-        if (outH <= 0 || outW <= 0) {
-            throw new IllegalArgumentException("pooling kernel produces an empty spatial output");
-        }
-
-        Shape outputShape = new Shape(nSize, channels, outH, outW);
-        HostAccessibleStorage output = allocateOutput(Math.multiplyExact(outputShape.numel(), Float.BYTES));
-        MemorySegment source = seg(input);
-        MemorySegment destination = output.segment();
-        long[] dimensions = input.shape().dims();
-        TensorLayout layout = input.layout();
-
-        for (long n = 0; n < nSize; n++) {
-            for (long c = 0; c < channels; c++) {
-                for (long oh = 0; oh < outH; oh++) {
-                    for (long ow = 0; ow < outW; ow++) {
-                        float best = Float.NEGATIVE_INFINITY;
-                        for (int kh = 0; kh < kernelSize; kh++) {
-                            for (int kw = 0; kw < kernelSize; kw++) {
-                                long ih = oh * stride - padding + kh;
-                                long iw = ow * stride - padding + kw;
-                                if (ih < 0 || ih >= height || iw < 0 || iw >= width) continue;
-                                long logicalIndex = ((n * channels + c) * height + ih) * width + iw;
-                                float value = CpuTensorLayoutAccess.readLogical(
-                                        source, dimensions, layout, logicalIndex);
-                                if (value > best) best = value;
-                            }
-                        }
-                        long outputIndex = ((n * channels + c) * outH + oh) * outW + ow;
-                        destination.set(ValueLayout.JAVA_FLOAT, outputIndex * Float.BYTES, best);
-                    }
-                }
-            }
-        }
-        return out(outputShape, output);
-=======
         return spatialExecution.maxPool2d(input, kernelSize, stride, padding);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Override
     public Tensor adaptiveAvgPool2d(Tensor input, int outputH, int outputW) {
-<<<<<<< HEAD
-        requireSpatialInput(input, "adaptiveAvgPool2d");
-        if (outputH <= 0 || outputW <= 0) {
-            throw new IllegalArgumentException("output height and width must be positive");
-        }
-        long nSize = input.shape().dim(0);
-        long channels = input.shape().dim(1);
-        long height = input.shape().dim(2);
-        long width = input.shape().dim(3);
-        if (height <= 0 || width <= 0) {
-            throw new IllegalArgumentException("input height and width must be positive");
-        }
-
-        Shape outputShape = new Shape(nSize, channels, outputH, outputW);
-        HostAccessibleStorage output = allocateOutput(Math.multiplyExact(outputShape.numel(), Float.BYTES));
-        MemorySegment source = seg(input);
-        MemorySegment destination = output.segment();
-        long[] dimensions = input.shape().dims();
-        TensorLayout layout = input.layout();
-
-        for (long n = 0; n < nSize; n++) {
-            for (long c = 0; c < channels; c++) {
-                for (int oh = 0; oh < outputH; oh++) {
-                    for (int ow = 0; ow < outputW; ow++) {
-                        long hStart = (long) oh * height / outputH;
-                        long hEnd = (long) (oh + 1) * height / outputH;
-                        long wStart = (long) ow * width / outputW;
-                        long wEnd = (long) (ow + 1) * width / outputW;
-                        double sum = 0d;
-                        long count = 0;
-                        for (long ih = hStart; ih < hEnd; ih++) {
-                            for (long iw = wStart; iw < wEnd; iw++) {
-                                long logicalIndex = ((n * channels + c) * height + ih) * width + iw;
-                                sum += CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex);
-                                count++;
-                            }
-                        }
-                        long outputIndex = ((n * channels + c) * outputH + oh) * outputW + ow;
-                        destination.set(ValueLayout.JAVA_FLOAT, outputIndex * Float.BYTES,
-                                count == 0 ? 0f : (float) (sum / count));
-                    }
-                }
-            }
-        }
-        return out(outputShape, output);
-    }
-
-    private static void requireSpatialInput(Tensor input, String operation) {
-        Objects.requireNonNull(input, "input");
-        if (input.shape().rank() != 4) {
-            throw new IllegalArgumentException(operation + " expects NCHW rank-4 input");
-        }
-        CpuTensorLayoutAccess.requireF32(input);
-    }
-
-=======
         return spatialExecution.adaptiveAvgPool2d(input, outputH, outputW);
     }
 
     
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     // ── Embedding ─────────────────────────────────────────────────────────────
 
     @Override
@@ -2647,8 +1387,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     // ── Misc ──────────────────────────────────────────────────────────────────
 
     @Override
-<<<<<<< HEAD
-=======
     public Tensor contiguous(Tensor input) {
         Objects.requireNonNull(input, "input must not be null");
         long[] dimensions = input.shape().dims();
@@ -2662,7 +1400,6 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     }
 
     @Override
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public long numel(Tensor a) {
         return a.numel();
     }

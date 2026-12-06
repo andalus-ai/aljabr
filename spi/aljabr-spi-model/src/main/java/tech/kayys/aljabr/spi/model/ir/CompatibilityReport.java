@@ -2,10 +2,7 @@ package tech.kayys.aljabr.spi.model.ir;
 
 import java.util.List;
 import java.util.Objects;
-<<<<<<< HEAD
-=======
 import java.util.Optional;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 /**
  * Explicit statement of how faithfully a model can be represented by a target.
@@ -36,9 +33,6 @@ public record CompatibilityReport(
         ERROR
     }
 
-<<<<<<< HEAD
-    public record Diagnostic(Severity severity, String code, String message) {
-=======
     /**
      * One preflight finding. A path identifies the exact descriptor field or
      * metadata key affected; it is empty for global findings.
@@ -54,7 +48,6 @@ public record CompatibilityReport(
             this(severity, code, message, Optional.of(requirePath(path)));
         }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         public Diagnostic {
             Objects.requireNonNull(severity, "severity must not be null");
             if (code == null || code.isBlank()) {
@@ -63,8 +56,6 @@ public record CompatibilityReport(
             if (message == null || message.isBlank()) {
                 throw new IllegalArgumentException("message must not be blank");
             }
-<<<<<<< HEAD
-=======
             path = Objects.requireNonNull(path, "path must not be null");
             path.ifPresent(CompatibilityReport.Diagnostic::requirePath);
         }
@@ -74,7 +65,6 @@ public record CompatibilityReport(
                 throw new IllegalArgumentException("path must not be blank");
             }
             return path;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
     }
 }

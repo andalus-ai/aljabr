@@ -109,8 +109,6 @@ class LazyTensorAutogradTest {
         }
     }
 
-<<<<<<< HEAD
-=======
 
     @Test
     void indexSelectBackwardAccumulatesRepeatedIndexContributions() {
@@ -183,5 +181,4 @@ class LazyTensorAutogradTest {
             backend.close();
         }
     }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

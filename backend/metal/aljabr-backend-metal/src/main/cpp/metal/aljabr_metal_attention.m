@@ -400,8 +400,6 @@ int aljabr_metal_attention_gqa_windowed(
       soft_cap);
 }
 
-<<<<<<< HEAD
-=======
 
 /*
  * Decode attention over cache-owned contiguous [sequence, kvHead, headDim]
@@ -494,7 +492,6 @@ int aljabr_metal_sdpa_borrowed_kv(
   }
 }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 int aljabr_metal_flash_attention(void *out, const void *q, const void *k,
                                       const void *v, int B, int seq_len,
                                       int num_heads, int head_dim) {

@@ -50,8 +50,6 @@ jobs:
 
       - name: Run tensor and CPU backend tests
         run: ./gradlew --no-daemon --stacktrace :plugins:ml:aljabr-tensor:test :backend:cpu:aljabr-backend-cpu:test
-<<<<<<< HEAD
-=======
 
   memory-providers:
     name: Off-heap and legacy memory providers
@@ -73,4 +71,3 @@ jobs:
 
       - name: Test canonical and compatibility providers
         run: ./gradlew --no-daemon --stacktrace -PwithOffHeapStore=true -PwithHelixDb=true :core:aljabr-offheap:test :core:aljabr-helixdb:test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563

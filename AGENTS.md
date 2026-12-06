@@ -29,15 +29,12 @@ Do not turn Aljabr into a mandatory all-in-one runtime. Keep the foundational co
 - Keep one stable public Aljabr API independent of implementation libraries and execution providers.
 - Third-party libraries (for example, numerical, linear-algebra, or ML libraries) may be used behind internal adapters. Never leak their types, annotations, exceptions, or lifecycle assumptions into Aljabr's public API.
 - Prefer pure Java reference implementations for portability and as correctness oracles. Native libraries, Java Vector API, FFM integrations, GPU runtimes, and distributed execution are optional providers or modules, not mandatory core dependencies.
-<<<<<<< HEAD
-=======
 
 - Treat zero-copy as a precise data-movement and ownership contract, not a synonym for off-heap or persistent storage. Document copies at every API/native/storage boundary; distinguish Java-heap-copy avoidance from end-to-end zero-copy.
 - Keep memory lifetime, allocation ownership, borrowing/aliasing, synchronization and reclamation semantics independent of a particular key-value database. A returned segment must never outlive its owning allocation, and compaction/reallocation must not invalidate outstanding views without an explicit lease or equivalent guarantee.
 - Durable key-value engines are optional storage adapters. They must not be the default memory manager, tensor allocator, model cache or inference KV-cache policy. Do not silently select a database when no provider is configured.
 - Keep ephemeral off-heap stores distinct from persistent databases in module names, documentation and diagnostics. The canonical provider module is `aljabr-offheap` (opt in with `-PwithOffHeapStore=true`); the old `aljabr-helixdb` module is a deprecated compatibility adapter. Never describe an in-process arena-backed map as a database or as persistent.
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 - Keep incubating/preview JDK APIs isolated in optional modules. Do not make core consumers adopt preview flags or a newer JDK solely to use an optional accelerator.
 - Treat FFM as an optional native interoperability mechanism. Do not make JNI or any native runtime a default requirement; retain compatibility paths only where justified and documented.
 - Preserve modular Gradle consumption. A BOM aligns versions; it must not pull every module transitively. Curated bundles/starters are optional convenience layers.
@@ -70,11 +67,8 @@ Treat this roadmap as the shared architectural direction. It is a sequence of de
 
 ### Phase 0 — Source-of-truth repository audit
 
-<<<<<<< HEAD
-=======
 - Maintain `docs/architecture/SDK_VISION_ALIGNMENT_AUDIT.md` as the current targeted audit of SDK vision alignment, evidence-backed gaps and the next lifecycle/ownership conformance increment. Refresh it when module paths, public contracts or build inclusion materially change.
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 - Inventory actual Gradle projects/modules, source sets, public APIs, implementations, tests, dependencies, and build conventions.
 - Map existing tensors, arrays, operators, numerical kernels, model abstractions, execution backends, provider/plugin mechanisms, and native integrations.
 - Identify duplicate abstractions, circular dependencies, API leaks, compatibility constraints, incomplete implementations, and missing tests.
@@ -220,8 +214,6 @@ For parallel PRs:
 - Ask the maintainer to run local tests only when the result depends on their Apple Silicon/Metal hardware or other unavailable local environment; complete code inspection, implementation, documentation, and CI-oriented work autonomously first.
 - Never report a test, build, benchmark, or hardware validation as passing unless its output was observed.
 
-<<<<<<< HEAD
-=======
 ## SDK-first design
 
 The public Java SDK is the primary product surface of Aljabr. CLI tools, notebooks, examples, model runners, integrations and downstream products are consumers/adapters of the SDK—not alternate implementations of its semantics.
@@ -251,7 +243,6 @@ Capabilities—not model names, file extensions, backend names or product-specif
 - Add capability-specific conformance tests against independent references where possible. Test positive and negative constraints, boundary shapes, lifecycle, fallback/selection explanations and external-provider interoperability.
 - Do not claim a model, format, operation or provider is supported merely because its name is recognized or its descriptor exists. Report the exact capability coverage, constraints, provider and validation evidence.
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 ## Developer experience and extension ecosystem
 
 Aljabr is a Java-native computational framework for research, development, education and production use. Its intended breadth is comparable to foundational parts of NumPy, SciPy, PyTorch and the surrounding scientific Python ecosystem, without promising Python API compatibility.
@@ -431,13 +422,6 @@ Before moving a type, inspect package/API compatibility, Gradle dependency edges
 
 ### 19.5 Reusable, cohesive code
 
-<<<<<<< HEAD
-- Prefer composition and small cohesive components over god classes, catch-all managers and utility dumping grounds.
-- Keep pure transformations separate from I/O, mutable state, provider lifecycle and orchestration where doing so improves testability or reuse.
-- Avoid framework-specific copies of generic numerical, tensor, model or format logic. Put shared behavior behind the canonical Aljabr contract and keep framework adapters thin.
-- Do not extract one-use helpers into public APIs without a real reuse or extension case.
-- Avoid both extremes: duplicated implementations and over-generalized frameworks. Reuse should reduce semantic drift, not create indirection without value.
-=======
 - Prefer composition and small cohesive components over god classes, god files, catch-all managers and utility dumping grounds.
 - Apply the same responsibility discipline at every level: method, class, source file, package, Gradle module and subsystem. A well-factored class inside a god file or an over-coupled module is not sufficient.
 - A source file should have one clear organizing purpose. Split unrelated types, operation families, policy, algorithms, storage, provider integration and lifecycle code into cohesive files when they have independent reasons to change or distinct ownership.
@@ -451,7 +435,6 @@ Before moving a type, inspect package/API compatibility, Gradle dependency edges
 - Avoid both extremes: duplicated implementations and over-generalized frameworks. Reuse should reduce semantic drift, not create indirection without value.
 - When decomposing a large class or file, first map its responsibilities, callers, state/resource ownership, dependency edges and tests. Extract one cohesive responsibility at a time, preserve public behavior and compatibility, and add focused tests around the new boundary. Do not combine structural decomposition with unrelated algorithmic optimization.
 - Do not create one class per method or wrap every operation in an interface. Introduce a type or abstraction only when it gives a meaningful responsibility boundary, independent lifecycle, reusable behavior, stable extension point or valuable test seam.
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 ### 19.6 Developer experience
 
@@ -485,14 +468,11 @@ For a structural, API, execution, provider, CLI or documentation change, reviewe
 6. Can a consumer discover, configure, execute, diagnose and clean up the capability?
 7. Are error, cancellation, streaming and fallback behaviors explicit and tested?
 8. Are claims about implementation, validation and support backed by evidence?
-<<<<<<< HEAD
-=======
 9. Does each changed class and source file have a cohesive responsibility, or is it accumulating unrelated algorithms, state, I/O, policy or lifecycle work?
 10. Does a facade/orchestrator delegate to focused collaborators, and are existing reusable contracts and implementations used instead of duplicated logic?
 11. If a large class/file was changed, is its responsibility map and decomposition (or reason to keep it cohesive) clear from the design and tests?
 12. Is the public SDK the source of truth, with CLI/notebook/integration layers acting as thin consumers rather than alternate APIs?
 13. Are execution and extension decisions based on canonical capability contracts and explicit constraints rather than model-name/backend-name conditionals?
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 If a question is not applicable, say why in the PR rather than adding unnecessary machinery. These principles supplement the existing test, compatibility, provider, memory and hardware-specific rules; they do not override them.
 
@@ -587,11 +567,8 @@ The diagnostics foundation now includes explicit execution lifecycle contracts i
 - GGUF synchronous inference emits one `gguf.infer` lifecycle scope with an opaque generated correlation ID and backend identity. Do not attach prompts, request messages, user/session IDs, model paths or arbitrary request metadata to the event context.
 - Keep execution-observer failures isolated from inference and expose an engine-level failure count. Do not silently turn observer failures into inference failures.
 - Streaming lifecycle scopes must be added only with correct subscription, cancellation, failure and termination semantics; do not close a stream scope when the `Multi` is merely constructed.
-<<<<<<< HEAD
-=======
 - GGUF `infer(...)` and `executeAsync(...)` are adapters over the same synchronous `execute(...)` boundary. Keep exactly one `gguf.infer` lifecycle scope in that boundary; do not add a second async-wrapper scope or duplicate correlation IDs.
 - The current worker-pool async adapter does not promise interruption of an in-progress backend call when its subscription is cancelled. Do not report backend cancellation as ABANDONED unless the backend execution itself is actually cancelled; document the limitation and preserve the eventual synchronous success/failure observation.
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 
 #### Reactive streaming lifecycle requirements
@@ -630,8 +607,6 @@ The diagnostics foundation now includes explicit execution lifecycle contracts i
 - Preserve AUTO fallback behavior: a failed probe emits FAILED, then selection may continue to the next candidate. Fatal JVM errors propagate after the scope is failed.
 - Preserve a direct no-op path with no scope/context allocation. Isolate observer RuntimeExceptions and count them through the existing execution-observer failure counter.
 - Test successful probes, failed probes, fallback/decision separation, privacy, explicit-selection bypass and no-op behavior.
-<<<<<<< HEAD
-=======
 
 
 #### GGUF engine shutdown cleanup requirements
@@ -731,4 +706,3 @@ The diagnostics foundation now includes explicit execution lifecycle contracts i
 - Suling (`andalus-ai/suling`) is the preferred independent Java media/codec integration target. Integrate it through an optional adapter module only after artifact publication and compatibility coordinates are stable; never add it as a dependency of the audio SPI, audio core, or model modules.
 - Do not duplicate WAV/FLAC/FFmpeg/MP3/Opus/AAC implementations in Aljabr. Provider PCM must cross into Aljabr through an explicit copy/borrow/lifetime boundary. Aljabr owns resampling/channel transforms and model-specific feature extraction only where those are computational model inputs, not codec/container operations.
 - A model must accept caller-supplied PCM even when no codec provider is installed. Codec availability must not determine whether the model capability can be embedded or tested.
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563

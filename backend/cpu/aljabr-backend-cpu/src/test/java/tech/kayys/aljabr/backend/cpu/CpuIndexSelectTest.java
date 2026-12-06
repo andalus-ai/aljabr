@@ -4,13 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-<<<<<<< HEAD
-import org.junit.jupiter.api.Test;
-
-import tech.kayys.aljabr.core.tensor.DType;
-import tech.kayys.aljabr.core.tensor.Tensor;
-import tech.kayys.aljabr.core.tensor.TensorFactory;
-=======
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 
@@ -25,7 +18,6 @@ import tech.kayys.aljabr.core.tensor.TensorLayout;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
 import tech.kayys.aljabr.core.memory.HostAccessibleStorage;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 class CpuIndexSelectTest {
 
@@ -54,8 +46,6 @@ class CpuIndexSelectTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void readsNonContiguousOffsetIndexVectorWhenSelectingFromStridedInput() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4, 5, 6}, backend, 2, 3);
@@ -92,7 +82,6 @@ class CpuIndexSelectTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void emptyIndicesProduceAnEmptySelectedAxis() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4, 5, 6}, backend, 2, 3);
@@ -128,14 +117,6 @@ class CpuIndexSelectTest {
     }
 
     @Test
-<<<<<<< HEAD
-    void rejectsDifferentiableUseUntilScatterAddVjpIsAvailable() {
-        try (CpuBackend backend = new CpuBackend();
-                Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 2, 2);
-                Tensor indices = TensorFactory.of(new int[] {1}, backend, 1)) {
-            input.setRequiresGrad(true);
-            assertThrows(UnsupportedOperationException.class, () -> input.indexSelect(1, indices));
-=======
     void differentiableSelectionAccumulatesRepeatedIndexGradients() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 2, 2);
@@ -146,7 +127,6 @@ class CpuIndexSelectTest {
                 selected.backward(seed);
                 assertArrayEquals(new float[] {0, 3, 0, 7}, input.grad().toFloatArray(), 1.0e-6f);
             }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
     }
 }

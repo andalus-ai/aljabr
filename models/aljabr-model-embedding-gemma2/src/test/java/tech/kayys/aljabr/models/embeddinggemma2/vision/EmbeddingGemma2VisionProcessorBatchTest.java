@@ -2,10 +2,7 @@ package tech.kayys.aljabr.models.embeddinggemma2.vision;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-<<<<<<< HEAD
-=======
 import static org.junit.jupiter.api.Assertions.assertTrue;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -18,17 +15,6 @@ class EmbeddingGemma2VisionProcessorBatchTest {
         var processorOutput = new EmbeddingGemma2VisionProcessorOutput(
                 new float[][][]{
                         {
-<<<<<<< HEAD
-                                {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f},
-                                {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f},
-                                {0f, 0f, 0f}, {0f, 0f, 0f}, {0f, 0f, 0f}, {0f, 0f, 0f}
-                        },
-                        {
-                                {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f},
-                                {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f},
-                                {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f},
-                                {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}
-=======
                                 {0.6f, 0.4f, 0.7f}, {0.7f, 0.3f, 0.5f},
                                 {0.4f, 0.8f, 0.2f}, {0.9f, 0.1f, 0.6f},
                                 {0f, 0f, 0f}, {0f, 0f, 0f}, {0f, 0f, 0f}, {0f, 0f, 0f}
@@ -38,7 +24,6 @@ class EmbeddingGemma2VisionProcessorBatchTest {
                                 {0.45f, 0.75f, 0.25f}, {0.85f, 0.15f, 0.55f},
                                 {0.35f, 0.65f, 0.75f}, {0.75f, 0.25f, 0.35f},
                                 {0.25f, 0.85f, 0.45f}, {0.95f, 0.05f, 0.65f}
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                         }
                 },
                 new int[][][]{
@@ -60,8 +45,6 @@ class EmbeddingGemma2VisionProcessorBatchTest {
         assertEquals(2, features.get(1).length);
         assertEquals(4, features.get(0)[0].length);
         assertEquals(4, features.get(1)[0].length);
-<<<<<<< HEAD
-=======
         assertTrue(hasNonZeroFeature(features.get(0)),
                 "non-zero fixture must exercise numerical feature preservation");
 
@@ -75,7 +58,6 @@ class EmbeddingGemma2VisionProcessorBatchTest {
                     paddedPixels[image], paddedPositions[image], paddedOutputLength, null);
             assertMatrixEquals(untrimmed, features.get(image));
         }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Test
@@ -120,14 +102,6 @@ class EmbeddingGemma2VisionProcessorBatchTest {
                         new int[]{1}));
     }
 
-<<<<<<< HEAD
-    private static EmbeddingGemma2VisionTower tower() {
-        float[][] zeros = new float[4][4];
-        var patch = new EmbeddingGemma2VisionPatchEmbedder.Weights(
-                new float[4][3], new float[2][4][4]);
-        var attention = new EmbeddingGemma2VisionAttention.Weights(
-                zeros, zeros, zeros, zeros,
-=======
     private static float[][] identity(int size) {
         float[][] result = new float[size][size];
         for (int index = 0; index < size; index++) result[index][index] = 1f;
@@ -161,7 +135,6 @@ class EmbeddingGemma2VisionProcessorBatchTest {
                 new float[2][4][4]);
         var attention = new EmbeddingGemma2VisionAttention.Weights(
                 zeros, zeros, identity(4), identity(4),
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 new float[]{1f, 1f, 1f, 1f}, new float[]{1f, 1f, 1f, 1f});
         var mlp = new EmbeddingGemma2Mlp.Weights(zeros, zeros, zeros);
         var norms = new EmbeddingGemma2VisionEncoderLayer.Weights(

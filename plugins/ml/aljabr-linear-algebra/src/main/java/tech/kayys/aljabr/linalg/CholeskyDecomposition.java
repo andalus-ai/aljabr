@@ -11,11 +11,7 @@ public final class CholeskyDecomposition {
     private CholeskyDecomposition(Matrix lower) { this.lower = lower; }
 
     public static CholeskyDecomposition factor(Matrix matrix) {
-<<<<<<< HEAD
-        return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
-=======
         return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     public static CholeskyDecomposition factor(Matrix matrix, Tolerance tolerance) {
@@ -34,11 +30,7 @@ public final class CholeskyDecomposition {
                 double sum = matrix.get(i, j);
                 for (int k = 0; k < j; k++) sum = Math.fma(-l[i][k], l[j][k], sum);
                 if (i == j) {
-<<<<<<< HEAD
-                    if (!Double.isFinite(sum) || sum <= symmetryThreshold)
-=======
                     if (!Double.isFinite(sum) || sum <= 0.0)
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                         throw new SingularMatrixException("matrix is not positive definite at diagonal " + i);
                     l[i][j] = Math.sqrt(sum);
                 } else {

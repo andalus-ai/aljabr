@@ -36,10 +36,7 @@ sourceSets {
 }
 
 dependencies {
-<<<<<<< HEAD
-=======
     implementation(project(":core:aljabr-core"))
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     implementation(project(":plugins:ml:aljabr-tensor"))
     implementation(project(":spi:aljabr-spi-compute"))
     implementation(project(":backend:cpu:aljabr-backend-cpu"))
@@ -49,6 +46,7 @@ dependencies {
     implementation("oracle.code:hat-backend-java-mt:1.0")
     testImplementation("org.junit.jupiter:junit-jupiter")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(testFixtures(project(":backend:testing:aljabr-backend-testkit")))
 }
 
 tasks.withType<Test>().configureEach {

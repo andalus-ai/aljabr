@@ -477,10 +477,6 @@ class LUDecompositionTest {
         assertThrows(SingularMatrixException.class,
                 () -> LUDecomposition.factor(Matrix.of(new double[][]{{1, 0}, {0, 1e-9}}), new Tolerance(1e-8, 0)));
     }
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
     @Test void combinesAbsoluteAndRelativePivotThresholdsUsingMaximum() {
         Matrix matrix = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 1.5e-8}});
         Tolerance tolerance = new Tolerance(1.0e-8, 1.0e-8);
@@ -491,7 +487,6 @@ class LUDecompositionTest {
                 "a pivot above max(absolute, relative * matrix scale) must be accepted");
     }
 
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     @Test void solvesWellConditionedSmallScaleSystemWithDefaultTolerance() {
         Matrix a = Matrix.of(new double[][]{{0, 2e-15}, {1e-15, 1e-15}});
         Vector b = Vector.of(4e-15, 3e-15);
@@ -585,10 +580,6 @@ class LUDecompositionTest {
         assertTrue(residual.norm2() < 1e-10, "LU solve residual should remain small");
     }
 
-<<<<<<< HEAD
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
-=======
-
     @Test void seededScaledDiagonallyDominantMatricesValidateConditionEstimates() {
         java.util.Random random = new java.util.Random(0x4c554cL);
         for (int size = 2; size <= 8; size++) {
@@ -640,6 +631,134 @@ class LUDecompositionTest {
         assertEquals(0.0, exactResidual.norm2(), 0.0);
         assertEquals(0.0, decomposition.backwardError(rhs, expected), 0.0);
         assertEquals(0.0, decomposition.componentwiseBackwardError(rhs, expected), 0.0);
+    }
+
+    @Test void residualUsesExactFallbackWhenProductsOverflowButCancel() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e308, 1.0e308},
+                {1.0e-308, -1.0e-308}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0));
+
+        Vector residual = decomposition.residual(
+                Vector.of(0.0, 0.0), Vector.of(2.0, -2.0));
+
+        assertEquals(0.0, residual.get(0), 0.0,
+                "the exact row dot product is zero despite overflowing individual products");
+        assertEquals(-4.0e-308, residual.get(1), 1.0e-322);
+    }
+
+    @Test void residualAndBackwardErrorsPreserveSubnormalScale() {
+        for (double scale : new double[]{Double.MIN_VALUE, 1.0e-300, 1.0e300}) {
+            Matrix matrix = Matrix.of(new double[][]{{scale}});
+            LUDecomposition decomposition = LUDecomposition.factor(
+                    matrix, new Tolerance(0.0, 0.0));
+            Vector rhs = Vector.of(0.0);
+            Vector candidate = Vector.of(1.0);
+
+            Vector residual = decomposition.residual(rhs, candidate);
+            assertEquals(-scale, residual.get(0), 0.0,
+                    "residual must preserve the input scale, including subnormals");
+            assertEquals(1.0, decomposition.backwardError(rhs, candidate), 1.0e-14,
+                    "normwise backward error must remain scale invariant");
+            assertEquals(1.0, decomposition.componentwiseBackwardError(rhs, candidate),
+                    1.0e-14, "componentwise backward error must remain scale invariant");
+        }
+    }
+
+    @Test void solveAssessmentCombinesBackwardErrorConditionAndGrowthDiagnostics() {
+        Matrix matrix = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Vector rhs = Vector.of(7.0, 1.0);
+        Vector approximate = Vector.of(2.0, -0.9);
+
+        LUSolveQuality quality = decomposition.assessSolve(rhs, approximate);
+
+        assertTrue(quality.normwiseBackwardError() > 0.0);
+        assertTrue(quality.componentwiseBackwardError() > 0.0);
+        assertTrue(quality.estimatedConditionNumber1() >= 1.0);
+        assertTrue(quality.pivotGrowthFactor() >= 1.0);
+        assertEquals(quality.estimatedConditionNumber1() * quality.normwiseBackwardError(),
+                quality.conditionAmplifiedBackwardError(), 1.0e-15);
+    }
+
+    @Test void solveAssessmentRemainsScaleInvariantAcrossExtremeFiniteScales() {
+        Matrix base = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        Vector rhs = Vector.of(7.0, 1.0);
+        Vector candidate = Vector.of(2.0, -0.9);
+        LUSolveQuality reference = LUDecomposition.factor(base).assessSolve(rhs, candidate);
+
+        for (double scale : new double[]{1.0e-200, 1.0e200}) {
+            Matrix scaled = base.scale(scale);
+            Vector scaledRhs = rhs.scale(scale);
+            LUSolveQuality actual = LUDecomposition.factor(scaled).assessSolve(scaledRhs, candidate);
+
+            assertEquals(reference.normwiseBackwardError(), actual.normwiseBackwardError(), 1.0e-14);
+            assertEquals(reference.componentwiseBackwardError(),
+                    actual.componentwiseBackwardError(), 1.0e-14);
+            assertEquals(reference.estimatedConditionNumber1(),
+                    actual.estimatedConditionNumber1(), 1.0e-12);
+            assertEquals(reference.pivotGrowthFactor(), actual.pivotGrowthFactor(), 1.0e-14);
+            assertEquals(reference.conditionAmplifiedBackwardError(),
+                    actual.conditionAmplifiedBackwardError(), 1.0e-12);
+        }
+    }
+
+    @Test void multiRightHandSideAssessmentMatchesIndependentColumnAssessments() {
+        Matrix matrix = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Matrix rhs = Matrix.of(new double[][]{{7.0, 1.0}, {1.0, 8.0}});
+        Matrix candidates = Matrix.of(new double[][]{{2.0, 0.1}, {-0.9, 2.5}});
+
+        java.util.List<LUSolveQuality> assessments = decomposition.assessSolve(rhs, candidates);
+
+        assertEquals(2, assessments.size());
+        for (int column = 0; column < assessments.size(); column++) {
+            LUSolveQuality expected = decomposition.assessSolve(
+                    Vector.of(rhs.get(0, column), rhs.get(1, column)),
+                    Vector.of(candidates.get(0, column), candidates.get(1, column)));
+            LUSolveQuality actual = assessments.get(column);
+            assertEquals(expected.normwiseBackwardError(), actual.normwiseBackwardError(), 1.0e-15);
+            assertEquals(expected.componentwiseBackwardError(), actual.componentwiseBackwardError(), 1.0e-15);
+            assertEquals(expected.estimatedConditionNumber1(), actual.estimatedConditionNumber1(), 0.0);
+            assertEquals(expected.pivotGrowthFactor(), actual.pivotGrowthFactor(), 0.0);
+            assertEquals(expected.conditionAmplifiedBackwardError(),
+                    actual.conditionAmplifiedBackwardError(), 1.0e-15);
+        }
+        assertThrows(UnsupportedOperationException.class,
+                () -> assessments.add(assessments.get(0)));
+    }
+
+    @Test void multiRightHandSideAssessmentValidatesMatrixShapes() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
+        Matrix twoRows = Matrix.identity(2);
+        Matrix oneRow = Matrix.of(new double[][]{{1.0}});
+        Matrix oneColumn = Matrix.of(new double[][]{{1.0}, {2.0}});
+
+        assertThrows(NullPointerException.class,
+                () -> decomposition.assessSolve(null, twoRows));
+        assertThrows(NullPointerException.class,
+                () -> decomposition.assessSolve(twoRows, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.assessSolve(oneRow, oneRow));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.assessSolve(twoRows, oneColumn));
+    }
+
+    @Test void solveAssessmentHandlesExactSolutionsAndValidatesInputs() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
+        Vector exact = Vector.of(2.0, -1.0);
+        LUSolveQuality quality = decomposition.assessSolve(exact, exact);
+        assertEquals(0.0, quality.normwiseBackwardError(), 0.0);
+        assertEquals(0.0, quality.componentwiseBackwardError(), 0.0);
+        assertEquals(0.0, quality.conditionAmplifiedBackwardError(), 0.0);
+        assertThrows(NullPointerException.class,
+                () -> decomposition.assessSolve(null, exact));
+        assertThrows(NullPointerException.class,
+                () -> decomposition.assessSolve(exact, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.assessSolve(Vector.of(1.0), exact));
     }
 
     @Test void validatesInputsForPublicResidualDiagnostics() {
@@ -827,5 +946,28 @@ class LUDecompositionTest {
         assertTrue(result.converged());
     }
 
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
+    @Test void infinityConditionDiagnosticsRemainScaleInvariantAcrossExtremeFiniteScales() {
+        Matrix base = Matrix.of(new double[][]{
+                {4.0, 1.0, 0.5, 0.0},
+                {2.0, 3.0, 0.0, 0.25},
+                {0.5, 0.0, 2.0, 1.0},
+                {0.0, 0.25, 1.0, 2.5}
+        });
+        Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
+        LUDecomposition reference = LUDecomposition.factor(base, zeroTolerance);
+        double exact = reference.conditionNumberInfinity();
+        double estimate = reference.estimateConditionNumberInfinity();
+
+        assertTrue(Double.isFinite(exact) && exact >= 1.0);
+        assertTrue(Double.isFinite(estimate) && estimate >= 1.0);
+        assertTrue(estimate <= exact * (1.0 + 1.0e-10),
+                "the inverse-norm estimate must not exceed the exact diagnostic");
+
+        for (double scale : new double[]{1.0e-200, 1.0e200}) {
+            LUDecomposition scaled = LUDecomposition.factor(base.scale(scale), zeroTolerance);
+            assertEquals(exact, scaled.conditionNumberInfinity(), exact * 1.0e-11);
+            assertEquals(estimate, scaled.estimateConditionNumberInfinity(), estimate * 1.0e-10);
+        }
+    }
+
 }

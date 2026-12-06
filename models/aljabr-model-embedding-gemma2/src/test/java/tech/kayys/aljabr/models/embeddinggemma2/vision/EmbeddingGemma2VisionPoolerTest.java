@@ -49,8 +49,6 @@ class EmbeddingGemma2VisionPoolerTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void poolsValidRectangularGridAndLeavesPaddedSoftTokenSuffix() {
         var pooler = new EmbeddingGemma2VisionPooler(1);
         float[][] states = {
@@ -81,7 +79,6 @@ class EmbeddingGemma2VisionPoolerTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsGridDimensionsThatCannotBePartitionedIntoPoolingWindows() {
         var pooler = new EmbeddingGemma2VisionPooler(1);
         assertThrows(IllegalArgumentException.class, () -> pooler.pool(

@@ -4,18 +4,11 @@ import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ModelDescriptor;
 import tech.kayys.aljabr.spi.model.ir.TargetFormatCapability;
 import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.spi.model.ir.TransformationStep;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-<<<<<<< HEAD
-import java.util.Set;
-=======
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 /**
  * Metadata-only compatibility assessment for writing AMIR tensors as
@@ -23,22 +16,6 @@ import java.util.Set;
  * ordinary scalar dtypes.
  */
 public final class SafetensorsTargetCapability implements TargetFormatCapability {
-
-<<<<<<< HEAD
-    private static final Set<String> SUPPORTED = Set.of(
-            "BF16", "F16", "F32", "F64", "F8_E4M3", "F8_E5M2",
-            "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64", "BOOL");
-
-<<<<<<< HEAD
-=======
-    private static final Set<String> GGML_QUANTIZED = Set.of(
-            "Q1_0", "MXFP4", "NVFP4", "TQ1_0", "TQ2_0", "IQ1_M", "IQ1_S", "IQ2_XXS", "IQ2_XS", "IQ2_S", "IQ3_S", "IQ3_XXS",
-            "IQ4_NL", "IQ4_XS", "Q2_0", "Q2_K", "Q3_K", "Q4_K",
-            "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q5_K", "Q6_K", "Q8_0");
-
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
-=======
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     @Override
     public String targetFormat() {
         return "safetensors";
@@ -46,14 +23,6 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
 
     @Override
     public CompatibilityReport assess(ModelDescriptor source) {
-<<<<<<< HEAD
-        List<CompatibilityReport.Diagnostic> diagnostics = new ArrayList<>();
-        boolean partial = false;
-
-        for (TensorDescriptor tensor : source.tensors()) {
-            String type = tensor.dataType().toUpperCase(Locale.ROOT);
-            if (Set.of("IQ4_NL", "IQ4_XS", "Q2_K", "Q3_K", "Q4_K", "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q5_K", "Q6_K", "Q8_0").contains(type)) {
-=======
         AmirFormatCapabilities profile = "gguf".equalsIgnoreCase(source.sourceFormat())
                 ? AmirFormatCapabilities.safetensorsFromGguf() : AmirFormatCapabilities.safetensors();
         List<CompatibilityReport.Diagnostic> diagnostics = new ArrayList<>(
@@ -73,69 +42,17 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
             String type = tensor.dataType().toUpperCase(Locale.ROOT);
             String path = "/tensors/" + pointerSegment(tensor.name()) + "/dataType";
             if (SafetensorsTensorEncodingRegistry.isDequantized(type)) {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 diagnostics.add(new CompatibilityReport.Diagnostic(
                         CompatibilityReport.Severity.WARNING,
                         "GGML_QUANTIZATION_DEQUANTIZED",
                         "Tensor '" + tensor.name() + "' will be dequantized to F32; quantized storage "
-<<<<<<< HEAD
-                                + "and exact quantized values are not preserved."));
-                partial = true;
-            } else if (!SUPPORTED.contains(type)) {
-=======
                                 + "and exact quantized values are not preserved.",
                         path));
             } else if (!SafetensorsTensorEncodingRegistry.supports(type)) {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 diagnostics.add(new CompatibilityReport.Diagnostic(
                         CompatibilityReport.Severity.ERROR,
                         "SAFETENSORS_DTYPE_UNSUPPORTED",
                         "Tensor '" + tensor.name() + "' uses '" + tensor.dataType()
-<<<<<<< HEAD
-                                + "'. No verified Safetensors conversion decoder is available."));
-            }
-        }
-
-        boolean hasFlattenedLegacyMetadata = source.extensions().keySet().stream()
-                .anyMatch(key -> key.startsWith("gguf.metadata."));
-        if (hasFlattenedLegacyMetadata) {
-            diagnostics.add(new CompatibilityReport.Diagnostic(
-                    CompatibilityReport.Severity.WARNING,
-                    "GGUF_TYPED_METADATA_FLATTENED",
-                    "Legacy AMIR descriptors contain rendered GGUF metadata strings without their original types."));
-            partial = true;
-        }
-
-        boolean hasOpaqueExtensions = !source.extensions().isEmpty()
-                || source.tensors().stream().anyMatch(tensor -> !tensor.extensions().isEmpty());
-        if (hasOpaqueExtensions && !"gguf".equalsIgnoreCase(source.sourceFormat())) {
-            diagnostics.add(new CompatibilityReport.Diagnostic(
-                    CompatibilityReport.Severity.INFO,
-                    "OPAQUE_METADATA_REQUIRES_MAPPING",
-                    "This conversion path does not preserve all opaque source extensions."));
-            partial = true;
-        }
-
-        if ("unknown".equalsIgnoreCase(source.architecture())) {
-            diagnostics.add(new CompatibilityReport.Diagnostic(
-                    CompatibilityReport.Severity.WARNING,
-                    "ARCHITECTURE_UNSPECIFIED",
-                    "Safetensors can store the tensor inventory, but architecture configuration is unavailable."));
-            partial = true;
-        }
-
-        if (source.graphCollection().isPresent()
-                || source.assetCollection().isPresent() || source.componentCollection().isPresent()) {
-            diagnostics.add(new CompatibilityReport.Diagnostic(
-                    CompatibilityReport.Severity.WARNING,
-                    "AMIR_TYPED_LAYER_NOT_REPRESENTABLE",
-                    "Safetensors preserves the typed architecture descriptor, but cannot encode computation "
-                            + "graphs, assets, or components."));
-            partial = true;
-        }
-
-        boolean unsupported = diagnostics.stream().anyMatch(d -> d.severity() == CompatibilityReport.Severity.ERROR);
-=======
                                 + "'. No verified Safetensors conversion decoder is available.",
                         path));
             }
@@ -250,7 +167,6 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
                 diagnostic -> diagnostic.severity() == CompatibilityReport.Severity.ERROR);
         boolean partial = diagnostics.stream().anyMatch(
                 diagnostic -> diagnostic.severity() == CompatibilityReport.Severity.WARNING);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return new CompatibilityReport(
                 unsupported ? CompatibilityReport.ConversionFidelity.UNSUPPORTED
                         : partial ? CompatibilityReport.ConversionFidelity.PARTIAL

@@ -317,9 +317,6 @@ public class SafetensorShardLoader {
         /** FFM loader used to open additional shards on demand. */
         private final SafetensorFFMLoader ffmLoader;
 
-<<<<<<< HEAD
-        private volatile boolean closed = false;
-=======
         /** Guards public session access after the caller closes its owner reference. */
         private volatile boolean ownerClosed = false;
 
@@ -328,7 +325,6 @@ public class SafetensorShardLoader {
 
         /** One initial reference belongs to the session creator. */
         private int references = 1;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         // Single-file constructor
         private SafetensorShardSession(SafetensorLoadResult single) {
@@ -356,8 +352,6 @@ public class SafetensorShardLoader {
             return new SafetensorShardSession(index, loader);
         }
 
-<<<<<<< HEAD
-=======
         /**
          * Retain the mapped shard resources beyond this session owner's lifetime.
          *
@@ -382,7 +376,6 @@ public class SafetensorShardLoader {
             return resourcesClosed;
         }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         // ── AccelTensor access ─────────────────────────────────────────────────────
 
         /**
@@ -439,12 +432,6 @@ public class SafetensorShardLoader {
 
         @Override
         public void close() {
-<<<<<<< HEAD
-            if (closed)
-                return;
-            closed = true;
-
-=======
             synchronized (this) {
                 if (ownerClosed) {
                     return;
@@ -472,7 +459,6 @@ public class SafetensorShardLoader {
         }
 
         private void closeMappedResources() {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             if (singleFile) {
                 safeClose(singleResult);
             } else {
@@ -482,10 +468,6 @@ public class SafetensorShardLoader {
         }
 
         private void checkOpen() {
-<<<<<<< HEAD
-            if (closed)
-                throw new IllegalStateException("SafetensorShardSession is closed.");
-=======
             if (ownerClosed || resourcesClosed) {
                 throw new IllegalStateException("SafetensorShardSession is closed.");
             }
@@ -517,7 +499,6 @@ public class SafetensorShardLoader {
             public boolean isClosed() {
                 return released.get();
             }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
 
         private static void safeClose(AutoCloseable c) {
@@ -534,13 +515,9 @@ public class SafetensorShardLoader {
                     + (singleFile ? "file=" + singleResult.filePath()
                             : "shards=" + shardIndex.shardCount()
                                     + ", tensors=" + shardIndex.tensorCount())
-<<<<<<< HEAD
-                    + ", closed=" + closed
-=======
                     + ", ownerClosed=" + ownerClosed
                     + ", resourcesClosed=" + resourcesClosed
                     + ", references=" + references
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     + '}';
         }
     }

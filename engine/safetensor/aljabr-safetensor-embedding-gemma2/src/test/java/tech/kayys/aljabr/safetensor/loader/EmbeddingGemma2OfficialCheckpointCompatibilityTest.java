@@ -14,18 +14,12 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
-<<<<<<< HEAD
-import tech.kayys.aljabr.models.embeddinggemma2.config.EmbeddingGemma2VisionConfig;
-import tech.kayys.aljabr.models.embeddinggemma2.vision.EmbeddingGemma2VisionImagePipeline;
-import tech.kayys.aljabr.models.embeddinggemma2.vision.EmbeddingGemma2VisionImageProcessor;
-=======
 import tech.kayys.aljabr.models.embeddinggemma2.config.EmbeddingGemma2AudioConfig;
 import tech.kayys.aljabr.models.embeddinggemma2.config.EmbeddingGemma2Config;
 import tech.kayys.aljabr.models.embeddinggemma2.config.EmbeddingGemma2VisionConfig;
 import tech.kayys.aljabr.models.embeddinggemma2.vision.EmbeddingGemma2VisionImagePipeline;
 import tech.kayys.aljabr.models.embeddinggemma2.vision.EmbeddingGemma2VisionImageProcessor;
 import tech.kayys.aljabr.safetensor.embeddinggemma2.EmbeddingGemma2AudioSafetensorLoader;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.safetensor.embeddinggemma2.EmbeddingGemma2VisionSafetensorLoader;
 
 /**
@@ -43,11 +37,8 @@ import tech.kayys.aljabr.safetensor.embeddinggemma2.EmbeddingGemma2VisionSafeten
 class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
     private static final String CHECKPOINT_ENV = "ALJABR_EMBEDDING_GEMMA2_CHECKPOINT";
     private static final String FORWARD_ENV = "ALJABR_EMBEDDING_GEMMA2_RUN_FORWARD";
-<<<<<<< HEAD
-=======
     private static final String AUDIO_FORWARD_ENV = "ALJABR_EMBEDDING_GEMMA2_RUN_AUDIO_FORWARD";
     private static final String OFFICIAL_MODEL_REVISION = "914f7f89142e33e77833254d9c9b90c3cef7303b";
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     @Test
     void mapsPublishedCheckpointAndBuildsImagePipeline() throws Exception {
@@ -56,8 +47,6 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void mapsPublishedAudioCheckpointAndBuildsAudioEncoder() throws Exception {
         Path checkpoint = configuredCheckpoint();
         Path directory = checkpoint.getParent();
@@ -228,35 +217,10 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void executesOfficialCheckpointThroughRealImagePipeline() throws Exception {
         Assumptions.assumeTrue("true".equalsIgnoreCase(System.getenv(FORWARD_ENV)),
                 () -> "Set " + FORWARD_ENV + "=true to run the full official-checkpoint vision forward pass");
 
-<<<<<<< HEAD
-        EmbeddingGemma2VisionImagePipeline pipeline = loadPipeline(configuredCheckpoint());
-        EmbeddingGemma2VisionImageProcessor.RgbImage image = gradientImage(16, 16);
-
-        int expectedSoftTokens = pipeline.preprocess(List.of(image)).numSoftTokensPerImage()[0];
-        float[][] features = pipeline.encode(image);
-
-        assertEquals(expectedSoftTokens, features.length,
-                "vision output must preserve the processor's actual per-image soft-token count");
-        assertTrue(features.length > 0, "vision output must contain image tokens");
-        assertTrue(features[0].length > 0, "vision output must use the configured text hidden size");
-
-        boolean hasNonZeroFeature = false;
-        for (float[] token : features) {
-            assertEquals(features[0].length, token.length, "all image tokens must have the same text width");
-            for (float value : token) {
-                assertTrue(Float.isFinite(value), "official checkpoint output must be finite");
-                hasNonZeroFeature |= Math.abs(value) > 1e-7f;
-            }
-        }
-        assertTrue(hasNonZeroFeature, "official checkpoint must produce non-zero image features");
-    }
-
-=======
         LoadedPipeline loaded = loadPipeline(configuredCheckpoint());
         EmbeddingGemma2VisionImagePipeline pipeline = loaded.pipeline();
         List<EmbeddingGemma2VisionImageProcessor.RgbImage> images = List.of(
@@ -357,7 +321,6 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
         assertTrue(hasNonZeroFeature,
                 "official checkpoint image " + imageIndex + " must produce non-zero image features");
     }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static Path configuredCheckpoint() {
         String configuredPath = System.getenv(CHECKPOINT_ENV);
         Assumptions.assumeTrue(configuredPath != null && !configuredPath.isBlank(),
@@ -369,11 +332,7 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
         return checkpoint;
     }
 
-<<<<<<< HEAD
-    private static EmbeddingGemma2VisionImagePipeline loadPipeline(Path checkpoint) throws Exception {
-=======
     private static LoadedPipeline loadPipeline(Path checkpoint) throws Exception {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         Path directory = checkpoint.getParent();
         Path modelConfigPath = directory.resolve("config.json");
         Path processorConfigPath = directory.resolve("processor_config.json");
@@ -392,12 +351,6 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
         int textHiddenSize = textConfig.path("hidden_size").asInt(0);
         assertTrue(textHiddenSize > 0, "text_config.hidden_size must be positive");
 
-<<<<<<< HEAD
-        return new EmbeddingGemma2VisionSafetensorLoader(testShardLoader(json))
-                .load(checkpoint, visionConfig, textHiddenSize, 1e-6f);
-    }
-
-=======
         EmbeddingGemma2VisionImagePipeline pipeline =
                 new EmbeddingGemma2VisionSafetensorLoader(testShardLoader(json))
                         .load(checkpoint, visionConfig, textHiddenSize, 1e-6f);
@@ -406,7 +359,6 @@ class EmbeddingGemma2OfficialCheckpointCompatibilityTest {
 
     private record LoadedPipeline(EmbeddingGemma2VisionImagePipeline pipeline, int textHiddenSize) {}
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     /**
      * Builds the same loader graph as CDI for this plain JUnit test. The
      * production loader beans use field injection, so constructing only the

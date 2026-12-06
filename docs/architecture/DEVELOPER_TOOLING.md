@@ -496,8 +496,6 @@ Probe context contains only a generated correlation ID, operation/component iden
 ### Validation status
 
 Tests cover successful probe ordering relative to model loading and failed-probe privacy. CI must validate compilation and the selection/fallback behavior; no passing validation is claimed until the workflow completes.
-<<<<<<< HEAD
-=======
 
 
 ## 21. GGUF engine shutdown cleanup reliability — implementation slice 8
@@ -570,4 +568,3 @@ Eviction, TTL expiry, explicit invalidation and application shutdown detach and 
 The legacy `loadCached(path)` / `getOrLoad(path, loader)` bare-result methods remain temporarily for source compatibility. They do not protect consumers against concurrent eviction and must not be used for new code. Migrate consumers to the lease API before removing the compatibility methods.
 
 Regression coverage verifies that eviction, invalidation and shutdown preserve active tensor reads, and that final lease release closes the result. Cache locks protect lookup and detachment only; mapped-resource cleanup happens after leaving the cache monitor.
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563

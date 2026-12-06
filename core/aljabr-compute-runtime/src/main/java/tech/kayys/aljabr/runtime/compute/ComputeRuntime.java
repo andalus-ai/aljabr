@@ -17,10 +17,7 @@ import tech.kayys.aljabr.spi.provider.ProviderContext;
 import tech.kayys.aljabr.spi.provider.ProviderDiscovery;
 import tech.kayys.aljabr.spi.provider.ProviderDiscoveryResult;
 import tech.kayys.aljabr.spi.provider.ProviderException;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.spi.provider.OperationSupportDescriptor;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 /**
  * Owns provider initialization and the device session backing a selected compute backend.
@@ -208,8 +205,6 @@ public final class ComputeRuntime implements AutoCloseable {
         return backendId;
     }
 
-<<<<<<< HEAD
-=======
     /**
      * Queries the selected provider session for support of an operation under
      * caller-supplied constraints.
@@ -236,7 +231,6 @@ public final class ComputeRuntime implements AutoCloseable {
         return session.operationSupport(operationId, Map.copyOf(constraints));
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     @Override
     public synchronized void close() {
         if (closed) {
