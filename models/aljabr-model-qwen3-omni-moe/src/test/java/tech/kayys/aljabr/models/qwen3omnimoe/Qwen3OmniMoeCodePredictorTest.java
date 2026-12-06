@@ -66,7 +66,7 @@ class Qwen3OmniMoeCodePredictorTest {
         Map<String, Tensor> result = new LinkedHashMap<>();
         for (int group = 0; group < 2; group++) {
             result.put("code_predictor.model.codec_embedding." + group + ".weight",
-                    TensorFactory.zeros(backend, 5, 4));
+                    TensorFactory.zeros(backend, 5, 6));
             result.put("code_predictor.lm_head." + group + ".weight",
                     TensorFactory.zeros(backend, 5, 4));
         }
