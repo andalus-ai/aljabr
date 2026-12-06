@@ -737,12 +737,6 @@ public final class LUDecomposition {
     }
 
     /**
-     * Maximum componentwise backward error:
-     * max_i |r_i| / (|b_i| + sum_j |a_ij| |x_j|).
-     * Log-sum-exp accumulation keeps denominator evaluation finite even when
-     * individual absolute products or their sum exceed the double range.
-     */
-    /**
      * Assesses a candidate solution using backward error, estimated conditioning,
      * and LU element growth diagnostics.
      *
@@ -759,8 +753,9 @@ public final class LUDecomposition {
     public LUSolveQuality assessSolve(Vector rightHandSide, Vector solution) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
         Objects.requireNonNull(solution, "solution");
-        double normwiseError = backwardError(rightHandSide, solution);
-        double componentwiseError = componentwiseBackwardError(rightHandSide, solution);
+        Vector residual = residual(rightHandSide, solution);
+        double normwiseError = backwardError(rightHandSide, solution, residual);
+        double componentwiseError = componentwiseBackwardError(rightHandSide, solution, residual);
         double conditionEstimate = estimateConditionNumber1();
         double amplifiedError = multiplyNonNegative(conditionEstimate, normwiseError);
         return new LUSolveQuality(normwiseError, componentwiseError,
@@ -785,7 +780,12 @@ public final class LUDecomposition {
      * @return maximum componentwise backward error
      */
     public double componentwiseBackwardError(Vector rightHandSide, Vector solution) {
-        Vector residual = residual(rightHandSide, solution);
+        return componentwiseBackwardError(rightHandSide, solution,
+                residual(rightHandSide, solution));
+    }
+
+    private double componentwiseBackwardError(
+            Vector rightHandSide, Vector solution, Vector residual) {
         double maximum = 0.0;
         for (int row = 0; row < size(); row++) {
             double residualValue = Math.abs(residual.get(row));
@@ -825,7 +825,10 @@ public final class LUDecomposition {
      * @return normwise backward error
      */
     public double backwardError(Vector rightHandSide, Vector solution) {
-        Vector residual = residual(rightHandSide, solution);
+        return backwardError(rightHandSide, solution, residual(rightHandSide, solution));
+    }
+
+    private double backwardError(Vector rightHandSide, Vector solution, Vector residual) {
         double logResidualNorm = Double.NEGATIVE_INFINITY;
         double logRightHandSideNorm = Double.NEGATIVE_INFINITY;
         double logSolutionNorm = Double.NEGATIVE_INFINITY;
