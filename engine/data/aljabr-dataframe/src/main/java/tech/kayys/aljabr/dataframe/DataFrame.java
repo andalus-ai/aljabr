@@ -152,6 +152,58 @@ public final class DataFrame {
         return List.copyOf(values);
     }
 
+    /** Returns one row for each distinct complete row, retaining first-seen order. */
+    public DataFrame distinct() {
+        return dropDuplicates(columnNames().toArray(String[]::new));
+    }
+
+    /**
+     * Retains the first row for each key tuple. An empty subset means all columns.
+     * Null values participate in keys and compare equal to other nulls.
+     */
+    public DataFrame dropDuplicates(String... keyColumns) {
+        Objects.requireNonNull(keyColumns, "keyColumns");
+        String[] keys = keyColumns.length == 0 ? columnNames().toArray(String[]::new) : keyColumns.clone();
+        java.util.LinkedHashSet<String> unique = new java.util.LinkedHashSet<>();
+        for (String key : keys) {
+            column(key);
+            if (!unique.add(key)) throw new IllegalArgumentException("Duplicate distinct key: " + key);
+        }
+        Map<List<Object>, Integer> firstRows = new LinkedHashMap<>();
+        for (int row = 0; row < rowCount; row++)
+            firstRows.putIfAbsent(RowKey.of(this, keys, row), row);
+        return take(firstRows.values().stream().mapToInt(Integer::intValue).toArray());
+    }
+
+    /**
+     * Counts each value, including null, in first-seen order. The result columns
+     * are "value" (with the source logical type) and "count" (INT64).
+     */
+    public DataFrame valueCounts(String columnName) {
+        Series values = column(columnName);
+        Map<List<Object>, Integer> positions = new LinkedHashMap<>();
+        List<Integer> firstRows = new java.util.ArrayList<>();
+        List<Long> counts = new java.util.ArrayList<>();
+        String[] key = {columnName};
+        for (int row = 0; row < rowCount; row++) {
+            List<Object> tuple = RowKey.of(this, key, row);
+            Integer position = positions.get(tuple);
+            if (position == null) {
+                positions.put(tuple, firstRows.size());
+                firstRows.add(row);
+                counts.add(1L);
+            } else {
+                counts.set(position, Math.addExact(counts.get(position), 1L));
+            }
+        }
+        int[] selection = firstRows.stream().mapToInt(Integer::intValue).toArray();
+        long[] countValues = new long[counts.size()];
+        for (int i = 0; i < counts.size(); i++) countValues[i] = counts.get(i);
+        return DataFrame.of(
+                new Series("value", values.take(selection).values()),
+                Series.of("count", countValues));
+    }
+
     /** Groups rows by one or more columns, preserving first-seen group order. */
     public GroupedDataFrame groupBy(String... keyColumns) {
         Objects.requireNonNull(keyColumns, "keyColumns");
