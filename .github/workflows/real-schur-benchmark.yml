@@ -1,0 +1,45 @@
+name: Real Schur JMH Benchmark
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  real-schur-benchmark:
+    name: Real Schur JMH (Java 25)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout aljabr
+        uses: actions/checkout@v4
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Run real Schur benchmark
+        shell: bash
+        env:
+          GRADLE_OPTS: -Xmx3G
+        run: |
+          set -euo pipefail
+          mkdir -p plugins/ml/aljabr-linear-algebra/build/reports/jmh
+          ./gradlew --no-daemon --stacktrace \
+            :plugins:ml:aljabr-linear-algebra:jmh \
+            -Pjmh.include=RealSchurSolverBenchmark \
+            -Pjmh.result=json \
+            -Pjmh.output=plugins/ml/aljabr-linear-algebra/build/reports/jmh/real-schur.json
+
+      - name: Upload JMH results
+        uses: actions/upload-artifact@v4
+        with:
+          name: real-schur-jmh-results
+          path: plugins/ml/aljabr-linear-algebra/build/reports/jmh/real-schur.json
+          if-no-files-found: error
+          retention-days: 30
