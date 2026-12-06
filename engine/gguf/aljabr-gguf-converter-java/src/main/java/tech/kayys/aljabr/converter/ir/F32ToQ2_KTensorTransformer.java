@@ -92,6 +92,9 @@ final class F32ToQ2_KTensorTransformer implements GgufTensorPayloadTransformer {
 
             float storedScale = Float.float16ToFloat(halfScale);
             float storedMinimum = Float.float16ToFloat(halfMinimum);
+            if (!Float.isFinite(storedScale) || !Float.isFinite(storedMinimum)) {
+                throw new IOException("Q2_K super-block scale or minimum overflows F16");
+            }
             for (int group = 0; group < GROUP_COUNT; group++) {
                 int metadata = packedScales[group] & 0xff;
                 float groupScale = storedScale * (metadata & 0x0f);
