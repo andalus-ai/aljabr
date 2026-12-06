@@ -113,15 +113,11 @@ public final class DataFrame {
         int[] rightSelection = rightRows.stream().mapToInt(Integer::intValue).toArray();
         LinkedHashMap<String, Series> output = new LinkedHashMap<>();
         for (String name : columnNames()) {
-            int[] selection = leftSelection;
-            if (unique.contains(name)) {
-                selection = leftSelection.clone();
-                for (int i = 0; i < selection.length; i++)
-                    if (selection[i] < 0) selection[i] = rightSelection[i];
-                output.put(name, new Series(name, ColumnOps.takeNullable(column(name).values(), selection)));
-            } else {
-                output.put(name, new Series(name, ColumnOps.takeNullable(column(name).values(), selection)));
-            }
+            Column values = unique.contains(name)
+                    ? ColumnOps.takeCoalesced(column(name).values(), right.column(name).values(),
+                            leftSelection, rightSelection)
+                    : ColumnOps.takeNullable(column(name).values(), leftSelection);
+            output.put(name, new Series(name, values));
         }
         for (String name : right.columnNames()) {
             if (unique.contains(name)) continue;
