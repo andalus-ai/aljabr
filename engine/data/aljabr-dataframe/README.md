@@ -2,7 +2,7 @@
 
 A dependency-light, immutable, in-memory columnar data API for scientific and ML workflows. No Tensor, NN, model-format, GPU, or storage-provider dependency is required.
 
-## Initial core
+## Core
 
 - Ordered named columns and typed Series.
 - Primitive-backed FLOAT64 and INT64 columns, bit-packed BOOLEAN columns, and reference-backed STRING columns.
@@ -10,6 +10,22 @@ A dependency-light, immutable, in-memory columnar data API for scientific and ML
 - Construction, inspection, projection, column replacement/removal, row filtering, stable sorting, and slicing.
 - Defensive copies at public array boundaries; transformations produce independent column storage.
 - Null entries in boolean filter masks are treated as false.
+
+## Grouping and aggregation
+
+```java
+var counts = frame.groupBy("region", "category").countRows();
+var totals = frame.groupBy("region").sum("revenue");
+var averages = frame.groupBy("region").mean("revenue");
+```
+
+- Groups retain first-seen order; multiple keys are supported.
+- Null key values form valid groups.
+- countRows() counts source rows; count(column) counts non-null values.
+- Aggregations ignore null input values. An all-null sum or mean is null; a count is zero.
+- INT64 sums use checked arithmetic and throw ArithmeticException on overflow.
+- FLOAT64 sums and means use compensated accumulation. Means are FLOAT64.
+- Aggregate output names are row_count, <column>_count, <column>_sum, and <column>_mean.
 
 ## Example
 
@@ -22,6 +38,10 @@ var selected = frame.filter(row -> (double) row.get("score") >= 0.9)
     .select("id", "label").sortBy("id", true);
 ```
 
+## JDK and representation strategy
+
+The API targets the project's supported JDK baseline without requiring preview features. Valhalla value objects may later benefit internal key tuples, compact descriptors, and other high-volume value carriers. Adoption must wait for stable language/runtime support and demonstrate measured allocation or locality gains. Public API contracts will not depend on preview-only representations. The current implementation favors ordinary Java types and explicit primitive column storage.
+
 ## Scope and semantics
 
-This first release is eager and in-memory, not a claim of full pandas compatibility. Grouping/aggregation, joins, index semantics, CSV/Parquet/Arrow adapters, chunked/streaming execution, and Tensor interop will be added as separately testable extensions. The core stays small and independently installable.
+This is an eager in-memory foundation, not a claim of full pandas compatibility. Joins, index semantics, CSV/Parquet/Arrow adapters, chunked/streaming execution, and Tensor interop remain separately testable extensions. The core stays small and independently installable.
