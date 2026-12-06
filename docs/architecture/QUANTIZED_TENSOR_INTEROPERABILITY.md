@@ -22,7 +22,7 @@ Q3_K uses 256-value super-blocks stored in 110 bytes:
 - Group scales use the GGML Q3 reference quantizer and are packed as signed six-bit values.
 - The Java encoder streams one super-block at a time and rejects incomplete blocks and non-finite F32 values.
 
-The Q3_K byte layout and reference algorithm are pinned to llama.cpp revision `a274a3948fa5c917d54a3f28fe8af74bca513688`. Reference parity tests are required before treating this encoder as production-validated.
+The Q2_K and Q3_K byte layouts and reference algorithms are pinned to llama.cpp revision `a274a3948fa5c917d54a3f28fe8af74bca513688`. Reference parity tests are required before treating this encoder as production-validated.
 
 ## Ownership
 
