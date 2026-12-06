@@ -200,3 +200,22 @@ Each layer factory retains its own parameter handles, and the stack factory
 assembles the configured layer count without changing the caller's ownership.
 
 Reference implementation: [Hugging Face Qwen3-Omni audio encoder](https://github.com/huggingface/transformers/blob/main/src/transformers/models/qwen3_omni_moe/modular_qwen3_omni_moe.py).
+
+
+## Qwen3-Omni residual code prediction
+
+The code-predictor path is split into three independently testable pieces:
+
+- `Qwen3OmniMoeCodePredictorLayer` implements one Qwen decoder block.
+- `Qwen3OmniMoeCodePredictor` owns the residual-code embedding tables, Talker-to-predictor projection, decoder stack, final normalization, and per-codebook logits heads.
+- `Qwen3OmniMoeCodePredictorGenerator` owns the frame-local autoregressive loop. It accepts the already-generated first code, its embedding from the Talker's codec embedding table, and the final Talker hidden state.
+
+The generator follows the short-sequence re-prefill strategy. It projects the Talker hidden state and first-code embedding into predictor width, runs the predictor, samples residual group 1, embeds that code using residual embedding table 0, projects and appends it, then repeats for the remaining groups. Each step recomputes the full short prefix; no KV cache or persistent cross-request state is introduced.
+
+Sampling is an injected `CodePredictorSampler`. `GreedyCodePredictorSampler` is the portable baseline and currently materializes a one-row logits tensor on the host. Backend-native stochastic/top-k/top-p implementations can be added behind the same contract without coupling sampling policy to the model stack.
+
+The residual-code embedding tables use Talker hidden width, while decoder layers and vocabulary heads use predictor hidden width; `small_to_mtp_projection` bridges those dimensions. Keep the Talker layer-0 codec embedding outside the predictor checkpoint module because it belongs to the main Talker model.
+
+The current generator supports one frame at a time. It does not implement batched frame scheduling, Talker token generation, Code2Wav, streaming sessions, cancellation, or full-duplex behavior. AQLI may later orchestrate frame scheduling and stream lifecycle after Aljabr exposes a validated model-level generation contract.
+
+Reference generation structure: [vLLM-Omni Qwen3 code predictor](https://github.com/vllm-project/vllm-omni/blob/main/vllm_omni/model_executor/models/common/qwen3_code_predictor.py).

@@ -26,9 +26,11 @@ public final class PivotedQRDecomposition {
     private final int columns;
     private final int rank;
     private final double threshold;
+    private final double largestDiscardedColumnNorm;
 
     private PivotedQRDecomposition(double[][] qr, double[] tau, int[] permutation,
-                                   int rows, int columns, int rank, double threshold) {
+                                   int rows, int columns, int rank, double threshold,
+                                   double largestDiscardedColumnNorm) {
         this.qr = qr;
         this.tau = tau;
         this.permutation = permutation;
@@ -36,6 +38,7 @@ public final class PivotedQRDecomposition {
         this.columns = columns;
         this.rank = rank;
         this.threshold = threshold;
+        this.largestDiscardedColumnNorm = largestDiscardedColumnNorm;
     }
 
     public static PivotedQRDecomposition factor(Matrix matrix) {
@@ -56,6 +59,7 @@ public final class PivotedQRDecomposition {
         // This is a cheap column-space scale, not the spectral norm used by SVD.
         double threshold = tolerance.absolute() + tolerance.relative() * matrix.maxColumnNorm();
         int rank = 0;
+        double largestDiscardedColumnNorm = 0.0;
 
         for (int k = 0; k < n; k++) {
             int pivot = k;
@@ -69,7 +73,10 @@ public final class PivotedQRDecomposition {
             }
             if (!Double.isFinite(largestNorm))
                 throw new ArithmeticException("non-finite trailing column norm during pivoted QR at column " + k);
-            if (largestNorm <= threshold) break;
+            if (largestNorm <= threshold) {
+                largestDiscardedColumnNorm = largestNorm;
+                break;
+            }
 
             if (pivot != k) {
                 for (int i = 0; i < m; i++) {
@@ -100,7 +107,8 @@ public final class PivotedQRDecomposition {
             }
             rank++;
         }
-        return new PivotedQRDecomposition(qr, tau, permutation, m, n, rank, threshold);
+        return new PivotedQRDecomposition(
+                qr, tau, permutation, m, n, rank, threshold, largestDiscardedColumnNorm);
     }
 
     private static double columnNorm(double[][] values, int firstRow, int rows, int column) {
@@ -125,6 +133,18 @@ public final class PivotedQRDecomposition {
      */
     public double rankThreshold() {
         return threshold;
+    }
+
+    /**
+     * Returns the largest trailing column 2-norm at the rank-stopping point.
+     *
+     * <p>This is zero when every column is retained. Otherwise it is the
+     * largest remaining residual column norm when pivot selection stopped,
+     * and therefore is less than or equal to {@link #rankThreshold()}.
+     * It is a QR residual-column diagnostic, not a singular-value estimate.</p>
+     */
+    public double largestDiscardedColumnNorm() {
+        return largestDiscardedColumnNorm;
     }
 
     /** Whether all columns are retained by the numerical-rank decision. */
@@ -319,19 +339,42 @@ public final class PivotedQRDecomposition {
     }
 
     /**
+     * Largest absolute diagonal entry among the retained pivots.
+     * Returns zero when the estimated rank is zero.
+     */
+    public double largestRetainedDiagonalMagnitude() {
+        double largest = 0.0;
+        for (int i = 0; i < rank; i++) {
+            largest = Math.max(largest, Math.abs(qr[i][i]));
+        }
+        return largest;
+    }
+
+    /**
+     * Smallest absolute diagonal entry among the retained pivots.
+     * Returns zero when the estimated rank is zero.
+     */
+    public double smallestRetainedDiagonalMagnitude() {
+        if (rank == 0) return 0.0;
+        double smallest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < rank; i++) {
+            smallest = Math.min(smallest, Math.abs(qr[i][i]));
+        }
+        return smallest;
+    }
+
+    /**
      * Returns max(|R(i,i)|)/min(|R(i,i)|) over the estimated leading rank.
-     * This inexpensive diagonal ratio is a conditioning indicator, not a
-     * rigorous condition-number estimate. Zero-rank factors return infinity.
+     *
+     * <p>This is the spread of retained pivot magnitudes, not a condition
+     * number or guaranteed bound for the condition number of A. Off-diagonal
+     * entries of R also affect conditioning. Use it as a low-cost warning
+     * signal alongside the residual and rank diagnostics. Zero-rank factors
+     * return positive infinity; the ratio may also overflow for extreme
+     * diagonal spreads.</p>
      */
     public double diagonalConditionEstimate() {
         if (rank == 0) return Double.POSITIVE_INFINITY;
-        double largest = 0.0;
-        double smallest = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < rank; i++) {
-            double diagonal = Math.abs(qr[i][i]);
-            largest = Math.max(largest, diagonal);
-            smallest = Math.min(smallest, diagonal);
-        }
-        return largest / smallest;
+        return largestRetainedDiagonalMagnitude() / smallestRetainedDiagonalMagnitude();
     }
 }
