@@ -47,6 +47,52 @@ final class ColumnOps {
         };
     }
 
+    static Column takeCoalesced(Column left, Column right, int[] leftIndices, int[] rightIndices) {
+        if (left.dataType() != right.dataType()) throw new IllegalArgumentException("Cannot coalesce different column types");
+        return switch (left.dataType()) {
+            case INT64 -> {
+                long[] values = new long[leftIndices.length];
+                BitSet nulls = new BitSet(leftIndices.length);
+                for (int i = 0; i < leftIndices.length; i++) {
+                    Column source = leftIndices[i] >= 0 ? left : right;
+                    int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
+                    if (index < 0 || source.isNull(index)) nulls.set(i);
+                    else values[i] = ((Number) source.getObject(index)).longValue();
+                }
+                yield LongColumn.nullable(values, nulls);
+            }
+            case FLOAT64 -> {
+                double[] values = new double[leftIndices.length];
+                BitSet nulls = new BitSet(leftIndices.length);
+                for (int i = 0; i < leftIndices.length; i++) {
+                    Column source = leftIndices[i] >= 0 ? left : right;
+                    int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
+                    if (index < 0 || source.isNull(index)) nulls.set(i);
+                    else values[i] = ((Number) source.getObject(index)).doubleValue();
+                }
+                yield DoubleColumn.nullable(values, nulls);
+            }
+            case BOOLEAN -> {
+                Boolean[] values = new Boolean[leftIndices.length];
+                for (int i = 0; i < leftIndices.length; i++) {
+                    Column source = leftIndices[i] >= 0 ? left : right;
+                    int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
+                    if (index >= 0 && !source.isNull(index)) values[i] = (Boolean) source.getObject(index);
+                }
+                yield BooleanColumn.nullable(values);
+            }
+            case STRING -> {
+                String[] values = new String[leftIndices.length];
+                for (int i = 0; i < leftIndices.length; i++) {
+                    Column source = leftIndices[i] >= 0 ? left : right;
+                    int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
+                    if (index >= 0 && !source.isNull(index)) values[i] = (String) source.getObject(index);
+                }
+                yield StringColumn.of(values);
+            }
+        };
+    }
+
     static Column concat(List<Series> series) {
         int size = 0;
         DataType type = series.get(0).dataType();
