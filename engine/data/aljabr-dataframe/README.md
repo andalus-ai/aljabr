@@ -40,7 +40,7 @@ var selected = frame.filter(row -> (double) row.get("score") >= 0.9)
 
 ## JDK and representation strategy
 
-The API targets the project's supported JDK baseline without requiring preview features. Valhalla value objects may later benefit internal key tuples, compact descriptors, and other high-volume value carriers. Adoption must wait for stable language/runtime support and demonstrate measured allocation or locality gains. Public API contracts will not depend on preview-only representations. The current implementation favors ordinary Java types and explicit primitive column storage.
+The project targets JDK 28. In the current JDK 28 early-access specification, Valhalla value objects (JEP 401) are a preview feature. We should experiment with them only behind an explicit opt-in build/profile and keep the default artifacts free of preview flags until the feature is finalized. Good candidates include immutable group-key tuples, compact shape/stride descriptors, and numeric metadata. Adoption requires benchmarks showing lower allocation or better locality, plus compatibility tests. Public API contracts must not depend on preview-only representations. The current implementation therefore uses ordinary Java types and explicit primitive column storage.
 
 ## Scope and semantics
 
