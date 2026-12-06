@@ -947,4 +947,29 @@ class LUDecompositionTest {
         assertTrue(result.converged());
     }
 
+
+    @Test void infinityConditionDiagnosticsRemainScaleInvariantAcrossExtremeFiniteScales() {
+        Matrix base = Matrix.of(new double[][]{
+                {4.0, 1.0, 0.5, 0.0},
+                {2.0, 3.0, 0.0, 0.25},
+                {0.5, 0.0, 2.0, 1.0},
+                {0.0, 0.25, 1.0, 2.5}
+        });
+        Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
+        LUDecomposition reference = LUDecomposition.factor(base, zeroTolerance);
+        double exact = reference.conditionNumberInfinity();
+        double estimate = reference.estimateConditionNumberInfinity();
+
+        assertTrue(Double.isFinite(exact) && exact >= 1.0);
+        assertTrue(Double.isFinite(estimate) && estimate >= 1.0);
+        assertTrue(estimate <= exact * (1.0 + 1.0e-10),
+                "the inverse-norm estimate must not exceed the exact diagnostic");
+
+        for (double scale : new double[]{1.0e-200, 1.0e200}) {
+            LUDecomposition scaled = LUDecomposition.factor(base.scale(scale), zeroTolerance);
+            assertEquals(exact, scaled.conditionNumberInfinity(), exact * 1.0e-11);
+            assertEquals(estimate, scaled.estimateConditionNumberInfinity(), estimate * 1.0e-10);
+        }
+    }
+
 }
