@@ -47,7 +47,7 @@ public final class Qwen3OmniMoeCodePredictorLayer extends NNModule {
             Qwen3OmniMoeConfig.TalkerConfig talker,
             int layerIndex,
             Map<String, Tensor> checkpointParameters) {
-        super(backendOf(checkpointParameters, layerIndex));
+        super(backendOf(talker, layerIndex, checkpointParameters));
         Objects.requireNonNull(talker, "talker");
         Objects.requireNonNull(checkpointParameters, "checkpointParameters");
         Qwen3OmniMoeConfig.CodePredictorConfig config = talker.codePredictor();
@@ -149,8 +149,14 @@ public final class Qwen3OmniMoeCodePredictorLayer extends NNModule {
         }
     }
 
-    private static ComputeBackend backendOf(Map<String, Tensor> parameters, int layerIndex) {
+    private static ComputeBackend backendOf(
+            Qwen3OmniMoeConfig.TalkerConfig talker, int layerIndex,
+            Map<String, Tensor> parameters) {
+        Objects.requireNonNull(talker, "talker");
         Objects.requireNonNull(parameters, "checkpointParameters");
+        if (layerIndex < 0 || layerIndex >= talker.codePredictor().layers()) {
+            throw new IllegalArgumentException("layerIndex is outside configured code-predictor layers");
+        }
         String key = "code_predictor.model.layers." + layerIndex + ".input_layernorm.weight";
         return Objects.requireNonNull(parameters.get(key), "Missing checkpoint parameter: " + key).backend();
     }
