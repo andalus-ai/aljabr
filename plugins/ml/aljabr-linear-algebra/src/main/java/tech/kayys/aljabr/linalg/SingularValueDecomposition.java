@@ -3,6 +3,7 @@ package tech.kayys.aljabr.linalg;
 import java.util.Arrays;
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalPrecision;
+import tech.kayys.aljabr.numerics.StableNorm;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
@@ -16,12 +17,21 @@ public final class SingularValueDecomposition {
     private final Matrix v;
     private final double[] singularValues;
     private final double rankThreshold;
+    private final Matrix originalMatrix;
+    private final int sweeps;
+    private final double finalMaxCorrelation;
+    private final double convergenceTolerance;
 
-    private SingularValueDecomposition(Matrix u, double[] singularValues, Matrix v, double rankThreshold) {
+    private SingularValueDecomposition(Matrix u, double[] singularValues, Matrix v, double rankThreshold,
+            Matrix originalMatrix, int sweeps, double finalMaxCorrelation, double convergenceTolerance) {
         this.u = u;
         this.v = v;
         this.singularValues = singularValues;
         this.rankThreshold = rankThreshold;
+        this.originalMatrix = originalMatrix;
+        this.sweeps = sweeps;
+        this.finalMaxCorrelation = finalMaxCorrelation;
+        this.convergenceTolerance = convergenceTolerance;
     }
 
     public static SingularValueDecomposition factor(Matrix matrix) {
@@ -35,12 +45,24 @@ public final class SingularValueDecomposition {
     public static SingularValueDecomposition factor(Matrix matrix, Tolerance tolerance) {
         Objects.requireNonNull(matrix, "matrix");
         Objects.requireNonNull(tolerance, "tolerance");
+        // Validate before transposing wide matrices so diagnostics always
+        // report coordinates in the caller's original matrix orientation.
+        for (int row = 0; row < matrix.rows(); row++) {
+            for (int column = 0; column < matrix.columns(); column++) {
+                double value = matrix.get(row, column);
+                if (!Double.isFinite(value)) {
+                    throw new IllegalArgumentException(
+                            "matrix entries must be finite; found " + value + " at (" + row + ", " + column + ")");
+                }
+            }
+        }
         int m = matrix.rows(), n = matrix.columns();
         if (m >= n) return factorTall(matrix, tolerance);
 
         SingularValueDecomposition transposed = factorTall(matrix.transpose(), tolerance);
         return new SingularValueDecomposition(
-                transposed.v, transposed.singularValues, transposed.u, transposed.rankThreshold);
+                transposed.v, transposed.singularValues, transposed.u, transposed.rankThreshold, matrix,
+                transposed.sweeps, transposed.finalMaxCorrelation, transposed.convergenceTolerance);
     }
 
     private static SingularValueDecomposition factorTall(Matrix matrix, Tolerance tolerance) {
@@ -52,8 +74,16 @@ public final class SingularValueDecomposition {
         // rotations are scale invariant, while the unscaled squares can
         // overflow or underflow for otherwise finite input matrices.
         double inputScale = 0.0;
-        for (double[] row : b)
-            for (double value : row) inputScale = Math.max(inputScale, Math.abs(value));
+        for (int i = 0; i < m; i++) {
+            for (int j = 0; j < n; j++) {
+                double value = b[i][j];
+                if (!Double.isFinite(value)) {
+                    throw new IllegalArgumentException(
+                            "matrix entries must be finite; found " + value + " at (" + i + ", " + j + ")");
+                }
+                inputScale = Math.max(inputScale, Math.abs(value));
+            }
+        }
         if (inputScale > 0.0) {
             for (int i = 0; i < m; i++)
                 for (int j = 0; j < n; j++) b[i][j] /= inputScale;
@@ -65,8 +95,11 @@ public final class SingularValueDecomposition {
 
         double correlationTolerance = Math.max(1.0e-15, tolerance.relative());
         boolean converged = n < 2;
+        double finalMaxCorrelation = 0.0;
+        int completedSweeps = 0;
         for (int sweep = 0; sweep < MAX_SWEEPS && !converged; sweep++) {
             boolean rotated = false;
+            double maxCorrelation = 0.0;
             for (int p = 0; p < n - 1; p++) {
                 for (int q = p + 1; q < n; q++) {
                     double alpha = 0.0, beta = 0.0, gamma = 0.0;
@@ -75,14 +108,25 @@ public final class SingularValueDecomposition {
                         beta = Math.fma(b[i][q], b[i][q], beta);
                         gamma = Math.fma(b[i][p], b[i][q], gamma);
                     }
-                    if (alpha == 0.0 || beta == 0.0
-                            || Math.abs(gamma) <= correlationTolerance * Math.sqrt(alpha) * Math.sqrt(beta)) {
-                        continue;
-                    }
+                    if (alpha == 0.0 || beta == 0.0) continue;
 
-                    double zeta = (beta - alpha) / (2.0 * gamma);
-                    double t = Math.copySign(1.0, zeta) /
-                            (Math.abs(zeta) + Math.hypot(1.0, zeta));
+                    // Divide sequentially: forming sqrt(alpha) * sqrt(beta)
+                    // can underflow even though both column norms are usable.
+                    double correlation = Math.abs(gamma) / Math.sqrt(alpha) / Math.sqrt(beta);
+                    maxCorrelation = Math.max(maxCorrelation, correlation);
+                    if (correlation <= correlationTolerance) continue;
+
+                    double difference = beta - alpha;
+                    double zeta = difference / (2.0 * gamma);
+                    // The usual Jacobi expression can overflow for nearly
+                    // orthogonal columns. In that regime t ~= gamma/(beta-alpha).
+                    double t;
+                    if (!Double.isFinite(zeta) || Math.abs(zeta) > 1.0e150) {
+                        t = gamma / difference;
+                    } else {
+                        t = Math.copySign(1.0, zeta)
+                                / (Math.abs(zeta) + Math.hypot(1.0, zeta));
+                    }
                     double c = 1.0 / Math.hypot(1.0, t);
                     double s = c * t;
                     rotateColumns(b, p, q, c, s);
@@ -90,15 +134,21 @@ public final class SingularValueDecomposition {
                     rotated = true;
                 }
             }
+            completedSweeps = sweep + 1;
+            finalMaxCorrelation = maxCorrelation;
             converged = !rotated;
         }
-        if (!converged) throw new ArithmeticException("Jacobi SVD did not converge within " + MAX_SWEEPS + " sweeps");
+        if (!converged) {
+            throw new ArithmeticException("Jacobi SVD did not converge after " + completedSweeps
+                    + " sweeps (maximum normalized column correlation="
+                    + finalMaxCorrelation + ", tolerance=" + correlationTolerance + ")");
+        }
 
         double[] norms = new double[n];
         for (int j = 0; j < n; j++) {
-            double norm = 0.0;
-            for (int i = 0; i < m; i++) norm = Math.hypot(norm, b[i][j]);
-            norms[j] = norm;
+            StableNorm norm = new StableNorm();
+            for (int i = 0; i < m; i++) norm.add(b[i][j]);
+            norms[j] = norm.value();
         }
 
         Integer[] order = new Integer[n];
@@ -108,6 +158,15 @@ public final class SingularValueDecomposition {
         double[] singularValues = new double[n];
         double[][] u = new double[m][n];
         double[][] sortedV = new double[n][n];
+        double largestSigma = norms[order[0]] * inputScale;
+        if (!Double.isFinite(largestSigma))
+            throw new ArithmeticException("singular value is outside the finite double range");
+        double threshold = tolerance.absolute() + tolerance.relative() * largestSigma;
+        // Use a machine-precision threshold for vector completion, not the
+        // user rank tolerance: factorization must still reconstruct directions
+        // that the caller merely chooses to exclude from numerical rank.
+        double normalizedCompletionThreshold = 64.0 * Math.ulp(1.0)
+                * Math.max(m, n) * norms[order[0]];
         for (int j = 0; j < n; j++) {
             int source = order[j];
 <<<<<<< HEAD
@@ -120,18 +179,26 @@ public final class SingularValueDecomposition {
 >>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             singularValues[j] = sigma;
             for (int i = 0; i < n; i++) sortedV[i][j] = v[i][source];
+<<<<<<< HEAD
             if (sigma > 0.0) {
                 for (int i = 0; i < m; i++) u[i][j] = b[i][source] / sigma;
 <<<<<<< HEAD
 =======
+=======
+            // B was divided by inputScale, so its column norm is
+            // normalizedSigma. Divide by that same normalized quantity to
+            // obtain a unit left singular vector. Using the rescaled sigma
+            // here incorrectly scales U by 1/inputScale.
+            if (normalizedSigma > normalizedCompletionThreshold && normalizedSigma > 0.0) {
+                for (int i = 0; i < m; i++) u[i][j] = b[i][source] / normalizedSigma;
+>>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
             } else {
                 completeOrthonormalColumn(u, j);
 >>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
         }
-        double threshold = tolerance.absolute() + tolerance.relative()
-                * (singularValues.length == 0 ? 0.0 : singularValues[0]);
-        return new SingularValueDecomposition(Matrix.of(u), singularValues, Matrix.of(sortedV), threshold);
+        return new SingularValueDecomposition(Matrix.of(u), singularValues, Matrix.of(sortedV), threshold, matrix,
+                completedSweeps, finalMaxCorrelation, correlationTolerance);
     }
 
 <<<<<<< HEAD
@@ -145,15 +212,21 @@ public final class SingularValueDecomposition {
         for (int basis = 0; basis < u.length; basis++) {
             double[] candidate = new double[u.length];
             candidate[basis] = 1.0;
-            for (int previous = 0; previous < column; previous++) {
-                double projection = 0.0;
-                for (int row = 0; row < u.length; row++)
-                    projection = Math.fma(u[row][previous], candidate[row], projection);
-                for (int row = 0; row < u.length; row++)
-                    candidate[row] = Math.fma(-projection, u[row][previous], candidate[row]);
+            // Re-orthogonalize twice (modified Gram-Schmidt) to limit loss
+            // of orthogonality when many basis directions have already been
+            // accepted.
+            for (int pass = 0; pass < 2; pass++) {
+                for (int previous = 0; previous < column; previous++) {
+                    double projection = 0.0;
+                    for (int row = 0; row < u.length; row++)
+                        projection = Math.fma(u[row][previous], candidate[row], projection);
+                    for (int row = 0; row < u.length; row++)
+                        candidate[row] = Math.fma(-projection, u[row][previous], candidate[row]);
+                }
             }
-            double norm = 0.0;
-            for (double value : candidate) norm = Math.hypot(norm, value);
+            StableNorm candidateNorm = new StableNorm();
+            for (double value : candidate) candidateNorm.add(value);
+            double norm = candidateNorm.value();
             if (norm > 1.0e-12) {
                 for (int row = 0; row < u.length; row++) u[row][column] = candidate[row] / norm;
                 return;
@@ -166,9 +239,34 @@ public final class SingularValueDecomposition {
     private static void rotateColumns(double[][] values, int p, int q, double c, double s) {
         for (double[] row : values) {
             double x = row[p], y = row[q];
-            row[p] = c * x - s * y;
-            row[q] = s * x + c * y;
+            // FMA performs each two-term rotation with one final rounding,
+            // reducing cancellation when singular directions are clustered.
+            row[p] = Math.fma(-s, y, c * x);
+            row[q] = Math.fma(s, x, c * y);
         }
+    }
+
+    /**
+     * Number of Jacobi sweeps completed by the factorization. A sweep is one
+     * pass over all column pairs; matrices with fewer than two columns require
+     * no sweeps.
+     */
+    public int sweeps() {
+        return sweeps;
+    }
+
+    /**
+     * Maximum normalized column correlation measured during the final sweep.
+     * A converged decomposition reports a value no greater than
+     * {@link #convergenceTolerance()}.
+     */
+    public double finalMaxCorrelation() {
+        return finalMaxCorrelation;
+    }
+
+    /** Correlation threshold used by the Jacobi convergence test. */
+    public double convergenceTolerance() {
+        return convergenceTolerance;
     }
 
     /** Thin left singular vectors, with shape m-by-min(m,n). */
@@ -184,6 +282,136 @@ public final class SingularValueDecomposition {
         int rank = 0;
         for (double value : singularValues) if (value > rankThreshold) rank++;
         return rank;
+    }
+
+    /**
+     * Absolute singular-value cutoff used to determine numerical rank and
+     * which directions are retained by the pseudoinverse.
+     */
+    public double rankThreshold() {
+        return rankThreshold;
+    }
+
+    /** Whether every singular direction in the thin decomposition is retained. */
+    public boolean isFullRank() {
+        return rank() == singularValues.length;
+    }
+
+    /**
+     * Spectral condition number of the original rectangular matrix.
+     * Returns positive infinity when the matrix is numerically rank deficient.
+     */
+    public double conditionNumber() {
+        if (!isFullRank()) return Double.POSITIVE_INFINITY;
+        return singularValues[0] / singularValues[singularValues.length - 1];
+    }
+
+    /**
+     * Condition number restricted to singular directions retained by the
+     * decomposition tolerance. Returns positive infinity when numerical rank is zero.
+     * Unlike {@link #conditionNumber()}, this remains useful for rank-deficient
+     * matrices whose retained subspace is well-conditioned.
+     */
+    public double effectiveConditionNumber() {
+        int numericalRank = rank();
+        if (numericalRank == 0) return Double.POSITIVE_INFINITY;
+        return singularValues[0] / singularValues[numericalRank - 1];
+    }
+
+    /** Dimension of the right null space under the decomposition tolerance. */
+    public int nullity() {
+        return originalMatrix.columns() - rank();
+    }
+
+    /**
+     * Materializes the tolerance-truncated Moore-Penrose pseudoinverse.
+     *
+     * <p>The returned matrix has shape {@code columns(A)-by-rows(A)} and is
+     * formed as {@code V * Sigma+ * U^T}. Singular directions at or below
+     * {@link #rankThreshold()} are omitted. Prefer {@link #solve(Matrix)} when
+     * applying the pseudoinverse to only a small number of right-hand sides,
+     * since this method allocates the full inverse matrix.</p>
+     *
+     * @return the Moore-Penrose pseudoinverse of the factored matrix
+     * @throws ArithmeticException if a retained reciprocal or result is outside
+     *         the finite {@code double} range
+     */
+    public Matrix pseudoInverse() {
+        int rows = originalMatrix.columns();
+        int columns = originalMatrix.rows();
+        double[][] inverse = new double[rows][columns];
+        for (int component = 0; component < singularValues.length; component++) {
+            double sigma = singularValues[component];
+            if (sigma <= rankThreshold) continue;
+            double reciprocal = 1.0 / sigma;
+            if (!Double.isFinite(reciprocal)) {
+                throw new ArithmeticException("pseudoinverse singular value reciprocal is outside the finite double range");
+            }
+            for (int row = 0; row < rows; row++) {
+                double scaledRightVector = v.get(row, component) * reciprocal;
+                for (int column = 0; column < columns; column++) {
+                    inverse[row][column] = Math.fma(
+                            scaledRightVector, u.get(column, component), inverse[row][column]);
+                }
+            }
+        }
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                if (!Double.isFinite(inverse[row][column])) {
+                    throw new ArithmeticException("pseudoinverse entry is outside the finite double range at ("
+                            + row + ", " + column + ")");
+                }
+            }
+        }
+        return Matrix.of(inverse);
+    }
+
+    /**
+     * Solves {@code A*X ~= B} using the tolerance-truncated Moore-Penrose
+     * pseudoinverse. Rank-deficient systems are supported and produce
+     * minimum-Euclidean-norm solutions independently for each RHS column.
+     */
+    public Matrix solve(Matrix rightHandSides) {
+        return solveWithDiagnostics(rightHandSides).solution();
+    }
+
+    /**
+     * Solves multiple right-hand sides and reports each residual norm,
+     * numerical rank, and the retained-spectrum condition estimate.
+     */
+    public SvdLeastSquaresMatrixResult solveWithDiagnostics(Matrix rightHandSides) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        if (rightHandSides.rows() != originalMatrix.rows())
+            throw new IllegalArgumentException("right-hand-side rows must equal original matrix row count");
+
+        int variables = originalMatrix.columns();
+        int rhsCount = rightHandSides.columns();
+        double[][] solution = new double[variables][rhsCount];
+        for (int j = 0; j < singularValues.length; j++) {
+            double sigma = singularValues[j];
+            if (sigma <= rankThreshold) continue;
+            for (int rhs = 0; rhs < rhsCount; rhs++) {
+                double projection = 0.0;
+                for (int row = 0; row < u.rows(); row++)
+                    projection = Math.fma(u.get(row, j), rightHandSides.get(row, rhs), projection);
+                double coefficient = projection / sigma;
+                for (int row = 0; row < variables; row++)
+                    solution[row][rhs] = Math.fma(v.get(row, j), coefficient, solution[row][rhs]);
+            }
+        }
+
+        Matrix solutionMatrix = Matrix.of(solution);
+        Matrix residual = originalMatrix.multiply(solutionMatrix).subtract(rightHandSides);
+        double[] residualNorms = new double[rhsCount];
+        for (int column = 0; column < rhsCount; column++) {
+            StableNorm norm = new StableNorm();
+            for (int row = 0; row < residual.rows(); row++) norm.add(residual.get(row, column));
+            residualNorms[column] = norm.value();
+        }
+
+        int numericalRank = rank();
+        return new SvdLeastSquaresMatrixResult(solutionMatrix, residualNorms,
+                numericalRank, effectiveConditionNumber());
     }
 
     /** Moore-Penrose least-squares solution using the tolerance-truncated pseudoinverse. */

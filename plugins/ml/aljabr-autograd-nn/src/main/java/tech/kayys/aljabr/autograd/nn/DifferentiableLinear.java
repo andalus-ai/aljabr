@@ -17,7 +17,7 @@ import tech.kayys.aljabr.core.tensor.Tensor;
  * the module and its parameters must remain alive and must not be replaced
  * while this adapter is in use.</p>
  *
- * <p>Parameter gradients are exposed as context-owned tensors. This adapter
+ * <p>Parameter gradients are exposed as borrowed values owned by their leaf tensors. This adapter
  * does not apply updates or own optimizer state.</p>
  */
 public final class DifferentiableLinear {

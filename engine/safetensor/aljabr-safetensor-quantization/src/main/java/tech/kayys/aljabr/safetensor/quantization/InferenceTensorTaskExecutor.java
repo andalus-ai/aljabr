@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ForkJoinPool;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
@@ -20,9 +21,10 @@ import java.util.function.Consumer;
  * not close an input tensor unless ownership is explicitly transferred by its
  * caller.</p>
  *
- * <p>Task failures are propagated to the caller. Per-tensor fallback behavior
- * belongs in the task itself, where the tensor name and ownership context are
- * available.</p>
+ * <p>Task failures are propagated to the caller after the submitted tasks have
+ * completed. The original runtime exception or error instance is preserved.
+ * Per-tensor fallback behavior belongs in the task itself, where the tensor
+ * name and ownership context are available.</p>
  */
 final class InferenceTensorTaskExecutor {
 
@@ -40,8 +42,23 @@ final class InferenceTensorTaskExecutor {
         int parallelism = Math.max(1,
                 Math.min(Runtime.getRuntime().availableProcessors(), snapshot.size()));
         ForkJoinPool pool = new ForkJoinPool(parallelism);
+        AtomicReference<Throwable> taskFailure = new AtomicReference<>();
         try {
-            pool.submit(() -> snapshot.parallelStream().forEach(task)).get();
+            pool.submit(() -> snapshot.parallelStream().forEach(value -> {
+                try {
+                    task.accept(value);
+                } catch (RuntimeException | Error failure) {
+                    taskFailure.compareAndSet(null, failure);
+                }
+            })).get();
+
+            Throwable failure = taskFailure.get();
+            if (failure instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            if (failure instanceof Error error) {
+                throw error;
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while quantizing inference tensors", e);

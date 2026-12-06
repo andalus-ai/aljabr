@@ -44,13 +44,18 @@ public final class OperationBackwardFunctions {
 >>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             case CAT -> OperationBackwardFunctions::cat;
             case MEAN -> OperationBackwardFunctions::mean;
+            case MAX -> OperationBackwardFunctions::max;
             case SUM -> OperationBackwardFunctions::sum;
+            case RELU -> OperationBackwardFunctions::relu;
+            case SILU -> OperationBackwardFunctions::silu;
+            case GELU -> OperationBackwardFunctions::gelu;
             case SIGMOID -> OperationBackwardFunctions::sigmoid;
             case TANH -> OperationBackwardFunctions::tanh;
             case EXP -> OperationBackwardFunctions::exp;
             case LOG -> OperationBackwardFunctions::log;
             case POW -> OperationBackwardFunctions::pow;
             case SIGN -> OperationBackwardFunctions::sign;
+            case ABS -> OperationBackwardFunctions::abs;
             case SQRT -> OperationBackwardFunctions::sqrt;
             default -> null;
         };
@@ -258,6 +263,88 @@ public final class OperationBackwardFunctions {
         }
     }
 
+    /**
+     * Global MAX routes the scalar upstream gradient to the backend-selected
+     * first winning logical element. The saved index is supplied by GraphNode
+     * metadata through the executor, not recomputed from potentially-mutated input.
+     */
+    private static Tensor[] max(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        if (arguments.length == 0) {
+            throw new UnsupportedOperationException(
+                    "MAX backward requires a recorded winning-index reduction result");
+        }
+        Tensor input = inputs.get(0);
+        if (arguments[0] instanceof Long winningIndex) {
+            return scatterMaxGradient(input, gradient, new long[] { winningIndex });
+        }
+        if (arguments.length >= 3 && arguments[2] instanceof GraphNode.AxisMaxReductionMetadata metadata) {
+            if (metadata.axis() != (int) arguments[0] || metadata.keepDim() != (boolean) arguments[1]) {
+                throw new IllegalStateException("Axis-wise MAX metadata does not match recorded operation arguments");
+            }
+            return scatterMaxGradient(input, gradient, metadata.winningIndices());
+        }
+        throw new UnsupportedOperationException("MAX backward received an unsupported reduction metadata shape");
+    }
+
+    /**
+     * Scatters each output gradient to its saved winning logical input index.
+     * Flattening both tensors preserves the output's row-major correspondence
+     * with the per-output indices regardless of keepDim.
+     */
+    private static Tensor[] scatterMaxGradient(Tensor input, Tensor gradient, long[] winningIndices) {
+        if (winningIndices.length != gradient.numel()) {
+            throw new IllegalStateException("MAX winner count " + winningIndices.length
+                    + " does not match output gradient element count " + gradient.numel());
+        }
+        if (input.numel() > Integer.MAX_VALUE) {
+            throw new UnsupportedOperationException(
+                    "MAX backward currently requires an I32-addressable input element count");
+        }
+        int[] indexValues = new int[winningIndices.length];
+        for (int i = 0; i < winningIndices.length; i++) {
+            long index = winningIndices[i];
+            if (index >= input.numel()) {
+                throw new IllegalStateException("Recorded MAX index " + index
+                        + " is outside input element count " + input.numel());
+            }
+            try {
+                indexValues[i] = Math.toIntExact(index);
+            } catch (ArithmeticException tooLarge) {
+                throw new UnsupportedOperationException(
+                        "MAX backward currently requires I32-addressable winning indices", tooLarge);
+            }
+        }
+
+        Tensor indices = TensorFactory.of(indexValues, input.backend(), indexValues.length);
+        Tensor zeroLike = null;
+        Tensor zeros = null;
+        Tensor flatGradient = null;
+        Tensor scattered = null;
+        try {
+            zeroLike = input.zerosLike();
+            zeros = zeroLike.reshape(input.numel());
+            flatGradient = gradient.reshape(winningIndices.length);
+            scattered = zeros.indexAdd(0, indices, flatGradient);
+            Tensor inputGradient = scattered.reshape(input.shape().dims());
+            scattered.release();
+            scattered = null;
+            return new Tensor[] { inputGradient };
+        } catch (RuntimeException | Error failure) {
+            if (scattered != null) {
+                try { scattered.release(); } catch (RuntimeException | Error cleanup) {
+                    failure.addSuppressed(cleanup);
+                }
+            }
+            throw failure;
+        } finally {
+            indices.release();
+            if (flatGradient != null) flatGradient.release();
+            if (zeros != null) zeros.release();
+            if (zeroLike != null) zeroLike.release();
+        }
+    }
+
     private static Tensor[] mean(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         Tensor input = inputs.get(0);
         Tensor expanded = expandReductionGradient(gradient, input, arguments);
@@ -416,6 +503,136 @@ public final class OperationBackwardFunctions {
     private static Tensor[] divideScalar(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         return new Tensor[] { gradient.div((float) arguments[0]) };
     }
+    /**
+     * ReLU is locally linear on either side of zero. The sign of the
+     * materialized output is therefore an exact 0/1 activation mask, including
+     * the conventional zero derivative at the non-positive boundary.
+     */
+    private static Tensor[] relu(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor activationMask = output.sign();
+        try {
+            return new Tensor[] { gradient.mul(activationMask) };
+        } finally {
+            activationMask.release();
+        }
+    }
+
+    /**
+     * SiLU(x) = x * sigmoid(x), hence its derivative can be expressed
+     * using the materialized output y as sigmoid(x) + y * (1 - sigmoid(x)).
+     * This keeps the rule backend-neutral and avoids recomputing SiLU.
+     */
+    private static Tensor[] silu(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor sigmoid = inputs.get(0).sigmoid();
+        Tensor zeroBase = null;
+        Tensor ones = null;
+        Tensor oneMinusSigmoid = null;
+        Tensor outputTerm = null;
+        try {
+            zeroBase = sigmoid.zerosLike();
+            ones = zeroBase.add(1.0f);
+            oneMinusSigmoid = ones.sub(sigmoid);
+            outputTerm = output.mul(oneMinusSigmoid);
+            Tensor derivative = outputTerm.add(sigmoid);
+            try {
+                return new Tensor[] { gradient.mul(derivative) };
+            } finally {
+                derivative.release();
+            }
+        } finally {
+            sigmoid.release();
+            if (zeroBase != null) zeroBase.release();
+            if (ones != null) ones.release();
+            if (oneMinusSigmoid != null) oneMinusSigmoid.release();
+            if (outputTerm != null) outputTerm.release();
+        }
+    }
+
+    /**
+     * VJP for the canonical tanh-approximate GELU used by the CPU and Metal
+     * tensor backends:
+     *
+     * <pre>
+     * GELU(x) = 0.5 x (1 + tanh(c (x + a x^3)))
+     * c = sqrt(2 / pi), a = 0.044715
+     * </pre>
+     *
+     * The derivative is evaluated analytically from the original input.
+     * All intermediates are backend-neutral tensors and are released in
+     * reverse construction order; the returned gradient remains caller-owned.
+     */
+    private static Tensor[] gelu(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor input = inputs.get(0);
+        List<Tensor> temporaries = new ArrayList<>(20);
+        Throwable failure = null;
+        try {
+            Tensor inputSquared = input.mul(input);
+            temporaries.add(inputSquared);
+            Tensor inputCubed = inputSquared.mul(input);
+            temporaries.add(inputCubed);
+            Tensor scaledCubic = inputCubed.mul(0.044715f);
+            temporaries.add(scaledCubic);
+            Tensor innerArgument = input.add(scaledCubic);
+            temporaries.add(innerArgument);
+            Tensor inner = innerArgument.mul(0.7978845608f);
+            temporaries.add(inner);
+            Tensor tanh = inner.tanh();
+            temporaries.add(tanh);
+
+            Tensor zeroBase = input.zerosLike();
+            temporaries.add(zeroBase);
+            Tensor ones = zeroBase.add(1.0f);
+            temporaries.add(ones);
+            Tensor onePlusTanh = ones.add(tanh);
+            temporaries.add(onePlusTanh);
+            Tensor firstTerm = onePlusTanh.mul(0.5f);
+            temporaries.add(firstTerm);
+
+            Tensor tanhSquared = tanh.mul(tanh);
+            temporaries.add(tanhSquared);
+            Tensor oneMinusTanhSquared = ones.sub(tanhSquared);
+            temporaries.add(oneMinusTanhSquared);
+            Tensor threeInputSquared = inputSquared.mul(3.0f);
+            temporaries.add(threeInputSquared);
+            Tensor scaledCubicDerivative = threeInputSquared.mul(0.044715f);
+            temporaries.add(scaledCubicDerivative);
+            Tensor innerDerivative = scaledCubicDerivative.add(1.0f);
+            temporaries.add(innerDerivative);
+            Tensor scaledInnerDerivative = innerDerivative.mul(0.7978845608f);
+            temporaries.add(scaledInnerDerivative);
+            Tensor chain = oneMinusTanhSquared.mul(scaledInnerDerivative);
+            temporaries.add(chain);
+            Tensor inputChain = input.mul(chain);
+            temporaries.add(inputChain);
+            Tensor secondTerm = inputChain.mul(0.5f);
+            temporaries.add(secondTerm);
+            Tensor derivative = firstTerm.add(secondTerm);
+            temporaries.add(derivative);
+
+            return new Tensor[] { gradient.mul(derivative) };
+        } catch (RuntimeException | Error backwardFailure) {
+            failure = backwardFailure;
+            throw backwardFailure;
+        } finally {
+            Tensor[] owned = new Tensor[temporaries.size()];
+            for (int index = 0; index < temporaries.size(); index++) {
+                owned[index] = temporaries.get(temporaries.size() - index - 1);
+            }
+            if (failure == null) {
+                GraphExecutor.releaseAll(owned);
+            } else {
+                try {
+                    GraphExecutor.releaseAll(owned);
+                } catch (RuntimeException | Error cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+            }
+        }
+    }
+
     private static Tensor[] sigmoid(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         Tensor zeros = output.zerosLike();
         Tensor ones = null;
@@ -470,6 +687,21 @@ public final class OperationBackwardFunctions {
 
     private static Tensor[] log(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         return new Tensor[] { gradient.div(inputs.get(0)) };
+    }
+
+    /**
+     * The element-wise absolute value has derivative sign(x) away from zero.
+     * At zero this rule chooses the conventional zero subgradient. NaN
+     * behavior follows the backend's sign operation.
+     */
+    private static Tensor[] abs(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor sign = inputs.get(0).sign();
+        try {
+            return new Tensor[] { gradient.mul(sign) };
+        } finally {
+            sign.release();
+        }
     }
 
     /** The sign function has zero derivative almost everywhere; use zero as its VJP. */

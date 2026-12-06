@@ -122,7 +122,7 @@ public final class AmirGgufToSafetensorsConversionExecutor implements ModelConve
             validatePayload(tensor, payload, source, encoding);
 =======
             String tensorPath = "/tensors/" + pointerSegment(tensor.name());
-            if (SafetensorsTensorPayloadWriter.isDequantizedType(tensor.dataType())) {
+            if (SafetensorsTensorEncodingRegistry.isDequantized(tensor.dataType())) {
                 transformations.require(tensorPath + "/dataType", tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.DEQUANTIZE);
             } else {
                 transformations.require(tensorPath + "/payload", tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.PRESERVE);

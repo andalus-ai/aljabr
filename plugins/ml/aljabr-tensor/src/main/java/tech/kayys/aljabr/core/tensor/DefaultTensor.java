@@ -392,6 +392,56 @@ public final class DefaultTensor implements Tensor {
     }
 
     @Override
+    public Tensor max() {
+        ensureOpen();
+        if (shape.numel() == 0) {
+            throw new IllegalArgumentException("Max is undefined for an empty tensor");
+        }
+        if (!AutogradContext.isRecordingEnabled() || !requiresGrad()) {
+            return record(OpType.MAX, new Tensor[] { this }, new Object[0], backend.max(this));
+        }
+        ComputeBackend.MaxReductionResult reduction;
+        try {
+            reduction = backend.maxWithIndex(this);
+        } catch (UnsupportedOperationException unsupportedIndexing) {
+            // Preserve forward MAX on providers that have not implemented
+            // indexed reduction; backward will fail explicitly without metadata.
+            return record(OpType.MAX, new Tensor[] { this }, new Object[0], backend.max(this));
+        }
+        Tensor recorded = record(OpType.MAX, new Tensor[] { this }, new Object[0], reduction.values());
+        if (recorded instanceof DefaultTensor eagerResult && eagerResult.autogradNode != null) {
+            eagerResult.autogradNode.setMaxReductionIndex(reduction.index());
+        }
+        return recorded;
+    }
+
+    @Override
+    public Tensor max(int dim, boolean keepDim) {
+        ensureOpen();
+        int axis = TensorOperationValidator.validateReduction(shape, dim, true).axis();
+        if (!AutogradContext.isRecordingEnabled() || !requiresGrad()) {
+            return record(OpType.MAX, new Tensor[] { this }, new Object[] { axis, keepDim },
+                    backend.max(this, axis, keepDim));
+        }
+
+        ComputeBackend.AxisMaxReductionResult reduction;
+        try {
+            reduction = backend.maxWithIndex(this, axis, keepDim);
+        } catch (UnsupportedOperationException unsupportedIndexing) {
+            return record(OpType.MAX, new Tensor[] { this }, new Object[] { axis, keepDim },
+                    backend.max(this, axis, keepDim));
+        }
+        Tensor recorded = record(OpType.MAX, new Tensor[] { this },
+                new Object[] { axis, keepDim }, reduction.values());
+        if (recorded instanceof DefaultTensor eagerResult && eagerResult.autogradNode != null) {
+            eagerResult.autogradNode.setOperationMetadata(
+                    new tech.kayys.aljabr.core.tensor.lazy.GraphNode.AxisMaxReductionMetadata(
+                            reduction.axis(), reduction.keepDim(), reduction.winningIndices()));
+        }
+        return recorded;
+    }
+
+    @Override
     public Tensor sign() {
         return record(OpType.SIGN, new Tensor[] { this }, new Object[0], backend.sign(this));
     }

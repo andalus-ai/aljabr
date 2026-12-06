@@ -1009,6 +1009,24 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     }
 
     @Override
+    public Tensor sin(Tensor a) {
+        Shape s = a.shape();
+        long n = s.numel();
+        HostAccessibleStorage o = allocateOutput(n * 4);
+        CpuTensorLayoutAccess.unary(a, o.segment(), n, CpuOps::sin, x -> (float) Math.sin(x));
+        return out(s, o);
+    }
+
+    @Override
+    public Tensor cos(Tensor a) {
+        Shape s = a.shape();
+        long n = s.numel();
+        HostAccessibleStorage o = allocateOutput(n * 4);
+        CpuTensorLayoutAccess.unary(a, o.segment(), n, CpuOps::cos, x -> (float) Math.cos(x));
+        return out(s, o);
+    }
+
+    @Override
     public Tensor silu(Tensor a) {
         Shape s = a.shape();
         long n = s.numel();
@@ -1715,6 +1733,21 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
 =======
         return reductionExecution.max(a);
 >>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
+    }
+
+    @Override
+    public Tensor max(Tensor a, int dim, boolean keepDim) {
+        return reductionExecution.max(a, dim, keepDim);
+    }
+
+    @Override
+    public ComputeBackend.MaxReductionResult maxWithIndex(Tensor a) {
+        return reductionExecution.maxWithIndex(a);
+    }
+
+    @Override
+    public ComputeBackend.AxisMaxReductionResult maxWithIndex(Tensor a, int dim, boolean keepDim) {
+        return reductionExecution.maxWithIndex(a, dim, keepDim);
     }
 
     // ── Math ─────────────────────────────────────────────────────────────────

@@ -165,11 +165,16 @@ public final class RealSchurDecomposition {
     private static boolean hasComplexPair(double[][] a, int start, double tolerance) {
         double x = a[start][start], y = a[start][start + 1];
         double z = a[start + 1][start], w = a[start + 1][start + 1];
-        double halfDifference = 0.5 * (x - w);
-        double discriminant = halfDifference * halfDifference + y * z;
         double scale = Math.max(Math.abs(x), Math.max(Math.abs(y),
                 Math.max(Math.abs(z), Math.abs(w))));
-        return discriminant < -tolerance * scale;
+        if (scale == 0.0) return false;
+
+        // Evaluate the discriminant in normalized coordinates. Forming
+        // (x-w)^2 or y*z directly can overflow for perfectly finite blocks.
+        double halfDifference = 0.5 * (x / scale) - 0.5 * (w / scale);
+        double discriminant = Math.fma(halfDifference, halfDifference,
+                (y / scale) * (z / scale));
+        return discriminant < -(tolerance / scale);
     }
 
     private static double wilkinsonShift(double[][] a, int n, int iteration, double scale) {

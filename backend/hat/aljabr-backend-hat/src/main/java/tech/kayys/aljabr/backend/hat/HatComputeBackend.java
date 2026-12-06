@@ -303,6 +303,16 @@ public class HatComputeBackend implements ComputeBackend {
     }
 
     @Override
+    public Tensor max(Tensor a, int dim, boolean keepDim) {
+        return cpuFallback.max(a, dim, keepDim);
+    }
+
+    @Override
+    public ComputeBackend.AxisMaxReductionResult maxWithIndex(Tensor a, int dim, boolean keepDim) {
+        return cpuFallback.maxWithIndex(a, dim, keepDim);
+    }
+
+    @Override
     public Tensor sign(Tensor a) {
         return cpuFallback.sign(a);
     }

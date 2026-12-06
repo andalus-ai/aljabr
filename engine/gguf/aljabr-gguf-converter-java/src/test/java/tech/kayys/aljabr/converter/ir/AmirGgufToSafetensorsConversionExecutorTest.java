@@ -86,6 +86,50 @@ class AmirGgufToSafetensorsConversionExecutorTest {
     }
 
     @Test
+    void plansAndExecutesLossyQuantizedConversionFromParsedGguf() throws Exception {
+        byte[] block = new byte[18];
+        block[1] = 0x3c; // FP16 scale = 1
+        java.util.Arrays.fill(block, 2, block.length, (byte) 0x98);
+        Path source = writeQuantizedGguf(block);
+
+        ModelDescriptor parsed = new AmirModelDescriptorReader().read(source);
+        assertEquals("Q4_0", parsed.tensors().getFirst().dataType());
+        assertEquals(List.of(32L), parsed.tensors().getFirst().shape());
+
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        CompatibilityReport compatibility = capability.assess(parsed);
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, compatibility.fidelity());
+        assertTrue(compatibility.diagnostics().stream()
+                .anyMatch(diagnostic -> diagnostic.code().equals("GGML_QUANTIZATION_DEQUANTIZED")));
+        var transformations = capability.planTransformations(parsed);
+        assertTrue(transformations.stream().anyMatch(step ->
+                step.action() == tech.kayys.aljabr.spi.model.ir.TransformationStep.Action.DEQUANTIZE));
+        var plan = new ConversionPlan(parsed.identity(), "gguf", "safetensors",
+                compatibility, transformations);
+
+        Path output = temporaryDirectory.resolve("planned-q4.safetensors");
+        var executor = new AmirGgufToSafetensorsConversionExecutor();
+        assertThrows(java.io.IOException.class, () ->
+                executor.execute(parsed, plan, ConversionRequest.to(output.toUri())));
+        assertFalse(Files.exists(output), "conversion without loss acknowledgement must not create output");
+
+        var result = executor.execute(parsed, plan,
+                new ConversionRequest(output.toUri(), true, Map.of()));
+        assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, result.compatibility().fidelity());
+        assertEquals(32L * Float.BYTES, result.payloadBytes());
+
+        byte[] file = Files.readAllBytes(output);
+        JsonObject tensorHeader = header(file).getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        assertEquals(List.of(32), tensorHeader.getAsJsonArray("shape").asList().stream()
+                .map(value -> value.getAsInt()).toList());
+        ByteBuffer values = ByteBuffer.wrap(file, dataStart(file), 32 * Float.BYTES)
+                .slice().order(ByteOrder.LITTLE_ENDIAN);
+        for (int i = 0; i < 16; i++) assertEquals(0.0f, values.getFloat(), 0.0f);
+        for (int i = 0; i < 16; i++) assertEquals(1.0f, values.getFloat(), 0.0f);
+    }
+
+    @Test
     void dequantizesQ1_0BitsLeastSignificantFirstUsingFp16Scale() throws Exception {
         byte[] block = new byte[18];
         block[0] = 0x00;
@@ -1161,6 +1205,33 @@ class AmirGgufToSafetensorsConversionExecutorTest {
             assertInstanceOf(tech.kayys.aljabr.gguf.core.GgufMetaValue.ArrayVal.class,
                     parsed.typedMetadata().get("tokenizer.ggml.tokens"));
         }
+    }
+
+    private Path writeQuantizedGguf(byte[] payload) throws Exception {
+        ByteBuffer buffer = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.putInt(0x46554747); // GGUF magic
+        buffer.putInt(3);
+        buffer.putLong(1L); // tensor count
+        buffer.putLong(1L); // metadata count
+        putGgufString(buffer, "general.architecture");
+        buffer.putInt(8); // STRING metadata type
+        putGgufString(buffer, "llama");
+        putGgufString(buffer, "weight");
+        buffer.putInt(1); // rank
+        buffer.putLong(32L);
+        buffer.putInt(2); // GGML_TYPE_Q4_0
+        buffer.putLong(0L); // tensor data offset
+        while (buffer.position() % 32 != 0) buffer.put((byte) 0);
+        buffer.put(payload);
+        Path source = temporaryDirectory.resolve("quantized-source.gguf");
+        Files.write(source, java.util.Arrays.copyOf(buffer.array(), buffer.position()));
+        return source;
+    }
+
+    private static void putGgufString(ByteBuffer buffer, String value) {
+        byte[] bytes = value.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        buffer.putLong(bytes.length);
+        buffer.put(bytes);
     }
 
     private Path writeContainer(byte[] payload) throws Exception {

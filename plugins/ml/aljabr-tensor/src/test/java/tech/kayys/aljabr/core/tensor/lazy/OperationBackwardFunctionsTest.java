@@ -2,6 +2,7 @@ package tech.kayys.aljabr.core.tensor.lazy;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.util.List;
 
@@ -105,6 +106,79 @@ class OperationBackwardFunctionsTest {
             release(add);
             release(multiply);
             release(divide);
+            gradient.release();
+            backend.close();
+        }
+    }
+
+    @Test
+    void maxRoutesGradientToFirstWinningLogicalIndex() {
+        Tensor input = tensor(1f, 9f, 9f, 2f);
+        Tensor gradient = tensor(3f);
+        Tensor[] result = null;
+        try {
+            result = OperationBackwardFunctions.forOperation(OpType.MAX)
+                    .apply(null, gradient, List.of(input), new Object[] { 1L });
+            assertGradient(result[0], 0f, 3f, 0f, 0f);
+        } finally {
+            release(result);
+            input.release();
+            gradient.release();
+        }
+    }
+
+    @Test
+    void axisMaxRoutesEachOutputGradientToItsFirstWinningLogicalIndex() {
+        Tensor input = TensorFactory.of(
+                new float[] {1f, 9f, 9f, 2f, 3f, 8f}, backend, 2, 3);
+        Tensor gradient = TensorFactory.of(new float[] {3f, 4f}, backend, 2, 1);
+        GraphNode.AxisMaxReductionMetadata metadata =
+                new GraphNode.AxisMaxReductionMetadata(1, true, new long[] {1L, 5L});
+        Tensor[] result = null;
+        try {
+            result = OperationBackwardFunctions.forOperation(OpType.MAX)
+                    .apply(null, gradient, List.of(input),
+                            new Object[] {1, true, metadata});
+            assertArrayEquals(new float[] {0f, 3f, 0f, 0f, 0f, 4f},
+                    result[0].toFloatArray(), 1.0e-6f);
+        } finally {
+            release(result);
+            input.release();
+            gradient.release();
+        }
+    }
+
+    @Test
+    void axisMaxRoutesGradientsCorrectlyForTransposedLogicalInput() {
+        Tensor input = TensorFactory.of(
+                new float[] {1f, 8f, 3f, 4f, 2f, 6f}, backend, 3, 2);
+        Tensor gradient = TensorFactory.of(new float[] {5f, 6f, 7f}, backend, 3);
+        GraphNode.AxisMaxReductionMetadata metadata =
+                new GraphNode.AxisMaxReductionMetadata(1, false, new long[] {1L, 3L, 5L});
+        Tensor[] result = null;
+        try {
+            result = OperationBackwardFunctions.forOperation(OpType.MAX)
+                    .apply(null, gradient, List.of(input),
+                            new Object[] {1, false, metadata});
+            assertArrayEquals(new float[] {0f, 5f, 0f, 6f, 0f, 7f},
+                    result[0].toFloatArray(), 1.0e-6f);
+        } finally {
+            release(result);
+            input.release();
+            gradient.release();
+        }
+    }
+
+    @Test
+    void maxRejectsMissingWinningIndexMetadata() {
+        Tensor input = tensor(1f, 9f, 2f);
+        Tensor gradient = tensor(3f);
+        try {
+            assertThrows(UnsupportedOperationException.class,
+                    () -> OperationBackwardFunctions.forOperation(OpType.MAX)
+                            .apply(null, gradient, List.of(input), new Object[0]));
+        } finally {
+            input.release();
             gradient.release();
             backend.close();
         }

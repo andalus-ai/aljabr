@@ -115,11 +115,7 @@ public final class AmirModelDescriptorReader implements ModelDescriptorReader {
         tensors = new ArrayList<>(sourceAttributes.tensors());
         String architecture = metadata.getOrDefault("general.architecture", "unknown");
         Map<String, MetadataValue> typedMetadata = new LinkedHashMap<>();
-        rawTypedMetadata.forEach((key, value) -> {
-            if (!(value instanceof tech.kayys.aljabr.gguf.core.GgufMetaValue.StringVal)) {
-                typedMetadata.put(key, toMetadataValue(value));
-            }
-        });
+        rawTypedMetadata.forEach((key, value) -> typedMetadata.put(key, toMetadataValue(value)));
         ModelDescriptor descriptor = new ModelDescriptor(ModelIdentity.of(name), architecture, GGUF,
                 metadata, sourceAttributes.extensions(), tensors).withTypedMetadata(typedMetadata);
 <<<<<<< HEAD

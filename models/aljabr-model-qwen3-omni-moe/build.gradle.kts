@@ -19,8 +19,14 @@ repositories {
 
 dependencies {
     implementation("tech.kayys.aljabr:aljabr-spi-model:0.1.0-SNAPSHOT")
+    implementation(project(":plugins:ml:aljabr-tensor"))
+    implementation(project(":plugins:ml:aljabr-nn"))
+    implementation(project(":engine:audio:aljabr-audio-encoder"))
+    testImplementation(project(":backend:cpu:aljabr-backend-cpu"))
     implementation(group = "jakarta.enterprise", name = "jakarta.enterprise.cdi-api")
     implementation(group = "jakarta.inject", name = "jakarta.inject-api")
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 publishing {
@@ -36,4 +42,5 @@ publishing {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    jvmArgs("--add-modules=jdk.incubator.vector")
 }

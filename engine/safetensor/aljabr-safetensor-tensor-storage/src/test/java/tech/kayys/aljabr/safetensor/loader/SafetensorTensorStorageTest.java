@@ -21,9 +21,9 @@ class SafetensorTensorStorageTest {
     @Test
     void storageKeepsMappedBytesAliveAfterSessionOwnerCloses() {
         Arena arena = Arena.ofShared();
-        byte[] headerBytes = """
+        byte[] headerBytes = paddedHeader("""
                 {"weight":{"dtype":"F32","shape":[2],"data_offsets":[0,8]}}
-                """.strip().getBytes(StandardCharsets.UTF_8);
+                """);
         ByteBuffer prefix = ByteBuffer.allocate(Long.BYTES).order(ByteOrder.LITTLE_ENDIAN);
         prefix.putLong(headerBytes.length);
         MemorySegment file = arena.allocate(Long.BYTES + headerBytes.length + 2L * Float.BYTES);
@@ -64,9 +64,9 @@ class SafetensorTensorStorageTest {
     @Test
     void unsupportedDtypesAreRejectedWithoutReinterpretation() {
         Arena arena = Arena.ofShared();
-        byte[] headerBytes = """
+        byte[] headerBytes = paddedHeader("""
                 {"weight":{"dtype":"F64","shape":[1],"data_offsets":[0,8]}}
-                """.strip().getBytes(StandardCharsets.UTF_8);
+                """);
         ByteBuffer prefix = ByteBuffer.allocate(Long.BYTES).order(ByteOrder.LITTLE_ENDIAN);
         prefix.putLong(headerBytes.length);
         MemorySegment file = arena.allocate(Long.BYTES + headerBytes.length + Double.BYTES);
@@ -86,4 +86,12 @@ class SafetensorTensorStorageTest {
         storage.release();
         session.close();
     }
+    private static byte[] paddedHeader(String json) {
+        byte[] unpadded = json.strip().getBytes(StandardCharsets.UTF_8);
+        int padding = (Long.BYTES - unpadded.length % Long.BYTES) % Long.BYTES;
+        byte[] padded = java.util.Arrays.copyOf(unpadded, unpadded.length + padding);
+        java.util.Arrays.fill(padded, unpadded.length, padded.length, (byte) ' ');
+        return padded;
+    }
+
 }

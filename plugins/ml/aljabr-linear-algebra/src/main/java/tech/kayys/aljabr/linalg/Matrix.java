@@ -2,6 +2,7 @@ package tech.kayys.aljabr.linalg;
 
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalChecks;
+import tech.kayys.aljabr.numerics.StableNorm;
 
 /** Immutable dense row-major matrix with finite double-precision elements. */
 public final class Matrix {
@@ -102,12 +103,45 @@ public final class Matrix {
         return Vector.of(result);
     }
 
+    /**
+     * Maximum Euclidean column norm, computed with scaled sum-of-squares
+     * accumulation to avoid avoidable intermediate overflow and underflow.
+     */
+    double maxColumnNorm() {
+        double maximum = 0.0;
+        for (int column = 0; column < columns; column++) {
+            StableNorm norm = new StableNorm();
+            for (int row = 0; row < rows; row++) norm.add(values[row][column]);
+            maximum = Math.max(maximum, norm.value());
+        }
+        return maximum;
+    }
+
     /** Maximum absolute row sum, the induced infinity norm. */
     public double normInfinity() {
         double maximum = 0.0;
         for (int row = 0; row < rows; row++) {
             double sum = 0.0;
             for (int column = 0; column < columns; column++) sum += Math.abs(values[row][column]);
+            maximum = Math.max(maximum, sum);
+        }
+        return maximum;
+    }
+
+    /**
+     * Computes {@code scale * normInfinity()} without first forming an
+     * unscaled row sum that may overflow. Package-private for factorization
+     * thresholds; the result can still be infinite when the scaled norm
+     * itself is not representable.
+     */
+    double scaledNormInfinity(double scale) {
+        NumericalChecks.requireFinite(scale, "scale");
+        if (scale < 0.0) throw new IllegalArgumentException("scale must be non-negative");
+        double maximum = 0.0;
+        for (int row = 0; row < rows; row++) {
+            double sum = 0.0;
+            for (int column = 0; column < columns; column++)
+                sum += Math.abs(values[row][column]) * scale;
             maximum = Math.max(maximum, sum);
         }
         return maximum;

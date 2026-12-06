@@ -33,6 +33,8 @@ class SingularValueDecompositionTest {
         Matrix a = Matrix.of(new double[][]{{1, 2}, {2, 4}, {3, 6}});
         SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
         assertEquals(1, svd.rank());
+        assertMatrixClose(Matrix.identity(2), svd.u().transpose().multiply(svd.u()), 1e-9);
+        assertMatrixClose(Matrix.identity(2), svd.v().transpose().multiply(svd.v()), 1e-9);
         Vector x = svd.solve(Vector.of(1, 2, 3));
         Vector residual = a.multiply(x).subtract(Vector.of(1, 2, 3));
         assertTrue(residual.norm2() < 1e-9);
@@ -76,7 +78,250 @@ class SingularValueDecompositionTest {
         }
     }
 
+<<<<<<< HEAD
 >>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
+=======
+
+    @Test void preservesLeftVectorNormalizationWhenSingularValuesUnderflow() {
+        Matrix tiny = Matrix.of(new double[][]{{1.0e-300, 0.0}, {0.0, 1.0e-300}, {0.0, 0.0}});
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(tiny);
+        assertMatrixClose(Matrix.identity(2), svd.u().transpose().multiply(svd.u()), 1.0e-12);
+    }
+
+    @Test void handlesRepeatedSingularValuesWithoutLosingOrthogonality() {
+        Matrix a = Matrix.of(new double[][]{
+                {3.0, 0.0, 0.0},
+                {0.0, 3.0, 0.0},
+                {0.0, 0.0, 0.75},
+                {0.0, 0.0, 0.0}
+        });
+
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] singular = svd.singularValues();
+        assertEquals(3.0, singular[0], 1.0e-12);
+        assertEquals(3.0, singular[1], 1.0e-12);
+        assertEquals(0.75, singular[2], 1.0e-12);
+
+        Matrix diagonal = Matrix.of(new double[][]{
+                {singular[0], 0.0, 0.0},
+                {0.0, singular[1], 0.0},
+                {0.0, 0.0, singular[2]}
+        });
+        Matrix reconstructed = svd.u().multiply(diagonal).multiply(svd.v().transpose());
+        assertMatrixClose(a, reconstructed, 1.0e-12);
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1.0e-12);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-12);
+    }
+
+    @Test void preservesRepresentableSmallSingularDirections() {
+        Matrix a = Matrix.of(new double[][]{
+                {1.0, 0.0, 0.0},
+                {0.0, 1.0e-8, 0.0},
+                {0.0, 0.0, 1.0e-13},
+                {0.0, 0.0, 0.0}
+        });
+
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] singular = svd.singularValues();
+        assertEquals(1.0, singular[0], 1.0e-14);
+        assertEquals(1.0e-8, singular[1], 1.0e-20);
+        assertEquals(1.0e-13, singular[2], 1.0e-25);
+
+        Matrix diagonal = Matrix.of(new double[][]{
+                {singular[0], 0.0, 0.0},
+                {0.0, singular[1], 0.0},
+                {0.0, 0.0, singular[2]}
+        });
+        Matrix reconstructed = svd.u().multiply(diagonal).multiply(svd.v().transpose());
+        assertEquals(1.0, reconstructed.get(0, 0), 1.0e-14);
+        assertEquals(1.0e-8, reconstructed.get(1, 1), 1.0e-20);
+        assertEquals(1.0e-13, reconstructed.get(2, 2), 1.0e-25);
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1.0e-12);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-12);
+    }
+
+    @Test void recoversPrescribedSpectrumFromDenseOrthogonalFactors() {
+        double[][] orthogonal = {
+                {0.8, -0.36, 0.48},
+                {0.6, 0.48, -0.64},
+                {0.0, 0.8, 0.6}
+        };
+        double[][] left = {
+                {orthogonal[0][0], orthogonal[0][1], orthogonal[0][2]},
+                {orthogonal[1][0], orthogonal[1][1], orthogonal[1][2]},
+                {orthogonal[2][0], orthogonal[2][1], orthogonal[2][2]},
+                {0.0, 0.0, 0.0}
+        };
+        Matrix q = Matrix.of(left);
+        Matrix p = Matrix.of(orthogonal);
+        double[] expected = {1.0, 1.0e-4, 1.0e-8};
+        Matrix a = q.multiply(Matrix.of(new double[][]{
+                {expected[0], 0.0, 0.0},
+                {0.0, expected[1], 0.0},
+                {0.0, 0.0, expected[2]}
+        })).multiply(p.transpose());
+
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] actual = svd.singularValues();
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(expected[i], actual[i], expected[i] * 1.0e-6 + 1.0e-14);
+        }
+        assertEquals(3, svd.rank());
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1.0e-10);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-10);
+
+        Matrix diagonal = Matrix.of(new double[][]{
+                {actual[0], 0.0, 0.0},
+                {0.0, actual[1], 0.0},
+                {0.0, 0.0, actual[2]}
+        });
+        assertMatrixClose(a, svd.u().multiply(diagonal).multiply(svd.v().transpose()), 1.0e-10);
+    }
+
+    @Test void detectsRankDeficiencyAfterDenseOrthogonalTransformations() {
+        double[][] orthogonal = {
+                {0.8, -0.36, 0.48},
+                {0.6, 0.48, -0.64},
+                {0.0, 0.8, 0.6}
+        };
+        Matrix rotation = Matrix.of(orthogonal);
+        Matrix a = rotation.multiply(Matrix.of(new double[][]{
+                {1.0, 0.0, 0.0},
+                {0.0, 0.5, 0.0},
+                {0.0, 0.0, 0.0}
+        })).multiply(rotation.transpose());
+
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] singular = svd.singularValues();
+        assertEquals(1.0, singular[0], 1.0e-10);
+        assertEquals(0.5, singular[1], 1.0e-10);
+        assertTrue(singular[2] < 1.0e-12);
+        assertEquals(2, svd.rank());
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1.0e-10);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-10);
+    }
+
+    @Test void exposesJacobiConvergenceDiagnostics() {
+        Matrix a = Matrix.of(new double[][]{
+                {3.0, 0.0, 0.0},
+                {0.0, 3.0, 0.0},
+                {0.0, 0.0, 0.75},
+                {0.0, 0.0, 0.0}
+        });
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+
+        assertTrue(svd.sweeps() > 0);
+        assertTrue(svd.sweeps() <= 100);
+        assertTrue(Double.isFinite(svd.finalMaxCorrelation()));
+        assertTrue(svd.finalMaxCorrelation() >= 0.0);
+        assertTrue(svd.finalMaxCorrelation() <= svd.convergenceTolerance());
+        assertTrue(svd.convergenceTolerance() > 0.0);
+    }
+
+    @Test void preservesConvergenceDiagnosticsForWideMatrices() {
+        Matrix a = Matrix.of(new double[][]{{1.0, 2.0, 3.0}, {4.0, 5.0, 6.0}});
+        SingularValueDecomposition direct = SingularValueDecomposition.factor(a);
+        SingularValueDecomposition transposed = SingularValueDecomposition.factor(a.transpose());
+
+        assertEquals(transposed.sweeps(), direct.sweeps());
+        assertEquals(transposed.finalMaxCorrelation(), direct.finalMaxCorrelation(), 0.0);
+        assertEquals(transposed.convergenceTolerance(), direct.convergenceTolerance(), 0.0);
+    }
+
+    @Test void reportsNoJacobiSweepsForSingleColumnMatrix() {
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(
+                Matrix.of(new double[][]{{3.0}, {4.0}, {0.0}}));
+        assertEquals(0, svd.sweeps());
+        assertEquals(0.0, svd.finalMaxCorrelation(), 0.0);
+        assertEquals(Math.max(1.0e-15, tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64
+                .defaultFactorizationTolerance().relative()), svd.convergenceTolerance(), 0.0);
+    }
+
+    @Test void materializesMoorePenroseInverseForTallFullRankMatrix() {
+        Matrix a = Matrix.of(new double[][]{{1.0, 0.0}, {0.0, 2.0}, {1.0, 1.0}});
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        Matrix inverse = svd.pseudoInverse();
+
+        assertEquals(2, inverse.rows());
+        assertEquals(3, inverse.columns());
+        assertMatrixClose(Matrix.identity(2), inverse.multiply(a), 1.0e-9);
+        assertMatrixClose(a, a.multiply(inverse).multiply(a), 1.0e-9);
+        assertMatrixClose(inverse, svd.pseudoInverse(), 0.0);
+        assertMatrixClose(svd.solve(Matrix.identity(3)), inverse, 1.0e-9);
+    }
+
+    @Test void materializesMoorePenroseInverseForWideFullRowRankMatrix() {
+        Matrix a = Matrix.of(new double[][]{{1.0, 0.0, 1.0}, {0.0, 1.0, 1.0}});
+        Matrix inverse = SingularValueDecomposition.factor(a).pseudoInverse();
+
+        assertEquals(3, inverse.rows());
+        assertEquals(2, inverse.columns());
+        assertMatrixClose(a.multiply(inverse), Matrix.identity(2), 1.0e-9);
+        assertMatrixClose(inverse.multiply(a).multiply(inverse), inverse, 1.0e-9);
+        assertMatrixClose(a, a.multiply(inverse).multiply(a), 1.0e-9);
+    }
+
+    @Test void materializesMoorePenroseInverseForRankDeficientMatrix() {
+        Matrix a = Matrix.of(new double[][]{{1.0, 2.0}, {2.0, 4.0}, {3.0, 6.0}});
+        Matrix inverse = SingularValueDecomposition.factor(a).pseudoInverse();
+
+        assertEquals(2, inverse.rows());
+        assertEquals(3, inverse.columns());
+        assertMatrixClose(a, a.multiply(inverse).multiply(a), 1.0e-9);
+        assertMatrixClose(inverse, inverse.multiply(a).multiply(inverse), 1.0e-9);
+        assertMatrixClose(a.multiply(inverse),
+                a.multiply(inverse).transpose(), 1.0e-9);
+        assertMatrixClose(inverse.multiply(a),
+                inverse.multiply(a).transpose(), 1.0e-9);
+    }
+
+    @Test void zeroMatrixHasZeroPseudoinverse() {
+        Matrix zero = Matrix.of(new double[][]{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}});
+        Matrix inverse = SingularValueDecomposition.factor(zero).pseudoInverse();
+        assertEquals(3, inverse.rows());
+        assertEquals(2, inverse.columns());
+        assertMatrixClose(Matrix.of(new double[][]{{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}}),
+                inverse, 0.0);
+    }
+
+    @Test void preservesClusteredSingularSpectrumAfterDenseRotations() {
+        double[][] orthogonal = {
+                {0.8, -0.36, 0.48},
+                {0.6, 0.48, -0.64},
+                {0.0, 0.8, 0.6}
+        };
+        Matrix q = Matrix.of(orthogonal);
+        Matrix left = Matrix.of(new double[][]{
+                {0.8, -0.36, 0.48},
+                {0.6, 0.48, -0.64},
+                {0.0, 0.8, 0.6},
+                {0.0, 0.0, 0.0}
+        });
+        double[] expected = {1.0 + 1.0e-10, 1.0, 1.0 - 1.0e-10};
+        Matrix diagonal = Matrix.of(new double[][]{
+                {expected[0], 0.0, 0.0},
+                {0.0, expected[1], 0.0},
+                {0.0, 0.0, expected[2]}
+        });
+        Matrix a = left.multiply(diagonal).multiply(q.transpose());
+
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(a);
+        double[] actual = svd.singularValues();
+        for (int i = 0; i < expected.length; i++) {
+            assertEquals(expected[i], actual[i], 2.0e-10);
+        }
+
+        Matrix reconstructed = svd.u().multiply(Matrix.of(new double[][]{
+                {actual[0], 0.0, 0.0},
+                {0.0, actual[1], 0.0},
+                {0.0, 0.0, actual[2]}
+        })).multiply(svd.v().transpose());
+        assertMatrixClose(a, reconstructed, 1.0e-10);
+        assertMatrixClose(Matrix.identity(3), svd.u().transpose().multiply(svd.u()), 1.0e-10);
+        assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-10);
+    }
+
+>>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());
@@ -94,6 +339,29 @@ class SingularValueDecompositionTest {
         Matrix diagonal = Matrix.of(new double[][]{{svd.singularValues()[0], 0},
                 {0, svd.singularValues()[1]}});
         assertMatrixClose(a, svd.u().multiply(diagonal).multiply(svd.v().transpose()), 1e-24);
+    }
+
+
+    @Test void completesNumericallyNegligibleSingularDirectionsForTallAndWideMatrices() {
+        Matrix tall = Matrix.of(new double[][]{
+                {1.0, 0.0}, {0.0, 1.0e-14}, {0.0, 0.0}});
+        SingularValueDecomposition tallSvd =
+                SingularValueDecomposition.factor(tall, tech.kayys.aljabr.numerics.Tolerance.relativeOnly(1.0e-12));
+        assertEquals(1, tallSvd.rank());
+        assertMatrixClose(Matrix.identity(2),
+                tallSvd.u().transpose().multiply(tallSvd.u()), 1.0e-12);
+        assertMatrixClose(Matrix.identity(2),
+                tallSvd.v().transpose().multiply(tallSvd.v()), 1.0e-12);
+
+        Matrix wide = Matrix.of(new double[][]{
+                {1.0, 0.0, 0.0}, {0.0, 1.0e-14, 0.0}});
+        SingularValueDecomposition wideSvd =
+                SingularValueDecomposition.factor(wide, tech.kayys.aljabr.numerics.Tolerance.relativeOnly(1.0e-12));
+        assertEquals(1, wideSvd.rank());
+        assertMatrixClose(Matrix.identity(2),
+                wideSvd.u().transpose().multiply(wideSvd.u()), 1.0e-12);
+        assertMatrixClose(Matrix.identity(2),
+                wideSvd.v().transpose().multiply(wideSvd.v()), 1.0e-12);
     }
 
     @Test void zeroMatrixStillProducesOrthonormalThinLeftSingularVectors() {
@@ -125,5 +393,88 @@ class SingularValueDecompositionTest {
         assertMatrixClose(Matrix.identity(columns), svd.v().transpose().multiply(svd.v()), 1e-9);
     }
 
+<<<<<<< HEAD
 >>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
+=======
+
+    @Test void solvesMultipleRightHandSidesWithRankDeficientMinimumNormSolutions() {
+        Matrix a = Matrix.of(new double[][]{{1, 2}, {2, 4}, {3, 6}});
+        Matrix b = Matrix.of(new double[][]{{1, 0}, {2, 0}, {3, 1}});
+        SvdLeastSquaresMatrixResult result = SingularValueDecomposition.factor(a).solveWithDiagnostics(b);
+
+        assertEquals(2, result.solution().rows());
+        assertEquals(2, result.solution().columns());
+        assertEquals(1, result.rank());
+        assertEquals(1.0, result.conditionEstimate(), 1.0e-9);
+        assertEquals(0.2, result.solution().get(0, 0), 1.0e-8);
+        assertEquals(0.4, result.solution().get(1, 0), 1.0e-8);
+        assertEquals(3.0 / 70.0, result.solution().get(0, 1), 1.0e-8);
+        assertEquals(6.0 / 70.0, result.solution().get(1, 1), 1.0e-8);
+        double[] residuals = result.residualNorms();
+        assertEquals(0.0, residuals[0], 1.0e-8);
+        assertEquals(Math.sqrt(5.0 / 14.0), residuals[1], 1.0e-8);
+
+        residuals[0] = 99.0;
+        assertEquals(0.0, result.residualNorms()[0], 1.0e-8);
+    }
+
+    @Test void solvesWideMultipleRightHandSidesWithMinimumNormSolutions() {
+        Matrix a = Matrix.of(new double[][]{{1, 0, 1}, {0, 1, 1}});
+        Matrix b = Matrix.of(new double[][]{{2, 1}, {3, -1}});
+        SvdLeastSquaresMatrixResult result = SingularValueDecomposition.factor(a).solveWithDiagnostics(b);
+
+        assertEquals(3, result.solution().rows());
+        assertEquals(2, result.solution().columns());
+        assertEquals(2, result.rank());
+        assertMatrixClose(b, a.multiply(result.solution()), 1.0e-9);
+        assertEquals(0.0, result.residualNorms()[0], 1.0e-9);
+        assertEquals(0.0, result.residualNorms()[1], 1.0e-9);
+        assertMatrixClose(result.solution(),
+                SingularValueDecomposition.factor(a).solve(b), 0.0);
+    }
+
+    @Test void rejectsMultipleRightHandSidesWithIncorrectRowCount() {
+        SingularValueDecomposition svd = SingularValueDecomposition.factor(
+                Matrix.of(new double[][]{{1, 0}, {0, 1}, {1, 1}}));
+        assertThrows(IllegalArgumentException.class,
+                () -> svd.solve(Matrix.of(new double[][]{{1}, {2}})));
+    }
+
+
+    @Test void exposesRankThresholdAndSpectralConditionDiagnostics() {
+        Matrix fullRank = Matrix.of(new double[][]{
+                {4.0, 0.0}, {0.0, 2.0}, {0.0, 0.0}
+        });
+        SingularValueDecomposition full = SingularValueDecomposition.factor(
+                fullRank, tech.kayys.aljabr.numerics.Tolerance.relativeOnly(1.0e-12));
+        assertEquals(2, full.rank());
+        assertTrue(full.isFullRank());
+        assertEquals(4.0e-12, full.rankThreshold(), 1.0e-24);
+        assertEquals(2.0, full.conditionNumber(), 1.0e-12);
+        assertEquals(2.0, full.effectiveConditionNumber(), 1.0e-12);
+        assertEquals(0, full.nullity());
+
+        Matrix rankDeficient = Matrix.of(new double[][]{
+                {4.0, 0.0}, {0.0, 1.0e-14}, {0.0, 0.0}
+        });
+        SingularValueDecomposition deficient = SingularValueDecomposition.factor(
+                rankDeficient, tech.kayys.aljabr.numerics.Tolerance.relativeOnly(1.0e-12));
+        assertEquals(1, deficient.rank());
+        assertFalse(deficient.isFullRank());
+        assertEquals(1, deficient.nullity());
+        assertTrue(Double.isInfinite(deficient.conditionNumber()));
+        assertEquals(1.0, deficient.effectiveConditionNumber(), 1.0e-12);
+    }
+
+    @Test void zeroSpectrumReportsInfiniteConditionAndFullRightNullity() {
+        SingularValueDecomposition zero = SingularValueDecomposition.factor(
+                Matrix.of(new double[][]{{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}}));
+        assertEquals(0, zero.rank());
+        assertEquals(3, zero.nullity());
+        assertFalse(zero.isFullRank());
+        assertTrue(Double.isInfinite(zero.conditionNumber()));
+        assertTrue(Double.isInfinite(zero.effectiveConditionNumber()));
+    }
+
+>>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
 }

@@ -326,12 +326,14 @@ public class MetalComputeBackend implements ComputeBackend {
                 };
             }
             case "tensor.attention", "tensor.softmax", "tensor.silu", "tensor.gelu",
-                    "tensor.layer_norm", "tensor.rms_norm", "tensor.rope" ->
+                    "tensor.layer_norm", "tensor.rms_norm", "tensor.rope", "tensor.sin", "tensor.cos" ->
                     "f32".equals(dtype) ? switch (operation) {
                         case "tensor.attention" -> "attention";
                         case "tensor.softmax" -> "softmax";
                         case "tensor.silu" -> "silu";
                         case "tensor.gelu" -> "gelu";
+                        case "tensor.sin" -> "sin";
+                        case "tensor.cos" -> "cos";
                         case "tensor.layer_norm" -> "layerNorm";
                         case "tensor.rms_norm" -> "rmsNorm";
                         default -> "applyRoPE";
@@ -363,7 +365,7 @@ public class MetalComputeBackend implements ComputeBackend {
                 "tensor.sum", "tensor.max", "tensor.layer_norm", "tensor.rms_norm",
                 "tensor.batch_norm", "tensor.conv2d", "tensor.upsample_nearest_2d",
                 "tensor.max_pool2d", "tensor.adaptive_avg_pool2d", "tensor.dropout",
-                "tensor.embedding", "tensor.rope", "tensor.cat").contains(operation);
+                "tensor.embedding", "tensor.rope", "tensor.cat", "tensor.sin", "tensor.cos").contains(operation);
     }
 
     @Override
@@ -626,6 +628,31 @@ public class MetalComputeBackend implements ComputeBackend {
     }
 
     @Override
+    public Tensor sin(Tensor a) { return unaryTrig("sin", a); }
+
+    @Override
+    public Tensor cos(Tensor a) { return unaryTrig("cos", a); }
+
+    private Tensor unaryTrig(String operation, Tensor a) {
+        Objects.requireNonNull(a, "tensor");
+        if (!isNative || a.dtype() != DType.F32
+                || !metalBinding.supportsNativeOperation(operation)) {
+            return fallback(operation, () -> wrap(operation.equals("sin")
+                    ? cpuFallback.sin(a) : cpuFallback.cos(a)));
+        }
+        Shape shape = a.shape();
+        int n = Math.toIntExact(shape.numel());
+        HostAccessibleStorage output = allocateHostStorage(Math.multiplyExact((long) n, Float.BYTES));
+        return dispatchOutputObserved(operation, output,
+                () -> operation.equals("sin")
+                        ? metalBinding.sin(output.segment(), segment(a), n)
+                        : metalBinding.cos(output.segment(), segment(a), n),
+                () -> fallback(operation, () -> wrap(operation.equals("sin")
+                        ? cpuFallback.sin(a) : cpuFallback.cos(a))),
+                storage -> new DefaultTensor(shape, a.dtype(), a.device(), storage, this));
+    }
+
+    @Override
     public Tensor silu(Tensor a) {
         if (!isNative || a.dtype() != DType.F32)
             return fallback("silu", () -> wrap(cpuFallback.silu(a)));
@@ -728,6 +755,24 @@ public class MetalComputeBackend implements ComputeBackend {
     @Override
     public Tensor max(Tensor a) {
         return fallback("max", () -> wrap(cpuFallback.max(a)));
+    }
+
+    @Override
+    public Tensor max(Tensor a, int dim, boolean keepDim) {
+        return fallback("max", () -> wrap(cpuFallback.max(a, dim, keepDim)));
+    }
+
+    @Override
+    public ComputeBackend.AxisMaxReductionResult maxWithIndex(Tensor a, int dim, boolean keepDim) {
+        return fallback("maxWithIndex", () -> {
+            ComputeBackend.AxisMaxReductionResult reduction =
+                    cpuFallback.maxWithIndex(a, dim, keepDim);
+            return new ComputeBackend.AxisMaxReductionResult(
+                    wrap(reduction.values()),
+                    reduction.axis(),
+                    reduction.keepDim(),
+                    reduction.winningIndices());
+        });
     }
 
     @Override

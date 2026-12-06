@@ -40,7 +40,7 @@ public final class SchurSpectrum {
         if (n != t.columns()) throw new IllegalArgumentException("Schur form must be square");
 
         double threshold = tolerance.absolute()
-                + tolerance.relative() * Math.max(1.0, t.normInfinity());
+                + tolerance.relative() * t.normInfinity();
         List<ComplexEigenvalue> values = new ArrayList<>(n);
         double radius = 0.0;
         double abscissa = Double.NEGATIVE_INFINITY;
@@ -53,18 +53,7 @@ public final class SchurSpectrum {
                 double b = t.get(i, i + 1);
                 double c = t.get(i + 1, i);
                 double d = t.get(i + 1, i + 1);
-                double halfDifference = 0.5 * (a - d);
-                double halfTrace = 0.5 * (a + d);
-                double discriminant = halfDifference * halfDifference + b * c;
-                if (discriminant < 0.0) {
-                    double imaginary = Math.sqrt(-discriminant);
-                    values.add(new ComplexEigenvalue(halfTrace, imaginary));
-                    values.add(new ComplexEigenvalue(halfTrace, -imaginary));
-                } else {
-                    double root = Math.sqrt(discriminant);
-                    values.add(new ComplexEigenvalue(halfTrace + root, 0.0));
-                    values.add(new ComplexEigenvalue(halfTrace - root, 0.0));
-                }
+                appendTwoByTwoEigenvalues(values, a, b, c, d);
                 trace += a + d;
                 determinant *= Math.fma(a, d, -b * c);
                 i += 2;
@@ -82,6 +71,49 @@ public final class SchurSpectrum {
             abscissa = Math.max(abscissa, value.real());
         }
         return new SchurSpectrum(values, radius, abscissa, trace, determinant);
+    }
+
+    /**
+     * Solves the characteristic polynomial after scaling the block to unit
+     * magnitude. This avoids overflow in squared terms and underflow in the
+     * product of off-diagonal entries. The real-root branch uses the
+     * determinant-over-large-root identity to limit cancellation.
+     */
+    private static void appendTwoByTwoEigenvalues(List<ComplexEigenvalue> values,
+                                                   double a, double b, double c, double d) {
+        double scale = Math.max(Math.abs(a), Math.max(Math.abs(b),
+                Math.max(Math.abs(c), Math.abs(d))));
+        if (scale == 0.0) {
+            values.add(new ComplexEigenvalue(0.0, 0.0));
+            values.add(new ComplexEigenvalue(0.0, 0.0));
+            return;
+        }
+
+        double an = a / scale;
+        double bn = b / scale;
+        double cn = c / scale;
+        double dn = d / scale;
+        double halfDifference = 0.5 * an - 0.5 * dn;
+        double halfTrace = 0.5 * an + 0.5 * dn;
+        double determinant = Math.fma(an, dn, -bn * cn);
+        double discriminant = Math.fma(halfDifference, halfDifference, bn * cn);
+
+        if (discriminant < 0.0) {
+            double real = scale * halfTrace;
+            double imaginary = scale * Math.sqrt(-discriminant);
+            values.add(new ComplexEigenvalue(real, imaginary));
+            values.add(new ComplexEigenvalue(real, -imaginary));
+            return;
+        }
+
+        double root = Math.sqrt(discriminant);
+        double largeRoot = halfTrace + Math.copySign(root, halfTrace == 0.0 ? 1.0 : halfTrace);
+        double first = largeRoot;
+        double second = largeRoot == 0.0
+                ? halfTrace - root
+                : determinant / largeRoot;
+        values.add(new ComplexEigenvalue(scale * first, 0.0));
+        values.add(new ComplexEigenvalue(scale * second, 0.0));
     }
 
     /** Eigenvalues in real-Schur block order; complex pairs are adjacent. */

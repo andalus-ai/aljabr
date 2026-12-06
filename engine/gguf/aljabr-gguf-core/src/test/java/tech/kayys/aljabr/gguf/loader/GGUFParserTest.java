@@ -78,7 +78,26 @@ class GGUFParserTest {
     }
 
     @Test
+<<<<<<< HEAD
 >>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
+=======
+    void rejectsFractionalAlignmentMetadata() {
+        ByteBuffer buffer = ByteBuffer.allocate(128).order(ByteOrder.LITTLE_ENDIAN);
+        buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));
+        buffer.putInt(3);
+        buffer.putLong(0);
+        buffer.putLong(1);
+        putString(buffer, "general.alignment");
+        buffer.putInt(6); // FLOAT32
+        buffer.putFloat(32.5f);
+        buffer.flip();
+
+        assertThrows(IllegalArgumentException.class,
+                () -> new GGUFParser().parse(MemorySegment.ofBuffer(buffer), null));
+    }
+
+    @Test
+>>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     void preservesOriginalScalarAndArrayMetadataTypes() {
         ByteBuffer buffer = ByteBuffer.allocate(512).order(ByteOrder.LITTLE_ENDIAN);
         buffer.put("GGUF".getBytes(StandardCharsets.US_ASCII));

@@ -2,6 +2,7 @@ package tech.kayys.aljabr.linalg;
 
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalPrecision;
+import tech.kayys.aljabr.numerics.StableNorm;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
@@ -38,19 +39,27 @@ public final class QRDecomposition {
         if (m < n) throw new IllegalArgumentException("QR factorization requires rows >= columns");
         double[][] qr = matrix.toArray();
         double[] tau = new double[n];
-        double threshold = tolerance.absolute() + tolerance.relative() * matrix.normInfinity();
+        // Use the largest input column 2-norm, matching the scale of each
+        // Householder pivot check.
+        double threshold = tolerance.absolute() + tolerance.relative() * matrix.maxColumnNorm();
 
         for (int k = 0; k < n; k++) {
-            double norm = 0.0;
-            for (int i = k; i < m; i++) norm = Math.hypot(norm, qr[i][k]);
+            StableNorm columnNorm = new StableNorm();
+            for (int i = k; i < m; i++) columnNorm.add(qr[i][k]);
+            double norm = columnNorm.value();
             if (!Double.isFinite(norm) || norm <= threshold)
                 throw new SingularMatrixException("matrix is rank-deficient at QR column " + k);
 
-            double alpha = qr[k][k] >= 0.0 ? -norm : norm;
-            double v0 = qr[k][k] - alpha;
+            double x0 = qr[k][k];
+            double alpha = x0 >= 0.0 ? -norm : norm;
+
+            // Normalize before forming x0 - alpha: the unscaled subtraction
+            // can overflow even when every input and the column norm are finite.
+            double normalizedV0 = x0 / norm - alpha / norm;
             qr[k][k] = alpha;
-            for (int i = k + 1; i < m; i++) qr[i][k] /= v0;
-            tau[k] = (alpha - (alpha + v0)) / alpha;
+            for (int i = k + 1; i < m; i++)
+                qr[i][k] = (qr[i][k] / norm) / normalizedV0;
+            tau[k] = 1.0 - x0 / alpha;
 
             for (int j = k + 1; j < n; j++) {
                 double dot = qr[k][j];
@@ -61,6 +70,31 @@ public final class QRDecomposition {
             }
         }
         return new QRDecomposition(qr, tau, m, n, threshold);
+    }
+
+    /**
+     * Returns the absolute pivot threshold used during factorization.
+     * A Householder pivot whose trailing column norm is at or below this
+     * value is treated as numerically rank deficient.
+     */
+    public double rankThreshold() {
+        return threshold;
+    }
+
+    /**
+     * Returns max(|R(i,i)|)/min(|R(i,i)|) for the triangular factor.
+     * This inexpensive diagonal ratio is a conditioning indicator, not a
+     * rigorous estimate of the spectral condition number of the original matrix.
+     */
+    public double diagonalConditionEstimate() {
+        double largest = 0.0;
+        double smallest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < columns; i++) {
+            double diagonal = Math.abs(qr[i][i]);
+            largest = Math.max(largest, diagonal);
+            smallest = Math.min(smallest, diagonal);
+        }
+        return largest / smallest;
     }
 
     public Matrix r() {
@@ -86,19 +120,99 @@ public final class QRDecomposition {
         return Matrix.of(q);
     }
 
+    /**
+     * Applies the thin orthogonal factor Q without materializing its matrix.
+     * The input has length {@code columns}; the result has length {@code rows}.
+     */
+    public Vector applyQ(Vector vector) {
+        Objects.requireNonNull(vector, "vector");
+        if (vector.size() != columns)
+            throw new IllegalArgumentException("vector size must equal matrix column count");
+        double[] result = new double[rows];
+        double[] input = vector.toArray();
+        System.arraycopy(input, 0, result, 0, columns);
+        // Q = H(0) H(1) ... H(n-1), so apply reflectors in reverse order.
+        for (int k = columns - 1; k >= 0; k--) {
+            double dot = result[k];
+            for (int i = k + 1; i < rows; i++) dot = Math.fma(qr[i][k], result[i], dot);
+            dot *= tau[k];
+            result[k] -= dot;
+            for (int i = k + 1; i < rows; i++) result[i] = Math.fma(-qr[i][k], dot, result[i]);
+        }
+        return Vector.of(result);
+    }
+
+    /**
+     * Applies Q-transpose without materializing Q.
+     * The input has length {@code rows}; the result has length {@code columns}.
+     */
+    public Vector applyQTranspose(Vector vector) {
+        Objects.requireNonNull(vector, "vector");
+        if (vector.size() != rows)
+            throw new IllegalArgumentException("vector size must equal matrix row count");
+        double[] result = vector.toArray();
+        // Q^T = H(n-1) ... H(1) H(0), so apply reflectors in forward order.
+        for (int k = 0; k < columns; k++) {
+            double dot = result[k];
+            for (int i = k + 1; i < rows; i++) dot = Math.fma(qr[i][k], result[i], dot);
+            dot *= tau[k];
+            result[k] -= dot;
+            for (int i = k + 1; i < rows; i++) result[i] = Math.fma(-qr[i][k], dot, result[i]);
+        }
+        return Vector.of(java.util.Arrays.copyOf(result, columns));
+    }
+
+    /**
+     * Solves full-column-rank least-squares problems for every column of B:
+     * {@code min ||A*X-B||_F}. The stored Householder reflectors are applied
+     * directly to all right-hand sides; Q is never materialized.
+     *
+     * @param rightHandSides matrix B with one right-hand side per column
+     * @return the least-squares solution with {@code columns} rows
+     */
+    public Matrix solveLeastSquares(Matrix rightHandSides) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        if (rightHandSides.rows() != rows)
+            throw new IllegalArgumentException("right-hand side row count must equal matrix row count");
+
+        double[][] transformed = rightHandSides.toArray();
+        int rightHandSideCount = rightHandSides.columns();
+
+        // Apply Q^T = H(n-1)...H(1)H(0), in forward reflector order.
+        for (int k = 0; k < columns; k++) {
+            for (int column = 0; column < rightHandSideCount; column++) {
+                double dot = transformed[k][column];
+                for (int row = k + 1; row < rows; row++)
+                    dot = Math.fma(qr[row][k], transformed[row][column], dot);
+                dot *= tau[k];
+                transformed[k][column] -= dot;
+                for (int row = k + 1; row < rows; row++)
+                    transformed[row][column] = Math.fma(
+                            -qr[row][k], dot, transformed[row][column]);
+            }
+        }
+
+        // Solve R*X = (Q^T*B)[0:columns, :] for all RHS columns.
+        double[][] solution = new double[columns][rightHandSideCount];
+        for (int row = columns - 1; row >= 0; row--) {
+            if (Math.abs(qr[row][row]) <= threshold)
+                throw new SingularMatrixException("matrix is rank-deficient at QR diagonal " + row);
+            for (int column = 0; column < rightHandSideCount; column++) {
+                double value = transformed[row][column];
+                for (int k = row + 1; k < columns; k++)
+                    value = Math.fma(-qr[row][k], solution[k][column], value);
+                solution[row][column] = value / qr[row][row];
+            }
+        }
+        return Matrix.of(solution);
+    }
+
     /** Solves the full-column-rank least-squares problem min ||A*x-b||_2. */
     public Vector solveLeastSquares(Vector rightHandSide) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
         if (rightHandSide.size() != rows)
             throw new IllegalArgumentException("right-hand side size must equal matrix row count");
-        double[] y = rightHandSide.toArray();
-        for (int k = 0; k < columns; k++) {
-            double dot = y[k];
-            for (int i = k + 1; i < rows; i++) dot = Math.fma(qr[i][k], y[i], dot);
-            dot *= tau[k];
-            y[k] -= dot;
-            for (int i = k + 1; i < rows; i++) y[i] = Math.fma(-qr[i][k], dot, y[i]);
-        }
+        double[] y = applyQTranspose(rightHandSide).toArray();
         double[] x = new double[columns];
         for (int k = columns - 1; k >= 0; k--) {
             if (Math.abs(qr[k][k]) <= threshold)

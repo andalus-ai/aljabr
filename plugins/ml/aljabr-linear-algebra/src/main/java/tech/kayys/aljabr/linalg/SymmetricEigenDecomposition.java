@@ -13,30 +13,75 @@ public final class SymmetricEigenDecomposition {
 
     private final double[] eigenvalues;
     private final Matrix eigenvectors;
+    private final int sweepsPerformed;
+    private final double finalOffDiagonalMagnitude;
 
-    private SymmetricEigenDecomposition(double[] eigenvalues, Matrix eigenvectors) {
+    private SymmetricEigenDecomposition(
+            double[] eigenvalues,
+            Matrix eigenvectors,
+            int sweepsPerformed,
+            double finalOffDiagonalMagnitude) {
         this.eigenvalues = eigenvalues;
         this.eigenvectors = eigenvectors;
+        this.sweepsPerformed = sweepsPerformed;
+        this.finalOffDiagonalMagnitude = finalOffDiagonalMagnitude;
     }
 
     public static SymmetricEigenDecomposition factor(Matrix matrix) {
+<<<<<<< HEAD
 <<<<<<< HEAD
         return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
 =======
         return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
 >>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
+=======
+        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance(), MAX_SWEEPS);
+>>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     }
 
     public static SymmetricEigenDecomposition factor(Matrix matrix, Tolerance tolerance) {
+        return factor(matrix, tolerance, MAX_SWEEPS);
+    }
+
+    /**
+     * Computes a symmetric eigendecomposition with an explicit upper bound on
+     * cyclic Jacobi sweeps. The existing overloads retain their default limit.
+     *
+     * @param matrix the symmetric matrix to decompose
+     * @param tolerance symmetry and convergence tolerance
+     * @param maxSweeps maximum number of Jacobi sweeps; must be positive
+     * @return the eigendecomposition
+     * @throws IllegalArgumentException if the matrix is not square or maxSweeps is not positive
+     * @throws ArithmeticException if the iteration limit is reached before convergence
+     */
+    public static SymmetricEigenDecomposition factor(
+            Matrix matrix, Tolerance tolerance, int maxSweeps) {
         Objects.requireNonNull(matrix, "matrix");
         Objects.requireNonNull(tolerance, "tolerance");
+        if (maxSweeps < 1)
+            throw new IllegalArgumentException("maxSweeps must be positive");
         if (matrix.rows() != matrix.columns())
             throw new IllegalArgumentException("symmetric eigendecomposition requires a square matrix");
 
         int n = matrix.rows();
-        double scale = matrix.normInfinity();
-        double threshold = tolerance.absolute() + tolerance.relative() * scale;
+        // Work on a dimensionless copy. Jacobi rotations are scale invariant,
+        // while keeping entries near unity avoids loss of accuracy in the
+        // rotation updates for matrices close to Double.MAX_VALUE.
+        double matrixScale = 0.0;
+        for (int row = 0; row < n; row++)
+            for (int column = 0; column < n; column++)
+                matrixScale = Math.max(matrixScale, Math.abs(matrix.get(row, column)));
+        if (matrixScale == 0.0) matrixScale = 1.0;
+
         double[][] a = matrix.toArray();
+        for (int row = 0; row < n; row++)
+            for (int column = 0; column < n; column++)
+                a[row][column] /= matrixScale;
+
+        // Convert the absolute tolerance to the normalized workspace scale;
+        // the relative component is evaluated from the normalized matrix.
+        double threshold = tolerance.absolute() / matrixScale
+                + Matrix.of(a).scaledNormInfinity(tolerance.relative());
         for (int i = 0; i < n; i++) {
             for (int j = i + 1; j < n; j++) {
                 if (Math.abs(a[i][j] - a[j][i]) > threshold)
@@ -50,16 +95,20 @@ public final class SymmetricEigenDecomposition {
         double[][] vectors = new double[n][n];
         for (int i = 0; i < n; i++) vectors[i][i] = 1.0;
 
-        boolean converged = n < 2;
-        for (int sweep = 0; sweep < MAX_SWEEPS && !converged; sweep++) {
-            double maximum = 0.0;
+        boolean converged = n < 2 || maximumAbsoluteOffDiagonal(a) <= threshold;
+        int sweepsPerformed = 0;
+        // Preserve the actual residual when the input is already converged;
+        // in that case the sweep loop is intentionally skipped.
+        double finalOffDiagonalMagnitude = maximumAbsoluteOffDiagonal(a);
+        for (int sweep = 0; sweep < maxSweeps && !converged; sweep++) {
             for (int p = 0; p < n - 1; p++) {
                 for (int q = p + 1; q < n; q++) {
                     double apq = a[p][q];
-                    maximum = Math.max(maximum, Math.abs(apq));
                     if (Math.abs(apq) <= threshold) continue;
 
-                    double tau = (a[q][q] - a[p][p]) / (2.0 * apq);
+                    // Halve before subtracting: (aqq - app) can overflow even when both
+                    // diagonal entries and the resulting spectrum are finite.
+                    double tau = (0.5 * a[q][q] - 0.5 * a[p][p]) / apq;
                     double t = Math.copySign(1.0, tau) /
                             (Math.abs(tau) + Math.hypot(1.0, tau));
                     double c = 1.0 / Math.hypot(1.0, t);
@@ -84,16 +133,17 @@ public final class SymmetricEigenDecomposition {
                     }
                 }
             }
-            if (maximum <= threshold) converged = true;
+            sweepsPerformed++;
+            finalOffDiagonalMagnitude = maximumAbsoluteOffDiagonal(a);
+            if (finalOffDiagonalMagnitude <= threshold) converged = true;
         }
         if (!converged) throw new ArithmeticException(
-                "Jacobi symmetric eigendecomposition did not converge within " + MAX_SWEEPS + " sweeps");
+                "Jacobi symmetric eigendecomposition did not converge within " + maxSweeps + " sweeps");
 
         // A final off-diagonal check avoids accepting a sweep that only became small after rotations.
-        for (int i = 0; i < n; i++)
-            for (int j = i + 1; j < n; j++)
-                if (Math.abs(a[i][j]) > threshold)
-                    throw new ArithmeticException("Jacobi symmetric eigendecomposition did not converge");
+        finalOffDiagonalMagnitude = maximumAbsoluteOffDiagonal(a);
+        if (finalOffDiagonalMagnitude > threshold)
+            throw new ArithmeticException("Jacobi symmetric eigendecomposition did not converge");
 
         int[] order = new int[n];
         for (int i = 0; i < n; i++) order[i] = i;
@@ -108,16 +158,83 @@ public final class SymmetricEigenDecomposition {
         double[][] sortedVectors = new double[n][n];
         for (int j = 0; j < n; j++) {
             int source = order[j];
-            values[j] = a[source][source];
+            values[j] = a[source][source] * matrixScale;
             for (int i = 0; i < n; i++) sortedVectors[i][j] = vectors[i][source];
         }
-        return new SymmetricEigenDecomposition(values, Matrix.of(sortedVectors));
+        return new SymmetricEigenDecomposition(
+                values, Matrix.of(sortedVectors), sweepsPerformed,
+                finalOffDiagonalMagnitude * matrixScale);
     }
 
     public double[] eigenvalues() { return eigenvalues.clone(); }
 
+    /**
+     * Returns the number of complete Jacobi sweeps performed.
+     * An already diagonal matrix requires zero sweeps.
+     */
+    public int sweepsPerformed() { return sweepsPerformed; }
+
+    /**
+     * Returns the maximum absolute off-diagonal entry remaining after
+     * convergence. This is an absolute measure in the input matrix's scale.
+     */
+    public double finalOffDiagonalMagnitude() { return finalOffDiagonalMagnitude; }
+
     /** Orthonormal eigenvectors stored as columns, ordered with eigenvalues(). */
     public Matrix eigenvectors() { return eigenvectors; }
+
+    /**
+     * Returns the Frobenius norm of the eigenpair residual matrix
+     * {@code A * V - V * diag(lambda)} for the supplied original matrix.
+     * The accumulation uses {@link Math#hypot} to reduce avoidable
+     * overflow and underflow in the norm calculation.
+     *
+     * @param matrix the matrix that was decomposed
+     * @return Frobenius norm of the eigenpair residual
+     * @throws IllegalArgumentException if the matrix shape does not match
+     */
+    public double residualNorm(Matrix matrix) {
+        Objects.requireNonNull(matrix, "matrix");
+        int n = eigenvalues.length;
+        if (matrix.rows() != n || matrix.columns() != n)
+            throw new IllegalArgumentException("matrix shape must match the eigendecomposition");
+        double norm = 0.0;
+        for (int row = 0; row < n; row++) {
+            for (int column = 0; column < n; column++) {
+                double value = 0.0;
+                for (int k = 0; k < n; k++)
+                    value = Math.fma(matrix.get(row, k), eigenvectors.get(k, column), value);
+                value = Math.fma(-eigenvalues[column], eigenvectors.get(row, column), value);
+                norm = Math.hypot(norm, value);
+            }
+        }
+        return norm;
+    }
+
+    /**
+     * Returns the maximum absolute entry of {@code V^T * V - I}.
+     */
+    public double orthogonalityError() {
+        int n = eigenvalues.length;
+        double maximum = 0.0;
+        for (int row = 0; row < n; row++) {
+            for (int column = 0; column < n; column++) {
+                double dot = 0.0;
+                for (int k = 0; k < n; k++)
+                    dot = Math.fma(eigenvectors.get(k, row), eigenvectors.get(k, column), dot);
+                maximum = Math.max(maximum, Math.abs(dot - (row == column ? 1.0 : 0.0)));
+            }
+        }
+        return maximum;
+    }
+
+    private static double maximumAbsoluteOffDiagonal(double[][] matrix) {
+        double maximum = 0.0;
+        for (int row = 0; row < matrix.length; row++)
+            for (int column = row + 1; column < matrix.length; column++)
+                maximum = Math.max(maximum, Math.abs(matrix[row][column]));
+        return maximum;
+    }
 
     /** Reconstructs V * diag(lambda) * V^T. */
     public Matrix reconstruct() {
