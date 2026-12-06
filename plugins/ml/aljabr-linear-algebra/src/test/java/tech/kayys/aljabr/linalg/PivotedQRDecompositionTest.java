@@ -473,4 +473,30 @@ class PivotedQRDecompositionTest {
         return Matrix.of(values);
     }
 
+    @Test
+    void exposesRetainedPivotMagnitudeRange() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e6, 0.0},
+                {0.0, 1.0},
+                {0.0, 0.0}
+        });
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(
+                matrix, Tolerance.relativeOnly(1.0e-12));
+
+        assertEquals(1.0e6, decomposition.largestRetainedDiagonalMagnitude(), 1.0e-9);
+        assertEquals(1.0, decomposition.smallestRetainedDiagonalMagnitude(), 1.0e-12);
+        assertEquals(1.0e6, decomposition.diagonalConditionEstimate(), 1.0e-6);
+    }
+
+    @Test
+    void retainedPivotMagnitudesHaveDefinedZeroRankValues() {
+        PivotedQRDecomposition decomposition = PivotedQRDecomposition.factor(
+                Matrix.of(new double[][]{{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}}));
+
+        assertEquals(0, decomposition.rank());
+        assertEquals(0.0, decomposition.largestRetainedDiagonalMagnitude());
+        assertEquals(0.0, decomposition.smallestRetainedDiagonalMagnitude());
+        assertEquals(Double.POSITIVE_INFINITY, decomposition.diagonalConditionEstimate());
+    }
+
 }
