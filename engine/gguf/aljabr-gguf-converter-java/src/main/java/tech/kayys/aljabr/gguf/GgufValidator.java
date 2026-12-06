@@ -326,6 +326,13 @@ public final class GgufValidator {
         if (!(value instanceof List<?> values) || values.isEmpty()
                 || values.stream().anyMatch(element -> !isPositiveInteger(element))) {
             errors.add("Metadata " + key + " must be a non-empty array of positive integers");
+            return;
+        }
+        Object blockCountValue = metadata.get("gemma4.block_count");
+        if (blockCountValue instanceof Number blockCount && isPositiveInteger(blockCount)
+                && values.size() != blockCount.longValue()) {
+            errors.add("Metadata " + key + " must contain one value per gemma4.block_count layer ("
+                    + blockCount.longValue() + ")");
         }
     }
 
