@@ -18,6 +18,9 @@ final class GgufTensorPayloadTransformerRegistry {
     private static final Map<Conversion, Factory> FACTORIES = Map.of(
             new Conversion(GgmlType.F32, GgmlType.F16),
             (tensor, shape) -> new F32ToF16TensorTransformer(),
+            new Conversion(GgmlType.F32, GgmlType.Q3_K),
+            (tensor, shape) -> requireBlockAlignedFastestDimension(
+                    tensor, shape, GgmlType.Q3_K, new F32ToQ3_KTensorTransformer()),
             new Conversion(GgmlType.F32, GgmlType.Q4_0),
             (tensor, shape) -> requireBlockAlignedFastestDimension(
                     tensor, shape, GgmlType.Q4_0, new F32ToQ4_0TensorTransformer()),
