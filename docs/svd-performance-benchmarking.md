@@ -117,7 +117,7 @@ small and make the expensive factorization the measured operation:
 ./gradlew :plugins:ml:aljabr-linear-algebra:jmh \
   "-Pjmh.include=.*SingularValueDecompositionBenchmark.factor" \
   -Pjmh.params=shape=tall,dimension=256,spectrum=ill-conditioned \
-  -Pjmh.prof=jfr:dir=build/svd-jfr,configName=profile
+  '-Pjmh.prof=jfr:dir=build/svd-jfr;configName=profile'
 ```
 
 The JFR profiler starts a recording for each selected JMH benchmark trial and
