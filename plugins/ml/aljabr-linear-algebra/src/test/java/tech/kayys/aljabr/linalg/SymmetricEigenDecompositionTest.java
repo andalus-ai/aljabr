@@ -28,6 +28,84 @@ class SymmetricEigenDecompositionTest {
                 () -> SymmetricEigenDecomposition.factor(Matrix.of(new double[][]{{1, 2}, {0, 1}})));
     }
 
+    @Test void handlesFiniteSpectrumWhenUnscaledInfinityNormOverflows() {
+        Matrix a = Matrix.of(new double[][]{
+                {0.0, 1.0e308, 1.0e308},
+                {1.0e308, 0.0, 0.0},
+                {1.0e308, 0.0, 0.0}
+        });
+        assertEquals(Double.POSITIVE_INFINITY, a.normInfinity());
+
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(a);
+        for (double value : eigen.eigenvalues()) assertTrue(Double.isFinite(value));
+        assertMatrixClose(a, eigen.reconstruct(), 1.0e293);
+        assertMatrixClose(Matrix.identity(3),
+                eigen.eigenvectors().transpose().multiply(eigen.eigenvectors()), 1.0e-12);
+    }
+
+    @Test void handlesLargeFiniteDiagonalDifferenceWithoutOverflowingRotationParameter() {
+        Matrix a = Matrix.of(new double[][]{{-1.0e308, 1.0e308}, {1.0e308, 1.0e308}});
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(a);
+        for (double value : eigen.eigenvalues()) assertTrue(Double.isFinite(value));
+        assertMatrixClose(a, eigen.reconstruct(), 1.0e293);
+        assertMatrixClose(Matrix.identity(2),
+                eigen.eigenvectors().transpose().multiply(eigen.eigenvectors()), 1.0e-12);
+    }
+
+    @Test void reportsSmallEigenpairResidualAndOrthogonalityError() {
+        Matrix a = Matrix.of(new double[][]{
+                {6.0, 2.0, -1.0},
+                {2.0, 3.0, 0.5},
+                {-1.0, 0.5, 2.0}
+        });
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(a);
+        assertTrue(eigen.residualNorm(a) < 1.0e-10,
+                "eigenpair residual should be small");
+        assertTrue(eigen.orthogonalityError() < 1.0e-12,
+                "eigenvectors should be orthonormal");
+    }
+
+    @Test void diagnosticsRejectMatricesWithMismatchedShape() {
+        SymmetricEigenDecomposition eigen =
+                SymmetricEigenDecomposition.factor(Matrix.identity(2));
+        assertThrows(IllegalArgumentException.class,
+                () -> eigen.residualNorm(Matrix.identity(3)));
+    }
+
+    @Test void allowsAnExplicitJacobiSweepLimit() {
+        Matrix diagonal = Matrix.of(new double[][]{{3.0, 0.0}, {0.0, 1.0}});
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(
+                diagonal,
+                tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64.defaultFactorizationTolerance(),
+                1);
+        assertArrayEquals(new double[]{3.0, 1.0}, eigen.eigenvalues(), 1e-12);
+    }
+
+    @Test void rejectsNonPositiveJacobiSweepLimit() {
+        Matrix matrix = Matrix.identity(2);
+        assertThrows(IllegalArgumentException.class, () -> SymmetricEigenDecomposition.factor(
+                matrix,
+                tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64.defaultFactorizationTolerance(),
+                0));
+    }
+
+    @Test void reportsJacobiSweepCountAndFinalOffDiagonalMagnitude() {
+        Matrix diagonal = Matrix.of(new double[][]{{4.0, 0.0}, {0.0, 2.0}});
+        SymmetricEigenDecomposition diagonalEigen = SymmetricEigenDecomposition.factor(diagonal);
+        assertEquals(0, diagonalEigen.sweepsPerformed());
+        assertEquals(0.0, diagonalEigen.finalOffDiagonalMagnitude(), 0.0);
+
+        Matrix coupled = Matrix.of(new double[][]{{2.0, 1.0}, {1.0, 2.0}});
+        SymmetricEigenDecomposition coupledEigen = SymmetricEigenDecomposition.factor(coupled);
+        assertTrue(coupledEigen.sweepsPerformed() > 0);
+        assertTrue(coupledEigen.finalOffDiagonalMagnitude() <=
+                tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64
+                        .defaultFactorizationTolerance().absolute()
+                + coupled.scaledNormInfinity(
+                        tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64
+                                .defaultFactorizationTolerance().relative()));
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());

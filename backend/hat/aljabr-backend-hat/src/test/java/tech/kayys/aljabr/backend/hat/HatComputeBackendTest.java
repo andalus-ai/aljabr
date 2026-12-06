@@ -104,6 +104,24 @@ public class HatComputeBackendTest {
         }
     }
 
+
+    @Test
+    public void testAxisMaximumUsesCpuFallbackAndPreservesWinnerMetadata() {
+        try (Tensor input = TensorFactory.of(
+                    new float[] { 1.0f, 7.0f, 7.0f, 4.0f, 2.0f, 6.0f }, backend, 2, 3);
+                Tensor maxima = backend.max(input, 1, true)) {
+            assertInstanceOf(CpuBackend.class, maxima.backend());
+            assertArrayEquals(new float[] { 7.0f, 6.0f }, maxima.toFloatArray(), 1e-4f);
+
+            var indexed = backend.maxWithIndex(input, 1, true);
+            try (Tensor indexedValues = indexed.values()) {
+                assertInstanceOf(CpuBackend.class, indexedValues.backend());
+                assertArrayEquals(new float[] { 7.0f, 6.0f }, indexedValues.toFloatArray(), 1e-4f);
+                assertArrayEquals(new long[] { 1L, 5L }, indexed.winningIndices());
+            }
+        }
+    }
+
     @Test
     public void testFallbackMatMul() {
         try (Tensor a = TensorFactory.full(2.0f, 2, 2);

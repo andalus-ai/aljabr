@@ -68,9 +68,11 @@ public class GraphExecutor {
     /**
      * Executes reverse-mode differentiation for a materialized graph.
      *
-     * <p>The supplied output gradient is borrowed. Gradients accumulated on
-     * differentiable CONSTANT leaves become owned by those leaf tensors.
-     * Intermediate gradient tensors are released by this executor.</p>
+     * <p>The supplied output gradient is borrowed. Contributions for differentiable
+     * CONSTANT leaves are accumulated by Tensor identity and published only after
+     * the complete VJP traversal and gradient preparation succeed. Published
+     * gradients become owned by their leaf tensors. Intermediate and staged
+     * gradient tensors are released by this executor.</p>
      *
      * @throws IllegalArgumentException when the seed shape does not match the output
      * @throws UnsupportedOperationException when a differentiable operation has no VJP
@@ -90,6 +92,9 @@ public class GraphExecutor {
         List<GraphNode> topoOrder = new ArrayList<>();
         buildTopoOrder(root, new HashSet<>(), topoOrder);
         java.util.IdentityHashMap<GraphNode, Tensor> gradients = new java.util.IdentityHashMap<>();
+        // Leaf contributions are staged by Tensor identity. Different CONSTANT
+        // graph nodes may refer to the same leaf (for example x.mul(x)).
+        java.util.IdentityHashMap<Tensor, Tensor> leafGradients = new java.util.IdentityHashMap<>();
 
         try (AutogradContext.Scope ignored = AutogradContext.pauseRecording()) {
             Throwable backwardFailure = null;
@@ -105,19 +110,7 @@ public class GraphExecutor {
                     if (node.getOp() == OpType.CONSTANT) {
                         Tensor leaf = node.getMaterializedData();
                         if (leaf != null && leaf.requiresGrad()) {
-                            Tensor previous = leaf.grad();
-                            if (previous == null) {
-                                leaf.setGrad(gradient);
-                            } else {
-                                try {
-                                    Tensor accumulated = previous.add(gradient);
-                                    leaf.setGrad(accumulated);
-                                } catch (RuntimeException | Error accumulationFailure) {
-                                    releaseAfterFailure(accumulationFailure, gradient);
-                                    throw accumulationFailure;
-                                }
-                                gradient.release();
-                            }
+                            accumulateLeafGradient(leafGradients, leaf, gradient);
                         } else {
                             gradient.release();
                         }
@@ -138,9 +131,28 @@ public class GraphExecutor {
                             .map(GraphNode::getMaterializedData)
                             .toList();
                     Tensor[] inputGradients;
+                    Object[] backwardArguments = node.getArgs();
+                    if (node.getOp() == OpType.MAX) {
+                        Object metadata = node.getOperationMetadata();
+                        if (metadata == null && node.getMaxReductionIndex() != null) {
+                            metadata = new GraphNode.MaxReductionMetadata(node.getMaxReductionIndex());
+                        }
+                        if (metadata instanceof GraphNode.AxisMaxReductionMetadata axisMetadata) {
+                            backwardArguments = new Object[] {
+                                    axisMetadata.axis(), axisMetadata.keepDim(), axisMetadata
+                            };
+                        } else if (metadata instanceof GraphNode.MaxReductionMetadata globalMetadata) {
+                            backwardArguments = new Object[] { globalMetadata.winningIndex() };
+                        } else {
+                            UnsupportedOperationException unsupported = new UnsupportedOperationException(
+                                    "MAX backward requires backend indexed-reduction support");
+                            releaseAfterFailure(unsupported, gradient);
+                            throw unsupported;
+                        }
+                    }
                     try {
                         inputGradients = node.getBackwardFunction().apply(
-                                node.getMaterializedData(), gradient, inputValues, node.getArgs());
+                                node.getMaterializedData(), gradient, inputValues, backwardArguments);
                     } catch (RuntimeException | Error failure) {
                         releaseAfterFailure(failure, gradient);
                         throw failure;
@@ -183,7 +195,6 @@ public class GraphExecutor {
                         nodeFailure = failure;
                         throw failure;
                     } finally {
-                        // Preserve the validation/accumulation failure if cleanup also fails.
                         if (nodeFailure == null) {
                             releaseAll(inputGradients, gradient);
                         } else {
@@ -191,21 +202,95 @@ public class GraphExecutor {
                         }
                     }
                 }
+
+                // No leaf is mutated until every VJP and every merge with an
+                // existing leaf gradient has completed successfully.
+                publishLeafGradients(leafGradients);
             } catch (RuntimeException | Error failure) {
                 backwardFailure = failure;
                 throw failure;
             } finally {
                 try {
-                    Tensor[] remainingGradients = gradients.values().toArray(Tensor[]::new);
+                    Tensor[] remainingGraphGradients = gradients.values().toArray(Tensor[]::new);
                     if (backwardFailure == null) {
-                        releaseAll(remainingGradients);
+                        releaseAll(remainingGraphGradients);
                     } else {
-                        releaseAfterFailure(backwardFailure, remainingGradients);
+                        releaseAfterFailure(backwardFailure, remainingGraphGradients);
                     }
                 } finally {
                     gradients.clear();
+                    Tensor[] stagedLeafGradients = leafGradients.values().toArray(Tensor[]::new);
+                    if (backwardFailure == null) {
+                        releaseAll(stagedLeafGradients);
+                    } else {
+                        releaseAfterFailure(backwardFailure, stagedLeafGradients);
+                    }
+                    leafGradients.clear();
                 }
             }
+        }
+    }
+
+    private static void accumulateLeafGradient(
+            java.util.IdentityHashMap<Tensor, Tensor> gradients,
+            Tensor leaf,
+            Tensor contribution) {
+        Tensor previous = gradients.get(leaf);
+        if (previous == null) {
+            gradients.put(leaf, contribution);
+            return;
+        }
+        Tensor accumulated;
+        try {
+            accumulated = previous.add(contribution);
+        } catch (RuntimeException | Error computationFailure) {
+            releaseAfterFailure(computationFailure, contribution);
+            throw computationFailure;
+        }
+        gradients.put(leaf, accumulated);
+        releaseAll(previous, contribution);
+    }
+
+    /**
+     * Prepares every replacement before publishing any of them. Tensor.setGrad
+     * transfers ownership of the replacement and may then fail while releasing
+     * the previous gradient; that resource-cleanup edge is distinct from a VJP
+     * failure and cannot be rolled back after ownership has transferred.
+     */
+    private static void publishLeafGradients(
+            java.util.IdentityHashMap<Tensor, Tensor> stagedGradients) {
+        java.util.IdentityHashMap<Tensor, Tensor> replacements = new java.util.IdentityHashMap<>();
+        try {
+            for (java.util.Map.Entry<Tensor, Tensor> entry : stagedGradients.entrySet()) {
+                Tensor previous = entry.getKey().grad();
+                Tensor replacement = previous == null
+                        ? entry.getValue().add(0.0f)
+                        : previous.add(entry.getValue());
+                replacements.put(entry.getKey(), replacement);
+            }
+
+            java.util.Iterator<java.util.Map.Entry<Tensor, Tensor>> iterator =
+                    replacements.entrySet().iterator();
+            while (iterator.hasNext()) {
+                java.util.Map.Entry<Tensor, Tensor> entry = iterator.next();
+                Tensor leaf = entry.getKey();
+                Tensor replacement = entry.getValue();
+                // Remove before calling setGrad: DefaultTensor installs the new
+                // value before releasing the previous one, so it may throw after
+                // ownership has already transferred.
+                iterator.remove();
+                try {
+                    leaf.setGrad(replacement);
+                } catch (RuntimeException | Error failure) {
+                    if (leaf.grad() != replacement) {
+                        releaseAfterFailure(failure, replacement);
+                    }
+                    throw failure;
+                }
+            }
+        } catch (RuntimeException | Error failure) {
+            releaseAfterFailure(failure, replacements.values().toArray(Tensor[]::new));
+            throw failure;
         }
     }
 
@@ -374,7 +459,34 @@ public class GraphExecutor {
                     yield backend.mean(inputs.get(0).getMaterializedData());
                 yield backend.mean(inputs.get(0).getMaterializedData(), (int) args[0], (boolean) args[1]);
             }
-            case MAX -> backend.max(inputs.get(0).getMaterializedData());
+            case MAX -> {
+                Tensor input = inputs.get(0).getMaterializedData();
+                if (args.length >= 2) {
+                    if (!node.requiresGrad()) {
+                        yield backend.max(input, (int) args[0], (boolean) args[1]);
+                    }
+                    try {
+                        tech.kayys.aljabr.core.backend.ComputeBackend.AxisMaxReductionResult reduction =
+                                backend.maxWithIndex(input, (int) args[0], (boolean) args[1]);
+                        node.setOperationMetadata(new GraphNode.AxisMaxReductionMetadata(
+                                reduction.axis(), reduction.keepDim(), reduction.winningIndices()));
+                        yield reduction.values();
+                    } catch (UnsupportedOperationException unsupported) {
+                        // Forward-only fallback for providers without indexed axis reductions.
+                        yield backend.max(input, (int) args[0], (boolean) args[1]);
+                    }
+                }
+                try {
+                    tech.kayys.aljabr.core.backend.ComputeBackend.MaxReductionResult reduction =
+                            backend.maxWithIndex(input);
+                    node.setOperationMetadata(new GraphNode.MaxReductionMetadata(reduction.index()));
+                    yield reduction.values();
+                } catch (UnsupportedOperationException unsupported) {
+                    // Preserve forward compatibility for providers that have
+                    // not implemented indexed maximum; their MAX VJP remains unavailable.
+                    yield backend.max(input);
+                }
+            }
 
             // Normalization
             case SOFTMAX -> {

@@ -1,5 +1,7 @@
 package tech.kayys.aljabr.converter.ir;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import tech.kayys.aljabr.converter.java.gguf.GgufReader;
 import tech.kayys.aljabr.gguf.core.GgufModel;
 import org.junit.jupiter.api.Test;
@@ -97,7 +99,94 @@ class AmirGgufConversionExecutorTest {
 
     @Test
 <<<<<<< HEAD
+<<<<<<< HEAD
 =======
+=======
+    void roundTripsSafetensorsPayloadThroughGgufWithoutChangingScalarBytes() throws Exception {
+        Path source = writeSafetensors();
+        var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),
+                0L, 8L, PayloadReference.OffsetBasis.DATA_SECTION);
+        var tensor = new TensorDescriptor("weight", "F32", List.of(2L), "contiguous", null, payload);
+        var model = new ModelDescriptor(ModelIdentity.of("payload-roundtrip"), "decoder", "safetensors",
+                Map.of(), Map.of(), List.of(tensor));
+        Path gguf = temporaryDirectory.resolve("payload-roundtrip.gguf");
+        Path safetensors = temporaryDirectory.resolve("payload-roundtrip.safetensors");
+
+        new AmirGgufConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.FULL),
+                ConversionRequest.to(gguf.toUri()));
+
+        ModelDescriptor restoredGguf = new AmirModelDescriptorReader().read(gguf);
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        var reversePlan = new ConversionPlan(
+                restoredGguf.identity(), "gguf", "safetensors",
+                capability.assess(restoredGguf), capability.planTransformations(restoredGguf));
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                restoredGguf, reversePlan, ConversionRequest.to(safetensors.toUri()));
+
+        byte[] converted = Files.readAllBytes(safetensors);
+        JsonObject tensorHeader = JsonParser.parseString(new String(
+                converted, Long.BYTES,
+                Math.toIntExact(ByteBuffer.wrap(converted).order(ByteOrder.LITTLE_ENDIAN).getLong()),
+                java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("weight");
+        assertEquals("F32", tensorHeader.get("dtype").getAsString());
+        assertEquals(List.of(2), tensorHeader.getAsJsonArray("shape").asList().stream()
+                .map(value -> value.getAsInt()).toList());
+        int dataStart = Math.toIntExact(Long.BYTES
+                + ByteBuffer.wrap(converted).order(ByteOrder.LITTLE_ENDIAN).getLong());
+        assertArrayEquals(new byte[] {1, 2, 3, 4, 5, 6, 7, 8},
+                java.util.Arrays.copyOfRange(converted, dataStart, dataStart + 8));
+    }
+
+    @Test
+    void roundTripsMultidimensionalSafetensorsShapeThroughGguf() throws Exception {
+        byte[] values = ByteBuffer.allocate(24).order(ByteOrder.LITTLE_ENDIAN)
+                .putFloat(1).putFloat(2).putFloat(3).putFloat(4).putFloat(5).putFloat(6).array();
+        byte[] header = "{\"weight\":{\"dtype\":\"F32\",\"shape\":[2,3],\"data_offsets\":[0,24]}}"
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        int padding = (int) ((8 - (Long.BYTES + header.length) % 8) % 8);
+        byte[] padded = java.util.Arrays.copyOf(header, header.length + padding);
+        java.util.Arrays.fill(padded, header.length, padded.length, (byte) ' ');
+        ByteBuffer file = ByteBuffer.allocate(Long.BYTES + padded.length + values.length)
+                .order(ByteOrder.LITTLE_ENDIAN);
+        file.putLong(padded.length).put(padded).put(values);
+        Path source = temporaryDirectory.resolve("matrix.safetensors");
+        Files.write(source, file.array());
+
+        var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),
+                0L, values.length, PayloadReference.OffsetBasis.DATA_SECTION);
+        var tensor = new TensorDescriptor("weight", "F32", List.of(2L, 3L), "contiguous", null, payload);
+        var model = new ModelDescriptor(ModelIdentity.of("matrix-roundtrip"), "decoder", "safetensors",
+                Map.of(), Map.of(), List.of(tensor));
+        Path gguf = temporaryDirectory.resolve("matrix-roundtrip.gguf");
+        Path restored = temporaryDirectory.resolve("matrix-roundtrip.safetensors");
+
+        new AmirGgufConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.FULL),
+                ConversionRequest.to(gguf.toUri()));
+
+        ModelDescriptor restoredGguf = new AmirModelDescriptorReader().read(gguf);
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        var reversePlan = new ConversionPlan(
+                restoredGguf.identity(), "gguf", "safetensors",
+                capability.assess(restoredGguf), capability.planTransformations(restoredGguf));
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                restoredGguf, reversePlan, ConversionRequest.to(restored.toUri()));
+
+        byte[] converted = Files.readAllBytes(restored);
+        JsonObject tensorHeader = JsonParser.parseString(new String(
+                converted, Long.BYTES,
+                Math.toIntExact(ByteBuffer.wrap(converted).order(ByteOrder.LITTLE_ENDIAN).getLong()),
+                java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonObject("weight");
+        assertEquals(List.of(2, 3), tensorHeader.getAsJsonArray("shape").asList().stream()
+                .map(value -> value.getAsInt()).toList());
+        int dataStart = Math.toIntExact(Long.BYTES
+                + ByteBuffer.wrap(converted).order(ByteOrder.LITTLE_ENDIAN).getLong());
+        assertArrayEquals(values, java.util.Arrays.copyOfRange(converted, dataStart, dataStart + values.length));
+    }
+
+    @Test
+>>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     void roundTripsTypedAssetsAndComponentsThroughGguf() throws Exception {
         Path source = writeSafetensors();
         var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),
@@ -210,6 +299,62 @@ class AmirGgufConversionExecutorTest {
             assertEquals("beta", ((tech.kayys.aljabr.gguf.core.GgufMetaValue.StringVal)
                     tokens.elements().get(1)).value());
         }
+    }
+
+    @Test
+    void roundTripsTypedMetadataArchitectureAndOpaqueExtensionsBetweenSafetensorsAndGguf() throws Exception {
+        Path source = writeSafetensors();
+        var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),
+                0L, 8L, PayloadReference.OffsetBasis.DATA_SECTION);
+        var tensor = new TensorDescriptor("weight", "F32", List.of(2L), "contiguous", null, payload,
+                Map.of("vendor.tensor-role", "projection"));
+        var typedMetadata = Map.<String, MetadataValue>of(
+                "general.description", MetadataValue.string("metadata round-trip fixture"),
+                "general.quantization_version",
+                new MetadataValue.Scalar(MetadataValue.Kind.UINT32, 7L),
+                "tokenizer.ggml.tokens",
+                new MetadataValue.Array(MetadataValue.Kind.STRING, List.of(
+                        MetadataValue.string("alpha"), MetadataValue.string("beta"))));
+        var architectureDescriptor = tech.kayys.aljabr.spi.model.ir.ArchitectureDescriptor.of(
+                "decoder",
+                tech.kayys.aljabr.spi.model.ir.ArchitectureFamily.custom("transformer.decoder"),
+                new tech.kayys.aljabr.spi.model.ir.ArchitectureConfiguration(
+                        Map.of("normalization", new ConfigurationValue.StringValue("RMSNorm")),
+                        Map.of("vendor.config", "preserve-me")));
+        var model = new ModelDescriptor(ModelIdentity.of("metadata-roundtrip"), "decoder", "safetensors",
+                Map.of("framework", "fixture", "revision", "r17"),
+                Map.of("vendor.model-note", "opaque-model-extension"), List.of(tensor))
+                .withTypedMetadata(typedMetadata)
+                .withArchitectureDescriptor(architectureDescriptor);
+        Path gguf = temporaryDirectory.resolve("metadata-roundtrip.gguf");
+        Path restoredSafetensors = temporaryDirectory.resolve("metadata-roundtrip.safetensors");
+
+        new AmirGgufConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.FULL),
+                ConversionRequest.to(gguf.toUri()));
+
+        ModelDescriptor parsedGguf = new AmirModelDescriptorReader().read(gguf);
+        assertEquals("metadata round-trip fixture",
+                ((MetadataValue.Scalar) parsedGguf.typedMetadata().get("general.description")).value());
+        assertEquals(typedMetadata.get("tokenizer.ggml.tokens"),
+                parsedGguf.typedMetadata().get("tokenizer.ggml.tokens"));
+        model.metadata().forEach((key, value) -> assertEquals(value, parsedGguf.metadata().get(key)));
+        assertEquals(model.extensions(), parsedGguf.extensions());
+        assertEquals("projection", parsedGguf.tensors().getFirst().extensions().get("vendor.tensor-role"));
+        assertEquals(architectureDescriptor, parsedGguf.architectureDescriptor().orElseThrow());
+
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        var reversePlan = new ConversionPlan(parsedGguf.identity(), "gguf", "safetensors",
+                capability.assess(parsedGguf), capability.planTransformations(parsedGguf));
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                parsedGguf, reversePlan, ConversionRequest.to(restoredSafetensors.toUri()));
+
+        ModelDescriptor restored = new AmirModelDescriptorReader().read(restoredSafetensors);
+        typedMetadata.forEach((key, value) -> assertEquals(value, restored.typedMetadata().get(key)));
+        model.metadata().forEach((key, value) -> assertEquals(value, restored.metadata().get(key)));
+        assertEquals(model.extensions(), restored.extensions());
+        assertEquals("projection", restored.tensors().getFirst().extensions().get("vendor.tensor-role"));
+        assertEquals(architectureDescriptor, restored.architectureDescriptor().orElseThrow());
     }
 
     private Path writeSafetensors() throws Exception {

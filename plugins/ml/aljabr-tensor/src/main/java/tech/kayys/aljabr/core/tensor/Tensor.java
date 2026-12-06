@@ -162,6 +162,19 @@ public interface Tensor extends AutoCloseable {
 
     Tensor mean();
 
+    /**
+     * Computes the maximum value across all elements and returns it as a
+     * single-element tensor with shape {@code [1]}. Empty inputs are rejected.
+     * This is a global reduction; axis-wise maximum is not currently exposed.
+     * Reverse-mode differentiation uses the backend's indexed-reduction
+     * contract and routes gradients to its first winning logical element.
+     * Backends without indexed-reduction support retain forward MAX but cannot
+     * differentiate it.
+     */
+    default Tensor max() {
+        return backend().max(this);
+    }
+
     /** Returns the element-wise sign (-1, 0, or 1; NaN is preserved). */
     default Tensor sign() {
         return backend().sign(this);
@@ -339,6 +352,16 @@ public interface Tensor extends AutoCloseable {
 
     Tensor exp();
 
+    /** Returns a newly owned tensor containing the element-wise sine. */
+    default Tensor sin() {
+        return backend().sin(this);
+    }
+
+    /** Returns a newly owned tensor containing the element-wise cosine. */
+    default Tensor cos() {
+        return backend().cos(this);
+    }
+
     Tensor silu();
 
     Tensor flatten();
@@ -385,6 +408,7 @@ public interface Tensor extends AutoCloseable {
 
     /**
 <<<<<<< HEAD
+<<<<<<< HEAD
      * Splits this tensor into {@code parts} equal, non-empty chunks along {@code axis}.
      *
      * <p>Negative axes count from the final dimension ({@code -1} is the last
@@ -392,6 +416,18 @@ public interface Tensor extends AutoCloseable {
      * part count; requesting more parts than elements is invalid. The returned
      * tensors preserve chunk order.</p>
 =======
+=======
+     * Computes maximum values along one axis. Negative axes count from the final
+     * dimension. When {@code keepDim} is true, the reduced axis remains with size
+     * one. Empty reduction dimensions are rejected. Axis-wise MAX autograd is
+     * not yet supported; use this operation only in non-differentiable graphs.
+     */
+    default Tensor max(int dim, boolean keepDim) {
+        return backend().max(this, dim, keepDim);
+    }
+
+    /**
+>>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
      * Splits this tensor into {@code parts} equal-sized chunks along {@code axis}.
      *
      * <p>Negative axes count from the final dimension ({@code -1} is the last

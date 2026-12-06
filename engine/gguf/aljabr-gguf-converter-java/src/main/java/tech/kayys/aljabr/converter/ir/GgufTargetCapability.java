@@ -13,18 +13,13 @@ import tech.kayys.aljabr.spi.model.ir.TransformationStep;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
+import java.util.Optional;
 
 <<<<<<< HEAD
 =======
 /** Metadata-only preflight for GGUF tensor and AMIR envelope capabilities. */
 >>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 public final class GgufTargetCapability implements TargetFormatCapability {
-
-    private static final Set<String> SUPPORTED = java.util.Arrays.stream(GgmlType.values())
-            .filter(type -> type.blockSize > 0 && type.typeSize > 0)
-            .map(type -> type.label.toUpperCase(Locale.ROOT))
-            .collect(java.util.stream.Collectors.toUnmodifiableSet());
 
     @Override
     public String targetFormat() {
@@ -58,7 +53,8 @@ public final class GgufTargetCapability implements TargetFormatCapability {
         for (TensorDescriptor tensor : source.tensors()) {
             String type = tensor.dataType().toUpperCase(Locale.ROOT);
             String path = "/tensors/" + pointerSegment(tensor.name());
-            if (!SUPPORTED.contains(type)) {
+            Optional<GgmlType> supportedType = loadableType(type);
+            if (supportedType.isEmpty()) {
                 diagnostics.add(new CompatibilityReport.Diagnostic(
                         CompatibilityReport.Severity.ERROR,
                         "GGUF_DTYPE_UNSUPPORTED",
@@ -81,7 +77,7 @@ public final class GgufTargetCapability implements TargetFormatCapability {
             }
 
             try {
-                GgmlType ggmlType = GgmlType.fromLabel(type);
+                GgmlType ggmlType = supportedType.orElseThrow();
                 long elements = elementCount(tensor);
                 if (elements % ggmlType.blockSize != 0) {
 <<<<<<< HEAD
@@ -146,7 +142,7 @@ public final class GgufTargetCapability implements TargetFormatCapability {
         List<TransformationStep> steps = new ArrayList<>();
         for (TensorDescriptor tensor : source.tensors()) {
             String type = tensor.dataType().toUpperCase(Locale.ROOT);
-            if (!SUPPORTED.contains(type)) {
+            if (loadableType(type).isEmpty()) {
                 continue;
             }
             String tensorPath = "/tensors/" + pointerSegment(tensor.name());
@@ -183,6 +179,13 @@ public final class GgufTargetCapability implements TargetFormatCapability {
                         "not represented",
                         diagnostic.message())));
         return List.copyOf(steps);
+    }
+
+    private static Optional<GgmlType> loadableType(String label) {
+        return java.util.Arrays.stream(GgmlType.values())
+                .filter(type -> type.label.equalsIgnoreCase(label))
+                .filter(type -> type.blockSize > 0 && type.typeSize > 0)
+                .findFirst();
     }
 
     private static String pointerSegment(String value) {

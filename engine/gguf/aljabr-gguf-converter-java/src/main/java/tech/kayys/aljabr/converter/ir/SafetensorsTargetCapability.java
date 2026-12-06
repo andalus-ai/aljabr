@@ -24,6 +24,7 @@ import java.util.Set;
  */
 public final class SafetensorsTargetCapability implements TargetFormatCapability {
 
+<<<<<<< HEAD
     private static final Set<String> SUPPORTED = Set.of(
             "BF16", "F16", "F32", "F64", "F8_E4M3", "F8_E5M2",
             "I8", "I16", "I32", "I64", "U8", "U16", "U32", "U64", "BOOL");
@@ -36,6 +37,8 @@ public final class SafetensorsTargetCapability implements TargetFormatCapability
             "Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q5_K", "Q6_K", "Q8_0");
 
 >>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
+=======
+>>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     @Override
     public String targetFormat() {
         return "safetensors";

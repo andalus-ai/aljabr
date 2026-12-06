@@ -193,6 +193,7 @@ This document consolidates direction; the following documents remain the detaile
 
 - [Computational Framework Scope](COMPUTATIONAL_FRAMEWORK_SCOPE.md) — domain taxonomy and ecosystem ownership.
 - [Computational Capability Inventory](COMPUTATIONAL_CAPABILITY_INVENTORY.md) — source-level capability evidence and gaps.
+- [Numerical Foundation Usage](NUMERICAL_FOUNDATION_USAGE.md) — current Numerics/Linear Algebra/Tensor/NN/Optimizer dependency edges, consumer guidance and adapter boundaries.
 - [Framework Architecture](FRAMEWORK_ARCHITECTURE.md) — existing framework layers and execution design.
 - [Modular Distribution Architecture](MODULAR_DISTRIBUTION.md) — artifact selection, BOM, providers and packaging.
 - [Gradle Distribution Audit](GRADLE_DISTRIBUTION_AUDIT.md) — static build/publication configuration findings.

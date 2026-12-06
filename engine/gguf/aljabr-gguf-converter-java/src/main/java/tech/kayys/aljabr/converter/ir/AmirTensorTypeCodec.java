@@ -42,6 +42,19 @@ final class AmirTensorTypeCodec {
         return Map.copyOf(encoded);
     }
 
+    static Map<String, String> encodeSourceTypes(List<TensorDescriptor> tensors) {
+        String sourcePrefix = "aljabr.source.tensor-type.v1.";
+        Map<String, String> encoded = new LinkedHashMap<>();
+        for (TensorDescriptor tensor : tensors) {
+            tensor.tensorType().ifPresent(type -> {
+                String key = sourcePrefix + Base64.getUrlEncoder().withoutPadding()
+                        .encodeToString(tensor.name().getBytes(StandardCharsets.UTF_8));
+                encoded.put(key, encodeType(type));
+            });
+        }
+        return Map.copyOf(encoded);
+    }
+
     static boolean isEncodedKey(String key) {
         return key.startsWith(PREFIX);
     }

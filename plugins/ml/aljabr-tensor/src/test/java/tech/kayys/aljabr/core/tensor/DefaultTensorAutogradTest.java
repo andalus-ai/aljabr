@@ -166,7 +166,7 @@ class DefaultTensorAutogradTest {
         }
     }
     @Test
-    void eagerUnsupportedOperationDoesNotSilentlyDetachGradientGraph() {
+    void eagerReluPropagatesGradientThroughTheActivationMask() {
         CpuBackend backend = new CpuBackend();
         Tensor x = TensorFactory.of(new float[] { -1.0f, 2.0f }, backend, 2);
         x.setRequiresGrad(true);
@@ -175,7 +175,10 @@ class DefaultTensorAutogradTest {
 
         try {
             assertEquals(true, loss.requiresGrad());
-            assertThrows(UnsupportedOperationException.class, loss::backward);
+            assertEquals(1.0f, loss.item(), 1.0e-6f);
+            loss.backward();
+            assertArrayEquals(new float[] { 0.0f, 0.5f },
+                    x.grad().toFloatArray(), 1.0e-6f);
         } finally {
             loss.release();
             activated.release();
@@ -211,6 +214,47 @@ class DefaultTensorAutogradTest {
         }
     }
 
+
+    @Test
+    void eagerAxisWiseMaxRoutesEachGradientToTheFirstWinner() {
+        CpuBackend backend = new CpuBackend();
+        Tensor x = TensorFactory.of(new float[] { 1, 7, 7, 4, 2, 6 }, backend, 2, 3);
+        x.setRequiresGrad(true);
+        Tensor maxima = x.max(1, true);
+        Tensor seed = TensorFactory.of(new float[] { 3, 4 }, backend, 2, 1);
+        try {
+            assertArrayEquals(new float[] { 7, 6 }, maxima.toFloatArray(), 1.0e-6f);
+            maxima.backward(seed);
+            assertArrayEquals(new float[] { 0, 3, 0, 0, 0, 4 },
+                    x.grad().toFloatArray(), 1.0e-6f);
+        } finally {
+            seed.release();
+            maxima.release();
+            x.release();
+            backend.close();
+        }
+    }
+
+    @Test
+    void eagerAxisWiseMaxPropagatesThroughTransposedLogicalView() {
+        CpuBackend backend = new CpuBackend();
+        Tensor x = TensorFactory.of(new float[] { 1, 8, 3, 4, 2, 6 }, backend, 2, 3);
+        x.setRequiresGrad(true);
+        Tensor transposed = x.transpose(0, 1);
+        Tensor maxima = transposed.max(-1, false);
+        Tensor seed = TensorFactory.of(new float[] { 5, 6, 7 }, backend, 3);
+        try {
+            maxima.backward(seed);
+            assertArrayEquals(new float[] { 0, 6, 0, 5, 0, 7 },
+                    x.grad().toFloatArray(), 1.0e-6f);
+        } finally {
+            seed.release();
+            maxima.release();
+            transposed.release();
+            x.release();
+            backend.close();
+        }
+    }
 
     @Test
     void eagerDimensionWiseMeanRestoresReducedAxisDuringBackward() {
