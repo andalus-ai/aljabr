@@ -82,7 +82,6 @@ subprojects {
         ":engine:clustering:aljabr-clustering-kmeans",
         // E-means tests exercise the CPU backend directly; it requires the incubating Vector API.
         ":engine:clustering:aljabr-clustering-emeans",
-        ":engine:clustering:aljabr-clustering-emeans",
         ":engine:gguf:aljabr-gguf-core",
         ":engine:safetensor:aljabr-safetensor-core",
         // Model-common tests execute Whisper through the CPU backend, which uses Vector API.
@@ -113,8 +112,6 @@ subprojects {
 
     tasks.withType<JavaCompile> {
         options.encoding = "UTF-8"
-        // Enable preview features if needed for Java 21 FFM
-        options.compilerArgs.add("--enable-preview")
         if (usesVectorApi) {
             options.compilerArgs.add("--add-modules=jdk.incubator.vector")
         }
@@ -122,10 +119,7 @@ subprojects {
 
     tasks.withType<Test>().configureEach {
         dependsOn(tasks.named("jar"))
-        jvmArgs(
-            "--enable-preview",
-            "--enable-native-access=ALL-UNNAMED",
-        )
+        jvmArgs("--enable-native-access=ALL-UNNAMED")
         if (usesVectorApi) {
             jvmArgs("--add-modules=jdk.incubator.vector")
         }
@@ -133,10 +127,7 @@ subprojects {
     }
 
     tasks.withType<JavaExec>().configureEach {
-        jvmArgs(
-            "--enable-preview",
-            "--enable-native-access=ALL-UNNAMED",
-        )
+        jvmArgs("--enable-native-access=ALL-UNNAMED")
         if (usesVectorApi) {
             jvmArgs("--add-modules=jdk.incubator.vector")
         }
