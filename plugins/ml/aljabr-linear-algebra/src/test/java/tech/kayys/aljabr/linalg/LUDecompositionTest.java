@@ -970,4 +970,41 @@ class LUDecompositionTest {
         }
     }
 
+
+    @Test void iterativeRefinementDiagnosticsRemainScaleInvariantUnderCancellation() {
+        Matrix base = Matrix.of(new double[][]{
+                {1.0e16, 1.0, -1.0e16},
+                {0.0, 1.0, 0.0},
+                {0.0, 0.0, 1.0}
+        });
+        Vector baseRightHandSide = Vector.of(2.0, 1.0, 1.0);
+        Tolerance zeroTolerance = new Tolerance(0.0, 0.0);
+        IterativeRefinementOutcome reference = LUDecomposition.factor(base, zeroTolerance)
+                .solveRefinedWithDiagnostics(baseRightHandSide, 5, 1.0e-18);
+
+        assertFalse(reference.result().converged());
+        assertEquals(IterativeRefinementTermination.STAGNATED, reference.termination());
+        assertTrue(reference.result().initialBackwardError() > 1.0e-18);
+        assertTrue(reference.result().initialComponentwiseBackwardError() > 1.0e-18);
+
+        for (double scale : new double[]{1.0e-200, 1.0e200}) {
+            Matrix scaledMatrix = base.scale(scale);
+            Vector scaledRightHandSide = baseRightHandSide.scale(scale);
+            IterativeRefinementOutcome scaled = LUDecomposition.factor(scaledMatrix, zeroTolerance)
+                    .solveRefinedWithDiagnostics(scaledRightHandSide, 5, 1.0e-18);
+
+            assertEquals(reference.result().initialBackwardError(),
+                    scaled.result().initialBackwardError(), 1.0e-30);
+            assertEquals(reference.result().initialComponentwiseBackwardError(),
+                    scaled.result().initialComponentwiseBackwardError(), 1.0e-30);
+            assertEquals(reference.result().finalBackwardError(),
+                    scaled.result().finalBackwardError(), 1.0e-30);
+            assertEquals(reference.result().finalComponentwiseBackwardError(),
+                    scaled.result().finalComponentwiseBackwardError(), 1.0e-30);
+            assertEquals(reference.result().iterations(), scaled.result().iterations());
+            assertEquals(reference.termination(), scaled.termination());
+            assertFalse(scaled.result().converged());
+        }
+    }
+
 }
