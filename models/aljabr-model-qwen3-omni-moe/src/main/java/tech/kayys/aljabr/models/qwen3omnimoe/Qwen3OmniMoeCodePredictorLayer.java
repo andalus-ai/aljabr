@@ -128,15 +128,15 @@ public final class Qwen3OmniMoeCodePredictorLayer extends NNModule {
              Tensor query = queryProjection.forward(normalized);
              Tensor key = keyProjection.forward(normalized);
              Tensor value = valueProjection.forward(normalized);
-             Tensor queryHeads = query.reshape(1, tokens, queryHeads, headDimension).transpose(1, 2);
-             Tensor keyHeads = key.reshape(1, tokens, keyValueHeads, headDimension).transpose(1, 2);
-             Tensor valueHeads = value.reshape(1, tokens, keyValueHeads, headDimension).transpose(1, 2);
-             Tensor normalizedQuery = queryNorm.forward(queryHeads);
+             Tensor queryHeadTensor = query.reshape(new long[]{1, tokens, this.queryHeads, headDimension}).transpose(1, 2);
+             Tensor keyHeads = key.reshape(new long[]{1, tokens, keyValueHeads, headDimension}).transpose(1, 2);
+             Tensor valueHeads = value.reshape(new long[]{1, tokens, keyValueHeads, headDimension}).transpose(1, 2);
+             Tensor normalizedQuery = queryNorm.forward(queryHeadTensor);
              Tensor normalizedKey = keyNorm.forward(keyHeads);
              Tensor attended = attention.forward(
                      normalizedQuery, normalizedKey, valueHeads, null, true, rotaryEmbedding);
              Tensor mergedHeads = attended.transpose(1, 2);
-             Tensor merged = mergedHeads.reshape(tokens, queryWidth);
+             Tensor merged = mergedHeads.reshape(new long[]{tokens, queryWidth});
              Tensor projected = outputProjection.forward(merged);
              Tensor afterAttention = hiddenStates.add(projected);
              Tensor normalizedFeedForward = postAttentionNorm.forward(afterAttention);
