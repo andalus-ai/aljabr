@@ -29,19 +29,25 @@ public final class DataFrame {
         Objects.requireNonNull(frames, "frames");
         if (frames.length == 0) throw new IllegalArgumentException("At least one frame is required");
         DataFrame first = Objects.requireNonNull(frames[0], "frames[0]");
+        long totalRows = 0;
+        for (int i = 0; i < frames.length; i++) {
+            DataFrame frame = Objects.requireNonNull(frames[i], "frames[" + i + "]");
+            if (!frame.columnNames().equals(first.columnNames()))
+                throw new IllegalArgumentException("Schema mismatch at frame " + i + ": expected "
+                        + first.columnNames() + " but got " + frame.columnNames());
+            for (String name : first.columnNames())
+                if (frame.column(name).dataType() != first.column(name).dataType())
+                    throw new IllegalArgumentException("Type mismatch for column '" + name + "'");
+            totalRows = Math.addExact(totalRows, frame.rowCount);
+        }
+        if (first.columnCount() == 0) {
+            if (totalRows > Integer.MAX_VALUE) throw new ArithmeticException("Concatenated row count exceeds int capacity");
+            return new DataFrame(Map.of(), (int) totalRows);
+        }
         List<Series> combined = new java.util.ArrayList<>();
         for (String name : first.columnNames()) {
             List<Series> parts = new java.util.ArrayList<>(frames.length);
-            for (int i = 0; i < frames.length; i++) {
-                DataFrame frame = Objects.requireNonNull(frames[i], "frames[" + i + "]");
-                if (!frame.columnNames().equals(first.columnNames()))
-                    throw new IllegalArgumentException("Schema mismatch at frame " + i + ": expected "
-                            + first.columnNames() + " but got " + frame.columnNames());
-                Series part = frame.column(name);
-                if (part.dataType() != first.column(name).dataType())
-                    throw new IllegalArgumentException("Type mismatch for column '" + name + "'");
-                parts.add(part);
-            }
+            for (DataFrame frame : frames) parts.add(frame.column(name));
             combined.add(new Series(name, ColumnOps.concat(parts)));
         }
         return DataFrame.of(combined.toArray(Series[]::new));
