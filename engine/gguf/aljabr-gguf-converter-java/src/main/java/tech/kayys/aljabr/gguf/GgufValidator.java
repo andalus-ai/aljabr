@@ -301,11 +301,49 @@ public final class GgufValidator {
         for (String dimension : dimensions) {
             String key = architecture + "." + dimension;
             if (metadata.containsKey(key)) {
-                checkPositiveIntegerMetadata(metadata, key, errors);
+                if (isGemma4PerLayerDimension(architecture, dimension)) {
+                    checkPositiveIntegerArrayMetadata(metadata, key, errors);
+                } else {
+                    checkPositiveIntegerMetadata(metadata, key, errors);
+                }
             } else if (requiredFields.contains(dimension)) {
                 errors.add("Missing required metadata: " + key);
             }
         }
+    }
+
+    private static boolean isGemma4PerLayerDimension(String architecture, String dimension) {
+        return "gemma4".equals(architecture)
+                && ("feed_forward_length".equals(dimension)
+                || "attention.head_count_kv".equals(dimension));
+    }
+
+    private static void checkPositiveIntegerArrayMetadata(
+            java.util.Map<String, Object> metadata,
+            String key,
+            List<String> errors) {
+        Object value = metadata.get(key);
+        if (!(value instanceof List<?> values) || values.isEmpty()
+                || values.stream().anyMatch(element -> !isPositiveInteger(element))) {
+            errors.add("Metadata " + key + " must be a non-empty array of positive integers");
+            return;
+        }
+        Object blockCountValue = metadata.get("gemma4.block_count");
+        if (blockCountValue instanceof Number blockCount && isPositiveInteger(blockCount)
+                && values.size() != blockCount.longValue()) {
+            errors.add("Metadata " + key + " must contain one value per gemma4.block_count layer ("
+                    + blockCount.longValue() + ")");
+        }
+    }
+
+    private static boolean isPositiveInteger(Object value) {
+        if (!(value instanceof Number number)) {
+            return false;
+        }
+        double numericValue = number.doubleValue();
+        long integerValue = number.longValue();
+        return Double.isFinite(numericValue) && integerValue > 0
+                && numericValue == (double) integerValue;
     }
 
     private static void checkPositiveIntegerMetadata(

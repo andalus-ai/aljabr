@@ -75,6 +75,17 @@ jobs:
             aljabr-gradle-
       # ─────────────────────────────────────────────────────────────────────
 
+      # JMH sources use a dedicated source set and are not compiled by the
+      # ordinary test lifecycle. Compile them before tests so unrelated test
+      # failures cannot hide benchmark source-set compilation results.
+      - name: Compile linear algebra JMH benchmarks
+        shell: bash
+        env:
+          GRADLE_OPTS: -Xmx3G
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace :plugins:ml:aljabr-linear-algebra:compileJmhJava
+
       - name: Test linear algebra and numerics
         shell: bash
         env:
@@ -84,16 +95,6 @@ jobs:
           ./gradlew --no-daemon --stacktrace \
             :plugins:ml:aljabr-numerics:test \
             :plugins:ml:aljabr-linear-algebra:test
-
-      # JMH sources use a dedicated source set and are not compiled by the
-      # ordinary test lifecycle. Keep their compilation visible in CI.
-      - name: Compile linear algebra JMH benchmarks
-        shell: bash
-        env:
-          GRADLE_OPTS: -Xmx3G
-        run: |
-          set -euo pipefail
-          ./gradlew --no-daemon --stacktrace :plugins:ml:aljabr-linear-algebra:compileJmhJava
 
       - name: Build and Test (CPU)
         shell: bash

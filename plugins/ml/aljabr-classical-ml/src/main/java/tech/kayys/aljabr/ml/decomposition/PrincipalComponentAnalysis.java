@@ -225,9 +225,14 @@ public final class PrincipalComponentAnalysis {
                     + components.columns());
         }
         double[][] unwhitened = scores.toArray();
-        for (double[] row : unwhitened) {
-            for (int j = 0; j < row.length; j++) {
-                row[j] = whiteningScales[j] == 0.0 ? 0.0 : row[j] / whiteningScales[j];
+        for (int i = 0; i < unwhitened.length; i++) {
+            for (int j = 0; j < unwhitened[i].length; j++) {
+                double score = unwhitened[i][j];
+                if (!Double.isFinite(score)) {
+                    throw new IllegalArgumentException(
+                            "scores must be finite; found " + score + " at (" + i + ", " + j + ")");
+                }
+                unwhitened[i][j] = whiteningScales[j] == 0.0 ? 0.0 : score / whiteningScales[j];
             }
         }
         double[][] reconstructed = Matrix.of(unwhitened).multiply(components.transpose()).toArray();
@@ -277,9 +282,15 @@ public final class PrincipalComponentAnalysis {
         if (cumulative.length == 0 || cumulative[cumulative.length - 1] == 0.0) {
             throw new IllegalStateException("cannot select components from zero-variance data");
         }
-        if (targetVariance == 1.0) return cumulative.length;
+        // Allow only a small accumulation-rounding margin; never report a
+        // component count that cannot meet the requested target from this model.
+        double roundingAllowance = Math.ulp(1.0) * Math.max(4, cumulative.length * 4);
+        if (cumulative[cumulative.length - 1] + roundingAllowance < targetVariance) {
+            throw new IllegalStateException(
+                    "retained components do not reach the requested explained-variance target");
+        }
         for (int i = 0; i < cumulative.length; i++) {
-            if (cumulative[i] >= targetVariance) return i + 1;
+            if (cumulative[i] + roundingAllowance >= targetVariance) return i + 1;
         }
         return cumulative.length;
     }
@@ -306,7 +317,7 @@ public final class PrincipalComponentAnalysis {
                 retainedRatios, featureScales, retainedWhitening, retainedDiagnostics, featureCount);
     }
 
-    private static void validateVarianceTarget(double targetVariance) {
+    static void validateVarianceTarget(double targetVariance) {
         if (!Double.isFinite(targetVariance) || targetVariance <= 0.0 || targetVariance > 1.0) {
             throw new IllegalArgumentException("targetVariance must be finite and in (0, 1]");
         }
@@ -353,9 +364,15 @@ public final class PrincipalComponentAnalysis {
     private static Matrix center(Matrix matrix, double[] means) {
         double[][] values = matrix.toArray();
         for (int i = 0; i < values.length; i++) for (int j = 0; j < means.length; j++) {
-            values[i][j] -= means[j];
+            double observation = values[i][j];
+            if (!Double.isFinite(observation)) {
+                throw new IllegalArgumentException(
+                        "observations must be finite; found " + observation + " at (" + i + ", " + j + ")");
+            }
+            values[i][j] = observation - means[j];
             if (!Double.isFinite(values[i][j])) {
-                throw new ArithmeticException("centered observation is outside finite double range");
+                throw new ArithmeticException(
+                        "centered observation is outside finite double range at (" + i + ", " + j + ")");
             }
         }
         return Matrix.of(values);
