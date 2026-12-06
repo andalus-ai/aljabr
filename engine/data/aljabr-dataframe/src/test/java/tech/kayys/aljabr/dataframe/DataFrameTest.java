@@ -10,5 +10,6 @@ class DataFrameTest {
  @Test void primitiveNullsAreExplicit(){BitSet nulls=new BitSet();nulls.set(1);DoubleColumn c=DoubleColumn.nullable(new double[]{1,0,3},nulls);DataFrame f=DataFrame.of(new Series("value",c));assertTrue(f.column("value").isNull(1));assertNull(f.column("value").get(1));assertThrows(IllegalStateException.class,()->c.getDouble(1));assertEquals(3,c.getDouble(2),0.0);}
  @Test void nullMaskEntriesAreFalse(){DataFrame f=DataFrame.of(Series.of("id",1L,2L,3L));DataFrame selected=f.filter(BooleanColumn.nullable(new Boolean[]{true,null,false}));assertEquals(1,selected.rowCount());assertEquals(1L,selected.row(0).get("id"));}
  @Test void rejectsMismatchedAndDuplicateColumns(){assertThrows(IllegalArgumentException.class,()->DataFrame.of(Series.of("a",1L,2L),Series.of("b",1L)));assertThrows(IllegalArgumentException.class,()->DataFrame.of(Series.of("a",1L),Series.of("a",2L)));}
+ @Test void int64SortPreservesValuesBeyondDoublePrecision(){long low=9_007_199_254_740_992L;long high=low+1;DataFrame f=DataFrame.of(Series.of("id",high,low));DataFrame sorted=f.sortBy("id",true);assertEquals(low,sorted.row(0).get("id"));assertEquals(high,sorted.row(1).get("id"));}
  @Test void ownsInputArrays(){double[] source={1,2};DoubleColumn c=DoubleColumn.of(source);source[0]=99;assertEquals(1,c.getDouble(0),0.0);assertFalse(c.nullBitmap().get(0));}
 }
