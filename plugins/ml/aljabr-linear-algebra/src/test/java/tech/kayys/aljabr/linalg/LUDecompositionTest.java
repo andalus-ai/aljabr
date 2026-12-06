@@ -668,6 +668,37 @@ class LUDecompositionTest {
         }
     }
 
+    @Test void solveAssessmentCombinesBackwardErrorConditionAndGrowthDiagnostics() {
+        Matrix matrix = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Vector rhs = Vector.of(7.0, 1.0);
+        Vector approximate = Vector.of(2.0, -0.9);
+
+        LUSolveQuality quality = decomposition.assessSolve(rhs, approximate);
+
+        assertTrue(quality.normwiseBackwardError() > 0.0);
+        assertTrue(quality.componentwiseBackwardError() > 0.0);
+        assertTrue(quality.estimatedConditionNumber1() >= 1.0);
+        assertTrue(quality.pivotGrowthFactor() >= 1.0);
+        assertEquals(quality.estimatedConditionNumber1() * quality.normwiseBackwardError(),
+                quality.conditionAmplifiedBackwardError(), 1.0e-15);
+    }
+
+    @Test void solveAssessmentHandlesExactSolutionsAndValidatesInputs() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
+        Vector exact = Vector.of(2.0, -1.0);
+        LUSolveQuality quality = decomposition.assessSolve(exact, exact);
+        assertEquals(0.0, quality.normwiseBackwardError(), 0.0);
+        assertEquals(0.0, quality.componentwiseBackwardError(), 0.0);
+        assertEquals(0.0, quality.conditionAmplifiedBackwardError(), 0.0);
+        assertThrows(NullPointerException.class,
+                () -> decomposition.assessSolve(null, exact));
+        assertThrows(NullPointerException.class,
+                () -> decomposition.assessSolve(exact, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.assessSolve(Vector.of(1.0), exact));
+    }
+
     @Test void validatesInputsForPublicResidualDiagnostics() {
         LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
         assertThrows(NullPointerException.class,
