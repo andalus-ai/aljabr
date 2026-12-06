@@ -68,10 +68,7 @@ class ImprovedGGUFConverterTest {
 
         ModelFormat format = converter.detectFormat(modelDir);
         assertThat(format).isEqualTo(ModelFormat.PYTORCH);
-<<<<<<< HEAD
-=======
         assertThat(format.isConvertible()).isFalse();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Test

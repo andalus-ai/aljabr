@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.parallel.ResourceLock;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
+import tech.kayys.aljabr.backend.testkit.AxisMaxBackendContract;
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
@@ -20,6 +21,8 @@ class CudaAxisMaxFallbackTest {
         System.setProperty("aljabr.kernel.force.cpu", "true");
         try {
             CUDABackend backend = new CUDABackend();
+            AxisMaxBackendContract.assertAxisMaxContract(
+                    backend, AxisMaxBackendContract.ResultOwnership.CPU_FALLBACK);
             try (Tensor input = TensorFactory.of(
                         new float[] { 1f, 7f, 7f, 4f, 2f, 6f }, backend, 2, 3);
                     Tensor maxima = backend.max(input, 1, true)) {

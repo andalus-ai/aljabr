@@ -6,8 +6,6 @@ import tech.kayys.aljabr.converter.java.gguf.GgufReader;
 import tech.kayys.aljabr.gguf.core.GgufModel;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.spi.model.ir.AssetCollection;
 import tech.kayys.aljabr.spi.model.ir.AssetReference;
 import tech.kayys.aljabr.spi.model.ir.ComponentCollection;
@@ -22,7 +20,6 @@ import tech.kayys.aljabr.spi.model.ir.ComponentGraphBinding;
 import tech.kayys.aljabr.spi.model.ir.ConfigurationValue;
 import tech.kayys.aljabr.spi.model.ir.ModelComponent;
 import tech.kayys.aljabr.spi.model.ir.ModelComponentKind;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ConversionPlan;
 import tech.kayys.aljabr.spi.model.ir.ConversionRequest;
@@ -98,10 +95,6 @@ class AmirGgufConversionExecutorTest {
     }
 
     @Test
-<<<<<<< HEAD
-<<<<<<< HEAD
-=======
-=======
     void roundTripsSafetensorsPayloadThroughGgufWithoutChangingScalarBytes() throws Exception {
         Path source = writeSafetensors();
         var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),
@@ -186,7 +179,6 @@ class AmirGgufConversionExecutorTest {
     }
 
     @Test
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     void roundTripsTypedAssetsAndComponentsThroughGguf() throws Exception {
         Path source = writeSafetensors();
         var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),
@@ -223,7 +215,6 @@ class AmirGgufConversionExecutorTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void partialPlanRequiresAcknowledgementAndRetainsOpaqueExtensions() throws Exception {
         Path source = writeSafetensors();
         var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),

@@ -1,12 +1,6 @@
 package tech.kayys.aljabr.converter.ir;
 
 import org.junit.jupiter.api.Test;
-<<<<<<< HEAD
-import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
-import tech.kayys.aljabr.spi.model.ir.ModelDescriptor;
-import tech.kayys.aljabr.spi.model.ir.ModelIdentity;
-import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
-=======
 import tech.kayys.aljabr.spi.model.ir.AssetCollection;
 import tech.kayys.aljabr.spi.model.ir.AssetReference;
 import tech.kayys.aljabr.spi.model.ir.ComponentCollection;
@@ -20,16 +14,12 @@ import tech.kayys.aljabr.spi.model.ir.GraphDescriptor;
 import tech.kayys.aljabr.spi.model.ir.GraphSignature;
 import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
 import tech.kayys.aljabr.spi.model.ir.TransformationStep;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-<<<<<<< HEAD
-=======
 import static org.junit.jupiter.api.Assertions.assertTrue;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 class FormatTargetCapabilityTest {
 
@@ -48,10 +38,7 @@ class FormatTargetCapabilityTest {
 
         assertEquals(CompatibilityReport.ConversionFidelity.UNSUPPORTED, report.fidelity());
         assertEquals("GGUF_QUANTIZATION_BLOCK_MISMATCH", report.diagnostics().getFirst().code());
-<<<<<<< HEAD
-=======
         assertEquals("/tensors/weight/shape", report.diagnostics().getFirst().path().orElseThrow());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Test
@@ -61,10 +48,7 @@ class FormatTargetCapabilityTest {
 
         assertEquals(CompatibilityReport.ConversionFidelity.UNSUPPORTED, report.fidelity());
         assertEquals("GGUF_DTYPE_UNSUPPORTED", report.diagnostics().getFirst().code());
-<<<<<<< HEAD
-=======
         assertEquals("/tensors/weight/dataType", report.diagnostics().getFirst().path().orElseThrow());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Test
@@ -96,11 +80,8 @@ class FormatTargetCapabilityTest {
                 tensor("q5_1", "Q5_1", List.of(32L))));
         var q6 = new SafetensorsTargetCapability().assess(model("llama", "gguf",
                 tensor("q6", "Q6_K", List.of(256L))));
-<<<<<<< HEAD
-=======
         var q2_0 = new SafetensorsTargetCapability().assess(model("llama", "gguf",
                 tensor("q2_0", "Q2_0", List.of(64L))));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         var q2 = new SafetensorsTargetCapability().assess(model("llama", "gguf",
                 tensor("q2", "Q2_K", List.of(256L))));
         var q3 = new SafetensorsTargetCapability().assess(model("llama", "gguf",
@@ -111,15 +92,12 @@ class FormatTargetCapabilityTest {
                 tensor("q5k", "Q5_K", List.of(256L))));
         var q8 = new SafetensorsTargetCapability().assess(model("llama", "gguf",
                 tensor("q8", "Q8_0", List.of(32L))));
-<<<<<<< HEAD
-=======
         var iq2s = new SafetensorsTargetCapability().assess(model("llama", "gguf",
                 tensor("iq2s", "IQ2_S", List.of(256L))));
         var iq3xxs = new SafetensorsTargetCapability().assess(model("llama", "gguf",
                 tensor("iq3xxs", "IQ3_XXS", List.of(256L))));
         var iq3s = new SafetensorsTargetCapability().assess(model("llama", "gguf",
                 tensor("iq3s", "IQ3_S", List.of(256L))));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         var iq4nl = new SafetensorsTargetCapability().assess(model("llama", "gguf",
                 tensor("iq4nl", "IQ4_NL", List.of(32L))));
         var iq4xs = new SafetensorsTargetCapability().assess(model("llama", "gguf",
@@ -130,32 +108,22 @@ class FormatTargetCapabilityTest {
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, q5_0.fidelity());
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, q5_1.fidelity());
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, q6.fidelity());
-<<<<<<< HEAD
-=======
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, q2_0.fidelity());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, q2.fidelity());
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, q3.fidelity());
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, q4k.fidelity());
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, q5k.fidelity());
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, q8.fidelity());
-<<<<<<< HEAD
-=======
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, iq2s.fidelity());
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, iq3xxs.fidelity());
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, iq3s.fidelity());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, iq4nl.fidelity());
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, iq4xs.fidelity());
         assertEquals("GGML_QUANTIZATION_DEQUANTIZED", q4.diagnostics().getFirst().code());
     }
 
     @Test
-<<<<<<< HEAD
-    void opaqueExtensionsArePreservedInSafetensorsFileMetadata() {
-=======
     void opaqueExtensionsAreReportedAsUntransferredBySafetensors() {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         var source = new ModelDescriptor(
                 ModelIdentity.of("test"), "llama", "gguf", Map.of(),
                 Map.of("gguf.metadata.json", "{\"custom\":true}"),
@@ -163,12 +131,8 @@ class FormatTargetCapabilityTest {
 
         var report = new SafetensorsTargetCapability().assess(source);
 
-<<<<<<< HEAD
-        assertEquals(CompatibilityReport.ConversionFidelity.FULL, report.fidelity());
-=======
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, report.fidelity());
         assertEquals("/extensions/gguf.metadata.json", report.diagnostics().getFirst().path().orElseThrow());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Test
@@ -180,8 +144,6 @@ class FormatTargetCapabilityTest {
                 new SafetensorsTargetCapability().assess(source).fidelity());
     }
 
-<<<<<<< HEAD
-=======
     @Test
     void ggufClassifiesAssetAndUnboundComponentEnvelopesAsFullyPreserved() {
         var source = new ModelDescriptor(ModelIdentity.of("model-layers"), "llama", "safetensors",
@@ -267,7 +229,6 @@ class FormatTargetCapabilityTest {
                         && step.targetRepresentation().equals("[1]")));
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static ModelDescriptor model(String architecture, String format, TensorDescriptor tensor) {
         return new ModelDescriptor(ModelIdentity.of("test"), architecture, format,
                 Map.of(), Map.of(), List.of(tensor));

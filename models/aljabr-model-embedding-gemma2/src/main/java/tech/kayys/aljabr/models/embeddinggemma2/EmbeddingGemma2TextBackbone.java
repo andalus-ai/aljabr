@@ -153,8 +153,6 @@ public final class EmbeddingGemma2TextBackbone {
         return result;
     }
 
-<<<<<<< HEAD
-=======
     /** Validates sequence metadata before a multimodal caller starts image inference. */
     void validateSequenceMetadata(int sequenceLength, boolean[] validTokens, int[] positionIds) {
         if (sequenceLength <= 0 || sequenceLength > config.maxInputTokens()) {
@@ -174,7 +172,6 @@ public final class EmbeddingGemma2TextBackbone {
         }
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private void validateEmbeddingInputs(
             float[][] inputEmbeddings, boolean[] validTokens, int[] positionIds) {
         if (inputEmbeddings == null || inputEmbeddings.length == 0) {

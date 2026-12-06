@@ -97,15 +97,6 @@ class CpuSplitValidationTest {
     }
 
     @Test
-<<<<<<< HEAD
-    void splitRejectsEmptyAxis() {
-        CpuBuffer buffer = new CpuBuffer(0);
-        DefaultTensor input = new DefaultTensor(
-                new Shape(0), DType.F32, DeviceType.CPU, buffer, backend);
-        try {
-            assertThrows(IllegalArgumentException.class, () -> backend.split(input, 0, 1));
-        } finally {
-=======
     void splitSupportsEmptyAxisAndReturnsEmptyChunks() {
         CpuBuffer buffer = new CpuBuffer(0);
         DefaultTensor input = new DefaultTensor(
@@ -121,7 +112,6 @@ class CpuSplitValidationTest {
             }
         } finally {
             if (chunks != null) chunks.forEach(Tensor::close);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             input.release();
         }
     }

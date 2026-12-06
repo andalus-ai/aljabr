@@ -56,8 +56,6 @@ class EmbeddingGemma2AudioSubsamplingTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void reappliesDownsampledMaskBeforeSecondConvolution() {
         float[][][] features = new float[1][4][4];
         features[0][1][0] = 1f;
@@ -88,7 +86,6 @@ class EmbeddingGemma2AudioSubsamplingTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsMalformedCheckpointKernelShape() {
         var malformed = new EmbeddingGemma2AudioSubsampling.Weights(
                 new EmbeddingGemma2AudioSubsampling.ConvLayerWeights(

@@ -49,8 +49,6 @@ public interface Tensor extends AutoCloseable {
         return TensorLayout.contiguous(shape());
     }
 
-<<<<<<< HEAD
-=======
     /**
      * Returns a newly owned tensor with canonical row-major layout and
      * independent storage, preserving this tensor's logical values, shape,
@@ -68,7 +66,6 @@ public interface Tensor extends AutoCloseable {
         return backend().contiguous(this);
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     DeviceType device();
 
     DType dtype();
@@ -127,14 +124,6 @@ public interface Tensor extends AutoCloseable {
      * Index order and duplicates are preserved; indices must be in
      * {@code [0, shape().dim(axis))}. Negative axes count from the end.
      *
-<<<<<<< HEAD
-     * <p>The initial CPU implementation supports F32 source tensors. The
-     * operation is currently forward-only; differentiable use is rejected
-     * while the scatter-add VJP is being implemented.</p>
-     */
-    Tensor indexSelect(int axis, Tensor indices);
-
-=======
      * <p>The CPU implementation preserves scalar, non-quantized dtypes
      * (F32, F16, BF16, I32, I8, and INT8). Block-quantized tensors are not
      * supported yet. Reverse-mode differentiation scatters gradients back
@@ -157,7 +146,6 @@ public interface Tensor extends AutoCloseable {
 
 
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     Tensor pow(float exponent);
 
     Tensor mean();
@@ -327,14 +315,11 @@ public interface Tensor extends AutoCloseable {
     }
 
     /** Creates an I32 tensor from typed integer data using an explicit backend. */
-<<<<<<< HEAD
-=======
     /** Creates a signed 8-bit integer tensor using I8 or INT8 storage. */
     static Tensor of(byte[] data, ComputeBackend backend, DType dtype, long... shape) {
         return TensorFactory.of(data, backend, dtype, shape);
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     static Tensor of(int[] data, ComputeBackend backend, long... shape) {
         return TensorFactory.of(data, backend, shape);
     }
@@ -407,16 +392,6 @@ public interface Tensor extends AutoCloseable {
     Tensor sum(int dim, boolean keepDim);
 
     /**
-<<<<<<< HEAD
-<<<<<<< HEAD
-     * Splits this tensor into {@code parts} equal, non-empty chunks along {@code axis}.
-     *
-     * <p>Negative axes count from the final dimension ({@code -1} is the last
-     * axis). The axis size must be positive and evenly divisible by the positive
-     * part count; requesting more parts than elements is invalid. The returned
-     * tensors preserve chunk order.</p>
-=======
-=======
      * Computes maximum values along one axis. Negative axes count from the final
      * dimension. When {@code keepDim} is true, the reduced axis remains with size
      * one. Empty reduction dimensions are rejected. Axis-wise MAX autograd is
@@ -427,7 +402,6 @@ public interface Tensor extends AutoCloseable {
     }
 
     /**
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
      * Splits this tensor into {@code parts} equal-sized chunks along {@code axis}.
      *
      * <p>Negative axes count from the final dimension ({@code -1} is the last
@@ -435,7 +409,6 @@ public interface Tensor extends AutoCloseable {
      * A zero-sized axis produces the requested number of empty chunks; for a
      * positive axis size, requesting more parts than elements is invalid. The
      * returned tensors preserve chunk order.</p>
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
      */
     java.util.List<Tensor> split(int axis, int parts);
 
@@ -483,8 +456,6 @@ public interface Tensor extends AutoCloseable {
     }
 
     /** Exports logical I32 values from host-accessible storage in row-major order. */
-<<<<<<< HEAD
-=======
     /**
      * Exports I8 or INT8 values in logical row-major order.
      * Requires host-accessible storage.
@@ -493,7 +464,6 @@ public interface Tensor extends AutoCloseable {
         throw new UnsupportedOperationException("toByteArray is not supported by " + getClass().getName());
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     default int[] toIntArray() {
         throw new UnsupportedOperationException("Integer-array export is not supported by " + getClass().getSimpleName());
     }

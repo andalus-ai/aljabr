@@ -157,17 +157,11 @@ public final class SafetensorModelDocumentAdapter {
     }
 
     private static String modelId(Path path) {
-<<<<<<< HEAD
-        Path name = path.getFileName();
-        String value = name == null ? "model" : name.toString();
-        if (Files.isRegularFile(path)) {
-=======
         Path identity = Files.isRegularFile(path) && path.getParent() != null
                 ? path.getParent() : path;
         Path name = identity.getFileName();
         String value = name == null ? "model" : name.toString();
         if (Files.isRegularFile(identity)) {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             int extension = value.lastIndexOf('.');
             if (extension > 0) {
                 value = value.substring(0, extension);

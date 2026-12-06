@@ -47,15 +47,12 @@ public class TokenizerFactory {
     }
 
     private static Tokenizer loadHuggingFaceTokenizer(Path path) {
-<<<<<<< HEAD
-=======
         HuggingFaceWordPieceLoader wordPieceLoader = new HuggingFaceWordPieceLoader();
         try {
             if (wordPieceLoader.supports(path)) return wordPieceLoader.load(path);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to inspect tokenizer pipeline: " + path, e);
         }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         HuggingFaceGemmaBpeLoader gemmaLoader = new HuggingFaceGemmaBpeLoader();
         try {
             if (gemmaLoader.supports(path)) return gemmaLoader.load(path);

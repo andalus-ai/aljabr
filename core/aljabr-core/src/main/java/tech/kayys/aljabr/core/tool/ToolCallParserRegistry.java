@@ -1,10 +1,7 @@
 package tech.kayys.aljabr.core.tool;
 
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.spi.inference.ToolCallProtocolDescriptor;
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -15,11 +12,7 @@ import java.util.Set;
 
 /**
  * Immutable registry of tool-call parsers keyed by an application-defined
-<<<<<<< HEAD
- * protocol descriptor.
-=======
  * inference-SPI protocol descriptor.
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  *
  * <p>Applications decide which descriptor applies to a model or response
  * format. This registry does not inspect model metadata, discover plugins,

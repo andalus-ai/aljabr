@@ -32,8 +32,6 @@ class CpuBatchedAttentionTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void groupedQueryAttentionSharesEachKeyValueHeadAcrossItsQueryHeads() {
         CpuBackend backend = new CpuBackend();
         Tensor query = TensorFactory.of(new float[2], backend, 1, 2, 1, 1);
@@ -53,7 +51,6 @@ class CpuBatchedAttentionTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsIncompatibleBatchHeadAndFeatureDimensions() {
         CpuBackend backend = new CpuBackend();
         Tensor query = TensorFactory.of(new float[8], backend, 1, 2, 2, 2);
@@ -330,8 +327,6 @@ class CpuBatchedAttentionTest {
         }
     }
 
-<<<<<<< HEAD
-=======
 
     @Test
     void perExampleAdditiveMaskDoesNotLeakAcrossBatchItems() {
@@ -358,5 +353,4 @@ class CpuBatchedAttentionTest {
         }
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

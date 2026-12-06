@@ -10,8 +10,6 @@ import tech.kayys.aljabr.backend.cpu.CpuBackend;
 
 class DefaultTensorAutogradTest {
 
-<<<<<<< HEAD
-=======
 
     @Test
     void contiguousMaterializationPreservesGradientFlowToTheOriginalView() {
@@ -40,7 +38,6 @@ class DefaultTensorAutogradTest {
         }
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     @Test
     void eagerArithmeticRecordsGraphAndAccumulatesSharedLeafGradients() {
         CpuBackend backend = new CpuBackend();
@@ -638,8 +635,6 @@ class DefaultTensorAutogradTest {
     }
 
 
-<<<<<<< HEAD
-=======
 
     @Test
     void eagerIndexSelectBackwardAccumulatesRepeatedIndexContributions() {
@@ -690,5 +685,4 @@ class DefaultTensorAutogradTest {
             backend.close();
         }
     }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

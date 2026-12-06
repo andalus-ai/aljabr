@@ -13,8 +13,9 @@ import java.util.Optional;
  *
  * <p>An empty output type preserves each source tensor's stored type. An
  * explicit type is a requested target representation. The Java streaming
- * executor supports F32 to F16, Q4_0, Q4_1, Q5_0, Q5_1, Q6_K, and Q8_0, plus source-type
- * preservation; unsupported conversions fail before the output is committed.</p>
+ * executor supports F32 to F16, Q2_K, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q5_K,
+ * Q6_K, and Q8_0, plus source-type preservation; unsupported conversions
+ * fail before the output is committed.</p>
  */
 public record GgufConversionOptions(Optional<GgmlType> outputType) {
 

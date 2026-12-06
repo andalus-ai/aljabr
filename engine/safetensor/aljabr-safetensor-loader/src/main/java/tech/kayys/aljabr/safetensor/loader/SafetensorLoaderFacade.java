@@ -100,19 +100,6 @@ public class SafetensorLoaderFacade {
     // ─────────────────────────────────────────────────────────────────────────
 
     /**
-<<<<<<< HEAD
-     * Load (or retrieve from cache) a single-file SafeTensors result.
-     *
-     * <p>
-     * The result is managed by the LRU cache — do NOT call {@code close()} on
-     * it; the cache handles eviction. If you need explicit lifetime control,
-     * use {@link #open(Path)} instead.
-     *
-     * @param filePath path to a .safetensors file
-     * @return the cached or freshly-loaded result
-     * @throws ProviderException on loading failure
-     */
-=======
      * Acquire a caller-owned lease to a cached single-file SafeTensors result.
      * The lease must be closed after all tensor access is complete. Cache
      * eviction, invalidation and shutdown retire only the cache owner and do
@@ -138,7 +125,6 @@ public class SafetensorLoaderFacade {
      * @deprecated Use {@link #acquireCached(Path)} and close the returned lease.
      */
     @Deprecated
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public SafetensorLoadResult loadCached(Path filePath) {
         try {
             return loadCache.getOrLoad(filePath.toAbsolutePath().normalize(), ffmLoader);

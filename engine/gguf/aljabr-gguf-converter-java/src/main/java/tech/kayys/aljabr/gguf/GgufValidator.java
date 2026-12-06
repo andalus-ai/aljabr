@@ -1,21 +1,5 @@
 package tech.kayys.aljabr.converter.java.gguf;
 
-<<<<<<< HEAD
-import tech.kayys.aljabr.gguf.core.*;
-
-
-import java.io.IOException;
-import java.nio.file.Path;
-import java.util.*;
-
-/**
- * GGUF file validator - checks spec compliance.
- * @author bhangun
- */
-public final class GgufValidator {
-
-    public static record ValidationResult(boolean valid, List<String> errors, List<String> warnings) {
-=======
 import tech.kayys.aljabr.gguf.core.GgmlType;
 import tech.kayys.aljabr.gguf.loader.GGUFModel;
 import tech.kayys.aljabr.gguf.loader.GGUFParser;
@@ -48,7 +32,6 @@ public final class GgufValidator {
             errors = List.copyOf(errors);
             warnings = List.copyOf(warnings);
         }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     public static ValidationResult validate(Path path) throws IOException {
@@ -68,84 +51,6 @@ public final class GgufValidator {
         List<String> errors = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
 
-<<<<<<< HEAD
-        try (GgufReader reader = new GgufReader(path)) {
-            GgufModel model = reader.read(); // Use in-memory for validation
-
-            // Check magic
-            // Already handled in reader
-
-            // Check required metadata
-            if (!model.getMeta("general.architecture").isPresent()) {
-                errors.add("Missing required metadata: general.architecture");
-            }
-
-            String arch = model.architecture();
-
-            // Check architecture-specific required keys
-            if ("llama".equals(arch)) {
-                checkRequiredKey(model, "llama.block_count", errors);
-                checkRequiredKey(model, "llama.embedding_length", errors);
-                checkRequiredKey(model, "llama.feed_forward_length", errors);
-                checkRequiredKey(model, "llama.attention.head_count", errors);
-                checkRequiredKey(model, "llama.context_length", errors);
-            }
-
-            // Check tensor offsets
-            long dataStart = -1;
-            Set<String> tensorNames = new HashSet<>();
-            Map<Long, GGUFTensorInfo> offsetMap = new HashMap<>();
-
-            for (GGUFTensorInfo ti : model.tensors()) {
-                // Check duplicate names
-                if (!tensorNames.add(ti.name())) {
-                    errors.add("Duplicate tensor name: " + ti.name());
-                }
-
-                // Check offset alignment
-                if (ti.dataOffset() % model.alignment() != 0) {
-                    errors.add("Tensor " + ti.name() + " offset " + ti.dataOffset() +
-                            " not aligned to " + model.alignment());
-                }
-
-                // Check overlapping tensors
-                GGUFTensorInfo overlapping = offsetMap.get(ti.dataOffset());
-                if (overlapping != null) {
-                    errors.add("Tensor " + ti.name() + " overlaps with " +
-                            overlapping.name() + " at offset " + ti.dataOffset());
-                }
-                offsetMap.put(ti.dataOffset(), ti);
-
-                // Track data start
-                if (dataStart < 0 || ti.dataOffset() < dataStart) {
-                    dataStart = ti.dataOffset();
-                }
-            }
-
-            // Check tokenizer presence
-            if (!model.getMeta("tokenizer.ggml.model").isPresent()) {
-                warnings.add("No tokenizer metadata found");
-            } else {
-                String tokenizerModel = model.getMeta("tokenizer.ggml.model")
-                        .map(GgufMetaValue::asString)
-                        .orElse("");
-                if ("gpt2".equalsIgnoreCase(tokenizerModel)
-                        && !model.getMeta("tokenizer.ggml.merges").isPresent()) {
-                    errors.add("Missing required metadata for gpt2 tokenizer: tokenizer.ggml.merges");
-                }
-            }
-
-            // Check shape consistency
-            model.getMeta(arch + ".embedding_length").ifPresent(embLen -> {
-                long expected = embLen.asUInt32();
-                model.findTensor("token_embd.weight").ifPresent(tensor -> {
-                    if (tensor.shape().length > 0 && tensor.shape()[0] != expected) {
-                        warnings.add("token_embd.weight dim " + tensor.shape()[0] +
-                                " doesn't match embedding_length " + expected);
-                    }
-                });
-            });
-=======
         try (GGUFReader reader = new GGUFReader(path)) {
             final GGUFModel model;
             try {
@@ -231,22 +136,11 @@ public final class GgufValidator {
                             }
                         });
             }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
 
         return new ValidationResult(errors.isEmpty(), errors, warnings);
     }
 
-<<<<<<< HEAD
-<<<<<<< HEAD
-    private static void checkRequiredKey(GgufModel model, String key, List<String> errors) {
-        if (!model.getMeta(key).isPresent()) {
-            errors.add("Missing required metadata: " + key);
-        }
-    }
-=======
-    private static void checkRequiredKey(
-=======
     private static void validateTokenizerMetadata(
             java.util.Map<String, Object> metadata,
             List<String> warnings,
@@ -330,7 +224,6 @@ public final class GgufValidator {
     }
 
     private static void validateOptionalStringArray(
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
             java.util.Map<String, Object> metadata,
             String key,
             List<String> errors) {
@@ -408,11 +301,49 @@ public final class GgufValidator {
         for (String dimension : dimensions) {
             String key = architecture + "." + dimension;
             if (metadata.containsKey(key)) {
-                checkPositiveIntegerMetadata(metadata, key, errors);
+                if (isGemma4PerLayerDimension(architecture, dimension)) {
+                    checkPositiveIntegerArrayMetadata(metadata, key, errors);
+                } else {
+                    checkPositiveIntegerMetadata(metadata, key, errors);
+                }
             } else if (requiredFields.contains(dimension)) {
                 errors.add("Missing required metadata: " + key);
             }
         }
+    }
+
+    private static boolean isGemma4PerLayerDimension(String architecture, String dimension) {
+        return "gemma4".equals(architecture)
+                && ("feed_forward_length".equals(dimension)
+                || "attention.head_count_kv".equals(dimension));
+    }
+
+    private static void checkPositiveIntegerArrayMetadata(
+            java.util.Map<String, Object> metadata,
+            String key,
+            List<String> errors) {
+        Object value = metadata.get(key);
+        if (!(value instanceof List<?> values) || values.isEmpty()
+                || values.stream().anyMatch(element -> !isPositiveInteger(element))) {
+            errors.add("Metadata " + key + " must be a non-empty array of positive integers");
+            return;
+        }
+        Object blockCountValue = metadata.get("gemma4.block_count");
+        if (blockCountValue instanceof Number blockCount && isPositiveInteger(blockCount)
+                && values.size() != blockCount.longValue()) {
+            errors.add("Metadata " + key + " must contain one value per gemma4.block_count layer ("
+                    + blockCount.longValue() + ")");
+        }
+    }
+
+    private static boolean isPositiveInteger(Object value) {
+        if (!(value instanceof Number number)) {
+            return false;
+        }
+        double numericValue = number.doubleValue();
+        long integerValue = number.longValue();
+        return Double.isFinite(numericValue) && integerValue > 0
+                && numericValue == (double) integerValue;
     }
 
     private static void checkPositiveIntegerMetadata(
@@ -430,5 +361,4 @@ public final class GgufValidator {
             errors.add("Metadata " + key + " must be a positive integer");
         }
     }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

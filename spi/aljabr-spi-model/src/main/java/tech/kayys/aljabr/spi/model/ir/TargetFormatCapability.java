@@ -16,8 +16,6 @@ public interface TargetFormatCapability {
      * every known loss, unsupported feature, or required transformation.
      */
     CompatibilityReport assess(ModelDescriptor source);
-<<<<<<< HEAD
-=======
 
     /**
      * Describes the concrete representation changes selected by this target.
@@ -29,5 +27,4 @@ public interface TargetFormatCapability {
         java.util.Objects.requireNonNull(source, "source must not be null");
         return java.util.List.of();
     }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

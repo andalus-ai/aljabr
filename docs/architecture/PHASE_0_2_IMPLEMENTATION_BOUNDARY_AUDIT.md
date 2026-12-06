@@ -220,8 +220,6 @@ Consequences:
 - The absence of references in the accessible Andalus repositories is useful internal evidence, but it does not establish that no external repository or consumer depends on the package.
 - Keep the source deprecation in place while this release-compatibility check is completed. The quantization module is being decoupled separately so reusable compute capabilities no longer require the REST artifact.
 
-<<<<<<< HEAD
-=======
 ### F-005 quantization follow-up — Preserve compute, isolate orchestration
 
 The quantization module is a separate artifact and must not be removed with the deprecated REST artifact. The source audit confirms reusable quantization functionality exists here:
@@ -289,4 +287,3 @@ This follow-up closes the immediate cross-repository consumer-map gap for the qu
 **Next safe implementation slice**
 
 Add a neutral strategy value type and compatibility mapping without changing the existing SPI or removing old signatures; add mapping tests in Aljabr and compile-time compatibility coverage for the Tafkir/AQLI consumers. Only after those contracts are stable should the synchronous compute boundary and CDI/Mutiny orchestration split proceed. No consumer migration or runtime behavior change is included in this audit note.
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563

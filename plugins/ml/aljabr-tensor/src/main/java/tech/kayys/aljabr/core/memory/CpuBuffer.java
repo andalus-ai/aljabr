@@ -158,12 +158,8 @@ public final class CpuBuffer implements Buffer {
     }
 
     @Override
-<<<<<<< HEAD
-    public long sizeBytes() {
-=======
     public synchronized long sizeBytes() {
         ensureLive();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return segment.byteSize();
     }
 

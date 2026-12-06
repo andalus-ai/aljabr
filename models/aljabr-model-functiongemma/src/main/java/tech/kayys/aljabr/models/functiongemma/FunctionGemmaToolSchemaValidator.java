@@ -27,14 +27,11 @@ public final class FunctionGemmaToolSchemaValidator {
         this.delegate = Objects.requireNonNull(delegate, "delegate");
     }
 
-<<<<<<< HEAD
-=======
     /** Validates raw arguments against a raw parameter schema (legacy API). */
     public ValidationResult validate(Map<String, ?> arguments, Map<String, ?> toolSchema) {
         return adapt(delegate.validate(arguments, toolSchema));
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     /** Validates a legacy FunctionGemma call against a raw parameter schema. */
     public ValidationResult validate(FunctionGemmaToolCallParser.FunctionCall call,
             Map<String, ?> toolSchema) {

@@ -63,23 +63,6 @@ public final class EmbeddingGemma2VisionPooler {
                     maxX = Math.max(maxX, pixelPositionIds[i][0] + 1);
                 }
             }
-<<<<<<< HEAD
-            int maxY = 0;
-            int validPatchCount = 0;
-            for (int patch = 0; patch < inputLength; patch++) {
-                if (!paddingPositions[patch]) {
-                    maxY = Math.max(maxY, pixelPositionIds[patch][1] + 1);
-                    validPatchCount++;
-                }
-            }
-            if (maxX <= 0 || maxY <= 0 || maxX % kernel != 0 || maxY % kernel != 0) {
-                throw new IllegalArgumentException(
-                        "valid patch grid dimensions must be divisible by the spatial pooling kernel");
-            }
-            int cellsPerRow = maxX / kernel;
-            if (cellsPerRow <= 0) {
-                throw new IllegalArgumentException("valid patch positions do not define a pooling grid");
-=======
             if (maxX <= 0) {
                 throw new IllegalArgumentException("valid patch positions do not define a rectangular row-major grid");
             }
@@ -102,17 +85,12 @@ public final class EmbeddingGemma2VisionPooler {
             if (cellsPerRow <= 0 || validOutputLength > outputLength) {
                 throw new IllegalArgumentException(
                         "valid patch grid exceeds the configured pooled sequence");
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             }
             for (int patch = 0; patch < validPatchCount; patch++) {
                 int expectedX = patch % maxX;
                 int expectedY = patch / maxX;
-<<<<<<< HEAD
-                if (pixelPositionIds[patch][0] != expectedX || pixelPositionIds[patch][1] != expectedY) {
-=======
                 if (pixelPositionIds[patch][0] != expectedX
                         || pixelPositionIds[patch][1] != expectedY) {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                     throw new IllegalArgumentException(
                             "valid patch positions must form a row-major rectangular grid");
                 }
@@ -120,21 +98,6 @@ public final class EmbeddingGemma2VisionPooler {
 
             pooled = new float[outputLength][hiddenSize];
             boolean[] hasValidPatch = new boolean[outputLength];
-<<<<<<< HEAD
-            for (int patch = 0; patch < inputLength; patch++) {
-                int x = Math.max(0, pixelPositionIds[patch][0]);
-                int y = Math.max(0, pixelPositionIds[patch][1]);
-                int cell = (x / kernel) + cellsPerRow * (y / kernel);
-                if (cell < 0 || cell >= outputLength) {
-                    throw new IllegalArgumentException(
-                            "patch position maps outside the configured pooled sequence at patch " + patch);
-                }
-                if (!paddingPositions[patch]) {
-                    hasValidPatch[cell] = true;
-                    for (int d = 0; d < hiddenSize; d++) {
-                        pooled[cell][d] += hiddenStates[patch][d] / kernelArea;
-                    }
-=======
             for (int patch = 0; patch < validPatchCount; patch++) {
                 int x = pixelPositionIds[patch][0];
                 int y = pixelPositionIds[patch][1];
@@ -142,7 +105,6 @@ public final class EmbeddingGemma2VisionPooler {
                 hasValidPatch[cell] = true;
                 for (int d = 0; d < hiddenSize; d++) {
                     pooled[cell][d] += hiddenStates[patch][d] / kernelArea;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 }
             }
             outputPadding = new boolean[outputLength];

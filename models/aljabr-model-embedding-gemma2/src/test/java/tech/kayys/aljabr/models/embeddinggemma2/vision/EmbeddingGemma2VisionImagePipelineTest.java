@@ -121,8 +121,6 @@ class EmbeddingGemma2VisionImagePipelineTest {
         assertTrue(result.get(0) != result.get(1));
     }
 
-<<<<<<< HEAD
-=======
     @Test
     void preservesEachImagesFeaturesWhenMixedAspectRatioBatchOrderChanges() {
         var spec = new EmbeddingGemma2VisionCheckpointMapper.VisionSpec(
@@ -181,7 +179,6 @@ class EmbeddingGemma2VisionImagePipelineTest {
         }
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static Map<String, CheckpointTensor> tinyCheckpoint() {
         Map<String, CheckpointTensor> tensors = new HashMap<>();
         put(tensors, "vision_tower.patch_embedder.input_proj.weight", 4, 3);

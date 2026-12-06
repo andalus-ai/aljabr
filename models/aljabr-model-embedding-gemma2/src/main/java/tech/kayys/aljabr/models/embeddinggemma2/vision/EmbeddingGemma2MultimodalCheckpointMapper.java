@@ -14,12 +14,9 @@ import tech.kayys.aljabr.models.embeddinggemma2.EmbeddingGemma2CheckpointMapper;
  * tensor. File-format decoding remains the responsibility of the caller.</p>
  */
 public final class EmbeddingGemma2MultimodalCheckpointMapper {
-<<<<<<< HEAD
-=======
     private static final String AUDIO_PREFIX = "embed_audio.";
     private static final String AUDIO_PROJECTION = AUDIO_PREFIX + "embedding_projection.weight";
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static final String VISION_PREFIX = "embed_vision.";
     private static final String VISION_PROJECTION = VISION_PREFIX + "embedding_projection.weight";
 
@@ -69,8 +66,6 @@ public final class EmbeddingGemma2MultimodalCheckpointMapper {
                 epsilon,
                 new EmbeddingGemma2MultimodalEmbedder.Weights(projection));
     }
-<<<<<<< HEAD
-=======
     /**
      * Builds the audio-to-text soft-token embedder from the named checkpoint
      * tensor map. The audio tower output dimension is the audio config's
@@ -114,5 +109,4 @@ public final class EmbeddingGemma2MultimodalCheckpointMapper {
                 new EmbeddingGemma2MultimodalEmbedder.Weights(projection));
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

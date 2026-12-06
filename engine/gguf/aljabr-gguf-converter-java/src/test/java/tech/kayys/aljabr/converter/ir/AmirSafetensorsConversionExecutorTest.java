@@ -2,8 +2,6 @@ package tech.kayys.aljabr.converter.ir;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.spi.model.ir.AssetCollection;
 import tech.kayys.aljabr.spi.model.ir.AssetReference;
 import tech.kayys.aljabr.spi.model.ir.ComponentCollection;
@@ -18,7 +16,6 @@ import tech.kayys.aljabr.spi.model.ir.ComponentCollection;
 import tech.kayys.aljabr.spi.model.ir.ConfigurationValue;
 import tech.kayys.aljabr.spi.model.ir.ModelComponent;
 import tech.kayys.aljabr.spi.model.ir.ModelComponentKind;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ConversionExecutionResult;
 import tech.kayys.aljabr.spi.model.ir.ConversionPlan;
@@ -152,8 +149,6 @@ class AmirSafetensorsConversionExecutorTest {
         assertEquals(List.of("tensor:weight:vendor.layout_hint"), result.untransferredExtensionKeys());
     }
 
-<<<<<<< HEAD
-=======
     @Test
     void typedModelLayersAreTransferredWithoutPartialFidelity() throws Exception {
         Path source = writeSource("typed-model-layers.safetensors");
@@ -210,7 +205,6 @@ class AmirSafetensorsConversionExecutorTest {
         assertFalse(restored.metadata().containsKey(AmirModelLayerCodec.COMPONENTS_KEY));
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private ModelDescriptor model(Path source, Map<String, String> metadata, Map<String, String> extensions) {
         var payload = new PayloadReference(
                 source.toUri(), source.getFileName().toString(), 0L, 8L,

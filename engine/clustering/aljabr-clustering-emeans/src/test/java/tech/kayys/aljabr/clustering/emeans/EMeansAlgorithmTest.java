@@ -30,15 +30,10 @@ class EMeansAlgorithmTest {
             assertThat(result.clusterOf(0)).isNotEqualTo(result.clusterOf(2));
             assertThat(result.metrics().objectiveName()).isEqualTo("sum_squared_euclidean");
             assertThat(result.metrics().objectiveValue()).isLessThan(0.02);
-<<<<<<< HEAD
-            assertThat(result.metadata().algorithmId()).isEqualTo("emeans");
-            assertThat(result.metadata().iterations()).isEqualTo(8);
-=======
             assertObjectiveMatchesFinalAssignments(result, vectors);
             assertThat(result.metadata().algorithmId()).isEqualTo("emeans");
             assertThat(result.metadata().iterations()).isEqualTo(8);
             assertThat(result.metadata().converged()).isFalse();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             assertThat(result.centroids().shape().dims()).containsExactly(2, 2);
         } finally {
             vectors.close();
@@ -117,8 +112,6 @@ class EMeansAlgorithmTest {
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
-<<<<<<< HEAD
-=======
     @Test
     void everyAccessorRejectsUseAfterCloseAndCloseIsIdempotent() {
         Tensor vectors = tensor(new float[] { 0, 0, 1, 1 }, 2, 2);
@@ -158,7 +151,6 @@ class EMeansAlgorithmTest {
                 org.assertj.core.data.Offset.offset(1.0e-5));
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private Tensor tensor(float[] values, long... shape) {
         return TensorFactory.of(values, backend, shape);
     }

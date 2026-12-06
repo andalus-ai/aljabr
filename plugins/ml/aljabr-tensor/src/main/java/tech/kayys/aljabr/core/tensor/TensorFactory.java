@@ -127,8 +127,6 @@ public final class TensorFactory {
         return of(data, backend, backend::allocateStorage, shape);
     }
 
-<<<<<<< HEAD
-=======
     /**
      * Creates a signed 8-bit integer tensor backed by the supplied compute backend.
      * Both I8 and INT8 use the same one-byte signed storage representation.
@@ -156,7 +154,6 @@ public final class TensorFactory {
         }
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     /** Creates an I32 tensor backed by the supplied compute backend. */
     public static Tensor of(int[] data, ComputeBackend backend, long... shape) {
         Objects.requireNonNull(backend, "backend must not be null");

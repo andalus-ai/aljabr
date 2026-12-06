@@ -33,8 +33,6 @@ public final class EulerSigmaStepExecutor implements SigmaStepExecutor {
                             + " does not match step prediction type " + context.predictionType());
         }
 
-<<<<<<< HEAD
-=======
         if (!sample.shape().equals(modelOutput.shape())) {
             throw new IllegalArgumentException(
                     "Model output shape " + modelOutput.shape()
@@ -45,7 +43,6 @@ public final class EulerSigmaStepExecutor implements SigmaStepExecutor {
                     "Sample and model output must use the same compute backend");
         }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         float deltaSigma = (float) context.deltaSigma();
         if (!Float.isFinite(deltaSigma)) {
             throw new IllegalArgumentException(
@@ -56,8 +53,6 @@ public final class EulerSigmaStepExecutor implements SigmaStepExecutor {
         Tensor derivative = Objects.requireNonNull(
                 converter.toDerivative(sample, modelOutput, context),
                 "converter returned a null derivative");
-<<<<<<< HEAD
-=======
         // The converter contract requires a newly owned tensor. Check identity
         // before entering try-with-resources so a broken converter cannot cause
         // this executor to close either borrowed input.
@@ -66,20 +61,16 @@ public final class EulerSigmaStepExecutor implements SigmaStepExecutor {
                     "Derivative must not alias the borrowed sample or model output");
         }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         try (derivative) {
             if (!sample.shape().equals(derivative.shape())) {
                 throw new IllegalArgumentException(
                         "Derivative shape " + derivative.shape()
                                 + " does not match sample shape " + sample.shape());
             }
-<<<<<<< HEAD
-=======
             if (sample.backend() != derivative.backend()) {
                 throw new IllegalArgumentException(
                         "Derivative must use the same compute backend as the sample");
             }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             try (Tensor scaledDerivative = derivative.mul(deltaSigma)) {
                 return sample.add(scaledDerivative);
             }

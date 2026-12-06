@@ -22,10 +22,7 @@ public final class OperationBackwardFunctions {
 
     public static BackwardFunction forOperation(OpType operation) {
         return switch (operation) {
-<<<<<<< HEAD
-=======
             case CONTIGUOUS -> OperationBackwardFunctions::contiguous;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             case ADD -> OperationBackwardFunctions::add;
             case SUB -> OperationBackwardFunctions::subtract;
             case MUL -> OperationBackwardFunctions::multiply;
@@ -37,11 +34,8 @@ public final class OperationBackwardFunctions {
             case RESHAPE, FLATTEN, UNSQUEEZE, SQUEEZE -> OperationBackwardFunctions::restoreInputShape;
             case TRANSPOSE -> OperationBackwardFunctions::transpose;
             case SLICE -> OperationBackwardFunctions::slice;
-<<<<<<< HEAD
-=======
             case INDEX_SELECT -> OperationBackwardFunctions::indexSelect;
             case INDEX_ADD -> OperationBackwardFunctions::indexAdd;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             case CAT -> OperationBackwardFunctions::cat;
             case MEAN -> OperationBackwardFunctions::mean;
             case MAX -> OperationBackwardFunctions::max;
@@ -62,8 +56,6 @@ public final class OperationBackwardFunctions {
     }
 
     /**
-<<<<<<< HEAD
-=======
      * Materialization changes storage layout, not mathematical values. Its
      * vector-Jacobian product is therefore an identity copy of the upstream
      * gradient, with independent ownership for the graph executor.
@@ -74,7 +66,6 @@ public final class OperationBackwardFunctions {
     }
 
     /**
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
      * Reshape-like operations preserve element order, so their VJP restores
      * the exact shape of the original input. This also avoids squeeze's
      * all-singleton-dimensions behavior when undoing a single unsqueeze.
@@ -153,8 +144,6 @@ public final class OperationBackwardFunctions {
 
 
     /**
-<<<<<<< HEAD
-=======
      * The VJP of indexSelect scatters the upstream slices back into the input
      * domain. indexAdd deliberately accumulates duplicate indices.
      */
@@ -188,7 +177,6 @@ public final class OperationBackwardFunctions {
     }
 
     /**
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
      * Routes each concatenated region of the upstream gradient to its source input.
      * The returned array follows the graph node's input order.
      */

@@ -1,22 +1,16 @@
 package tech.kayys.aljabr.converter.ir;
 
 import org.junit.jupiter.api.Test;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.spi.model.ir.AssetCollection;
 import tech.kayys.aljabr.spi.model.ir.AssetReference;
 import tech.kayys.aljabr.spi.model.ir.ComponentCollection;
 import tech.kayys.aljabr.spi.model.ir.ModelComponent;
 import tech.kayys.aljabr.spi.model.ir.ModelComponentKind;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ModelDescriptor;
 import tech.kayys.aljabr.spi.model.ir.ModelIdentity;
 import tech.kayys.aljabr.spi.model.ir.MetadataValue;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.spi.model.ir.TensorDescriptor;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 import java.util.List;
 import java.util.Map;
@@ -41,10 +35,6 @@ class SafetensorsTargetCapabilityTest {
 
         assertEquals(CompatibilityReport.ConversionFidelity.FULL, report.fidelity());
         assertTrue(report.diagnostics().stream().noneMatch(d ->
-<<<<<<< HEAD
-                d.code().equals("GGUF_TYPED_METADATA_FLATTENED")));
-    }
-=======
                 d.path().orElse("").equals("/extensions/gguf.metadata.general.alignment")));
     }
 
@@ -233,7 +223,6 @@ class SafetensorsTargetCapabilityTest {
                 new SafetensorsTargetCapability().assess(model).fidelity());
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     @Test
     void marksLegacyFlattenedGgufMetadataAsPartial() {
         var model = new ModelDescriptor(
@@ -248,9 +237,6 @@ class SafetensorsTargetCapabilityTest {
 
         assertEquals(CompatibilityReport.ConversionFidelity.PARTIAL, report.fidelity());
         assertTrue(report.diagnostics().stream().anyMatch(d ->
-<<<<<<< HEAD
-                d.code().equals("GGUF_TYPED_METADATA_FLATTENED")));
-=======
                 d.path().orElse("").equals("/extensions/gguf.metadata.general.alignment")));
     }
 
@@ -270,7 +256,6 @@ class SafetensorsTargetCapabilityTest {
                         && d.severity() == CompatibilityReport.Severity.ERROR));
         assertTrue(report.diagnostics().stream().noneMatch(d ->
                 d.code().equals("GGML_QUANTIZATION_DEQUANTIZED")));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
 }

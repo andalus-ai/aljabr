@@ -22,11 +22,7 @@ public class QuantConfig {
     /**
      * Target quantization strategy.
      */
-<<<<<<< HEAD
-    private final QuantizationEngine.QuantStrategy strategy;
-=======
     private final QuantizationStrategy strategy;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
     /**
      * Group size for GPTQ quantization (e.g., 128).
@@ -77,11 +73,7 @@ public class QuantConfig {
      * Default constructor with sensible defaults for INT4 GPTQ.
      */
     public QuantConfig() {
-<<<<<<< HEAD
-        this(QuantizationEngine.QuantStrategy.INT4, 128, 4, false, true, false, 0.01, 128, 2048, false);
-=======
         this(QuantizationStrategy.INT4, 128, 4, false, true, false, 0.01, 128, 2048, false);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**
@@ -100,8 +92,6 @@ public class QuantConfig {
      */
     public QuantConfig(QuantizationEngine.QuantStrategy strategy, int groupSize, int bits, boolean symmetric,
             boolean perChannel, boolean actOrder, double dampPercent, int numSamples, int seqLen, boolean descAct) {
-<<<<<<< HEAD
-=======
         this(QuantizationStrategyCompatibility.fromLegacy(strategy), groupSize, bits, symmetric, perChannel,
                 actOrder, dampPercent, numSamples, seqLen, descAct);
     }
@@ -109,7 +99,6 @@ public class QuantConfig {
     private QuantConfig(QuantizationStrategy strategy, int groupSize, int bits, boolean symmetric,
             boolean perChannel, boolean actOrder, double dampPercent, int numSamples, int seqLen,
             boolean descAct) {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         this.strategy = Objects.requireNonNull(strategy, "strategy cannot be null");
         this.groupSize = groupSize;
         this.bits = bits;
@@ -137,11 +126,7 @@ public class QuantConfig {
      * @return INT4 GPTQ configuration
      */
     public static QuantConfig int4Gptq() {
-<<<<<<< HEAD
-        return builder().strategy(QuantizationEngine.QuantStrategy.INT4).build();
-=======
         return builder().quantizationStrategy(QuantizationStrategy.INT4).build();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**
@@ -150,11 +135,7 @@ public class QuantConfig {
      * @return INT8 configuration
      */
     public static QuantConfig int8() {
-<<<<<<< HEAD
-        return builder().strategy(QuantizationEngine.QuantStrategy.INT8).bits(8).perChannel(true).build();
-=======
         return builder().quantizationStrategy(QuantizationStrategy.INT8).bits(8).perChannel(true).build();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**
@@ -163,11 +144,7 @@ public class QuantConfig {
      * @return FP8 configuration
      */
     public static QuantConfig fp8() {
-<<<<<<< HEAD
-        return builder().strategy(QuantizationEngine.QuantStrategy.FP8).symmetric(true).build();
-=======
         return builder().quantizationStrategy(QuantizationStrategy.FP8).symmetric(true).build();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**
@@ -178,11 +155,7 @@ public class QuantConfig {
      * @return AWQ configuration
      */
     public static QuantConfig awq(int bits, int groupSize) {
-<<<<<<< HEAD
-        return builder().strategy(QuantizationEngine.QuantStrategy.AWQ).bits(bits).groupSize(groupSize).build();
-=======
         return builder().quantizationStrategy(QuantizationStrategy.AWQ).bits(bits).groupSize(groupSize).build();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**
@@ -191,11 +164,7 @@ public class QuantConfig {
      * @return TurboQuant configuration
      */
     public static QuantConfig turbo() {
-<<<<<<< HEAD
-        return builder().strategy(QuantizationEngine.QuantStrategy.TURBO).build();
-=======
         return builder().quantizationStrategy(QuantizationStrategy.TURBO).build();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**
@@ -204,11 +173,7 @@ public class QuantConfig {
      * @return BNB configuration
      */
     public static QuantConfig bnb() {
-<<<<<<< HEAD
-        return builder().strategy(QuantizationEngine.QuantStrategy.BNB).build();
-=======
         return builder().quantizationStrategy(QuantizationStrategy.BNB).build();
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     /**
@@ -217,12 +182,6 @@ public class QuantConfig {
      * @return AutoRound configuration
      */
     public static QuantConfig autoRound() {
-<<<<<<< HEAD
-        return builder().strategy(QuantizationEngine.QuantStrategy.INT4).build();
-    }
-
-    public QuantizationEngine.QuantStrategy getStrategy() {
-=======
         return builder().quantizationStrategy(QuantizationStrategy.INT4).build();
     }
 
@@ -234,7 +193,6 @@ public class QuantConfig {
      * Returns the neutral quantization strategy.
      */
     public QuantizationStrategy getQuantizationStrategy() {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         return strategy;
     }
 
@@ -278,11 +236,7 @@ public class QuantConfig {
      * Builder for QuantConfig.
      */
     public static class Builder {
-<<<<<<< HEAD
-        private QuantizationEngine.QuantStrategy strategy = QuantizationEngine.QuantStrategy.INT4;
-=======
         private QuantizationStrategy strategy = QuantizationStrategy.INT4;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         private int groupSize = 128;
         private int bits = 4;
         private boolean symmetric = false;
@@ -293,13 +247,6 @@ public class QuantConfig {
         private int seqLen = 2048;
         private boolean descAct = false;
 
-<<<<<<< HEAD
-        public Builder strategy(QuantizationEngine.QuantStrategy strategy) {
-            this.strategy = strategy;
-            if (strategy == QuantizationEngine.QuantStrategy.INT8 || strategy == QuantizationEngine.QuantStrategy.FP8) {
-                this.bits = 8;
-            } else if (strategy == QuantizationEngine.QuantStrategy.INT4) {
-=======
         /**
          * Compatibility entry point for callers using the engine-scoped strategy.
          */
@@ -315,7 +262,6 @@ public class QuantConfig {
             if (strategy == QuantizationStrategy.INT8 || strategy == QuantizationStrategy.FP8) {
                 this.bits = 8;
             } else if (strategy == QuantizationStrategy.INT4) {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 this.bits = 4;
             }
             return this;

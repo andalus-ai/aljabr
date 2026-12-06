@@ -3,11 +3,8 @@ package tech.kayys.aljabr.models;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-<<<<<<< HEAD
-=======
 import java.util.List;
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
@@ -27,16 +24,11 @@ class UNet2DConditionalBackendTest {
                     .allSatisfy(tensor -> assertThat(tensor.backend()).isSameAs(backend));
             assertThat(model.inChannels()).isEqualTo(4);
             assertThat(model.outChannels()).isEqualTo(4);
-<<<<<<< HEAD
-=======
             assertThat(model.stageCount()).isEqualTo(2);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         }
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void acceptsCustomChannelWidthsAndDerivesAttentionHeadDimensions() {
         UNet2DConditionalConfig config = new UNet2DConditionalConfig(4, 4, 8, 12, 32, 64, 8);
         CpuBackend backend = new CpuBackend();
@@ -168,7 +160,6 @@ class UNet2DConditionalBackendTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void rejectsInputsOwnedByAnotherBackendBeforeExecution() {
         CpuBackend backend = new CpuBackend();
         CpuBackend other = new CpuBackend();
@@ -225,8 +216,6 @@ class UNet2DConditionalBackendTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("positive");
     }
-<<<<<<< HEAD
-=======
 
     @Test
     void rejectsChannelWidthsIncompatibleWithNormalizationOrAttention() {
@@ -326,5 +315,4 @@ class UNet2DConditionalBackendTest {
             throw new UnsupportedOperationException("test module is used only to verify registration");
         }
     }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

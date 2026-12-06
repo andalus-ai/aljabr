@@ -71,8 +71,6 @@ class EmbeddingGemma2MultimodalInputAssemblerTest {
                         -1,
                         List.of()));
     }
-<<<<<<< HEAD
-=======
     @Test
     void replacesAudioPlaceholdersWithProjectedSoftTokens() {
         float[][] text = {{1.0f, 2.0f}, {3.0f, 4.0f}, {5.0f, 6.0f}};
@@ -88,5 +86,4 @@ class EmbeddingGemma2MultimodalInputAssemblerTest {
         assertArrayEquals(new float[]{3.0f, 4.0f}, text[1]);
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

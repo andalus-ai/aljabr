@@ -585,8 +585,6 @@ class DefaultTensorTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void gradientAccessAndMutationAreRejectedAfterRelease() {
         DeviceOnlyStorage storage = new DeviceOnlyStorage(Float.BYTES);
         DefaultTensor tensor = new DefaultTensor(
@@ -629,7 +627,6 @@ class DefaultTensorTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void concurrentReleaseReleasesOwnedStorageExactlyOnce() {
         DeviceOnlyStorage storage = new DeviceOnlyStorage(Float.BYTES);
         DefaultTensor tensor = new DefaultTensor(

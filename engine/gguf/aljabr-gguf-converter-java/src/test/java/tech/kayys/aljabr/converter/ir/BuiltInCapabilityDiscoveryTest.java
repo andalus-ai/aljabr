@@ -1,10 +1,6 @@
 package tech.kayys.aljabr.converter.ir;
 
 import org.junit.jupiter.api.Test;
-<<<<<<< HEAD
-import tech.kayys.aljabr.spi.model.ir.ModelConversionPlanners;
-
-=======
 import tech.kayys.aljabr.spi.model.ir.CompatibilityReport;
 import tech.kayys.aljabr.spi.model.ir.ModelConversionPlanners;
 import tech.kayys.aljabr.spi.model.ir.ModelDescriptor;
@@ -16,7 +12,6 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BuiltInCapabilityDiscoveryTest {
@@ -28,8 +23,6 @@ class BuiltInCapabilityDiscoveryTest {
         assertTrue(planner.supportsTarget("gguf"));
         assertTrue(planner.supportsTarget("safetensors"));
     }
-<<<<<<< HEAD
-=======
 
     @Test
     void centralPlannerUsesPathAwareSharedFidelityAssessmentForGenericSource() {
@@ -50,5 +43,4 @@ class BuiltInCapabilityDiscoveryTest {
                         .collect(java.util.stream.Collectors.toSet()));
         assertEquals(CompatibilityReport.ConversionFidelity.FULL, gguf.compatibility().fidelity());
     }
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

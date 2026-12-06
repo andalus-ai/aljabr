@@ -77,12 +77,6 @@ class EulerSigmaStepExecutorTest {
     }
 
     @Test
-<<<<<<< HEAD
-    void rejectsDerivativeWithShapeDifferentFromSample() {
-        try (CpuBackend backend = new CpuBackend();
-                Tensor sample = TensorFactory.of(new float[] {1f, 2f}, backend, 2);
-                Tensor modelOutput = TensorFactory.of(new float[] {0f}, backend, 1)) {
-=======
     void rejectsModelOutputWithShapeDifferentFromSampleBeforeConversion() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor sample = TensorFactory.of(new float[] {1f, 2f}, backend, 2);
@@ -182,7 +176,6 @@ class EulerSigmaStepExecutorTest {
         try (CpuBackend backend = new CpuBackend();
                 Tensor sample = TensorFactory.of(new float[] {1f, 2f}, backend, 2);
                 Tensor modelOutput = TensorFactory.of(new float[] {0f, 0f}, backend, 2)) {
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             SigmaPredictionConverter converter = converter(
                     PredictionType.FLOW,
                     (current, output, step) -> TensorFactory.of(new float[] {1f}, backend, 1));

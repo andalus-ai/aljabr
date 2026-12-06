@@ -104,8 +104,6 @@ class Gemma3TextBackboneTest {
             assertEquals(3, session.position());
         }
 
-<<<<<<< HEAD
-=======
         // Reused score buffers grow geometrically; only the visible prefix may
         // contribute to softmax after the buffer capacity exceeds that prefix.
         int[] incrementalTokens = new int[12];
@@ -122,7 +120,6 @@ class Gemma3TextBackboneTest {
             }
         }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         int[] longerPrompt = new int[20];
         for (int index = 0; index < longerPrompt.length; index++) {
             longerPrompt[index] = index % config.vocabSize();
@@ -146,8 +143,6 @@ class Gemma3TextBackboneTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void slidingWindowPrefillAndIncrementalDecodeMatchFullForward() throws Exception {
         ModelConfig config = slidingWindowConfig();
         Gemma3TextFamily architecture = new Gemma3TextFamily();
@@ -184,7 +179,6 @@ class Gemma3TextBackboneTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void prefillValidatesTheEntirePromptBeforeMutatingDecodeState() throws Exception {
         Gemma3TextBackbone backbone = new Gemma3TextBackbone(config(), emptyMappedWeights());
         try (Gemma3TextBackbone.DecodeSession session = backbone.newDecodeSession()) {
@@ -231,8 +225,6 @@ class Gemma3TextBackboneTest {
         return Gemma3TextCheckpointMapper.map(config, architecture, tensors);
     }
 
-<<<<<<< HEAD
-=======
     private ModelConfig slidingWindowConfig() throws Exception {
         Path path = temporaryDirectory.resolve("gemma3-sliding-config.json");
         Files.writeString(path, """
@@ -255,7 +247,6 @@ class Gemma3TextBackboneTest {
         return ModelConfig.load(path, new ObjectMapper());
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private ModelConfig config() throws Exception {
         Path path = temporaryDirectory.resolve("gemma3-config.json");
         Files.writeString(path, """

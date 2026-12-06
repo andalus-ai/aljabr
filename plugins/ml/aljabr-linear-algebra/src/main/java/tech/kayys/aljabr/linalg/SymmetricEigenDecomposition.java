@@ -28,15 +28,7 @@ public final class SymmetricEigenDecomposition {
     }
 
     public static SymmetricEigenDecomposition factor(Matrix matrix) {
-<<<<<<< HEAD
-<<<<<<< HEAD
-        return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
-=======
-        return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
-=======
         return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance(), MAX_SWEEPS);
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
     }
 
     public static SymmetricEigenDecomposition factor(Matrix matrix, Tolerance tolerance) {
@@ -236,12 +228,34 @@ public final class SymmetricEigenDecomposition {
         return maximum;
     }
 
-    /** Reconstructs V * diag(lambda) * V^T. */
+    /**
+     * Reconstructs {@code V * diag(lambda) * V^T}.
+     *
+     * <p>Eigenvalues are normalized by their largest magnitude before the
+     * dot products are accumulated. This avoids overflowing intermediate
+     * products when the reconstructed matrix itself is finite but close to
+     * the largest representable double.</p>
+     */
     public Matrix reconstruct() {
         int n = eigenvalues.length;
-        double[][] scaled = eigenvectors.toArray();
-        for (int j = 0; j < n; j++)
-            for (int i = 0; i < n; i++) scaled[i][j] *= eigenvalues[j];
-        return Matrix.of(scaled).multiply(eigenvectors.transpose());
+        double scale = 0.0;
+        for (double value : eigenvalues) scale = Math.max(scale, Math.abs(value));
+        double[][] result = new double[n][n];
+        if (scale == 0.0) return Matrix.of(result);
+
+        for (int row = 0; row < n; row++) {
+            for (int column = 0; column < n; column++) {
+                double normalized = 0.0;
+                for (int k = 0; k < n; k++) {
+                    double normalizedEigenvalue = eigenvalues[k] / scale;
+                    normalized = Math.fma(
+                            eigenvectors.get(row, k) * normalizedEigenvalue,
+                            eigenvectors.get(column, k),
+                            normalized);
+                }
+                result[row][column] = normalized * scale;
+            }
+        }
+        return Matrix.of(result);
     }
 }

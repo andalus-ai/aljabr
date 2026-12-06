@@ -1,10 +1,7 @@
 package tech.kayys.aljabr.core.tool;
 
 import org.junit.jupiter.api.Test;
-<<<<<<< HEAD
-=======
 import tech.kayys.aljabr.spi.inference.ToolCallProtocolDescriptor;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
 import java.util.List;
 import java.util.Map;
@@ -55,8 +52,6 @@ class ToolCallParserRegistryTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void resolvesParserUsingInferenceSpiProtocolDescriptor() {
         var protocol = ToolCallProtocolDescriptor.of("functiongemma-native");
         var registry = ToolCallParserRegistry.builder().register(protocol, NO_CALLS).build();
@@ -67,7 +62,6 @@ class ToolCallParserRegistryTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void distinguishesUnknownProtocolFromEmptyRegistry() {
         var registry = ToolCallParserRegistry.builder().build();
 

@@ -1,15 +1,14 @@
 package tech.kayys.aljabr.linalg;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalPrecision;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
-<<<<<<< HEAD
- * Dense LU factorization with partial pivoting (P*A = L*U).
-=======
  * Dense LU factorization with scaled partial pivoting (P*A = L*U).
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
  * This is a straightforward double-precision CPU reference implementation.
  */
 public final class LUDecomposition {
@@ -29,11 +28,7 @@ public final class LUDecomposition {
     }
 
     public static LUDecomposition factor(Matrix matrix) {
-<<<<<<< HEAD
-        return factor(matrix, NumericalPrecision.FLOAT64.defaultTolerance());
-=======
         return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     public static LUDecomposition factor(Matrix matrix, Tolerance tolerance) {
@@ -44,33 +39,18 @@ public final class LUDecomposition {
         double logMatrixNormOne = logOneNorm(matrix);
         double[][] lu = matrix.toArray();
         int[] pivot = new int[n];
-<<<<<<< HEAD
-        for (int i = 0; i < n; i++) pivot[i] = i;
-=======
         double[] rowScales = new double[n];
         for (int i = 0; i < n; i++) {
             pivot[i] = i;
             for (int j = 0; j < n; j++)
                 rowScales[i] = Math.max(rowScales[i], Math.abs(lu[i][j]));
         }
-<<<<<<< HEAD
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
-        double threshold = tolerance.absolute() + tolerance.relative() * matrix.normInfinity();
-=======
         double threshold = Math.max(tolerance.absolute(),
                 matrix.scaledNormInfinity(tolerance.relative()));
->>>>>>> 38d5e6f0c461a09acd2df1133ca9f91924be173b
         int sign = 1;
 
         for (int column = 0; column < n; column++) {
             int best = column;
-<<<<<<< HEAD
-            double largest = Math.abs(lu[column][column]);
-            for (int row = column + 1; row < n; row++) {
-                double candidate = Math.abs(lu[row][column]);
-                if (candidate > largest) { largest = candidate; best = row; }
-            }
-=======
             double bestRatio = rowScales[column] == 0.0
                     ? 0.0 : Math.abs(lu[column][column]) / rowScales[column];
             for (int row = column + 1; row < n; row++) {
@@ -79,17 +59,13 @@ public final class LUDecomposition {
                 if (ratio > bestRatio) { bestRatio = ratio; best = row; }
             }
             double largest = Math.abs(lu[best][column]);
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
             if (!Double.isFinite(largest) || largest <= threshold)
                 throw new SingularMatrixException("matrix is singular or numerically rank-deficient at column " + column);
 
             if (best != column) {
                 double[] row = lu[best]; lu[best] = lu[column]; lu[column] = row;
                 int p = pivot[best]; pivot[best] = pivot[column]; pivot[column] = p;
-<<<<<<< HEAD
-=======
                 double scale = rowScales[best]; rowScales[best] = rowScales[column]; rowScales[column] = scale;
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
                 sign = -sign;
             }
 
@@ -347,6 +323,9 @@ public final class LUDecomposition {
      * it falls back to the exact O(n^3) diagnostic.</p>
      */
     public double estimateConditionNumberInfinity() {
+        // For tiny systems the exact diagnostic is cheaper than the estimator's
+        // setup and avoids probe-dependent underestimation in 1x1/2x2 cases.
+        if (size() <= 2) return conditionNumberInfinity();
         double inverseNormEstimate;
         try {
             inverseNormEstimate = estimateInverseNormInfinity();
@@ -440,6 +419,8 @@ public final class LUDecomposition {
      * diagnostic.</p>
      */
     public double estimateConditionNumber1() {
+        // Keep small-system diagnostics exact and avoid estimator setup overhead.
+        if (size() <= 2) return conditionNumber1();
         double inverseNormEstimate;
         try {
             inverseNormEstimate = estimateInverseNormOne();
@@ -694,20 +675,21 @@ public final class LUDecomposition {
             throw new IllegalArgumentException("right-hand side and solution sizes must equal matrix size");
         double[] values = new double[size()];
         for (int row = 0; row < size(); row++) {
-            double sum = rightHandSide.get(row);
+            double rhsValue = rightHandSide.get(row);
+            requireFinite(rhsValue, "LU refinement right-hand side at row " + row);
+            for (int column = 0; column < size(); column++)
+                requireFinite(solution.get(column), "LU refinement solution at column " + column);
+
+            double sum = rhsValue;
             double correction = 0.0;
+            boolean exactFallbackRequired = false;
             for (int column = 0; column < size(); column++) {
                 double matrixValue = originalMatrix.get(row, column);
                 double solutionValue = solution.get(column);
                 double product = matrixValue * solutionValue;
                 if (!Double.isFinite(product)) {
-                    // FMA can still produce a representable result when the
-                    // rounded product overflows but cancellation occurs with sum.
-                    sum += correction;
-                    correction = 0.0;
-                    sum = Math.fma(-matrixValue, solutionValue, sum);
-                    requireFinite(sum, "LU refinement residual at row " + row);
-                    continue;
+                    exactFallbackRequired = true;
+                    break;
                 }
 
                 // Recover the product rounding error, then use Neumaier
@@ -715,26 +697,120 @@ public final class LUDecomposition {
                 double productError = Math.fma(matrixValue, solutionValue, -product);
                 double term = -product;
                 double next = sum + term;
+                if (!Double.isFinite(next)) {
+                    exactFallbackRequired = true;
+                    break;
+                }
                 if (Math.abs(sum) >= Math.abs(term))
                     correction += (sum - next) + term;
                 else
                     correction += (term - next) + sum;
                 correction -= productError;
+                if (!Double.isFinite(correction)) {
+                    exactFallbackRequired = true;
+                    break;
+                }
                 sum = next;
-                requireFinite(correction, "LU refinement residual compensation at row " + row);
             }
-            values[row] = sum + correction;
+
+            if (exactFallbackRequired) {
+                // Recompute the entire row exactly from the binary-double inputs.
+                // This rare path preserves cancellation across individually
+                // unrepresentable products and overflowing compensation terms.
+                values[row] = exactResidualComponent(row, rhsValue, solution);
+            } else {
+                values[row] = sum + correction;
+                if (!Double.isFinite(values[row]))
+                    values[row] = exactResidualComponent(row, rhsValue, solution);
+            }
             requireFinite(values[row], "LU refinement residual at row " + row);
         }
         return Vector.of(values);
     }
 
+    private double exactResidualComponent(int row, double rightHandSide, Vector solution) {
+        BigDecimal exact = new BigDecimal(rightHandSide);
+        for (int column = 0; column < size(); column++) {
+            BigDecimal matrixValue = new BigDecimal(originalMatrix.get(row, column));
+            BigDecimal solutionValue = new BigDecimal(solution.get(column));
+            exact = exact.subtract(matrixValue.multiply(solutionValue));
+        }
+        return exact.doubleValue();
+    }
+
     /**
-     * Maximum componentwise backward error:
-     * max_i |r_i| / (|b_i| + sum_j |a_ij| |x_j|).
-     * Log-sum-exp accumulation keeps denominator evaluation finite even when
-     * individual absolute products or their sum exceed the double range.
+     * Assesses a candidate solution using backward error, estimated conditioning,
+     * and LU element growth diagnostics.
+     *
+     * <p>The condition-amplified backward error is a scale indicator, not a
+     * certified forward-error bound: the Hager-style condition estimate may
+     * underestimate the exact condition number. Pivot growth is reported
+     * separately because it describes elimination stability, not problem
+     * conditioning, and is not multiplied into the error indicator.</p>
+     *
+     * @param rightHandSide right-hand side vector
+     * @param solution candidate solution vector
+     * @return immutable solve-quality diagnostics
      */
+    public LUSolveQuality assessSolve(Vector rightHandSide, Vector solution) {
+        Objects.requireNonNull(rightHandSide, "rightHandSide");
+        Objects.requireNonNull(solution, "solution");
+        return assessSolve(rightHandSide, solution,
+                estimateConditionNumber1(), pivotGrowthFactor());
+    }
+
+    /**
+     * Assesses corresponding columns of multiple right-hand sides and candidate
+     * solutions. Matrix columns are independent systems sharing this factorization.
+     *
+     * <p>The condition estimate and pivot growth are computed once and reused
+     * across all columns. The returned list is immutable and preserves column order.</p>
+     *
+     * @param rightHandSides matrix whose columns are right-hand sides
+     * @param solutions matrix whose columns are candidate solutions
+     * @return one quality assessment per corresponding column
+     */
+    public List<LUSolveQuality> assessSolve(Matrix rightHandSides, Matrix solutions) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        Objects.requireNonNull(solutions, "solutions");
+        if (rightHandSides.rows() != size() || solutions.rows() != size())
+            throw new IllegalArgumentException("right-hand side and solution row counts must equal matrix size");
+        if (rightHandSides.columns() != solutions.columns())
+            throw new IllegalArgumentException("right-hand side and solution column counts must match");
+
+        double conditionEstimate = estimateConditionNumber1();
+        double growth = pivotGrowthFactor();
+        List<LUSolveQuality> assessments = new ArrayList<>(rightHandSides.columns());
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            double[] rhsValues = new double[size()];
+            double[] solutionValues = new double[size()];
+            for (int row = 0; row < size(); row++) {
+                rhsValues[row] = rightHandSides.get(row, column);
+                solutionValues[row] = solutions.get(row, column);
+            }
+            assessments.add(assessSolve(Vector.of(rhsValues), Vector.of(solutionValues),
+                    conditionEstimate, growth));
+        }
+        return List.copyOf(assessments);
+    }
+
+    private LUSolveQuality assessSolve(
+            Vector rightHandSide, Vector solution,
+            double conditionEstimate, double growth) {
+        Vector residual = residual(rightHandSide, solution);
+        double normwiseError = backwardError(rightHandSide, solution, residual);
+        double componentwiseError = componentwiseBackwardError(rightHandSide, solution, residual);
+        double amplifiedError = multiplyNonNegative(conditionEstimate, normwiseError);
+        return new LUSolveQuality(normwiseError, componentwiseError,
+                conditionEstimate, growth, amplifiedError);
+    }
+
+    private static double multiplyNonNegative(double left, double right) {
+        if (left == 0.0 || right == 0.0) return 0.0;
+        if (left > Double.MAX_VALUE / right) return Double.POSITIVE_INFINITY;
+        return left * right;
+    }
+
     /**
      * Computes the maximum componentwise backward error
      * {@code max_i |r_i| / (|b_i| + sum_j |a_ij| |x_j|)}.
@@ -747,7 +823,12 @@ public final class LUDecomposition {
      * @return maximum componentwise backward error
      */
     public double componentwiseBackwardError(Vector rightHandSide, Vector solution) {
-        Vector residual = residual(rightHandSide, solution);
+        return componentwiseBackwardError(rightHandSide, solution,
+                residual(rightHandSide, solution));
+    }
+
+    private double componentwiseBackwardError(
+            Vector rightHandSide, Vector solution, Vector residual) {
         double maximum = 0.0;
         for (int row = 0; row < size(); row++) {
             double residualValue = Math.abs(residual.get(row));
@@ -787,7 +868,10 @@ public final class LUDecomposition {
      * @return normwise backward error
      */
     public double backwardError(Vector rightHandSide, Vector solution) {
-        Vector residual = residual(rightHandSide, solution);
+        return backwardError(rightHandSide, solution, residual(rightHandSide, solution));
+    }
+
+    private double backwardError(Vector rightHandSide, Vector solution, Vector residual) {
         double logResidualNorm = Double.NEGATIVE_INFINITY;
         double logRightHandSideNorm = Double.NEGATIVE_INFINITY;
         double logSolutionNorm = Double.NEGATIVE_INFINITY;

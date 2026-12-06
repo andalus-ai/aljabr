@@ -72,8 +72,6 @@ class EmbeddingGemma2AudioProcessorTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new EmbeddingGemma2AudioProcessor(withDither));
     }
-<<<<<<< HEAD
-=======
     @Test
     void capsWaveformAtConfiguredAudioSoftTokenBudgetBeforeFeatureExtraction() {
         var processor = new EmbeddingGemma2AudioProcessor(config());
@@ -205,5 +203,4 @@ class EmbeddingGemma2AudioProcessorTest {
         }
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 }

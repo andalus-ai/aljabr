@@ -23,8 +23,6 @@ class EmbeddingGemma2AudioFeatureExtractorTest {
     }
 
     @Test
-<<<<<<< HEAD
-=======
     void matchesIndependentImpulseSpectrumFixture() {
         // Double-precision reference values from an independent RFFT + HTK
         // triangular-filter calculation (512 FFT, 320 periodic-Hann window,
@@ -74,7 +72,6 @@ class EmbeddingGemma2AudioFeatureExtractorTest {
     }
 
     @Test
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     void silenceProducesLogMelFloorAndNoNonFiniteValues() {
         var result = extractor.extract(new float[16_000], 16_000);
         float expected = (float) Math.log(0.001);

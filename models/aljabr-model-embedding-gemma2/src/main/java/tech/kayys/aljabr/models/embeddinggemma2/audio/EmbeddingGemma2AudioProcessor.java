@@ -37,11 +37,7 @@ public final class EmbeddingGemma2AudioProcessor {
             throw new IllegalArgumentException(
                     "only zero waveform padding is currently supported");
         }
-<<<<<<< HEAD
-        this.maxInputSamples = maxInputSamples;
-=======
         this.maxInputSamples = Math.min(maxInputSamples, maxSamplesForTokenBudget(config));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         this.featureExtractor = new EmbeddingGemma2AudioFeatureExtractor(
                 config.samplingRate(),
                 config.featureSize(),
@@ -77,8 +73,6 @@ public final class EmbeddingGemma2AudioProcessor {
                 truncated);
     }
 
-<<<<<<< HEAD
-=======
     /**
      * Computes the number of audio soft-token slots from the feature mask.
      * The audio tower downsamples its time mask twice by taking every second
@@ -162,7 +156,6 @@ public final class EmbeddingGemma2AudioProcessor {
         return Math.toIntExact(boundedSamples);
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public EmbeddingGemma2AudioConfig config() {
         return config;
     }

@@ -94,11 +94,6 @@ public class MetalBinding {
     private static final String FN_WO_FFN_LOGITS_FUSED = "aljabr_metal_wo_ffn_logits_fused";
     private static final String FN_INIT_KV_CACHE = "aljabr_metal_init_kv_cache";
     private static final String FN_SYNC_KV_CACHE = "aljabr_metal_sync_kv_cache";
-<<<<<<< HEAD
-    private static final String FN_REGISTER_NORM_BUFFER = "aljabr_metal_register_norm_buffer";
-    private static final String FN_REGISTER_ROPE_FREQS = "aljabr_metal_register_rope_freqs";
-    private static final String FN_REGISTER_DECODE_LAYER = "aljabr_metal_register_decode_layer";
-=======
     private static final String FN_KV_BUFFER_CREATE = "aljabr_metal_kv_buffer_create";
     private static final String FN_KV_BUFFER_CONTENTS = "aljabr_metal_kv_buffer_contents";
     private static final String FN_KV_BUFFER_RELEASE = "aljabr_metal_kv_buffer_release";
@@ -106,16 +101,12 @@ public class MetalBinding {
     private static final String FN_REGISTER_ROPE_FREQS = "aljabr_metal_register_rope_freqs";
     private static final String FN_REGISTER_DECODE_LAYER = "aljabr_metal_register_decode_layer";
     private static final String FN_RESET_DECODE_MODEL = "aljabr_metal_reset_decode_model";
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static final String FN_REGISTER_OUTPUT = "aljabr_metal_register_output";
     private static final String FN_REGISTER_TOKEN_EMBD = "aljabr_metal_register_token_embd";
     private static final String FN_DECODE_STEP = "aljabr_metal_decode_step";
     private static final String FN_DECODE_STEP_TOKEN = "aljabr_metal_decode_step_token";
     private static final String FN_REGISTER_MODEL_BUFFER = "aljabr_metal_register_model_buffer";
-<<<<<<< HEAD
-=======
     private static final String FN_RELEASE_MODEL_BUFFER = "aljabr_metal_release_model_buffer";
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static final String FN_MATVEC_T_HALF = "aljabr_metal_matvec_t_half";
     private static final String FN_MATVEC_TB_HALF_PAIR = "aljabr_metal_matvec_tb_half_pair";
     private static final String FN_MATVEC_TB_HALF_TRIPLE_MIXED = "aljabr_metal_matvec_tb_half_triple_mixed";
@@ -127,10 +118,7 @@ public class MetalBinding {
     private static final String FN_ATTENTION_WINDOWED = "aljabr_metal_attention_windowed";
     private static final String FN_ATTENTION_GQA_WINDOWED = "aljabr_metal_attention_gqa_windowed";
     private static final String FN_FLASH_ATTENTION = "aljabr_metal_flash_attention";
-<<<<<<< HEAD
-=======
     private static final String FN_SDPA_BORROWED_KV = "aljabr_metal_sdpa_borrowed_kv";
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static final String FN_RMSNORM = "aljabr_metal_rmsnorm";
     private static final String FN_RMSNORM_ROWS = "aljabr_metal_rmsnorm_rows";
     private static final String FN_SOFTCAP = "aljabr_metal_softcap";
@@ -1107,8 +1095,6 @@ public class MetalBinding {
         return (int) invoke(FN_REGISTER_MODEL_BUFFER, basePtr, totalBytes);
     }
 
-<<<<<<< HEAD
-=======
     /** Retire native weight wrappers for a model after its inference work has quiesced. */
     public int releaseModelBuffer(MemorySegment basePtr, long totalBytes) {
         if (useCpuFallback())
@@ -1118,7 +1104,6 @@ public class MetalBinding {
         return (int) invoke(FN_RELEASE_MODEL_BUFFER, basePtr, totalBytes);
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public int initKVCache(int nLayers, int maxSeq, MemorySegment layerStrides) {
         if (!handles.containsKey(FN_INIT_KV_CACHE))
             return -2;
@@ -1131,8 +1116,6 @@ public class MetalBinding {
         return (int) invoke(FN_SYNC_KV_CACHE, layer, seqLen, kData, vData);
     }
 
-<<<<<<< HEAD
-=======
     /** Allocates a retained Metal shared-storage buffer for a KV cache region. */
     public MemorySegment createKVBuffer(long bytes) {
         if (!isRuntimeActive() || bytes <= 0 || !handles.containsKey(FN_KV_BUFFER_CREATE)) {
@@ -1167,7 +1150,6 @@ public class MetalBinding {
                 && handles.containsKey(FN_KV_BUFFER_RELEASE);
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public int registerNormBuffer(int slot, MemorySegment ptr, long bytes) {
         if (!handles.containsKey(FN_REGISTER_NORM_BUFFER))
             return -2;
@@ -1180,8 +1162,6 @@ public class MetalBinding {
         return (int) invoke(FN_REGISTER_ROPE_FREQS, layer, freqData, freqLen);
     }
 
-<<<<<<< HEAD
-=======
     /** Clear model-specific native decode registrations after inference has quiesced. */
     public int resetDecodeModel() {
         if (useCpuFallback())
@@ -1191,7 +1171,6 @@ public class MetalBinding {
         return (int) invoke(FN_RESET_DECODE_MODEL);
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public int registerDecodeLayer(
             int layer, int kvLayerIndex,
             MemorySegment wQ, MemorySegment wK, MemorySegment wV, MemorySegment wO,
@@ -1421,8 +1400,6 @@ public class MetalBinding {
         }
     }
 
-<<<<<<< HEAD
-=======
     /**
      * Runs single-query SDPA against cache-owned contiguous sequence-major
      * Metal buffers. The caller must keep the originating cache lease open
@@ -1446,7 +1423,6 @@ public class MetalBinding {
         }
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     public int attentionWindowed(MemorySegment out, MemorySegment Q,
             MemorySegment K_cache, MemorySegment V_cache,
             MemorySegment blockTable, MemorySegment contextLens,
@@ -2030,11 +2006,8 @@ public class MetalBinding {
 
         bind(FN_REGISTER_MODEL_BUFFER, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
-<<<<<<< HEAD
-=======
         bind(FN_RELEASE_MODEL_BUFFER, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
 
         bind(FN_INIT_KV_CACHE, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
@@ -2042,8 +2015,6 @@ public class MetalBinding {
         bind(FN_SYNC_KV_CACHE, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.ADDRESS));
 
-<<<<<<< HEAD
-=======
         bind(FN_KV_BUFFER_CREATE, FunctionDescriptor.of(ValueLayout.ADDRESS,
                 ValueLayout.JAVA_LONG));
 
@@ -2053,17 +2024,13 @@ public class MetalBinding {
         bind(FN_KV_BUFFER_RELEASE, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS));
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         bind(FN_REGISTER_NORM_BUFFER, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG));
 
         bind(FN_REGISTER_ROPE_FREQS, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
 
-<<<<<<< HEAD
-=======
         bind(FN_RESET_DECODE_MODEL, FunctionDescriptor.of(ValueLayout.JAVA_INT));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         bind(FN_REGISTER_DECODE_LAYER, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
@@ -2155,14 +2122,11 @@ public class MetalBinding {
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT));
 
-<<<<<<< HEAD
-=======
         bind(FN_SDPA_BORROWED_KV, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT,
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_FLOAT, ValueLayout.JAVA_FLOAT));
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         bind(FN_FLASH_ATTENTION, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
                 ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));

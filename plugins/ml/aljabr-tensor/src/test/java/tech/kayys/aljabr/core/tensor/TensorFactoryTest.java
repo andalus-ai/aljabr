@@ -392,8 +392,6 @@ class TensorFactoryTest {
         }
     }
 
-<<<<<<< HEAD
-=======
     @Test
     void retainedTensorHandleSharesStorageAndOutlivesOriginalHandle() {
         ComputeBackend backend = cpuBackend();
@@ -429,7 +427,6 @@ class TensorFactoryTest {
         assertThrows(UnsupportedOperationException.class, () -> TensorOwnership.retain(noStorage));
     }
 
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     private static ComputeBackend cpuBackend() {
         try {
             return (ComputeBackend) Class.forName("tech.kayys.aljabr.backend.cpu.CpuBackend")

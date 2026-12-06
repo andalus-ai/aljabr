@@ -21,15 +21,9 @@ class ModelFormatTest {
         ModelFormat pytorch = ModelFormat.PYTORCH;
 
         assertEquals("pytorch", pytorch.getId());
-<<<<<<< HEAD
-        assertEquals("PyTorch", pytorch.getDisplayName());
-        assertTrue(pytorch.isConvertible());
-        assertTrue(pytorch.requiresConversion());
-=======
         assertEquals("PyTorch checkpoint (unsupported)", pytorch.getDisplayName());
         assertFalse(pytorch.isConvertible());
         assertFalse(pytorch.requiresConversion());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         assertTrue(pytorch.getFileExtensions().contains(".bin"));
         assertTrue(pytorch.getFileExtensions().contains(".pt"));
         assertTrue(pytorch.getFileExtensions().contains(".pth"));
@@ -89,20 +83,13 @@ class ModelFormatTest {
     void testConvertibleFormats() {
         Set<ModelFormat> convertible = ModelFormat.getConvertibleFormats();
 
-<<<<<<< HEAD
-        assertTrue(convertible.contains(ModelFormat.PYTORCH));
-=======
         assertFalse(convertible.contains(ModelFormat.PYTORCH));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         assertTrue(convertible.contains(ModelFormat.SAFETENSORS));
         assertTrue(convertible.contains(ModelFormat.TENSORFLOW));
         assertTrue(convertible.contains(ModelFormat.FLAX));
         assertFalse(convertible.contains(ModelFormat.GGUF)); // Already in GGUF
         assertFalse(convertible.contains(ModelFormat.UNKNOWN));
-<<<<<<< HEAD
-=======
         assertFalse(ModelFormat.getNativeFormats().contains(ModelFormat.PYTORCH));
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
     }
 
     @Test
@@ -124,11 +111,7 @@ class ModelFormatTest {
     @Test
     @DisplayName("Should identify convertible status correctly")
     void testConvertibleStatus() {
-<<<<<<< HEAD
-        assertTrue(ModelFormat.PYTORCH.isConvertible());
-=======
         assertFalse(ModelFormat.PYTORCH.isConvertible());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         assertTrue(ModelFormat.SAFETENSORS.isConvertible());
         assertTrue(ModelFormat.TENSORFLOW.isConvertible());
         assertTrue(ModelFormat.FLAX.isConvertible());
@@ -139,11 +122,7 @@ class ModelFormatTest {
     @Test
     @DisplayName("Should identify requires conversion status correctly")
     void testRequiresConversionStatus() {
-<<<<<<< HEAD
-        assertTrue(ModelFormat.PYTORCH.requiresConversion());
-=======
         assertFalse(ModelFormat.PYTORCH.requiresConversion());
->>>>>>> a9b7b7f42a20efdc2ccd5419efa7bbe551ec1563
         assertTrue(ModelFormat.SAFETENSORS.requiresConversion());
         assertTrue(ModelFormat.TENSORFLOW.requiresConversion());
         assertTrue(ModelFormat.FLAX.requiresConversion());
