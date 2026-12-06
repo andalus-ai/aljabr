@@ -60,7 +60,7 @@ public final class GroupedDataFrame {
                         sum = Math.addExact(sum, (Long) values.get(row));
                     }
                 }
-                sums[group] = sum;
+                sums[group] = sum.value();
                 if (!found) nulls.set(group);
             }
             return result(new Series(column + "_sum", LongColumn.nullable(sums, nulls)));
@@ -70,16 +70,13 @@ public final class GroupedDataFrame {
             BitSet nulls = new BitSet(groups.size());
             for (int group = 0; group < groups.size(); group++) {
                 boolean found = false;
-                double sum = 0.0, compensation = 0.0;
+                CompensatedSum sum = new CompensatedSum();
                 Group rows = groups.get(group);
                 for (int p = 0; p < rows.size; p++) {
                     int row = rows.rows[p];
                     if (!values.isNull(row)) {
                         found = true;
-                        double adjusted = (Double) values.get(row) - compensation;
-                        double next = sum + adjusted;
-                        compensation = (next - sum) - adjusted;
-                        sum = next;
+                        sum.add((Double) values.get(row));
                     }
                 }
                 sums[group] = sum;
@@ -99,20 +96,17 @@ public final class GroupedDataFrame {
         BitSet nulls = new BitSet(groups.size());
         for (int group = 0; group < groups.size(); group++) {
             long count = 0;
-            double sum = 0.0, compensation = 0.0;
+            CompensatedSum sum = new CompensatedSum();
             Group rows = groups.get(group);
             for (int p = 0; p < rows.size; p++) {
                 int row = rows.rows[p];
                 if (!values.isNull(row)) {
                     count++;
-                    double adjusted = ((Number) values.get(row)).doubleValue() - compensation;
-                    double next = sum + adjusted;
-                    compensation = (next - sum) - adjusted;
-                    sum = next;
+                    sum.add(((Number) values.get(row)).doubleValue());
                 }
             }
             if (count == 0) nulls.set(group);
-            else means[group] = sum / count;
+            else means[group] = sum.value() / count;
         }
         return result(new Series(column + "_mean", DoubleColumn.nullable(means, nulls)));
     }
