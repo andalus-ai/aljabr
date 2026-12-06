@@ -86,8 +86,8 @@ public final class Qwen3OmniMoeCodePredictor extends NNModule {
     }
 
     /**
-     * Embeds IDs for one residual codebook (groups 1..G-1).
-     * The returned tensor is owned by the caller.
+     * Embeds IDs for one residual codebook (groups 1..G-1) in Talker width.
+     * The returned [tokens, talkerHiddenSize] tensor is owned by the caller.
      */
     public Tensor embedResidualCode(int residualGroup, Tensor codeIds) {
         return embedding(residualGroup).forward(Objects.requireNonNull(codeIds, "codeIds"));
@@ -205,7 +205,7 @@ public final class Qwen3OmniMoeCodePredictor extends NNModule {
 
         for (int group = 0; group < groups - 1; group++) {
             requireShape(parameters, "code_predictor.model.codec_embedding." + group + ".weight",
-                    backend, vocabulary, hidden);
+                    backend, vocabulary, talkerHidden);
             requireShape(parameters, "code_predictor.lm_head." + group + ".weight",
                     backend, vocabulary, hidden);
         }
