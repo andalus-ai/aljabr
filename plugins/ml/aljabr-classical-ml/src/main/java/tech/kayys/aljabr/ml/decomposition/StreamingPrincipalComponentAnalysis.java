@@ -66,6 +66,7 @@ public final class StreamingPrincipalComponentAnalysis {
     public PrincipalComponentAnalysis fitForExplainedVariance(
             double targetVariance, PrincipalComponentAnalysisOptions options) {
         Objects.requireNonNull(options, "options");
+        PrincipalComponentAnalysis.validateVarianceTarget(targetVariance);
         if (statistics.count() < 2) {
             throw new IllegalStateException("streaming PCA requires at least two observations");
         }
