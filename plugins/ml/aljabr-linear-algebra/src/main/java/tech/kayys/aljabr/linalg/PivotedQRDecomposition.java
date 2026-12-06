@@ -364,6 +364,23 @@ public final class PivotedQRDecomposition {
     }
 
     /**
+     * Compares the largest discarded residual column norm with the smallest
+     * retained pivot magnitude.
+     *
+     * <p>For a rank-deficient factorization this ratio is in [0, 1] under the
+     * pivoted-QR stopping rule; values closer to one indicate a tighter
+     * numerical-rank boundary. A full-column-rank factorization returns zero
+     * because no columns were discarded. A zero-rank factorization returns
+     * positive infinity because there is no retained pivot for comparison.
+     * This is a QR rank-boundary indicator, not a singular-value ratio.</p>
+     */
+    public double discardedToRetainedPivotRatio() {
+        if (rank == 0) return Double.POSITIVE_INFINITY;
+        if (rank == columns) return 0.0;
+        return largestDiscardedColumnNorm / smallestRetainedDiagonalMagnitude();
+    }
+
+    /**
      * Returns max(|R(i,i)|)/min(|R(i,i)|) over the estimated leading rank.
      *
      * <p>This is the spread of retained pivot magnitudes, not a condition
