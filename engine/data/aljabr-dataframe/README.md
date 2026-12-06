@@ -27,6 +27,22 @@ var averages = frame.groupBy("region").mean("revenue");
 - FLOAT64 sums and means use compensated accumulation. Means are FLOAT64.
 - Aggregate output names are row_count, <column>_count, <column>_sum, and <column>_mean.
 
+## Missing values and replacement
+
+```java
+var missing = frame.isNull("feature");
+var present = frame.isNotNull("label");
+var completeRows = frame.dropNulls();
+var completeFeatures = frame.dropNulls("feature_a", "feature_b");
+var imputed = frame.fillNull("feature", 0.0);
+var normalized = frame.replace("label", "unknown", null);
+```
+
+- `isNull` and `isNotNull` return BOOLEAN masks suitable for filtering.
+- `dropNulls()` checks all columns; supplying a subset checks only those columns.
+- `fillNull` replaces nulls in one column; `replace` supports null or non-null targets and replacements.
+- Transformations preserve column order, logical types, and primitive-backed storage. Replacement values must use the column's exact boxed Java type.
+
 ## Example
 
 ```java
