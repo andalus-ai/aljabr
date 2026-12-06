@@ -97,10 +97,14 @@ public final class Qwen3OmniMoeCodePredictor extends NNModule {
      * Projects the final Talker hidden state into the predictor hidden space.
      * Accepts [tokens, talkerHiddenSize] and returns [tokens, hiddenSize].
      */
-    public Tensor projectTalkerHidden(Tensor talkerHiddenStates) {
+    public void validateTalkerHidden(Tensor talkerHiddenStates) {
         Objects.requireNonNull(talkerHiddenStates, "talkerHiddenStates");
         validateInputBackend(talkerHiddenStates);
         requireMatrix(talkerHiddenStates, talkerHiddenSize, "talkerHiddenStates");
+    }
+
+    public Tensor projectTalkerHidden(Tensor talkerHiddenStates) {
+        validateTalkerHidden(talkerHiddenStates);
         return talkerProjection.forward(talkerHiddenStates);
     }
 
