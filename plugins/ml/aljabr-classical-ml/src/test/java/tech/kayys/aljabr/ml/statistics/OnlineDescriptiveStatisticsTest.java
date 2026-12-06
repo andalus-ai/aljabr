@@ -128,4 +128,19 @@ class OnlineDescriptiveStatisticsTest {
         assertEquals(expected.minimum(), actual.minimum());
         assertEquals(expected.maximum(), actual.maximum());
     }
+
+    @Test
+    void selfMergeDuplicatesTheObservationSetWithoutAliasing() {
+        OnlineDescriptiveStatistics accumulator = new OnlineDescriptiveStatistics()
+                .addAll(new double[] {1.0, 2.0, 4.0});
+        DescriptiveStatistics.Summary before = accumulator.summary();
+
+        accumulator.merge(accumulator);
+
+        assertEquals(6, accumulator.count());
+        assertEquals(before.mean(), accumulator.summary().mean(), 0.0);
+        assertEquals(before.populationVariance(), accumulator.summary().populationVariance(), 1.0e-14);
+        assertEquals(before.minimum(), accumulator.summary().minimum());
+        assertEquals(before.maximum(), accumulator.summary().maximum());
+    }
 }
