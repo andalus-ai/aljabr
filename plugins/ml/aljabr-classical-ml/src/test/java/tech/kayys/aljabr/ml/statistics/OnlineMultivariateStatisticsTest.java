@@ -121,4 +121,85 @@ class OnlineMultivariateStatisticsTest {
         assertNotEquals(-1000.0, online.mean()[0]);
         assertEquals(2.0, online.mean()[0], 1e-12);
     }
+
+    @Test
+    void unevenPartitionsAndMergeOrdersMatchBatchAndRemainSymmetric() {
+        double[][] values = {
+                {1.0, 8.0, 2.0},
+                {2.0, 6.0, 3.0},
+                {4.0, 7.0, 5.0},
+                {5.0, 3.0, 7.0},
+                {7.0, 4.0, 8.0},
+                {8.0, 1.0, 6.0},
+                {9.0, 2.0, 10.0}
+        };
+        Matrix observations = Matrix.of(values);
+        Matrix expectedCovariance = MultivariateStatistics.covariance(observations);
+        double[][] expectedCorrelation = MultivariateStatistics.correlation(observations);
+
+        OnlineMultivariateStatistics first = new OnlineMultivariateStatistics(3)
+                .addAll(new double[][] {values[0]});
+        OnlineMultivariateStatistics middle = new OnlineMultivariateStatistics(3)
+                .addAll(new double[][] {values[1], values[2], values[3]});
+        OnlineMultivariateStatistics last = new OnlineMultivariateStatistics(3)
+                .addAll(new double[][] {values[4], values[5], values[6]});
+
+        OnlineMultivariateStatistics forward = new OnlineMultivariateStatistics(3)
+                .merge(first).merge(middle).merge(last);
+        OnlineMultivariateStatistics reverse = new OnlineMultivariateStatistics(3)
+                .merge(last).merge(middle).merge(first);
+
+        assertEquals(values.length, forward.count());
+        assertEquals(values.length, reverse.count());
+        Matrix forwardCovariance = forward.covariance();
+        Matrix reverseCovariance = reverse.covariance();
+        double[][] forwardCorrelation = forward.correlation();
+        double[][] reverseCorrelation = reverse.correlation();
+
+        for (int row = 0; row < 3; row++) {
+            for (int column = 0; column < 3; column++) {
+                assertEquals(expectedCovariance.get(row, column),
+                        forwardCovariance.get(row, column), 1.0e-12);
+                assertEquals(expectedCovariance.get(row, column),
+                        reverseCovariance.get(row, column), 1.0e-12);
+                assertEquals(expectedCorrelation[row][column],
+                        forwardCorrelation[row][column], 1.0e-12);
+                assertEquals(expectedCorrelation[row][column],
+                        reverseCorrelation[row][column], 1.0e-12);
+                assertEquals(forwardCovariance.get(row, column),
+                        forwardCovariance.get(column, row), 0.0);
+                assertEquals(forwardCorrelation[row][column],
+                        forwardCorrelation[column][row], 0.0);
+            }
+        }
+    }
+
+    @Test
+    void selfMergeDuplicatesObservationsAndPreservesSymmetricMoments() {
+        OnlineMultivariateStatistics accumulator = new OnlineMultivariateStatistics(2)
+                .addAll(new double[][] {
+                        {1.0, 4.0}, {2.0, 3.0}, {5.0, 1.0}
+                });
+        double[] meanBefore = accumulator.mean();
+        Matrix covarianceBefore = accumulator.covariance();
+        long originalCount = accumulator.count();
+
+        accumulator.merge(accumulator);
+
+        assertEquals(2 * originalCount, accumulator.count());
+        Matrix covarianceAfter = accumulator.covariance();
+        // Duplicating each observation doubles the centered sum of products,
+        // while the unbiased sample denominator changes from n - 1 to 2n - 1.
+        double sampleCovarianceScale = 2.0 * (originalCount - 1.0)
+                / (2.0 * originalCount - 1.0);
+        for (int row = 0; row < 2; row++) {
+            assertEquals(meanBefore[row], accumulator.mean()[row], 0.0);
+            for (int column = 0; column < 2; column++) {
+                assertEquals(covarianceBefore.get(row, column) * sampleCovarianceScale,
+                        covarianceAfter.get(row, column), 1.0e-12);
+                assertEquals(covarianceAfter.get(row, column),
+                        covarianceAfter.get(column, row), 0.0);
+            }
+        }
+    }
 }

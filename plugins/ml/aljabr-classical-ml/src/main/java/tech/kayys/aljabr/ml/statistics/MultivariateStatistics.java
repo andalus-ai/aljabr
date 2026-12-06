@@ -30,8 +30,8 @@ public final class MultivariateStatistics {
             for (int right = left; right < variables; right++) {
                 double normalized = centeredProduct(prepared, left, right)
                         / (observations.rows() - 1.0);
-                double value = scaleProduct(normalized,
-                        prepared.scales[left], prepared.scales[right]);
+                double value = StatisticsScaling.product(normalized,
+                        prepared.scales[left], prepared.scales[right], "covariance");
                 result[left][right] = value;
                 result[right][left] = value;
             }
@@ -115,22 +115,6 @@ public final class MultivariateStatistics {
             sum = next;
         }
         return sum;
-    }
-
-    private static double scaleProduct(double factor, double first, double second) {
-        if (factor == 0.0 || first == 0.0 || second == 0.0) return 0.0;
-        int firstExponent = Math.getExponent(first);
-        int secondExponent = Math.getExponent(second);
-        int factorExponent = Math.getExponent(factor);
-        double mantissa = Math.scalb(first, -firstExponent)
-                * Math.scalb(second, -secondExponent)
-                * Math.scalb(factor, -factorExponent);
-        double result = Math.scalb(mantissa,
-                firstExponent + secondExponent + factorExponent);
-        if (!Double.isFinite(result)) {
-            throw new ArithmeticException("covariance exceeds the finite double range");
-        }
-        return result;
     }
 
     private record Prepared(Matrix observations, double[] scales, double[] means) {

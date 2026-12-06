@@ -100,6 +100,31 @@ class PrincipalComponentAnalysisTest {
     }
 
     @Test
+    void rejectsNonFiniteObservationsWithCoordinatesDuringFitAndTransform() {
+        Matrix valid = Matrix.of(new double[][] {
+                {1.0, 2.0}, {3.0, 4.0}, {5.0, 6.0}
+        });
+        PrincipalComponentAnalysis model = PrincipalComponentAnalysis.fit(valid, 2);
+
+        for (double invalid : new double[] {Double.NaN, Double.POSITIVE_INFINITY,
+                Double.NEGATIVE_INFINITY}) {
+            Matrix invalidFit = Matrix.of(new double[][] {
+                    {1.0, 2.0}, {3.0, invalid}, {5.0, 6.0}
+            });
+            IllegalArgumentException fitFailure = assertThrows(IllegalArgumentException.class,
+                    () -> PrincipalComponentAnalysis.fit(invalidFit, 2));
+            assertTrue(fitFailure.getMessage().contains("(1, 1)"));
+
+            Matrix invalidTransform = Matrix.of(new double[][] {
+                    {1.0, 2.0}, {3.0, 4.0}, {invalid, 6.0}
+            });
+            IllegalArgumentException transformFailure = assertThrows(IllegalArgumentException.class,
+                    () -> model.transform(invalidTransform));
+            assertTrue(transformFailure.getMessage().contains("(2, 0)"));
+        }
+    }
+
+    @Test
     void remainsScaleInvariantForLargeAndSmallFiniteInputs() {
         for (double scale : new double[]{1.0e100, 1.0e-100}) {
             Matrix observations = Matrix.of(new double[][]{
@@ -243,6 +268,42 @@ class PrincipalComponentAnalysisTest {
                 () -> zeroVariance.componentCountForExplainedVariance(0.8));
         assertThrows(IllegalStateException.class,
                 () -> PrincipalComponentAnalysis.fitForExplainedVariance(constant, 0.8));
+    }
+
+    @Test
+    void doesNotClaimUnavailableExplainedVarianceFromTruncatedModels() {
+        Matrix observations = Matrix.of(new double[][] {
+                {2.0, 0.0}, {-2.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}
+        });
+        PrincipalComponentAnalysis oneComponent = PrincipalComponentAnalysis.fit(observations, 1);
+        assertEquals(1, oneComponent.componentCountForExplainedVariance(0.75));
+        assertThrows(IllegalStateException.class,
+                () -> oneComponent.componentCountForExplainedVariance(0.95));
+        assertThrows(IllegalStateException.class,
+                () -> oneComponent.componentCountForExplainedVariance(1.0));
+
+        PrincipalComponentAnalysis twoComponents = PrincipalComponentAnalysis.fit(observations, 2);
+        assertEquals(2, twoComponents.componentCountForExplainedVariance(1.0));
+    }
+
+    @Test
+    void inverseTransformRejectsNonFiniteScoresWithCoordinates() {
+        Matrix observations = Matrix.of(new double[][] {
+                {2.0, 0.0}, {-2.0, 0.0}, {0.0, 1.0}, {0.0, -1.0}
+        });
+        PrincipalComponentAnalysis model = PrincipalComponentAnalysis.fit(observations, 2);
+
+        for (double invalid : new double[] {
+                Double.NaN, Double.POSITIVE_INFINITY, Double.NEGATIVE_INFINITY
+        }) {
+            Matrix invalidScores = Matrix.of(new double[][] {
+                    {0.0, 0.0}, {1.0, invalid}
+            });
+            IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
+                    () -> model.inverseTransform(invalidScores));
+            assertTrue(failure.getMessage().contains("scores must be finite"));
+            assertTrue(failure.getMessage().contains("(1, 1)"));
+        }
     }
 
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
