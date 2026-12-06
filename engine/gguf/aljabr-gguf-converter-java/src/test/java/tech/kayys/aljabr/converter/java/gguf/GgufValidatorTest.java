@@ -235,6 +235,65 @@ class GgufValidatorTest {
     }
 
     @Test
+    void acceptsGemma4PerLayerDimensionArraysAndRequiredScalarMetadata() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("gemma4"));
+        model.addMeta("gemma4.block_count", GgufMetaValue.ofUInt32(5));
+        model.addMeta("gemma4.embedding_length", GgufMetaValue.ofUInt32(1536));
+        model.addMeta("gemma4.attention.head_count", GgufMetaValue.ofUInt32(8));
+        model.addMeta("gemma4.context_length", GgufMetaValue.ofUInt32(131072));
+        model.addMeta("gemma4.vocab_size", GgufMetaValue.ofUInt32(262144));
+        model.addMeta("gemma4.feed_forward_length", GgufMetaValue.ofUInt32Array(
+                List.of(6144, 6144, 6144, 12288, 12288)));
+        model.addMeta("gemma4.attention.head_count_kv", GgufMetaValue.ofUInt32Array(
+                List.of(1, 1, 4, 1, 4)));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "valid-gemma4-per-layer-dimensions.gguf"));
+
+        assertTrue(result.valid(), result.errors().toString());
+    }
+
+    @Test
+    void requiresGemma4ScalarArchitectureDimensions() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("gemma4"));
+        model.addMeta("gemma4.block_count", GgufMetaValue.ofUInt32(5));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "incomplete-gemma4-metadata.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("Missing required metadata: gemma4.embedding_length")));
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("Missing required metadata: gemma4.vocab_size")));
+    }
+
+    @Test
+    void rejectsInvalidGemma4PerLayerDimensionArrayValues() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("gemma4"));
+        model.addMeta("gemma4.block_count", GgufMetaValue.ofUInt32(2));
+        model.addMeta("gemma4.embedding_length", GgufMetaValue.ofUInt32(512));
+        model.addMeta("gemma4.attention.head_count", GgufMetaValue.ofUInt32(8));
+        model.addMeta("gemma4.context_length", GgufMetaValue.ofUInt32(4096));
+        model.addMeta("gemma4.vocab_size", GgufMetaValue.ofUInt32(32000));
+        model.addMeta("gemma4.feed_forward_length", GgufMetaValue.ofInt32Array(List.of(1024, 0)));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "invalid-gemma4-per-layer-dimensions.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("gemma4.feed_forward_length")
+                        && error.contains("array of positive integers")));
+    }
+
+    @Test
     void rejectsSpecialTokenIdOutsideVocabulary() throws Exception {
         GgufModel model = modelWithTensors(List.of());
         model.addMeta("tokenizer.ggml.tokens", GgufMetaValue.ofStringArray(List.of("a", "b")));
