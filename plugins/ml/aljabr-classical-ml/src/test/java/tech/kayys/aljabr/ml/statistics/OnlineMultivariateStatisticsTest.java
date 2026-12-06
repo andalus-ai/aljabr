@@ -173,4 +173,28 @@ class OnlineMultivariateStatisticsTest {
             }
         }
     }
+
+    @Test
+    void selfMergeDuplicatesObservationsAndPreservesSymmetricMoments() {
+        OnlineMultivariateStatistics accumulator = new OnlineMultivariateStatistics(2)
+                .addAll(new double[][] {
+                        {1.0, 4.0}, {2.0, 3.0}, {5.0, 1.0}
+                });
+        double[] meanBefore = accumulator.mean();
+        Matrix covarianceBefore = accumulator.covariance();
+
+        accumulator.merge(accumulator);
+
+        assertEquals(6, accumulator.count());
+        Matrix covarianceAfter = accumulator.covariance();
+        for (int row = 0; row < 2; row++) {
+            assertEquals(meanBefore[row], accumulator.mean()[row], 0.0);
+            for (int column = 0; column < 2; column++) {
+                assertEquals(covarianceBefore.get(row, column),
+                        covarianceAfter.get(row, column), 1.0e-12);
+                assertEquals(covarianceAfter.get(row, column),
+                        covarianceAfter.get(column, row), 0.0);
+            }
+        }
+    }
 }
