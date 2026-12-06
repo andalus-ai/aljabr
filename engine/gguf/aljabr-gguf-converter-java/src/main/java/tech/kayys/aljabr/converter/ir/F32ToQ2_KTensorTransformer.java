@@ -39,6 +39,8 @@ final class F32ToQ2_KTensorTransformer implements GgufTensorPayloadTransformer {
         int[] levels = new int[BLOCK_VALUES];
         float[] scales = new float[GROUP_COUNT];
         float[] minima = new float[GROUP_COUNT];
+        float[] groupWeights = new float[GROUP_VALUES];
+        int[] candidateLevels = new int[GROUP_VALUES];
         long position = sourceOffset;
         long remaining = sourceLength;
 
@@ -58,7 +60,8 @@ final class F32ToQ2_KTensorTransformer implements GgufTensorPayloadTransformer {
             float maximumMinimum = 0.0f;
             for (int group = 0; group < GROUP_COUNT; group++) {
                 int offset = group * GROUP_VALUES;
-                scales[group] = makeAffineQuants(values, offset, levels, offset, minima, group);
+                scales[group] = makeAffineQuants(values, offset, levels, offset, minima, group,
+                        groupWeights, candidateLevels);
                 maximumScale = Math.max(maximumScale, scales[group]);
                 maximumMinimum = Math.max(maximumMinimum, minima[group]);
             }
@@ -128,12 +131,11 @@ final class F32ToQ2_KTensorTransformer implements GgufTensorPayloadTransformer {
 
     /** Port of GGML make_qkx2_quants(16, 3, ..., -0.5, 0.1, 15, true). */
     private static float makeAffineQuants(float[] values, int valueOffset, int[] levels, int levelOffset,
-                                          float[] minima, int minimumOffset) throws IOException {
+                                          float[] minima, int minimumOffset, float[] weights, int[] candidates) throws IOException {
         float minimum = values[valueOffset];
         float maximum = values[valueOffset];
         float sumWeight = Math.abs(values[valueOffset]);
         float sumWeightedValue = sumWeight * values[valueOffset];
-        float[] weights = new float[GROUP_VALUES];
         for (int i = 0; i < GROUP_VALUES; i++) {
             float value = values[valueOffset + i];
             weights[i] = Math.abs(value);
@@ -161,7 +163,6 @@ final class F32ToQ2_KTensorTransformer implements GgufTensorPayloadTransformer {
             bestError += weights[i] * Math.abs(difference);
         }
 
-        int[] candidates = new int[GROUP_VALUES];
         for (int step = 0; step <= 15; step++) {
             inverseScale = (-0.5f + 0.1f * step + 3.0f) / (maximum - minimum);
             float sumLevel = 0.0f;
