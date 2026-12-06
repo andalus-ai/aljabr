@@ -8,7 +8,13 @@ The contract is intentionally separate from any one quantization algorithm. GPTQ
 
 ## Current Java-native GGUF conversion coverage
 
-The GGUF converter includes streaming F32 encoders for F16, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0. This is a conversion capability statement, not a claim that every AQLI execution backend has a native kernel for each storage type.
+The GGUF converter includes streaming F32 encoders for F16, Q2_K, Q3_K, Q4_0, Q4_1, Q4_K, Q5_0, Q5_1, Q5_K, Q6_K, and Q8_0. This is a conversion capability statement, not a claim that every AQLI execution backend has a native kernel for each storage type.
+
+Q2_K uses 256-value super-blocks stored in 84 bytes:
+- 2-byte F16 scale, 2-byte F16 minimum, 16 bytes of packed four-bit scale/minimum metadata, and 64 bytes of packed two-bit quants.
+- Sixteen groups of sixteen values use affine levels in the range [0, 3].
+- Group scales and minima are optimized with the GGML `make_qkx2_quants` reference search and quantized independently into four-bit fields.
+- The Java encoder streams one super-block at a time and rejects incomplete blocks and non-finite F32 values.
 
 Q3_K uses 256-value super-blocks stored in 110 bytes:
 - 32-byte high-bit mask, 64-byte packed two-bit low quants, 12-byte packed six-bit group scales, and a 2-byte F16 super-block scale.
