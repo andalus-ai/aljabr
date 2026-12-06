@@ -73,7 +73,7 @@ public final class Qwen3OmniMoeCodePredictorCheckpointMapper {
         for (int group = 0; group < groups - 1; group++) {
             embedding(result, "model.codec_embedding." + group + ".weight",
                     "code_predictor.model.codec_embedding." + group + ".weight",
-                    vocabulary, hidden);
+                    vocabulary, talker.text().hiddenSize());
             linear(result, "lm_head." + group,
                     "code_predictor.lm_head." + group, vocabulary, hidden, false);
         }
