@@ -706,6 +706,47 @@ class LUDecompositionTest {
         }
     }
 
+    @Test void multiRightHandSideAssessmentMatchesIndependentColumnAssessments() {
+        Matrix matrix = Matrix.of(new double[][]{{4.0, 1.0}, {2.0, 3.0}});
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Matrix rhs = Matrix.of(new double[][]{{7.0, 1.0}, {1.0, 8.0}});
+        Matrix candidates = Matrix.of(new double[][]{{2.0, 0.1}, {-0.9, 2.5}});
+
+        java.util.List<LUSolveQuality> assessments = decomposition.assessSolve(rhs, candidates);
+
+        assertEquals(2, assessments.size());
+        for (int column = 0; column < assessments.size(); column++) {
+            LUSolveQuality expected = decomposition.assessSolve(
+                    Vector.of(rhs.get(0, column), rhs.get(1, column)),
+                    Vector.of(candidates.get(0, column), candidates.get(1, column)));
+            LUSolveQuality actual = assessments.get(column);
+            assertEquals(expected.normwiseBackwardError(), actual.normwiseBackwardError(), 1.0e-15);
+            assertEquals(expected.componentwiseBackwardError(), actual.componentwiseBackwardError(), 1.0e-15);
+            assertEquals(expected.estimatedConditionNumber1(), actual.estimatedConditionNumber1(), 0.0);
+            assertEquals(expected.pivotGrowthFactor(), actual.pivotGrowthFactor(), 0.0);
+            assertEquals(expected.conditionAmplifiedBackwardError(),
+                    actual.conditionAmplifiedBackwardError(), 1.0e-15);
+        }
+        assertThrows(UnsupportedOperationException.class,
+                () -> assessments.add(assessments.get(0)));
+    }
+
+    @Test void multiRightHandSideAssessmentValidatesMatrixShapes() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
+        Matrix twoRows = Matrix.identity(2);
+        Matrix oneRow = Matrix.of(new double[][]{{1.0}});
+        Matrix oneColumn = Matrix.of(new double[][]{{1.0}, {2.0}});
+
+        assertThrows(NullPointerException.class,
+                () -> decomposition.assessSolve(null, twoRows));
+        assertThrows(NullPointerException.class,
+                () -> decomposition.assessSolve(twoRows, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.assessSolve(oneRow, oneRow));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.assessSolve(twoRows, oneColumn));
+    }
+
     @Test void solveAssessmentHandlesExactSolutionsAndValidatesInputs() {
         LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
         Vector exact = Vector.of(2.0, -1.0);
