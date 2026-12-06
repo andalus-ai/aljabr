@@ -60,7 +60,7 @@ public final class GroupedDataFrame {
                         sum = Math.addExact(sum, (Long) values.get(row));
                     }
                 }
-                sums[group] = sum.value();
+                sums[group] = sum;
                 if (!found) nulls.set(group);
             }
             return result(new Series(column + "_sum", LongColumn.nullable(sums, nulls)));
@@ -79,7 +79,7 @@ public final class GroupedDataFrame {
                         sum.add((Double) values.get(row));
                     }
                 }
-                sums[group] = sum;
+                sums[group] = sum.value();
                 if (!found) nulls.set(group);
             }
             return result(new Series(column + "_sum", DoubleColumn.nullable(sums, nulls)));
