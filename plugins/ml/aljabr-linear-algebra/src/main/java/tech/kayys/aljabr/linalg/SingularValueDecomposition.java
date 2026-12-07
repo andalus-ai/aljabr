@@ -274,24 +274,40 @@ public final class SingularValueDecomposition {
     }
 
     /**
+     * Largest singular value retained by the decomposition tolerance.
+     * Returns zero when numerical rank is zero.
+     */
+    public double largestRetainedSingularValue() {
+        return rank() == 0 ? 0.0 : singularValues[0];
+    }
+
+    /**
+     * Smallest singular value retained by the decomposition tolerance.
+     * Returns zero when numerical rank is zero.
+     */
+    public double smallestRetainedSingularValue() {
+        int numericalRank = rank();
+        return numericalRank == 0 ? 0.0 : singularValues[numericalRank - 1];
+    }
+
+    /**
      * Spectral condition number of the original rectangular matrix.
      * Returns positive infinity when the matrix is numerically rank deficient.
      */
     public double conditionNumber() {
         if (!isFullRank()) return Double.POSITIVE_INFINITY;
-        return singularValues[0] / singularValues[singularValues.length - 1];
+        return largestRetainedSingularValue() / smallestRetainedSingularValue();
     }
 
     /**
-     * Condition number restricted to singular directions retained by the
-     * decomposition tolerance. Returns positive infinity when numerical rank is zero.
-     * Unlike {@link #conditionNumber()}, this remains useful for rank-deficient
-     * matrices whose retained subspace is well-conditioned.
+     * Spectral condition number restricted to singular directions retained by
+     * the decomposition tolerance. Returns positive infinity when numerical
+     * rank is zero; otherwise it is the ratio of the largest and smallest
+     * retained singular values.
      */
     public double effectiveConditionNumber() {
-        int numericalRank = rank();
-        if (numericalRank == 0) return Double.POSITIVE_INFINITY;
-        return singularValues[0] / singularValues[numericalRank - 1];
+        if (rank() == 0) return Double.POSITIVE_INFINITY;
+        return largestRetainedSingularValue() / smallestRetainedSingularValue();
     }
 
     /** Dimension of the right null space under the decomposition tolerance. */
