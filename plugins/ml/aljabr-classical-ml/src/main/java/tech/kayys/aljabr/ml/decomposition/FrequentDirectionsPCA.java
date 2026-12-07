@@ -77,8 +77,8 @@ public final class FrequentDirectionsPCA {
             nextMean[j] = updatedMean;
         }
         // Validate all derived state before mutating the sketch or mean.
-        totalScatter.addNorm(residualRow);
         sketch.append(residualRow);
+        totalScatter.addNorm(residualRow);
         System.arraycopy(nextMean, 0, mean, 0, featureCount);
         count = nextCount;
         return this;
@@ -268,7 +268,16 @@ public final class FrequentDirectionsPCA {
 
         private void merge(ScaledSquares other) {
             if (other.scale == 0.0) return;
-            add(other.norm());
+            if (scale == 0.0) {
+                copyFrom(other);
+            } else if (scale < other.scale) {
+                double ratio = scale / other.scale;
+                sumSquares = other.sumSquares + sumSquares * ratio * ratio;
+                scale = other.scale;
+            } else {
+                double ratio = other.scale / scale;
+                sumSquares += other.sumSquares * ratio * ratio;
+            }
         }
 
         private double norm() { return scale == 0.0 ? 0.0 : scale * Math.sqrt(sumSquares); }
