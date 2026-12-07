@@ -98,7 +98,8 @@ See the [Framework Architecture](docs/architecture/FRAMEWORK_ARCHITECTURE.md) fo
 
 ## Requirements
 
-- JDK 25.
+- JDK 25. See the [Java compatibility and JDK readiness policy](docs/JDK_COMPATIBILITY.md).
+
 - Git.
 - The Gradle Wrapper included in the repository.
 - Additional platform toolchains and native libraries only for the specific optional backend being built.
