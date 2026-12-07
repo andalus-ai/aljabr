@@ -3,6 +3,7 @@ package tech.kayys.aljabr.dataframe;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.BitSet;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class SeriesQuantilesTest {
