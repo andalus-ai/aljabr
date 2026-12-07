@@ -348,6 +348,38 @@ class AmirGgufConversionExecutorTest {
         assertEquals(architectureDescriptor, restored.architectureDescriptor().orElseThrow());
     }
 
+    @Test
+    void roundTripsTypedTensorShapeLayoutAndQuantizationMetadataBetweenSafetensorsAndGguf() throws Exception {
+        Path source = writeSafetensors();
+        var payload = new PayloadReference(source.toUri(), source.getFileName().toString(),
+                0L, 8L, PayloadReference.OffsetBasis.DATA_SECTION);
+        var tensorType = TensorType.of(TensorDataType.F32, TensorShape.of(2))
+                .withLayout(new tech.kayys.aljabr.spi.model.ir.TensorLayout("strided", List.of(1L)));
+        var tensor = TensorDescriptor.typed("weight", tensorType, payload, Map.of("vendor.role", "projection"));
+        var model = new ModelDescriptor(ModelIdentity.of("typed-tensor-roundtrip"), "decoder", "safetensors",
+                Map.of(), Map.of(), List.of(tensor));
+        Path gguf = temporaryDirectory.resolve("typed-tensor-roundtrip.gguf");
+        Path restoredSafetensors = temporaryDirectory.resolve("typed-tensor-roundtrip.safetensors");
+
+        new AmirGgufConversionExecutor().execute(model,
+                plan(model, CompatibilityReport.ConversionFidelity.FULL),
+                ConversionRequest.to(gguf.toUri()));
+
+        ModelDescriptor parsedGguf = new AmirModelDescriptorReader().read(gguf);
+        assertEquals(tensorType, parsedGguf.tensors().getFirst().tensorType().orElseThrow());
+        assertEquals("projection", parsedGguf.tensors().getFirst().extensions().get("vendor.role"));
+
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        var reversePlan = new ConversionPlan(parsedGguf.identity(), "gguf", "safetensors",
+                capability.assess(parsedGguf), capability.planTransformations(parsedGguf));
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                parsedGguf, reversePlan, ConversionRequest.to(restoredSafetensors.toUri()));
+
+        ModelDescriptor restored = new AmirModelDescriptorReader().read(restoredSafetensors);
+        assertEquals(tensorType, restored.tensors().getFirst().tensorType().orElseThrow());
+        assertEquals("projection", restored.tensors().getFirst().extensions().get("vendor.role"));
+    }
+
     private Path writeSafetensors() throws Exception {
         byte[] header = "{\"weight\":{\"dtype\":\"F32\",\"shape\":[2],\"data_offsets\":[0,8]}}"
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8);
