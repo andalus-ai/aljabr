@@ -219,3 +219,20 @@ The residual-code embedding tables use Talker hidden width, while decoder layers
 The current generator supports one frame at a time. It does not implement batched frame scheduling, Talker token generation, Code2Wav, streaming sessions, cancellation, or full-duplex behavior. AQLI may later orchestrate frame scheduling and stream lifecycle after Aljabr exposes a validated model-level generation contract.
 
 Reference generation structure: [vLLM-Omni Qwen3 code predictor](https://github.com/vllm-project/vllm-omni/blob/main/vllm_omni/model_executor/models/common/qwen3_code_predictor.py).
+
+
+
+### Talker frame handoff
+
+`Qwen3OmniMoeTalkerFrameOutput` is the model-level, single-frame boundary
+between Talker decoding and residual code prediction. It groups the Talker's
+layer-0 codec code, its embedding from the main Talker codec table, and the
+final Talker hidden state. Construction validates the shared backend and
+single-frame tensor geometry. Its tensors are borrowed: the Talker (or its
+caller) owns their lifetime, and the code-predictor generator does not close
+them. `Qwen3OmniMoeCodePredictorGenerator.generate(frame, sampler)` consumes
+this handoff and returns all code groups for that frame.
+
+This is an integration contract, not a Talker implementation. It does not
+produce layer-0 tokens, schedule multiple frames, or implement streaming,
+Code2Wav, or full-duplex behavior.
