@@ -788,7 +788,7 @@ public final class LUDecomposition {
                     && Math.abs(compensatedResidual) / absoluteMagnitudeSum <= 1.0e-8;
             if (exactFallbackRequired || severeCancellation || !Double.isFinite(compensatedResidual)) {
                 // Recompute rows exactly when products overflow or cancellation
-                // has erased more than twelve decimal digits of the dot product.
+                // has erased more than eight decimal digits of the dot product.
                 values[row] = exactResidualComponent(row, rhsValue, solution);
             } else {
                 values[row] = compensatedResidual;
