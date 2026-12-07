@@ -134,3 +134,8 @@ Static inspection of the five module build scripts confirms the dependency edges
 ## 9. PCA algorithm stability
 
 Batch and streaming PCA expose the same fitted-model contract but use different decompositions: batch PCA applies SVD directly to centered observations, while streaming PCA diagonalizes accumulated covariance. Covariance formation squares the spectral condition number, so near-degenerate weak directions may be lost earlier in streaming mode. Algorithm selection guidance, comparison methodology and the limits of tolerance tuning are documented in [Streaming PCA: Numerical Stability and Algorithm Selection](STREAMING_PCA_NUMERICAL_STABILITY.md).
+
+
+## 10. Bounded-memory approximate PCA
+
+The proposed Frequent-Directions alternative is documented separately in [Frequent-Directions PCA: Design and Numerical Contract](FREQUENT_DIRECTIONS_PCA_DESIGN.md). It is a design proposal, not an implemented capability. It must remain separate from exact-covariance streaming PCA and must not be exposed until centering, merge-error accounting and the selected sketch theorem are validated.

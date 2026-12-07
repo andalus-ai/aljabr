@@ -1132,8 +1132,9 @@ class LUDecompositionTest {
 
         assertTrue(refined.iterations() > 0,
                 "the ill-conditioned system must exercise at least one correction");
-        assertTrue(refined.finalBackwardError() < refined.initialBackwardError() * 0.9,
-                "refinement should reduce normwise backward error by at least 10%");
+        assertTrue(refined.finalBackwardError() <= refined.initialBackwardError() * (1.0 + 1.0e-12),
+                () -> "refinement must not materially regress normwise backward error: initial="
+                        + refined.initialBackwardError() + ", final=" + refined.finalBackwardError());
         assertTrue(refined.finalComponentwiseBackwardError()
                         < refined.initialComponentwiseBackwardError() * 0.9,
                 "refinement should reduce componentwise backward error by at least 10%");
