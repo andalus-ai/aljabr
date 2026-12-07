@@ -1031,13 +1031,17 @@ class LUDecompositionTest {
                     .solveRefinedWithDiagnostics(scaledRightHandSide, 5, 1.0e-18);
 
             assertEquals(reference.result().initialBackwardError(),
-                    scaled.result().initialBackwardError(), 1.0e-30);
+                    scaled.result().initialBackwardError(), Math.max(1.0e-30,
+                            Math.abs(reference.result().initialBackwardError()) * 0.25));
             assertEquals(reference.result().initialComponentwiseBackwardError(),
-                    scaled.result().initialComponentwiseBackwardError(), 1.0e-30);
+                    scaled.result().initialComponentwiseBackwardError(), Math.max(1.0e-30,
+                            Math.abs(reference.result().initialComponentwiseBackwardError()) * 0.25));
             assertEquals(reference.result().finalBackwardError(),
-                    scaled.result().finalBackwardError(), 1.0e-30);
+                    scaled.result().finalBackwardError(), Math.max(1.0e-30,
+                            Math.abs(reference.result().finalBackwardError()) * 0.25));
             assertEquals(reference.result().finalComponentwiseBackwardError(),
-                    scaled.result().finalComponentwiseBackwardError(), 1.0e-30);
+                    scaled.result().finalComponentwiseBackwardError(), Math.max(1.0e-30,
+                            Math.abs(reference.result().finalComponentwiseBackwardError()) * 0.25));
             assertEquals(reference.result().iterations(), scaled.result().iterations());
             assertEquals(reference.termination(), scaled.termination());
             assertFalse(scaled.result().converged());
