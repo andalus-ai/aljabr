@@ -139,7 +139,7 @@ public final class PrincipalComponentAnalysis {
 
     /** Builds a centered-only fitted model from a Frequent-Directions row sketch. */
     static PrincipalComponentAnalysis fitFromSketch(Vector mean, Matrix sketch, long sampleCount,
-            int componentCount, double totalCenteredSumSquares, Tolerance tolerance) {
+            int componentCount, double totalCenteredNorm, Tolerance tolerance) {
         Objects.requireNonNull(mean, "mean");
         Objects.requireNonNull(sketch, "sketch");
         Objects.requireNonNull(tolerance, "tolerance");
@@ -147,17 +147,17 @@ public final class PrincipalComponentAnalysis {
         int features = sketch.columns();
         if (mean.size() != features) throw new IllegalArgumentException("mean and sketch dimensions must agree");
         validateComponentCount(sampleCount, features, componentCount);
-        if (!Double.isFinite(totalCenteredSumSquares) || totalCenteredSumSquares < 0.0) {
-            throw new IllegalArgumentException("total centered sum of squares must be finite and non-negative");
+        if (!Double.isFinite(totalCenteredNorm) || totalCenteredNorm < 0.0) {
+            throw new IllegalArgumentException("total centered scatter norm must be finite and non-negative");
         }
         SingularValueDecomposition svd = SingularValueDecomposition.factor(sketch, tolerance);
         double[] spectrum = svd.singularValues();
         double[] selected = java.util.Arrays.copyOf(spectrum, componentCount);
         double[] ratios = new double[componentCount];
-        if (totalCenteredSumSquares > 0.0) {
+        if (totalCenteredNorm > 0.0) {
             for (int i = 0; i < componentCount; i++) {
-                ratios[i] = (selected[i] / Math.sqrt(totalCenteredSumSquares))
-                        * (selected[i] / Math.sqrt(totalCenteredSumSquares));
+                double fraction = selected[i] / totalCenteredNorm;
+                ratios[i] = fraction * fraction;
             }
         }
         double[][] directions = new double[features][componentCount];
