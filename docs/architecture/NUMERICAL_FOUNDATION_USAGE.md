@@ -138,4 +138,4 @@ Batch and streaming PCA expose the same fitted-model contract but use different 
 
 ## 10. Bounded-memory approximate PCA
 
-The proposed Frequent-Directions alternative is documented separately in [Frequent-Directions PCA: Design and Numerical Contract](FREQUENT_DIRECTIONS_PCA_DESIGN.md). It is a design proposal, not an implemented capability. It must remain separate from exact-covariance streaming PCA and must not be exposed until centering, merge-error accounting and the selected sketch theorem are validated.
+The proposed Frequent-Directions alternative is documented separately in [Frequent-Directions PCA: Design and Numerical Contract](FREQUENT_DIRECTIONS_PCA_DESIGN.md). Its buffered compression convention, Welford centering rows, centered merge correction and published merge-error theorem have been specified against the cited reference. It remains a design proposal, not an implemented capability, and must remain separate from exact-covariance streaming PCA.
