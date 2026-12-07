@@ -76,6 +76,10 @@ public final class AxisMaxBackendContract {
         try (Tensor input = TensorFactory.of(
                         new float[] {1f, 8f, 3f, 4f, 2f, 6f}, backend, 2, 3);
                 Tensor transposed = input.transpose(0, 1)) {
+            // The backend transpose must preserve logical strides when it wraps
+            // the CPU fallback result; storage order is intentionally different.
+            assertArrayEquals(new float[] {1f, 4f, 8f, 2f, 3f, 6f},
+                    transposed.toFloatArray(), 0f);
             ComputeBackend.AxisMaxReductionResult result =
                     backend.maxWithIndex(transposed, -1, false);
             try (Tensor maxima = result.values()) {
