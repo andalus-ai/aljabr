@@ -45,6 +45,19 @@ double spread = stats.sampleVariance().orElseThrow();
 - Empty/all-null input has absent sum, mean, min, max, and variance; sample variance is absent for fewer than two observations.
 - Variance uses a one-pass Welford accumulator. The result distinguishes population variance (divide by N) from sample variance (divide by N-1).
 
+## Quantiles and median
+
+```java
+var median = frame.column("latency_ms").median();
+var p95 = frame.column("latency_ms").quantile(0.95);
+```
+
+- `quantile(p)` uses linear interpolation at position `p * (n - 1)` (the common type-7 convention); `median()` is `quantile(0.5)`.
+- Null values are excluded. Empty and all-null Series return an empty `Optional`.
+- Exact INT64 observations remain `Long`; interpolated quantiles are `Double`.
+- FLOAT64 ordering follows `Double.compare`, placing NaN after positive infinity. Interpolation follows IEEE-754 arithmetic.
+- Probability must be finite and within the inclusive range [0, 1].
+
 ## DataFrame descriptive statistics
 
 ```java
