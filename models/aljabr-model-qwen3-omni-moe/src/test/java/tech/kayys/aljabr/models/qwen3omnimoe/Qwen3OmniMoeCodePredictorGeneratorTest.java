@@ -61,6 +61,36 @@ class Qwen3OmniMoeCodePredictorGeneratorTest {
     }
 
     @Test
+    void typedTalkerFrameRejectsLayer0CodeOutsidePredictorVocabulary() {
+        try (CpuBackend backend = new CpuBackend()) {
+            Qwen3OmniMoeCodePredictor predictor =
+                    new Qwen3OmniMoeCodePredictor(talkerConfig(), parameters(backend));
+            try (predictor;
+                 Tensor layer0Embedding = TensorFactory.zeros(backend, 1, 6);
+                 Tensor lastTalkerHidden = TensorFactory.zeros(backend, 1, 6)) {
+                Qwen3OmniMoeTalkerFrameOutput frame =
+                        new Qwen3OmniMoeTalkerFrameOutput(5, layer0Embedding, lastTalkerHidden);
+
+                assertThrows(IllegalArgumentException.class,
+                        () -> new Qwen3OmniMoeCodePredictorGenerator(predictor)
+                                .generate(frame, (logits, group) -> group));
+            }
+        }
+    }
+
+    @Test
+    void typedTalkerFrameRejectsTensorsFromDifferentBackends() {
+        try (CpuBackend firstBackend = new CpuBackend();
+             CpuBackend secondBackend = new CpuBackend();
+             Tensor layer0Embedding = TensorFactory.zeros(firstBackend, 1, 6);
+             Tensor lastTalkerHidden = TensorFactory.zeros(secondBackend, 1, 6)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> new Qwen3OmniMoeTalkerFrameOutput(
+                            0, layer0Embedding, lastTalkerHidden));
+        }
+    }
+
+    @Test
     void talkerFrameOutputRejectsMismatchedFrameShapes() {
         try (CpuBackend backend = new CpuBackend();
              Tensor layer0Embedding = TensorFactory.zeros(backend, 2, 6);
