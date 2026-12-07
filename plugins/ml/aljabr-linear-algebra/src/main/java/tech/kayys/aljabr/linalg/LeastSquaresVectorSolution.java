@@ -22,5 +22,7 @@ public interface LeastSquaresVectorSolution {
     double conditionEstimate();
 
     /** Typed interpretation of {@link #conditionEstimate()}. */
-    ConditioningEstimate conditioning();
+    default ConditioningEstimate conditioning() {
+        return ConditioningEstimate.unspecified(conditionEstimate());
+    }
 }
