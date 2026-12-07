@@ -302,6 +302,10 @@ public final class SingularValueDecomposition {
      * Spectral condition number of the original rectangular matrix.
      * Returns positive infinity when the matrix is numerically rank deficient.
      */
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.retainedSingularSpectrum(effectiveConditionNumber());
+    }
+
     public double conditionNumber() {
         if (!isFullRank()) return Double.POSITIVE_INFINITY;
         return largestRetainedSingularValue() / smallestRetainedSingularValue();
