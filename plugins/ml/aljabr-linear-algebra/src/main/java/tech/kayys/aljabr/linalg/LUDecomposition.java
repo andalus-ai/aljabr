@@ -51,12 +51,15 @@ public final class LUDecomposition {
 
         for (int column = 0; column < n; column++) {
             int best = column;
-            double bestRatio = rowScales[column] == 0.0
-                    ? 0.0 : Math.abs(lu[column][column]) / rowScales[column];
+            double bestLogRatio = scaledPivotLogRatio(
+                    Math.abs(lu[column][column]), rowScales[column]);
             for (int row = column + 1; row < n; row++) {
-                double ratio = rowScales[row] == 0.0
-                        ? 0.0 : Math.abs(lu[row][column]) / rowScales[row];
-                if (ratio > bestRatio) { bestRatio = ratio; best = row; }
+                double logRatio = scaledPivotLogRatio(
+                        Math.abs(lu[row][column]), rowScales[row]);
+                if (logRatio > bestLogRatio) {
+                    bestLogRatio = logRatio;
+                    best = row;
+                }
             }
             double largest = Math.abs(lu[best][column]);
             if (!Double.isFinite(largest) || largest <= threshold)
@@ -80,6 +83,17 @@ public final class LUDecomposition {
             }
         }
         return new LUDecomposition(lu, pivot, sign, logMatrixNormOne, matrix);
+    }
+
+    /**
+     * Returns the logarithm of a scaled pivot ratio without forming the ratio.
+     * Direct division can underflow distinct, non-zero candidates to the same
+     * zero value when row scales differ by more than the double range.
+     */
+    private static double scaledPivotLogRatio(double pivotMagnitude, double rowScale) {
+        if (pivotMagnitude == 0.0 || rowScale == 0.0)
+            return Double.NEGATIVE_INFINITY;
+        return Math.log(pivotMagnitude) - Math.log(rowScale);
     }
 
     private static double logOneNorm(Matrix matrix) {
