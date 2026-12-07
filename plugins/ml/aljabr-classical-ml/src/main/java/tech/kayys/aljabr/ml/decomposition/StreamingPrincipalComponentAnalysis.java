@@ -94,6 +94,8 @@ public final class StreamingPrincipalComponentAnalysis {
         if (statistics.count() < 2) {
             throw new IllegalStateException("streaming PCA requires at least two observations");
         }
+        PrincipalComponentAnalysis.validateComponentCount(
+                statistics.count(), statistics.dimension(), componentCount);
         return PrincipalComponentAnalysis.fitFromCovariance(
                 Vector.of(statistics.mean()),
                 statistics.covariance(),
