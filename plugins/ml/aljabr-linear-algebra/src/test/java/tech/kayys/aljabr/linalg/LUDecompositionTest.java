@@ -712,8 +712,13 @@ class LUDecompositionTest {
 
         assertEquals(1, decomposition.permutation()[0],
                 "the larger non-zero scaled pivot must win even when both quotients underflow");
+        int[] permutation = decomposition.permutation();
+        int originalRowZeroPosition = 0;
+        while (permutation[originalRowZeroPosition] != 0) {
+            originalRowZeroPosition++;
+        }
         assertEquals(matrix.get(0, 0) / matrix.get(1, 0),
-                decomposition.lowerFactor().get(1, 0), 0.0);
+                decomposition.lowerFactor().get(originalRowZeroPosition, 0), 0.0);
         assertTrue(Double.isFinite(decomposition.upperFactor().get(0, 2)));
     }
 
@@ -1100,15 +1105,17 @@ class LUDecompositionTest {
 
 
     @Test void iterativeRefinementQuantifiablyImprovesHilbertSystemSolution() {
-        Matrix matrix = Matrix.of(new double[][]{
-                {1.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0},
-                {1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0},
-                {1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0},
-                {1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0, 1.0 / 7.0}
-        });
-        // This alternating vector makes the exact-residual correction measurably
-        // improve both backward-error metrics and the forward solution error.
-        Vector expected = Vector.of(1.0, -1.0, 1.0, -1.0);
+        int size = 6;
+        double[][] values = new double[size][size];
+        double[] expectedValues = new double[size];
+        for (int row = 0; row < size; row++) {
+            expectedValues[row] = (row % 2 == 0 ? 1.0 : -1.0) * (row + 1.0);
+            for (int column = 0; column < size; column++) {
+                values[row][column] = 1.0 / (row + column + 1.0);
+            }
+        }
+        Matrix matrix = Matrix.of(values);
+        Vector expected = Vector.of(expectedValues);
         Vector rightHandSide = matrix.multiply(expected);
         LUDecomposition decomposition = LUDecomposition.factor(
                 matrix, new Tolerance(0.0, 0.0));
