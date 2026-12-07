@@ -993,13 +993,51 @@ public final class LUDecomposition {
 
     public Matrix solve(Matrix rightHandSides) {
         Objects.requireNonNull(rightHandSides, "rightHandSides");
-        if (rightHandSides.rows() != size()) throw new IllegalArgumentException("right-hand side row count must equal matrix size");
-        double[][] result = new double[size()][rightHandSides.columns()];
-        for (int column = 0; column < rightHandSides.columns(); column++) {
-            double[] values = new double[size()];
-            for (int row = 0; row < size(); row++) values[row] = rightHandSides.get(row, column);
-            Vector solution = solve(Vector.of(values));
-            for (int row = 0; row < size(); row++) result[row][column] = solution.get(row);
+        if (rightHandSides.rows() != size())
+            throw new IllegalArgumentException("right-hand side row count must equal matrix size");
+
+        int n = size();
+        int columns = rightHandSides.columns();
+        double[][] result = new double[n][columns];
+
+        // Apply the row permutation while copying the right-hand sides.
+        for (int row = 0; row < n; row++) {
+            int sourceRow = pivot[row];
+            for (int column = 0; column < columns; column++)
+                result[row][column] = rightHandSides.get(sourceRow, column);
+        }
+
+        // Solve L*Y = P*B. Each row update reuses the current pivot row
+        // across every right-hand side, avoiding one Vector allocation per column.
+        for (int pivotColumn = 0; pivotColumn < n; pivotColumn++) {
+            for (int row = pivotColumn + 1; row < n; row++) {
+                double multiplier = lu[row][pivotColumn];
+                for (int column = 0; column < columns; column++) {
+                    result[row][column] = Math.fma(
+                            -multiplier, result[pivotColumn][column], result[row][column]);
+                    requireFinite(result[row][column],
+                            "LU matrix forward substitution at (" + row + ", " + column + ")");
+                }
+            }
+        }
+
+        // Solve U*X = Y, sharing each solved row across all right-hand sides.
+        for (int row = n - 1; row >= 0; row--) {
+            double diagonal = lu[row][row];
+            for (int column = 0; column < columns; column++) {
+                result[row][column] /= diagonal;
+                requireFinite(result[row][column],
+                        "LU matrix diagonal solve at (" + row + ", " + column + ")");
+            }
+            for (int precedingRow = 0; precedingRow < row; precedingRow++) {
+                double multiplier = lu[precedingRow][row];
+                for (int column = 0; column < columns; column++) {
+                    result[precedingRow][column] = Math.fma(
+                            -multiplier, result[row][column], result[precedingRow][column]);
+                    requireFinite(result[precedingRow][column],
+                            "LU matrix backward substitution at (" + precedingRow + ", " + column + ")");
+                }
+            }
         }
         return Matrix.of(result);
     }
