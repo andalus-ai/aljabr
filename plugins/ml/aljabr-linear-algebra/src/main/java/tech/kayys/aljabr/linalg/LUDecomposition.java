@@ -744,6 +744,7 @@ public final class LUDecomposition {
 
             double sum = rhsValue;
             double correction = 0.0;
+            double absoluteMagnitudeSum = Math.abs(rhsValue);
             boolean exactFallbackRequired = false;
             for (int column = 0; column < size(); column++) {
                 double matrixValue = originalMatrix.get(row, column);
@@ -753,6 +754,13 @@ public final class LUDecomposition {
                     exactFallbackRequired = true;
                     break;
                 }
+
+                double absoluteProduct = Math.abs(product);
+                if (absoluteProduct > Double.MAX_VALUE - absoluteMagnitudeSum) {
+                    exactFallbackRequired = true;
+                    break;
+                }
+                absoluteMagnitudeSum += absoluteProduct;
 
                 // Recover the product rounding error, then use Neumaier
                 // accumulation for the signed dot product b - A*x.
@@ -775,15 +783,15 @@ public final class LUDecomposition {
                 sum = next;
             }
 
-            if (exactFallbackRequired) {
-                // Recompute the entire row exactly from the binary-double inputs.
-                // This rare path preserves cancellation across individually
-                // unrepresentable products and overflowing compensation terms.
+            double compensatedResidual = sum + correction;
+            boolean severeCancellation = absoluteMagnitudeSum > 0.0
+                    && Math.abs(compensatedResidual) / absoluteMagnitudeSum <= 1.0e-8;
+            if (exactFallbackRequired || severeCancellation || !Double.isFinite(compensatedResidual)) {
+                // Recompute rows exactly when products overflow or cancellation
+                // has erased more than eight decimal digits of the dot product.
                 values[row] = exactResidualComponent(row, rhsValue, solution);
             } else {
-                values[row] = sum + correction;
-                if (!Double.isFinite(values[row]))
-                    values[row] = exactResidualComponent(row, rhsValue, solution);
+                values[row] = compensatedResidual;
             }
             requireFinite(values[row], "LU refinement residual at row " + row);
         }
