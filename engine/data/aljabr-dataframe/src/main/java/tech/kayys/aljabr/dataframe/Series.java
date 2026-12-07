@@ -27,5 +27,16 @@ public final class Series {
     public BooleanColumn greaterThanOrEqual(Series other){return SeriesOps.compare(this,other,SeriesOps.Comparison.GREATER_OR_EQUAL);}
     public BooleanColumn lessThan(Series other){return SeriesOps.compare(this,other,SeriesOps.Comparison.LESS);}
     public BooleanColumn lessThanOrEqual(Series other){return SeriesOps.compare(this,other,SeriesOps.Comparison.LESS_OR_EQUAL);}
+    /** Number of non-null values, regardless of the Series logical type. */
+    public long count() {
+        long count = 0;
+        for (int i = 0; i < size(); i++) if (!isNull(i)) count++;
+        return count;
+    }
+    /** Number of null entries. */
+    public long nullCount() { return size() - count(); }
+    /** Descriptive statistics for numeric Series; null entries are excluded. */
+    public SeriesStatistics statistics() { return SeriesStatistics.calculate(this); }
+
     private static String requireName(String value){Objects.requireNonNull(value);if(value.isBlank()||!value.equals(value.trim()))throw new IllegalArgumentException("Series name must be non-blank and have no surrounding whitespace");return value;}
 }
