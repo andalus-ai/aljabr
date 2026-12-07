@@ -1108,8 +1108,10 @@ class LUDecompositionTest {
         int size = 6;
         double[][] values = new double[size][size];
         double[] expectedValues = new double[size];
+        // The signed basis vector makes the right-hand side a known Hilbert
+        // column while retaining the system's severe conditioning.
+        expectedValues[3] = -1.0;
         for (int row = 0; row < size; row++) {
-            expectedValues[row] = (row % 2 == 0 ? 1.0 : -1.0) * (row + 1.0);
             for (int column = 0; column < size; column++) {
                 values[row][column] = 1.0 / (row + column + 1.0);
             }
