@@ -11,7 +11,9 @@ import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
  * Fitted principal component analysis using Aljabr's canonical decompositions.
- * Rows are observations and columns are features. Component signs are arbitrary.
+ * Rows are observations and columns are features. Each component is oriented so its
+ * largest-magnitude loading is non-negative; this resolves sign ambiguity, not
+ * rotational ambiguity within a repeated or nearly repeated eigenspace.
  */
 public final class PrincipalComponentAnalysis {
     private final Vector mean;
@@ -127,6 +129,7 @@ public final class PrincipalComponentAnalysis {
         for (int i = 0; i < features; i++) {
             for (int j = 0; j < componentCount; j++) directions[i][j] = svd.v().get(i, j);
         }
+        canonicalizeComponentSigns(directions);
         double[] whitening = whiteningScales(selected, samples, options.whiten());
         PrincipalComponentAnalysisDiagnostics diagnostics = diagnostics(
                 allSingular, svd.rankThreshold(), Math.min(samples, features), componentCount);
@@ -212,6 +215,7 @@ public final class PrincipalComponentAnalysis {
                 directions[feature][component] = eigen.eigenvectors().get(feature, component);
             }
         }
+        canonicalizeComponentSigns(directions);
         double rankThreshold = tolerance.absolute() + tolerance.relative() * allSingular[0];
         PrincipalComponentAnalysisDiagnostics diagnostics = diagnostics(
                 allSingular, rankThreshold, (int) Math.min(sampleCount, features), componentCount);
@@ -362,6 +366,26 @@ public final class PrincipalComponentAnalysis {
                 : spectrum[0] / spectrum[rank - 1];
         return new PrincipalComponentAnalysisDiagnostics(rank, threshold, condition, effective,
                 retainedComponents, rank < thinDimension);
+    }
+
+    /** Applies a deterministic sign convention without changing the represented subspace. */
+    private static void canonicalizeComponentSigns(double[][] directions) {
+        if (directions.length == 0) return;
+        int components = directions[0].length;
+        for (int component = 0; component < components; component++) {
+            int pivot = 0;
+            double largestMagnitude = Math.abs(directions[0][component]);
+            for (int feature = 1; feature < directions.length; feature++) {
+                double magnitude = Math.abs(directions[feature][component]);
+                if (magnitude > largestMagnitude) {
+                    largestMagnitude = magnitude;
+                    pivot = feature;
+                }
+            }
+            if (directions[pivot][component] < 0.0) {
+                for (double[] direction : directions) direction[component] = -direction[component];
+            }
+        }
     }
 
     private static double[] columnMeans(Matrix matrix) {
