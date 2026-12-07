@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import tech.kayys.aljabr.linalg.Vector;
 import tech.kayys.aljabr.ml.statistics.OnlineMultivariateStatistics;
+import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
  * Single-writer streaming PCA trainer backed by mergeable online covariance.
@@ -62,16 +63,29 @@ public final class StreamingPrincipalComponentAnalysis {
         return fitForExplainedVariance(targetVariance, PrincipalComponentAnalysisOptions.defaults());
     }
 
+    /** Fits variance-selected streaming PCA with an explicit rank tolerance. */
+    public PrincipalComponentAnalysis fitForExplainedVariance(double targetVariance, Tolerance tolerance) {
+        return fitForExplainedVariance(targetVariance, PrincipalComponentAnalysisOptions.defaults(), tolerance);
+    }
+
     /** Fits variance-selected streaming PCA with explicit preprocessing options. */
     public PrincipalComponentAnalysis fitForExplainedVariance(
             double targetVariance, PrincipalComponentAnalysisOptions options) {
+        return fitForExplainedVariance(targetVariance, options,
+                tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
+    }
+
+    /** Fits variance-selected streaming PCA with explicit preprocessing and rank tolerance. */
+    public PrincipalComponentAnalysis fitForExplainedVariance(
+            double targetVariance, PrincipalComponentAnalysisOptions options, Tolerance tolerance) {
         Objects.requireNonNull(options, "options");
+        Objects.requireNonNull(tolerance, "tolerance");
         PrincipalComponentAnalysis.validateVarianceTarget(targetVariance);
         if (statistics.count() < 2) {
             throw new IllegalStateException("streaming PCA requires at least two observations");
         }
         int maximumComponents = (int) Math.min(statistics.count(), statistics.dimension());
-        PrincipalComponentAnalysis full = fit(maximumComponents, options);
+        PrincipalComponentAnalysis full = fit(maximumComponents, options, tolerance);
         return full.retainComponents(full.componentCountForExplainedVariance(targetVariance));
     }
 
@@ -86,11 +100,24 @@ public final class StreamingPrincipalComponentAnalysis {
         return fit(componentCount, PrincipalComponentAnalysisOptions.defaults());
     }
 
+    /** Fits streaming PCA with an explicit rank tolerance. */
+    public PrincipalComponentAnalysis fit(int componentCount, Tolerance tolerance) {
+        return fit(componentCount, PrincipalComponentAnalysisOptions.defaults(), tolerance);
+    }
+
     /**
      * Fits a PCA transform with the same preprocessing semantics as batch PCA.
      */
     public PrincipalComponentAnalysis fit(int componentCount, PrincipalComponentAnalysisOptions options) {
+        return fit(componentCount, options,
+                tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
+    }
+
+    /** Fits streaming PCA with explicit preprocessing options and rank tolerance. */
+    public PrincipalComponentAnalysis fit(
+            int componentCount, PrincipalComponentAnalysisOptions options, Tolerance tolerance) {
         Objects.requireNonNull(options, "options");
+        Objects.requireNonNull(tolerance, "tolerance");
         if (statistics.count() < 2) {
             throw new IllegalStateException("streaming PCA requires at least two observations");
         }
@@ -99,6 +126,7 @@ public final class StreamingPrincipalComponentAnalysis {
                 statistics.covariance(),
                 statistics.count(),
                 componentCount,
-                options);
+                options,
+                tolerance);
     }
 }
