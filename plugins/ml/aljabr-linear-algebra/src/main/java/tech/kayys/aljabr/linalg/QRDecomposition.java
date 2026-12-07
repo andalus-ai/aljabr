@@ -160,6 +160,10 @@ public final class QRDecomposition {
      * The input has length {@code rows}; the result has length {@code columns}.
      */
     public Vector applyQTranspose(Vector vector) {
+        return Vector.of(java.util.Arrays.copyOf(applyQTransposeFull(vector), columns));
+    }
+
+    private double[] applyQTransposeFull(Vector vector) {
         Objects.requireNonNull(vector, "vector");
         if (vector.size() != rows)
             throw new IllegalArgumentException("vector size must equal matrix row count");
@@ -172,7 +176,7 @@ public final class QRDecomposition {
             result[k] -= dot;
             for (int i = k + 1; i < rows; i++) result[i] = Math.fma(-qr[i][k], dot, result[i]);
         }
-        return Vector.of(java.util.Arrays.copyOf(result, columns));
+        return result;
     }
 
     /**
@@ -241,21 +245,30 @@ public final class QRDecomposition {
 
     /** Solves the full-column-rank least-squares problem min ||A*x-b||_2. */
     public Vector solveLeastSquares(Vector rightHandSide) {
-        Objects.requireNonNull(rightHandSide, "rightHandSide");
-        if (rightHandSide.size() != rows)
-            throw new IllegalArgumentException("right-hand side size must equal matrix row count");
-        double[] y = applyQTranspose(rightHandSide).toArray();
-        double[] x = new double[columns];
+        return solveLeastSquaresWithDiagnostics(rightHandSide).solution();
+    }
+
+    /**
+     * Solves a full-column-rank least-squares problem and reports its residual
+     * norm, numerical rank, and QR diagonal-spread indicator.
+     */
+    public LeastSquaresResult solveLeastSquaresWithDiagnostics(Vector rightHandSide) {
+        double[] transformed = applyQTransposeFull(rightHandSide);
+        double[] solution = new double[columns];
         for (int k = columns - 1; k >= 0; k--) {
             if (Math.abs(qr[k][k]) <= threshold)
                 throw new SingularMatrixException("matrix is rank-deficient at QR diagonal " + k);
-            double value = y[k];
-            for (int j = k + 1; j < columns; j++) value = Math.fma(-qr[k][j], x[j], value);
+            double value = transformed[k];
+            for (int j = k + 1; j < columns; j++)
+                value = Math.fma(-qr[k][j], solution[j], value);
             double solved = value / qr[k][k];
             requireFiniteSolution(solved, k);
-            x[k] = solved;
+            solution[k] = solved;
         }
-        return Vector.of(x);
+        StableNorm residualNorm = new StableNorm();
+        for (int row = columns; row < rows; row++) residualNorm.add(transformed[row]);
+        return new LeastSquaresResult(
+                Vector.of(solution), residualNorm.value(), columns, diagonalConditionEstimate());
     }
 
     private static void requireFiniteSolution(double value, int row) {
