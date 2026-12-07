@@ -132,9 +132,17 @@ public final class PrincipalComponentAnalysis {
     /** Builds a fitted model from sample covariance without retaining observations. */
     static PrincipalComponentAnalysis fitFromCovariance(Vector mean, Matrix covariance,
             long sampleCount, int componentCount, PrincipalComponentAnalysisOptions options) {
+        return fitFromCovariance(mean, covariance, sampleCount, componentCount, options,
+                NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
+    }
+
+    static PrincipalComponentAnalysis fitFromCovariance(Vector mean, Matrix covariance,
+            long sampleCount, int componentCount, PrincipalComponentAnalysisOptions options,
+            Tolerance tolerance) {
         Objects.requireNonNull(mean, "mean");
         Objects.requireNonNull(covariance, "covariance");
         Objects.requireNonNull(options, "options");
+        Objects.requireNonNull(tolerance, "tolerance");
         if (sampleCount < 2) throw new IllegalArgumentException("PCA requires at least two observations");
         int features = covariance.rows();
         if (covariance.columns() != features || mean.size() != features) {
@@ -162,7 +170,12 @@ public final class PrincipalComponentAnalysis {
             }
         }
         Matrix preparedCovariance = Matrix.of(normalized);
-        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(preparedCovariance);
+        // The covariance eigensolver's convergence tolerance is dimensionless
+        // relative to covariance scale. The caller's absolute tolerance is
+        // applied below to singular values for rank diagnostics, matching SVD.
+        double convergenceRelative = Math.max(1.0e-15, tolerance.relative());
+        SymmetricEigenDecomposition eigen = SymmetricEigenDecomposition.factor(
+                preparedCovariance, Tolerance.relativeOnly(convergenceRelative));
         double[] eigenvalues = eigen.eigenvalues();
         double maximumMagnitude = 0.0;
         for (double value : eigenvalues) maximumMagnitude = Math.max(maximumMagnitude, Math.abs(value));
@@ -196,8 +209,7 @@ public final class PrincipalComponentAnalysis {
                 directions[feature][component] = eigen.eigenvectors().get(feature, component);
             }
         }
-        double rankThreshold = NumericalPrecision.FLOAT64.defaultFactorizationTolerance().relative()
-                * allSingular[0];
+        double rankThreshold = tolerance.absolute() + tolerance.relative() * allSingular[0];
         PrincipalComponentAnalysisDiagnostics diagnostics = diagnostics(
                 allSingular, rankThreshold, (int) Math.min(sampleCount, features), componentCount);
         return new PrincipalComponentAnalysis(mean, Matrix.of(directions), selected, ratios,
