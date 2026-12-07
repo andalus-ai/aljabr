@@ -82,29 +82,31 @@ public final class DataFrame {
                 throw new IllegalArgumentException("Duplicate percentile probability: " + normalized);
         }
 
+        java.util.List<Double> orderedProbabilities = java.util.List.copyOf(requested.keySet());
         LinkedHashMap<String, Map<Double, java.util.Optional<Number>>> summaries = new LinkedHashMap<>();
         if (columnNames == null || columnNames.length == 0) {
             for (Series series : columns.values()) {
                 if (series.dataType() == DataType.INT64 || series.dataType() == DataType.FLOAT64)
-                    summaries.put(series.name(), percentileValues(series, requested.keySet()));
+                    summaries.put(series.name(), percentileValues(series, orderedProbabilities));
             }
         } else {
             for (String name : columnNames) {
                 Series series = column(name);
                 if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64)
                     throw new IllegalArgumentException("Percentiles require a numeric column: " + name);
-                if (summaries.putIfAbsent(name, percentileValues(series, requested.keySet())) != null)
+                if (summaries.putIfAbsent(name, percentileValues(series, orderedProbabilities)) != null)
                     throw new IllegalArgumentException("Duplicate percentile column: " + name);
             }
         }
-        return new DataFramePercentiles(summaries, java.util.List.copyOf(requested.keySet()));
+        return new DataFramePercentiles(summaries, orderedProbabilities);
     }
 
     private static Map<Double, java.util.Optional<Number>> percentileValues(
-            Series series, java.util.Set<Double> probabilities) {
+            Series series, java.util.List<Double> probabilities) {
+        double[] requested = probabilities.stream().mapToDouble(Double::doubleValue).toArray();
+        java.util.List<java.util.Optional<Number>> results = series.quantiles(requested);
         LinkedHashMap<Double, java.util.Optional<Number>> values = new LinkedHashMap<>();
-        for (double probability : probabilities)
-            values.put(probability, series.quantile(probability));
+        for (int i = 0; i < requested.length; i++) values.put(requested[i], results.get(i));
         return values;
     }
 
