@@ -42,7 +42,7 @@ class SeriesQuantilesTest {
     void interpolatesFloatingPointValuesAndUsesDoubleOrderingForNan() {
         Series values = Series.of("value", 1.0, 3.0, 5.0, 7.0);
         assertEquals(4.0, values.quantile(0.5).orElseThrow().doubleValue(), 0.0);
-        assertEquals(2.0, values.quantile(0.125).orElseThrow().doubleValue(), 0.0);
+        assertEquals(1.75, values.quantile(0.125).orElseThrow().doubleValue(), 0.0);
 
         Series withNan = Series.of("value", Double.NaN, 1.0, 3.0);
         assertTrue(Double.isNaN(withNan.quantile(1.0).orElseThrow().doubleValue()));
