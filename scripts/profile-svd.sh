@@ -92,7 +92,7 @@ profile_one() {
   "$GRADLEW" :plugins:ml:aljabr-linear-algebra:jmh \
     "-Pjmh.include=.*SingularValueDecompositionBenchmark.factor" \
     "-Pjmh.params=shape=$SHAPE,dimension=$DIMENSION,spectrum=$spectrum" \
-    "-Pjmh.prof=jfr:dir=$profile_dir;configName=profile" \
+    "-Pjmh.prof=jfr:dir=$profile_dir;configName=profile;verbose=true" \
     2>&1 | tee "$run_log"
 
   local recordings
@@ -107,7 +107,7 @@ profile_one() {
   fi
 
   local recording
-  recording="$(printf '%s\\n' "$recordings" | tail -n 1)"
+  recording="$(printf '%s\n' "$recordings" | tail -n 1)"
   echo "Created JFR recording: $recording"
 
   local report_dir="$OUTPUT_DIR/reports/$spectrum"
