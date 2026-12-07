@@ -2,140 +2,153 @@
 
 **Status:** Proposed design; not an implemented API  
 **Scope:** Optional bounded-memory PCA strategy in `aljabr-classical-ml`  
-**Baseline:** Java / IEEE 754 binary64
+**Precision baseline:** IEEE 754 binary64
 
 ## 1. Motivation and non-goals
 
-The existing `StreamingPrincipalComponentAnalysis` stores an exact online feature-by-feature co-moment matrix. Its memory is (O(d^2)) for (d) features and its final decomposition is covariance eigendecomposition. It is a useful exact-covariance streaming path, but covariance formation squares the spectral condition number.
+The existing `StreamingPrincipalComponentAnalysis` stores an exact online feature-by-feature co-moment matrix. Its state is O(d²) for d features, and its final decomposition is a covariance eigendecomposition. A sketch-based strategy is worth considering when d is large and the caller accepts a controlled low-rank approximation in exchange for O(ell·d) sketch storage.
 
-A sketch-based strategy is worth considering when feature dimension is large and the caller wants a controlled low-rank approximation with memory proportional to a configured sketch size rather than (d^2).
+Keep this strategy separate from exact-covariance streaming PCA. It is not an exact replacement and does not promise to recover every weak singular direction. It approximates leading covariance structure with a deterministic guarantee.
 
-This strategy must be separate from the existing class. It is not an exact replacement, and it does **not** promise to retain every weak singular direction. Frequent Directions is designed to preserve leading covariance structure with a deterministic approximation guarantee; small directions may be deliberately shrunk or discarded.
+Initial non-goals:
 
-Non-goals for an initial implementation:
-
-- replacing or changing the guarantees of exact-covariance streaming PCA;
+- changing the guarantees of exact-covariance streaming PCA;
 - retaining raw observations;
 - claiming bitwise-identical results across different merge trees;
-- supporting every preprocessing option before its numerical semantics are designed;
+- standardization and whitening before their sketch semantics are specified;
 - adding a new Gradle module or duplicating SVD.
 
-## 2. Candidate algorithm
+## 2. Exact Frequent-Directions variant
 
-Use a Frequent-Directions row sketch (B) with configured sketch size (ell), where the requested component count (k) satisfies (0 < k < ell). The sketch stores at most (ell) rows and (d) columns.
+Use the efficient buffered Frequent-Directions variant described by Ghashami et al. with sketch parameter ell:
 
-When compression is required:
+- Require 0 < k < ell and ell ≤ d, where k is the requested retained component count and d is the feature count.
+- Maintain a 2ell-by-d row buffer. Append incoming rows to zero rows.
+- When the buffer has no zero rows, compute its canonical SVD, with descending singular values.
+- Let delta = sigma_ell², using one-based singular-value indexing.
+- Replace the buffer with ell rows:
+  B_i = sqrt(max(sigma_i² - delta, 0)) · v_iᵀ, for i = 1..ell.
+- Zero the remaining ell rows.
 
-1. Compute the canonical Aljabr SVD of the current sketch.
-2. Let (delta) be the square of the smallest singular value used by the selected Frequent-Directions variant.
-3. Shrink each squared singular value by (delta), clamping at zero.
-4. Rebuild the sketch from the right singular vectors and the square roots of the shrunken values.
-5. Clear unused sketch rows.
+The same compression is performed when finalizing a partial buffer. Because ell ≤ d, Aljabr's thin SVD of a 2ell-by-d buffer exposes at least the ell-th singular value required by the shrink step. The sketch returned by finalization has exactly ell rows, with zero padding as needed.
 
-The exact row-count convention, compression trigger and treatment of zero singular values must be fixed in code and tests before the API is committed. The implementation must use the existing `SingularValueDecomposition`; it must not add a second SVD implementation.
+This buffered variant uses O(ell·d) persistent storage and performs O(n·d·ell) total arithmetic under the standard SVD cost model, amortizing a compression over ell appended rows. A compression still has a larger individual latency than an ordinary row append; do not claim a worst-case O(d·ell) update bound. The paper describes a separate maintenance technique for that stronger worst-case bound, which is not part of this first implementation.
 
-The persistent sketch storage is (O(ell d)). Compression uses bounded temporary storage of the same order plus the SVD workspace. This is smaller than (O(d^2)) when (ell) is much smaller than (d).
+Use `SingularValueDecomposition` from Aljabr Linear Algebra. Do not add another SVD implementation. Validate finite input rows and all intermediate values; fail explicitly on unrepresentable norms or shrink values.
 
 ## 3. Correct centering without retaining observations
 
-A naïve sketch of raw observations represents uncentered second moments, not PCA's centered scatter. Centering must be part of the streaming update itself.
+A sketch of raw observations represents uncentered second moments. PCA instead needs centered scatter. Center during ingestion using the multivariate Welford identity.
 
-Maintain a running count (n) and mean (mu_n). For a new observation (x), define
+Maintain count n and mean mu_n. For a new observation x, when n > 0:
 
-[
-r = x - mu_n,qquad
-w = sqrt{rac{n}{n+1}},r
-]
+- r = x - mu_n
+- w = sqrt(n / (n + 1)) · r
+- append w as a row to the FD sketch
+- update mu_(n+1) = mu_n + r / (n + 1)
 
-for (n > 0). Append (w) to the sketch, then update the mean to (mu_{n+1}).
+The exact centered-scatter update is:
 
-This is the multivariate Welford identity: the exact centered scatter update is
+S_(n+1) = S_n + (n / (n + 1)) · r rᵀ = S_n + wᵀw
 
-[
-S_{n+1} = S_n + rac{n}{n+1}rr^T = S_n + w^T w
-]
+Here w is a row vector, so wᵀw is its feature-by-feature outer product. The first observation initializes the mean and contributes no sketch row. After n observations, the appended rows have the same Gram matrix as the full centered observation matrix. No raw observation needs to be retained.
 
-where (w) is treated as a row vector. Thus, before sketch compression, the row stream whose covariance is being approximated is exactly the centered scatter stream. The original observations are not needed.
+Use overflow-aware difference and scaling operations. Reject non-finite input with coordinates, and fail if a residual or mean update is not representable. The exact-arithmetic theorem does not eliminate floating-point rounding; numerical tests must quantify it.
 
-Implementation must use overflow-aware difference and scaling operations. It must reject non-finite input with coordinates, and must not silently accept an unrepresentable mean update or residual.
+## 4. Correct merge semantics for centered streams
 
-## 4. Merge semantics
+For worker summaries A and B, with counts n_A and n_B, means mu_A and mu_B, and centered scatter matrices S_A and S_B, the exact merged scatter is:
 
-For two worker-local summaries (A) and (B), with counts (n_A,n_B), means (mu_A,mu_B), and centered scatter matrices (S_A,S_B), the exact combined scatter is
+S = S_A + S_B
+    + (n_A n_B / (n_A + n_B)) · (mu_A - mu_B)(mu_A - mu_B)ᵀ
 
-[
-S = S_A + S_B +
-rac{n_A n_B}{n_A+n_B}
-(mu_A-mu_B)(mu_A-mu_B)^T.
-]
+Therefore, create the between-partition correction row:
 
-Therefore, a merge can be represented without raw observations:
+c = sqrt(n_A n_B / (n_A + n_B)) · (mu_A - mu_B)
 
-1. append the rows of sketch (B_A);
-2. append the rows of sketch (B_B);
-3. append the between-partition correction row
-   [
-   c = sqrt{rac{n_A n_B}{n_A+n_B}}(mu_A-mu_B);
-   ]
-4. compress the combined sketch;
-5. update the merged count and mean.
+A correct merge must:
 
-The correction row is essential. Concatenating worker sketches without it would omit between-partition variance.
+1. append the ell rows of worker sketch A;
+2. append the ell rows of worker sketch B;
+3. append c when both workers are non-empty;
+4. run the same FD buffered update/compression process over those rows;
+5. finalize to an ell-row sketch;
+6. update count and mean using the parallel-mean identity.
 
-A merged sketch is an approximation, not an exact sufficient statistic. The merge operation must not mutate its source. Merge order may change the numerical result.
+The correction row is essential. Concatenating worker sketches alone omits between-partition variance. Empty-worker cases should be handled without manufacturing a correction row. The source workers must remain unchanged.
+
+### Merge error guarantee
+
+The FD paper proves mergeability, not merely an informal additive-error heuristic. If worker sketches have shrinkage budgets Delta_A and Delta_B, the merged sketch formed by running FD on their stacked summaries incurs:
+
+Delta_merged = Delta_A + Delta_B + delta_merge
+
+where delta_merge is the shrinkage from the merge compression. The proof shows that the merged summary preserves the same FD invariants and therefore inherits the standard covariance and projection bounds for the combined input matrix.
+
+For centered PCA, the correction row makes the Gram matrix of the merged representation equal to the globally centered scatter before sketch approximation. The FD merge theorem can therefore be applied to the corrected row representation. Repeated tree merges preserve the theorem by induction, while floating-point results may still vary with merge order.
 
 ## 5. Approximation contract
 
-The selected Frequent-Directions variant must document its exact theorem and parameter convention. For the standard sketch-size-(ell) formulation, the target directional covariance guarantee is of the form
+For a row matrix A and its ell-row FD sketch B, the standard covariance guarantee is:
 
-[
-0 leq |Ax|_2^2-|Bx|_2^2
-leq rac{|A|_F^2}{ell-k}
-quad 	ext{for unit }x,; k<ell,
-]
+0 ⪯ AᵀA - BᵀB
 
-with (A) the centered row stream and (B) its sketch. The implementation must verify that its compression convention and indexing match the theorem before publishing this bound as an API guarantee.
+and, for every integer k with 0 ≤ k < ell:
 
-For merged worker sketches, local sketch approximation error and the final merge compression error must be accounted for additively. Do not claim the single-stream bound unchanged for arbitrary merge trees unless a proof for the exact merge procedure establishes it. A first implementation may expose configuration and diagnostics while describing merge error conservatively, but it must not advertise an unsupported global bound.
+||AᵀA - BᵀB||₂ ≤ ||A - A_k||_F² / (ell - k)
 
-This guarantee controls covariance quadratic-form loss. It is not a per-singular-vector accuracy guarantee and does not guarantee recovery of every weak component. Component comparisons should use subspace metrics when eigenvalues are clustered.
+Here A_k is the best rank-k approximation to A. This is an additive spectral covariance bound. It is not a per-singular-vector accuracy guarantee and does not guarantee recovery of every weak component.
+
+The corresponding projection guarantee is:
+
+||A - π_(B_k)(A)||_F²
+    ≤ (1 + k / (ell - k)) · ||A - A_k||_F²
+
+where π_(B_k) projects onto the top-k right-singular subspace of B. With ell = ceil(k + k/epsilon), this gives the familiar (1 + epsilon) relative projection-error form.
+
+For PCA, A is the centered observation matrix (or any row representation with the same Gram matrix), and covariance scaling by 1/(n - 1) scales the spectral error bound by the same factor. Report the guarantee as an exact-arithmetic algorithmic bound; separately document floating-point effects.
+
+The implementation may track total shrinkage mass as a diagnostic, but must not present that value as a verified floating-point error certificate without accounting for rounding in SVD, mean updates and row construction.
 
 ## 6. Preprocessing scope
 
-The first implementation should support centered-only PCA. Standardization and whitening should be added only after their effect on sketch scaling, approximation bounds, and merge correction has been specified.
-
-In particular, changing feature scales during ingestion changes the geometry of every previously sketched row. A per-feature dynamic rescaling shortcut must not be introduced without transforming the sketch consistently and revisiting the error accounting.
+The first implementation supports centered-only PCA. Standardization and whitening are deferred. Changing feature scales during ingestion changes every previous sketch row; dynamic per-feature rescaling must not be introduced unless the sketch is transformed consistently and the approximation analysis is revisited.
 
 ## 7. Public API and ownership
 
-Candidate API name: `FrequentDirectionsPCA` (or `SketchingPrincipalComponentAnalysis` after package naming review). Keep it in the existing `aljabr-classical-ml` module and decomposition package.
+Candidate name: `FrequentDirectionsPCA`, in the existing `aljabr-classical-ml` decomposition package.
 
 The public contract should make these values explicit:
 
-- feature count;
-- sketch size (ell);
-- requested retained component count (k);
+- feature count d;
+- sketch size ell;
+- retained component count k;
 - observation count;
 - immutable fitted PCA model;
-- approximation diagnostics, including configured sketch size and compression count.
+- diagnostics such as compression count and configured sketch size.
 
-Instances should be mutable, single-writer and not thread-safe, matching the existing online accumulator conventions. `add`, `addAll`, and `merge` should return the trainer for fluent use. Inputs and snapshots must be defensively handled.
+Instances are mutable, single-writer and not thread-safe, consistent with existing online accumulators. `add`, `addAll` and `merge` should be fluent. Do not expose mutable sketch storage. Do not add a generic sketch SPI until a second algorithm needs the same stable contract.
 
-Do not expose mutable sketch storage. Do not add a generic sketch SPI until a second genuinely different sketch algorithm needs the same stable contract.
+## 8. Validation required
 
-## 8. Validation required before implementation is considered complete
-
-- Verify the Welford residual-row identity against exact centered scatter on deterministic small datasets.
-- Verify merge correction against exact batch concatenation for multiple partition trees.
+- Verify the Welford residual-row identity against exact centered scatter.
+- Verify the correction row against batch concatenation for different worker partitions.
+- Verify FD compression satisfies PSD ordering and the covariance bound on deterministic fixtures.
+- Verify the merge theorem numerically across two-way and multi-level merge trees.
 - Verify sketch storage remains bounded independently of observation count.
-- Verify compression preserves symmetry/positive-semidefinite covariance semantics within rounding tolerance.
-- Compare top-(k) covariance quadratic forms against exact batch PCA and check the documented bound.
-- Include rank-deficient, repeated-spectrum, highly scaled, constant-feature and non-finite inputs.
-- Test (k < ell), invalid dimensions, minimum supported sketch sizes and repeated compression.
-- Test merge with empty, singleton and differently sized partitions; verify the source trainer is unchanged.
-- Measure approximation error as (ell) varies; do not use a single happy-path fixture as evidence of the theorem.
-- Compare principal subspaces rather than raw component signs for clustered spectra.
+- Test rank-deficient, repeated-spectrum, highly scaled, constant-feature and non-finite inputs.
+- Test k < ell ≤ d, invalid dimensions, empty/singleton partitions and repeated compression.
+- Compare top-k subspaces using principal angles when eigenvalues are clustered.
+- Measure approximation error as ell varies; do not infer theorem validity from one happy-path fixture.
+- Test both the buffered compression path and finalization of a partially filled buffer.
 
-## 9. Implementation decision
+## 9. Reference
 
-Proceed with a focused prototype only after the compression convention and merged-error accounting have been independently checked against the chosen Frequent-Directions reference. Keep exact-covariance streaming PCA as the default exact-statistics path. Expose the sketch strategy as an explicitly approximate alternative with its own name, configuration and diagnostics.
+M. Ghashami, E. Liberty, J. M. Phillips and D. P. Woodruff, “Frequent Directions: Simple and Deterministic Matrix Sketching,” SIAM Journal on Computing 45(5), 2016. The paper specifies the covariance/projection bounds, the buffered 2ell-row implementation, and the merge procedure.
+
+- https://arxiv.org/abs/1501.01711
+- https://doi.org/10.1137/15M1009718
+
+## 10. Implementation decision
+
+Proceed with a focused prototype in the existing classical-ML module. Keep exact-covariance streaming PCA as the exact-statistics path. Expose Frequent Directions as an explicitly approximate alternative with separate configuration, diagnostics and tests. Do not claim stronger worst-case update latency than the chosen buffered algorithm provides.
