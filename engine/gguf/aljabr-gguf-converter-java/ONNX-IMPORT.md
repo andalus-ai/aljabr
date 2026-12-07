@@ -4,6 +4,20 @@
 
 Design contract for the first Java-native ONNX import increment. This document does not claim that ONNX is currently a built-in AMIR source format or that ONNX-to-GGUF/Safetensors conversion is available.
 
+## Current implementation status
+
+The initial metadata-first reader is implemented in `OnnxModelDescriptorReader` and registered through the AMIR reader service. It currently captures model metadata, opset imports, graph node input/output topology, value-info tensor shapes/types, initializer metadata, and embedded `raw_data` file ranges.
+
+The current reader is deliberately partial:
+- Node attributes are not decoded into AMIR configuration values.
+- Typed repeated tensor fields are identified but not materialized into payload references.
+- Sparse initializers are not imported.
+- External tensor data metadata is retained, but external files are not resolved or loaded.
+- Unknown protobuf groups are not supported by the initial wire reader.
+- The reader does not claim lossless ONNX preservation or provide an ONNX conversion executor.
+
+Consequently, ONNX descriptor discovery is available, but ONNX-to-GGUF and ONNX-to-Safetensors remain unavailable until compatible payload materialization, fidelity evaluation, and executor tests are implemented.
+
 ## Existing boundary
 
 AMIR already separates source inspection (`ModelDescriptorReader`), format-neutral descriptors, payload references, target capabilities, and conversion executors. The current built-in reader is limited to GGUF and Safetensors. There is no ONNX module or ONNX protobuf implementation in the repository today.
