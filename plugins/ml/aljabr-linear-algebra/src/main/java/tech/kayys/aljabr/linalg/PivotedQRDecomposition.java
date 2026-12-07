@@ -117,6 +117,14 @@ public final class PivotedQRDecomposition {
         return norm.value();
     }
 
+    /**
+     * Returns the common numerical-rank view while preserving this algorithm's
+     * column-norm-based threshold semantics.
+     */
+    public NumericalRankDiagnostics rankDiagnostics() {
+        return new NumericalRankDiagnostics(rank, columns, threshold);
+    }
+
     /** Estimated numerical rank under the tolerance supplied to {@link #factor}. */
     public int rank() {
         return rank;
