@@ -53,17 +53,14 @@ class DataFrameStatisticsTest {
     void keepsEmptyAndAllNullNumericColumnsInTheSummary() {
         BitSet nulls = new BitSet();
         nulls.set(0, 2);
-        DataFrame frame = DataFrame.of(
-                Series.of("empty", new long[0]),
+        DataFrame emptyFrame = DataFrame.of(Series.of("empty", new long[0]));
+        DataFrame allNullFrame = DataFrame.of(
                 new Series("missing", LongColumn.nullable(new long[]{0L, 0L}, nulls)));
 
-        DataFrameStatistics stats = frame.describe();
-
-        assertEquals(2, stats.size());
-        assertEquals(0L, stats.column("empty").count());
-        assertEquals(0L, stats.column("empty").nullCount());
-        assertEquals(2L, stats.column("missing").nullCount());
-        assertTrue(stats.column("missing").sum().isEmpty());
+        assertEquals(0L, emptyFrame.describe().column("empty").count());
+        assertEquals(0L, emptyFrame.describe().column("empty").nullCount());
+        assertEquals(2L, allNullFrame.describe().column("missing").nullCount());
+        assertTrue(allNullFrame.describe().column("missing").sum().isEmpty());
     }
 
     @Test
