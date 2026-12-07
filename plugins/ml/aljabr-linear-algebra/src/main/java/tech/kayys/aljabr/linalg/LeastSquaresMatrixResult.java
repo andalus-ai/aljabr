@@ -18,7 +18,7 @@ public record LeastSquaresMatrixResult(
         Matrix solution,
         double[] residualNorms,
         int rank,
-        double diagonalConditionEstimate) {
+        double diagonalConditionEstimate) implements LeastSquaresMatrixSolution {
 
     public LeastSquaresMatrixResult {
         Objects.requireNonNull(solution, "solution");
@@ -34,6 +34,12 @@ public record LeastSquaresMatrixResult(
         }
         if (Double.isNaN(diagonalConditionEstimate) || diagonalConditionEstimate < 1.0)
             throw new IllegalArgumentException("diagonalConditionEstimate must be at least one");
+    }
+
+    /** QR diagonal-spread indicator; not a spectral condition number. */
+    @Override
+    public double conditionEstimate() {
+        return diagonalConditionEstimate;
     }
 
     /** Returns a defensive copy of the per-column residual norms. */
