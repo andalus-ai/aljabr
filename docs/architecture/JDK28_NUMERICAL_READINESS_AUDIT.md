@@ -12,7 +12,10 @@
 - `aljabr-linear-algebra` exports `aljabr-numerics` because public decomposition APIs expose `Tolerance`; its implementation is documented as dense double-precision CPU reference code.
 - Neither module is included in the root build's `usesVectorApi` module set. Their build files do not add `jdk.incubator.vector` compiler or runtime flags.
 - Neither module declares an FFM/native dependency or owns a native memory boundary. Keep these modules portable; any future accelerated/native implementation belongs behind an optional provider or adapter, not in the numerical contracts.
-- The root build currently adds `--enable-native-access=ALL-UNNAMED` to every `Test` and `JavaExec` task. That is broader than these two modules require. A separate repository-wide build audit should scope native access to tasks/modules that actually cross an FFM boundary; this audit does not change that cross-cutting build behavior.
+- The repository-wide native-access setting was removed in PR #2153. The root build now grants `--enable-native-access=ALL-UNNAMED` only to the Metal backend, CUDA kernel bindings, GGUF native converter/bridge, and llama.cpp FFM adapter modules, whose code uses restricted FFM linker/library lookup APIs.
+- Consumer-task audit: `:engine:gguf:aljabr-gguf-java` has the Metal provider on its test runtime classpath, but its current tests exercise provider discovery metadata, fixture-based method-handle binding, or the explicit Metal-disabled path; they do not initialize the real Metal binding. No extra native-access grant is justified for that test task today. If a future integration test initializes Metal (or invokes another restricted native provider), grant native access to that specific test/executable JVM rather than restoring a repository-wide flag.
+- `:engine:gguf:aljabr-gguf-converter-java` is the pure-Java conversion module and is distinct from `:engine:gguf:aljabr-gguf-converter`, which owns the native FFM bridge and remains in the native-access allowlist.
+- Native access is a process-level runtime permission. Applications launched outside these Gradle subproject tasks must still opt in when they load and initialize a restricted FFM provider; the subproject task allowlist does not automatically configure downstream application launchers.
 
 ### Valhalla/value-object candidates
 
