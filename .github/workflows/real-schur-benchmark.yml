@@ -2,6 +2,12 @@ name: Real Schur JMH Benchmark
 
 on:
   workflow_dispatch:
+    inputs:
+      profile_gc:
+        description: 'Enable JMH GC profiler (allocation rate and GC metrics; adds profiler overhead)'
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -27,19 +33,30 @@ jobs:
         shell: bash
         env:
           GRADLE_OPTS: -Xmx3G
+          PROFILE_GC: ${{ inputs.profile_gc }}
         run: |
           set -euo pipefail
-          mkdir -p plugins/ml/aljabr-linear-algebra/build/reports/jmh
-          ./gradlew --no-daemon --stacktrace \
-            :plugins:ml:aljabr-linear-algebra:jmh \
-            -Pjmh.include=RealSchurSolverBenchmark \
-            -Pjmh.result=json \
-            -Pjmh.output=plugins/ml/aljabr-linear-algebra/build/reports/jmh/real-schur.json
+          report_dir=plugins/ml/aljabr-linear-algebra/build/reports/jmh
+          mkdir -p "$report_dir"
+
+          profiler_args=()
+          result_name=real-schur.json
+          if [[ "$PROFILE_GC" == "true" ]]; then
+            profiler_args=(-Pjmh.prof=gc)
+            result_name=real-schur-gc.json
+          fi
+
+          ./gradlew --no-daemon --stacktrace \\
+            :plugins:ml:aljabr-linear-algebra:jmh \\
+            -Pjmh.include=RealSchurSolverBenchmark \\
+            -Pjmh.result=json \\
+            "-Pjmh.output=$report_dir/$result_name" \\
+            "${profiler_args[@]}"
 
       - name: Upload JMH results
         uses: actions/upload-artifact@v4
         with:
           name: real-schur-jmh-results
-          path: plugins/ml/aljabr-linear-algebra/build/reports/jmh/real-schur.json
+          path: plugins/ml/aljabr-linear-algebra/build/reports/jmh/real-schur*.json
           if-no-files-found: error
           retention-days: 30
