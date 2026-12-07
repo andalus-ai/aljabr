@@ -1081,4 +1081,40 @@ class LUDecompositionTest {
         }
     }
 
+
+    @Test void iterativeRefinementQuantifiablyImprovesHilbertSystemSolution() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0},
+                {1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0},
+                {1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0},
+                {1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0, 1.0 / 7.0}
+        });
+        Vector expected = Vector.of(
+                0.1257302210933933,
+                -0.13210486329130189,
+                0.64042265044328206,
+                0.10490011715303971);
+        Vector rightHandSide = matrix.multiply(expected);
+        LUDecomposition decomposition = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0));
+        Vector initialSolution = decomposition.solve(rightHandSide);
+        double initialForwardError = initialSolution.subtract(expected).norm2()
+                / expected.norm2();
+
+        IterativeRefinementResult refined = decomposition
+                .solveRefined(rightHandSide, 5, 1.0e-30);
+        double finalForwardError = refined.solution().subtract(expected).norm2()
+                / expected.norm2();
+
+        assertTrue(refined.iterations() > 0,
+                "the ill-conditioned system must exercise at least one correction");
+        assertTrue(refined.finalBackwardError() < refined.initialBackwardError() * 0.9,
+                "refinement should reduce normwise backward error by at least 10%");
+        assertTrue(refined.finalComponentwiseBackwardError()
+                        < refined.initialComponentwiseBackwardError() * 0.9,
+                "refinement should reduce componentwise backward error by at least 10%");
+        assertTrue(finalForwardError < initialForwardError * 0.9,
+                "refinement should reduce forward solution error by at least 10%");
+    }
+
 }
