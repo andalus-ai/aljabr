@@ -86,6 +86,7 @@ jobs:
               "-Pjmh.output=$report_dir/baseline.json" \\
               "${profiler_args[@]}"
           )
+          cp "$baseline_dir/$report_dir/baseline.json" "$GITHUB_WORKSPACE/$report_dir/baseline.json"
 
       - name: Record comparison metadata
         shell: bash
