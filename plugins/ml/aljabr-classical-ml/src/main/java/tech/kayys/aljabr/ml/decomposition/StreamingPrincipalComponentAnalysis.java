@@ -4,6 +4,7 @@ import java.util.Objects;
 
 import tech.kayys.aljabr.linalg.Vector;
 import tech.kayys.aljabr.ml.statistics.OnlineMultivariateStatistics;
+import tech.kayys.aljabr.numerics.NumericalPrecision;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
@@ -72,7 +73,7 @@ public final class StreamingPrincipalComponentAnalysis {
     public PrincipalComponentAnalysis fitForExplainedVariance(
             double targetVariance, PrincipalComponentAnalysisOptions options) {
         return fitForExplainedVariance(targetVariance, options,
-                tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
+                NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
     }
 
     /** Fits variance-selected streaming PCA with explicit preprocessing and rank tolerance. */
@@ -110,7 +111,7 @@ public final class StreamingPrincipalComponentAnalysis {
      */
     public PrincipalComponentAnalysis fit(int componentCount, PrincipalComponentAnalysisOptions options) {
         return fit(componentCount, options,
-                tech.kayys.aljabr.numerics.NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
+                NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
     }
 
     /** Fits streaming PCA with explicit preprocessing options and rank tolerance. */
