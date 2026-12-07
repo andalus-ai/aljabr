@@ -13,14 +13,14 @@ package tech.kayys.aljabr.linalg;
  * @param dimension number of columns in the original matrix
  * @param threshold absolute algorithm-specific cutoff used for the rank decision
  */
-public record NumericalRankDiagnostics(int rank, int dimension, double threshold) {
+public record NumericalRankDiagnostics(int rank, int dimension, double rankThreshold) {
 
     public NumericalRankDiagnostics {
         if (dimension < 0) throw new IllegalArgumentException("dimension must be non-negative");
         if (rank < 0 || rank > dimension)
             throw new IllegalArgumentException("rank must be between zero and dimension");
-        if (!Double.isFinite(threshold) || threshold < 0.0)
-            throw new IllegalArgumentException("threshold must be finite and non-negative");
+        if (!Double.isFinite(threshold) || rankThreshold < 0.0)
+            throw new IllegalArgumentException("rankThreshold must be finite and non-negative");
     }
 
     /** Dimension of the right null space under the producing tolerance. */
