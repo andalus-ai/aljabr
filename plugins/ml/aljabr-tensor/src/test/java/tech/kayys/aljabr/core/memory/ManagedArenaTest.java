@@ -97,7 +97,7 @@ class ManagedArenaTest {
 
     @Test
     void rejectsNullArena() {
-        assertThrows(NullPointerException.class, () -> new ManagedArena(null));
+        assertThrows(NullPointerException.class, () -> ManagedArena.wrap(null));
     }
 
     @Test
