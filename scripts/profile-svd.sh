@@ -8,7 +8,7 @@
 # Defaults:
 #   dimension=256, shape=tall, output-directory=build/svd-jfr
 #
-# Requires a full JDK (Gradle, jfr) and the repository Gradle wrapper.
+# Requires a full JDK (Gradle, jcmd, jfr) and the repository Gradle wrapper.
 
 set -euo pipefail
 
@@ -19,10 +19,19 @@ DIMENSION="${1:-256}"
 SHAPE="${2:-tall}"
 OUTPUT_DIR="${3:-build/svd-jfr}"
 GRADLEW="${GRADLEW:-./gradlew}"
-JFR_BIN="${JFR_BIN:-jfr}"
+JAVA_HOME_DETECTED="$(java -XshowSettings:properties -version 2>&1 | sed -n 's/^[[:space:]]*java.home = //p' | head -n 1)"
+JCMD_BIN="${JCMD_BIN:-$JAVA_HOME_DETECTED/bin/jcmd}"
+JFR_BIN="${JFR_BIN:-$JAVA_HOME_DETECTED/bin/jfr}"
 
-if ! command -v "$JFR_BIN" >/dev/null 2>&1; then
-  echo "ERROR: '$JFR_BIN' was not found. Run this script with a full JDK on PATH." >&2
+if [[ ! -x "$JCMD_BIN" ]]; then
+  echo "ERROR: JMH's JFR profiler requires jcmd, but it was not found at '$JCMD_BIN'." >&2
+  echo "Use a full JDK and ensure JAVA_HOME points to the JDK used by Gradle." >&2
+  exit 1
+fi
+
+if [[ ! -x "$JFR_BIN" ]]; then
+  echo "ERROR: the JDK jfr tool was not found at '$JFR_BIN'." >&2
+  echo "Use a full JDK and ensure JAVA_HOME points to the JDK used by Gradle." >&2
   exit 1
 fi
 
@@ -62,6 +71,9 @@ METADATA="$OUTPUT_DIR/run-metadata.txt"
   echo "Shape: $SHAPE"
   echo "Dimension: $DIMENSION"
   echo "Spectra: random, ill-conditioned"
+  echo "JDK home: $JAVA_HOME_DETECTED"
+  echo "jcmd: $JCMD_BIN"
+  echo "jfr: $JFR_BIN"
   echo
 } > "$METADATA"
 
@@ -71,6 +83,8 @@ profile_one() {
   local run_log="$OUTPUT_DIR/$spectrum-benchmark.log"
 
   mkdir -p "$profile_dir"
+  local run_marker="$profile_dir/.profile-run-started"
+  touch "$run_marker"
   echo
   echo "==> Profiling shape=$SHAPE dimension=$DIMENSION spectrum=$spectrum"
   echo "    JFR output: $profile_dir"
@@ -82,11 +96,20 @@ profile_one() {
     2>&1 | tee "$run_log"
 
   local recording
-  recording="$(find "$profile_dir" -type f -name '*.jfr' -print | sort | tail -n 1)"
-  if [[ -z "$recording" ]]; then
-    echo "ERROR: JMH completed but no .jfr recording was found under $profile_dir." >&2
+  local recordings
+  recordings="$(find "$profile_dir" -type f -name '*.jfr' -newer "$run_marker" -print | sort)"
+  rm -f "$run_marker"
+  if [[ -z "$recordings" ]]; then
+    echo "ERROR: JMH completed but did not create a new .jfr recording under $profile_dir." >&2
+    echo "JMH's JFR profiler invokes jcmd inside the benchmark JVM. Expected jcmd: $JCMD_BIN" >&2
+    echo "Relevant profiler diagnostics from $run_log:" >&2
+    grep -Ei 'jfr|jcmd|profiler|exception|error|cannot find' "$run_log" | tail -n 60 >&2 || true
     return 1
   fi
+
+  local recording
+  recording="$(printf '%s\\n' "$recordings" | tail -n 1)"
+  echo "Created JFR recording: $recording"
 
   local report_dir="$OUTPUT_DIR/reports/$spectrum"
   mkdir -p "$report_dir"
@@ -122,6 +145,7 @@ Inspect sampled CPU and allocation events:
   $OUTPUT_DIR/reports/ill-conditioned/cpu-and-allocation-events.txt
 
 Open the corresponding .jfr files in Java Mission Control for flame graphs
-and allocation-stack analysis. Share the two .jfr files (or the reports
-directory) to continue hotspot analysis.
+and allocation-stack analysis. Each run must print a "Created JFR recording"
+path above; the script fails rather than reporting success if no new recording
+was produced.
 EOF
