@@ -51,7 +51,7 @@ public final class OnnxModelDescriptorReader implements ModelDescriptorReader {
             extensions.put("onnx.graph_node_count", Integer.toString(graph.operations.size()));
             extensions.put("onnx.graph_initializer_count", Integer.toString(graph.tensors.size()));
             extensions.put("onnx.reader.fidelity", "graph-topology-and-initializer-metadata; attributes-and-non-raw-tensor-values-not-materialized");
-            GraphDescriptor descriptor = new GraphDescriptor(
+            graph.extensions.put("onnx.graph_name", graph.name);\n            if (!graph.doc.isEmpty()) graph.extensions.put("onnx.graph_doc_string", graph.doc);\n            GraphDescriptor descriptor = new GraphDescriptor(
                     graph.name.isBlank() ? "main" : graph.name, graph.values, graph.operations,
                     new GraphSignature(graph.inputs, graph.outputs), List.of(), graph.extensions);
             return new ModelDescriptor(ModelIdentity.of(file.getFileName().toString()),
@@ -68,7 +68,7 @@ public final class OnnxModelDescriptorReader implements ModelDescriptorReader {
         while (in.hasRemaining()) {
             int tag = in.tag();
             switch (tag >>> 3) {
-                case 1 -> g.addNode(parseNode(in.message()));
+                case 1 -> g.pendingNodes.add(parseNode(in.message()));
                 case 2 -> g.name = in.string();
                 case 5 -> g.addTensor(parseTensor(in.message(), file));
                 case 10 -> g.doc = in.string();
@@ -176,7 +176,7 @@ public final class OnnxModelDescriptorReader implements ModelDescriptorReader {
         String name="",doc="";
         final List<TensorDescriptor> tensors=new ArrayList<>();
         final List<GraphValue> values=new ArrayList<>();
-        final List<OperationDescriptor> operations=new ArrayList<>();
+        final List<OperationDescriptor> operations=new ArrayList<>();\n        final List<NodeData> pendingNodes=new ArrayList<>();
         final Map<String,String> inputs=new LinkedHashMap<>(),outputs=new LinkedHashMap<>(),extensions=new LinkedHashMap<>();
         final Map<String,TensorType> types=new LinkedHashMap<>();
         final Set<String> valueIds=new HashSet<>();
@@ -213,7 +213,7 @@ public final class OnnxModelDescriptorReader implements ModelDescriptorReader {
             String id=n.name.isBlank()?"node_"+operations.size():n.name+"#"+operations.size();
             operations.add(new OperationDescriptor(id,n.op.isBlank()?"onnx.unknown":n.op,ins,outs,Map.of(),ext));
         }
-        void finish() { for(var e:types.entrySet()) addValue(e.getKey(),e.getValue(),""); }
+        void finish() { for(NodeData node:pendingNodes) addNode(node); for(var e:types.entrySet()) addValue(e.getKey(),e.getValue(),""); }
     }
     private static final class TensorData {
         String name="",doc="",container=""; int type; long rawOffset=-1,rawLength;
