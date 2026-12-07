@@ -65,6 +65,43 @@ class LeastSquaresVectorSolutionContractTest {
         assertEquals(directSvd, svd.residualNorm(), 1.0e-12);
     }
 
+    @Test
+    void factorizationRankDiagnosticsShareShapeWithoutErasingThresholdSemantics() {
+        Matrix fullRank = Matrix.of(new double[][]{
+                {1.0, 0.0}, {1.0, 1.0}, {1.0, 2.0}
+        });
+        Matrix rankDeficient = Matrix.of(new double[][]{
+                {1.0, 2.0}, {2.0, 4.0}, {3.0, 6.0}
+        });
+
+        NumericalRankDiagnostics qr = QRDecomposition.factor(fullRank).rankDiagnostics();
+        NumericalRankDiagnostics pivoted = PivotedQRDecomposition.factor(rankDeficient).rankDiagnostics();
+        NumericalRankDiagnostics svd = SingularValueDecomposition.factor(rankDeficient).rankDiagnostics();
+
+        assertEquals(2, qr.rank());
+        assertEquals(2, qr.dimension());
+        assertEquals(0, qr.nullity());
+        assertTrue(qr.isFullColumnRank());
+
+        assertEquals(1, pivoted.rank());
+        assertEquals(2, pivoted.dimension());
+        assertEquals(1, pivoted.nullity());
+        assertFalse(pivoted.isFullColumnRank());
+
+        assertEquals(1, svd.rank());
+        assertEquals(2, svd.dimension());
+        assertEquals(1, svd.nullity());
+        assertFalse(svd.isFullColumnRank());
+
+        assertEquals(PivotedQRDecomposition.factor(rankDeficient).rankThreshold(),
+                pivoted.threshold());
+        assertEquals(SingularValueDecomposition.factor(rankDeficient).rankThreshold(),
+                svd.threshold());
+        assertTrue(qr.threshold() >= 0.0);
+        assertTrue(pivoted.threshold() >= 0.0);
+        assertTrue(svd.threshold() >= 0.0);
+    }
+
     private static void assertVectorEquals(Vector expected, Vector actual, double tolerance) {
         assertEquals(expected.size(), actual.size());
         for (int i = 0; i < expected.size(); i++)
