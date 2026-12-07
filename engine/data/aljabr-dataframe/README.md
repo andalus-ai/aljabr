@@ -42,6 +42,17 @@ var normalized = frame.replace("label", "unknown", null);
 - `dropNulls()` checks all columns; supplying a subset checks only those columns.
 - `fillNull` replaces nulls in one column; `replace` supports null or non-null targets and replacements.
 - Transformations preserve column order, logical types, and primitive-backed storage. Replacement values must use the column's exact boxed Java type.
+## Distinct values and frequency counts
+
+```java
+var uniqueRows = frame.distinct();
+var uniqueCustomers = frame.dropDuplicates("customer_id");
+var labelFrequency = frame.valueCounts("label");
+```
+
+- Distinct and duplicate removal retain the first occurrence and preserve input order.
+- Multi-column keys are supported; null values form valid key components and compare equal.
+- `valueCounts` includes null as a value, preserves first-seen order and the source column's logical type, and returns an INT64 `count` column.
 
 ## Example
 
