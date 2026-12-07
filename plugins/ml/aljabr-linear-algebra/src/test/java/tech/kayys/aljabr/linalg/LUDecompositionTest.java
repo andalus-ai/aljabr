@@ -712,10 +712,13 @@ class LUDecompositionTest {
 
         assertEquals(1, decomposition.permutation()[0],
                 "the larger non-zero scaled pivot must win even when both quotients underflow");
-        double expectedMultiplier = matrix.get(0, 0) / matrix.get(1, 0);
-        assertEquals(expectedMultiplier, decomposition.lowerFactor().get(1, 0),
-                Math.abs(expectedMultiplier) * 2.0e-5,
-                "subnormal pivot division is subject to input quantization");
+        int[] permutation = decomposition.permutation();
+        int originalRowZeroPosition = 0;
+        while (permutation[originalRowZeroPosition] != 0) {
+            originalRowZeroPosition++;
+        }
+        assertEquals(matrix.get(0, 0) / matrix.get(1, 0),
+                decomposition.lowerFactor().get(originalRowZeroPosition, 0), 0.0);
         assertTrue(Double.isFinite(decomposition.upperFactor().get(0, 2)));
     }
 
@@ -1105,8 +1108,10 @@ class LUDecompositionTest {
         int size = 6;
         double[][] values = new double[size][size];
         double[] expectedValues = new double[size];
+        // The signed basis vector makes the right-hand side a known Hilbert
+        // column while retaining the system's severe conditioning.
+        expectedValues[3] = -1.0;
         for (int row = 0; row < size; row++) {
-            expectedValues[row] = (row % 2 == 0 ? 1.0 : -1.0) * (row + 1.0);
             for (int column = 0; column < size; column++) {
                 values[row][column] = 1.0 / (row + column + 1.0);
             }
