@@ -57,6 +57,8 @@ subprojects {
     val mockitoJupiterVersion = "5.14.2"
 
     java {
+        // Supported build/toolchain baseline: JDK 25. Raise only after the
+        // wrapper and all applied plugins officially support the new JDK.
         toolchain {
             languageVersion.set(JavaLanguageVersion.of(25))
         }
