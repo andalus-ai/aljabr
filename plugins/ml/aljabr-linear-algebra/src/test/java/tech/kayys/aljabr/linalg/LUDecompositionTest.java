@@ -712,7 +712,8 @@ class LUDecompositionTest {
 
         assertEquals(1, decomposition.permutation()[0],
                 "the larger non-zero scaled pivot must win even when both quotients underflow");
-        assertEquals(1.0e-10, decomposition.lowerFactor().get(1, 0), 1.0e-25);
+        assertEquals(matrix.get(0, 0) / matrix.get(1, 0),
+                decomposition.lowerFactor().get(1, 0), 0.0);
         assertTrue(Double.isFinite(decomposition.upperFactor().get(0, 2)));
     }
 

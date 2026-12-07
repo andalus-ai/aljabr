@@ -53,16 +53,24 @@ public final class LUDecomposition {
             int best = column;
             double bestMagnitude = Math.abs(lu[column][column]);
             double bestRatio = scaledPivotRatio(bestMagnitude, rowScales[column]);
-            double bestLogRatio = scaledPivotLogRatio(bestMagnitude, rowScales[column]);
+            double bestLogRatio = requiresLogPivotTieBreak(bestRatio)
+                    ? scaledPivotLogRatio(bestMagnitude, rowScales[column])
+                    : Double.NEGATIVE_INFINITY;
             for (int row = column + 1; row < n; row++) {
                 double magnitude = Math.abs(lu[row][column]);
                 double ratio = scaledPivotRatio(magnitude, rowScales[row]);
-                if (ratio > bestRatio
-                        || (ratio == bestRatio
-                                && scaledPivotLogRatio(magnitude, rowScales[row]) > bestLogRatio)) {
+                if (ratio > bestRatio) {
                     bestRatio = ratio;
-                    bestLogRatio = scaledPivotLogRatio(magnitude, rowScales[row]);
+                    bestLogRatio = requiresLogPivotTieBreak(ratio)
+                            ? scaledPivotLogRatio(magnitude, rowScales[row])
+                            : Double.NEGATIVE_INFINITY;
                     best = row;
+                } else if (ratio == bestRatio && requiresLogPivotTieBreak(ratio)) {
+                    double logRatio = scaledPivotLogRatio(magnitude, rowScales[row]);
+                    if (logRatio > bestLogRatio) {
+                        bestLogRatio = logRatio;
+                        best = row;
+                    }
                 }
             }
             double largest = Math.abs(lu[best][column]);
@@ -92,6 +100,11 @@ public final class LUDecomposition {
     /** Forms the ordinary scaled pivot ratio when it is representable. */
     private static double scaledPivotRatio(double pivotMagnitude, double rowScale) {
         return rowScale == 0.0 ? 0.0 : pivotMagnitude / rowScale;
+    }
+
+    /** Logarithmic comparison is reserved for ratios lost to underflow or overflow. */
+    private static boolean requiresLogPivotTieBreak(double ratio) {
+        return ratio == 0.0 || ratio == Double.POSITIVE_INFINITY;
     }
 
     /**
