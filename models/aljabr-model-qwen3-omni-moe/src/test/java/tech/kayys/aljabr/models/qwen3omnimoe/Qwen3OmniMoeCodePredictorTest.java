@@ -41,6 +41,39 @@ class Qwen3OmniMoeCodePredictorTest {
     }
 
     @Test
+    void constructsAndRunsPredictorFromMappedCheckpointTensors() {
+        try (CpuBackend backend = new CpuBackend()) {
+            Qwen3OmniMoeConfig.TalkerConfig config = talkerConfig();
+            Qwen3OmniMoeCodePredictorCheckpointMapper mapper =
+                    new Qwen3OmniMoeCodePredictorCheckpointMapper();
+            Map<String, Tensor> checkpoint = new LinkedHashMap<>();
+            mapper.expectedTensors(config).forEach((name, spec) -> {
+                long[] shape = new long[spec.shape().length];
+                int[] dimensions = spec.shape();
+                for (int axis = 0; axis < dimensions.length; axis++) {
+                    shape[axis] = dimensions[axis];
+                }
+                checkpoint.put(name, TensorFactory.zeros(backend, shape));
+            });
+
+            Map<String, Tensor> parameters = mapper.mapParameters(config, checkpoint);
+            Qwen3OmniMoeCodePredictor predictor =
+                    new Qwen3OmniMoeCodePredictor(config, parameters);
+            try (predictor;
+                 Tensor input = TensorFactory.zeros(backend, 2, 4);
+                 Tensor hidden = predictor.forward(input);
+                 Tensor logits = predictor.logits(0, hidden)) {
+                assertEquals(2, predictor.residualCodebookCount());
+                assertArrayEquals(new long[]{2, 4}, hidden.shape().dims());
+                assertArrayEquals(new long[]{2, 5}, logits.shape().dims());
+                for (float value : logits.toFloatArray()) {
+                    assertTrue(Float.isFinite(value));
+                }
+            }
+        }
+    }
+
+    @Test
     void rejectsInvalidResidualGroupAndCheckpointShape() {
         try (CpuBackend backend = new CpuBackend()) {
             Map<String, Tensor> parameters = parameters(backend);
