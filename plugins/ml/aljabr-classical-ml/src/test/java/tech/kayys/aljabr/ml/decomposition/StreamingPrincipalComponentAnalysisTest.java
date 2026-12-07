@@ -92,6 +92,42 @@ class StreamingPrincipalComponentAnalysisTest {
     }
 
     @Test
+    void explicitRankToleranceMatchesBatchAndStreamingDiagnostics() {
+        double[][] values = {
+                {1.0, 0.0}, {-1.0, 0.0}, {0.0, 1.0e-5}, {0.0, -1.0e-5}
+        };
+        Matrix observations = Matrix.of(values);
+        tech.kayys.aljabr.numerics.Tolerance tolerance =
+                new tech.kayys.aljabr.numerics.Tolerance(1.0e-3, 0.0);
+        PrincipalComponentAnalysis batch = PrincipalComponentAnalysis.fit(
+                observations, 2, tolerance);
+        PrincipalComponentAnalysis streaming = new StreamingPrincipalComponentAnalysis(2)
+                .addAll(values).fit(2, tolerance);
+
+        assertEquals(1, batch.diagnostics().numericalRank());
+        assertEquals(batch.diagnostics().numericalRank(), streaming.diagnostics().numericalRank());
+        assertEquals(batch.diagnostics().rankThreshold(),
+                streaming.diagnostics().rankThreshold(), 1.0e-12);
+        assertEquals(batch.diagnostics().rankDeficient(), streaming.diagnostics().rankDeficient());
+        assertEquals(batch.diagnostics().effectiveConditionNumber(),
+                streaming.diagnostics().effectiveConditionNumber(), 1.0e-8);
+    }
+
+    @Test
+    void varianceSelectionSupportsExplicitRankTolerance() {
+        double[][] values = {
+                {1.0, 0.0}, {-1.0, 0.0}, {0.0, 1.0e-5}, {0.0, -1.0e-5}
+        };
+        tech.kayys.aljabr.numerics.Tolerance tolerance =
+                new tech.kayys.aljabr.numerics.Tolerance(1.0e-3, 0.0);
+        PrincipalComponentAnalysis selected = new StreamingPrincipalComponentAnalysis(2)
+                .addAll(values).fitForExplainedVariance(
+                        0.9, PrincipalComponentAnalysisOptions.defaults(), tolerance);
+        assertEquals(1, selected.components().columns());
+        assertTrue(selected.totalExplainedVarianceRatio() >= 0.9);
+    }
+
+    @Test
     void preprocessingOptionsMatchBatchPca() {
         double[][] values = {
                 {0.0, 0.0}, {1.0, 100.0}, {2.0, 0.0}, {3.0, -100.0},
