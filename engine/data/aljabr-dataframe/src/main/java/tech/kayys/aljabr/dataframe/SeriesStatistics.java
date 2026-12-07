@@ -65,7 +65,9 @@ public record SeriesStatistics(
                     Optional.empty(), Optional.empty(), OptionalDouble.empty(), OptionalDouble.empty());
         }
 
-        Number sum = series.dataType() == DataType.INT64 ? Long.valueOf(integerSum) : Double.valueOf(floatingSum.value());
+        Number sum;
+        if (series.dataType() == DataType.INT64) sum = Long.valueOf(integerSum);
+        else sum = Double.valueOf(floatingSum.value());
         OptionalDouble population = OptionalDouble.of(squaredDeviations / count);
         OptionalDouble sample = count > 1
                 ? OptionalDouble.of(squaredDeviations / (count - 1))
