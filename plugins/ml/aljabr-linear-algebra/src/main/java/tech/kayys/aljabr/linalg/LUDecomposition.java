@@ -785,7 +785,7 @@ public final class LUDecomposition {
 
             double compensatedResidual = sum + correction;
             boolean severeCancellation = absoluteMagnitudeSum > 0.0
-                    && Math.abs(compensatedResidual) / absoluteMagnitudeSum <= 1.0e-12;
+                    && Math.abs(compensatedResidual) / absoluteMagnitudeSum <= 1.0e-8;
             if (exactFallbackRequired || severeCancellation || !Double.isFinite(compensatedResidual)) {
                 // Recompute rows exactly when products overflow or cancellation
                 // has erased more than twelve decimal digits of the dot product.
