@@ -49,6 +49,39 @@ class ManagedArenaTest {
     }
 
     @Test
+    void exposesOneUnderlyingArenaThroughBothAccessors() {
+        ManagedArena managed = ManagedArena.create();
+        try {
+            assertSame(managed.arena(), managed.raw());
+        } finally {
+            managed.close();
+        }
+    }
+
+    @Test
+    void wrappedArenaAlreadyClosedByExternalOwnerCanStillBeReleased() {
+        Arena external = Arena.ofShared();
+        ManagedArena managed = ManagedArena.wrap(external);
+        external.close();
+
+        assertFalse(managed.isOpen());
+        assertThrows(IllegalStateException.class, () -> managed.allocate(1));
+        managed.close();
+        assertEquals(0, managed.refCount());
+    }
+
+    @Test
+    void confinedFactoryPreservesArenaThreadConfinement() {
+        ManagedArena managed = ManagedArena.ofConfined();
+        try {
+            var segment = managed.allocate(8);
+            assertTrue(segment.scope().isAlive());
+        } finally {
+            managed.close();
+        }
+    }
+
+    @Test
     void concurrentRetainsAndReleasesPreserveOwnerReference() throws Exception {
         ManagedArena managed = ManagedArena.create();
         int workers = 8;
