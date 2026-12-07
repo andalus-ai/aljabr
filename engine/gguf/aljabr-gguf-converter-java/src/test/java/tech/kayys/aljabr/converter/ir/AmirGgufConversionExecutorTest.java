@@ -212,6 +212,18 @@ class AmirGgufConversionExecutorTest {
         assertEquals(model.graphCollection(), restored.graphCollection());
         assertEquals(model.assetCollection(), restored.assetCollection());
         assertEquals(model.componentCollection(), restored.componentCollection());
+
+        Path restoredSafetensors = temporaryDirectory.resolve("model-layers-roundtrip.safetensors");
+        SafetensorsTargetCapability capability = new SafetensorsTargetCapability();
+        var reversePlan = new ConversionPlan(restored.identity(), "gguf", "safetensors",
+                capability.assess(restored), capability.planTransformations(restored));
+        new AmirGgufToSafetensorsConversionExecutor().execute(
+                restored, reversePlan, ConversionRequest.to(restoredSafetensors.toUri()));
+
+        ModelDescriptor restoredFromSafetensors = new AmirModelDescriptorReader().read(restoredSafetensors);
+        assertEquals(model.graphCollection(), restoredFromSafetensors.graphCollection());
+        assertEquals(model.assetCollection(), restoredFromSafetensors.assetCollection());
+        assertEquals(model.componentCollection(), restoredFromSafetensors.componentCollection());
     }
 
     @Test
