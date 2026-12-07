@@ -34,7 +34,6 @@ public final class Qwen3OmniMoeSafetensorBindings {
                     "checkpoint tensor count cannot be smaller than supplied tensor views");
         }
 
-        Map<String, Qwen3OmniMoeAudioMetadata> unused = Map.of();
         Map<String, Qwen3OmniMoeCodePredictorCheckpointMapper.TensorMetadata> metadata =
                 new LinkedHashMap<>();
         for (Map.Entry<String, SafetensorTensor> entry : tensors.entrySet()) {
@@ -44,7 +43,7 @@ public final class Qwen3OmniMoeSafetensorBindings {
                         + "' does not match tensor name '" + tensor.name() + "'");
             }
             metadata.put(entry.getKey(),
-                    new Qwen3OmniMoeCodePredictorCheckpointMapper.TensorMetadata(
+                    new tech.kayys.aljabr.models.qwen3omnimoe.Qwen3OmniMoeAudioConv2dCheckpointMapper.TensorMetadata(
                             tensor.dtype().jsonName(), tensor.shape()));
         }
 
