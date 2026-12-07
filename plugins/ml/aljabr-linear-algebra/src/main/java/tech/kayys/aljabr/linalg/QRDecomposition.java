@@ -184,6 +184,16 @@ public final class QRDecomposition {
      * @return the least-squares solution with {@code columns} rows
      */
     public Matrix solveLeastSquares(Matrix rightHandSides) {
+        return solveLeastSquaresWithDiagnostics(rightHandSides).solution();
+    }
+
+    /**
+     * Solves a full-column-rank least-squares problem for multiple right-hand
+     * sides and reports residual norms and a QR diagonal-spread indicator.
+     * The residuals are obtained from the orthogonal complement after applying
+     * the stored Householder reflectors; Q is not materialized.
+     */
+    public LeastSquaresMatrixResult solveLeastSquaresWithDiagnostics(Matrix rightHandSides) {
         Objects.requireNonNull(rightHandSides, "rightHandSides");
         if (rightHandSides.rows() != rows)
             throw new IllegalArgumentException("right-hand side row count must equal matrix row count");
@@ -205,7 +215,6 @@ public final class QRDecomposition {
             }
         }
 
-        // Solve R*X = (Q^T*B)[0:columns, :] for all RHS columns.
         double[][] solution = new double[columns][rightHandSideCount];
         for (int row = columns - 1; row >= 0; row--) {
             if (Math.abs(qr[row][row]) <= threshold)
@@ -219,7 +228,15 @@ public final class QRDecomposition {
                 solution[row][column] = solved;
             }
         }
-        return Matrix.of(solution);
+
+        double[] residualNorms = new double[rightHandSideCount];
+        for (int column = 0; column < rightHandSideCount; column++) {
+            StableNorm residualNorm = new StableNorm();
+            for (int row = columns; row < rows; row++) residualNorm.add(transformed[row][column]);
+            residualNorms[column] = residualNorm.value();
+        }
+        return new LeastSquaresMatrixResult(
+                Matrix.of(solution), residualNorms, columns, diagonalConditionEstimate());
     }
 
     /** Solves the full-column-rank least-squares problem min ||A*x-b||_2. */
