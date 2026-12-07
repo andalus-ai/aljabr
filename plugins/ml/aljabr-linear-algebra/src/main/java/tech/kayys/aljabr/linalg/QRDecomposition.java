@@ -78,19 +78,36 @@ public final class QRDecomposition {
     }
 
     /**
-     * Returns max(|R(i,i)|)/min(|R(i,i)|) for the triangular factor.
-     * This inexpensive diagonal ratio is a conditioning indicator, not a
-     * rigorous estimate of the spectral condition number of the original matrix.
+     * Largest absolute diagonal entry of the triangular factor R.
+     *
+     * <p>For non-pivoted QR this is a scale diagnostic, not a rank-revealing
+     * pivot statistic.</p>
+     */
+    public double largestDiagonalMagnitude() {
+        double largest = 0.0;
+        for (int i = 0; i < columns; i++)
+            largest = Math.max(largest, Math.abs(qr[i][i]));
+        return largest;
+    }
+
+    /** Smallest absolute diagonal entry of the triangular factor R. */
+    public double smallestDiagonalMagnitude() {
+        double smallest = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < columns; i++)
+            smallest = Math.min(smallest, Math.abs(qr[i][i]));
+        return smallest;
+    }
+
+    /**
+     * Returns {@code largestDiagonalMagnitude()/smallestDiagonalMagnitude()}.
+     *
+     * <p>This inexpensive diagonal-spread indicator is not a condition number
+     * or a guaranteed bound for the spectral condition number of A: the
+     * off-diagonal entries of R also affect conditioning. Use SVD when a
+     * spectral condition number is required.</p>
      */
     public double diagonalConditionEstimate() {
-        double largest = 0.0;
-        double smallest = Double.POSITIVE_INFINITY;
-        for (int i = 0; i < columns; i++) {
-            double diagonal = Math.abs(qr[i][i]);
-            largest = Math.max(largest, diagonal);
-            smallest = Math.min(smallest, diagonal);
-        }
-        return largest / smallest;
+        return largestDiagonalMagnitude() / smallestDiagonalMagnitude();
     }
 
     public Matrix r() {

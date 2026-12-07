@@ -436,6 +436,8 @@ class SingularValueDecompositionTest {
         assertEquals(2, full.rank());
         assertTrue(full.isFullRank());
         assertEquals(4.0e-12, full.rankThreshold(), 1.0e-24);
+        assertEquals(4.0, full.largestRetainedSingularValue(), 1.0e-12);
+        assertEquals(2.0, full.smallestRetainedSingularValue(), 1.0e-12);
         assertEquals(2.0, full.conditionNumber(), 1.0e-12);
         assertEquals(2.0, full.effectiveConditionNumber(), 1.0e-12);
         assertEquals(0, full.nullity());
@@ -449,6 +451,8 @@ class SingularValueDecompositionTest {
         assertFalse(deficient.isFullRank());
         assertEquals(1, deficient.nullity());
         assertTrue(Double.isInfinite(deficient.conditionNumber()));
+        assertEquals(4.0, deficient.largestRetainedSingularValue(), 1.0e-12);
+        assertEquals(4.0, deficient.smallestRetainedSingularValue(), 1.0e-12);
         assertEquals(1.0, deficient.effectiveConditionNumber(), 1.0e-12);
     }
 
@@ -459,6 +463,8 @@ class SingularValueDecompositionTest {
         assertEquals(3, zero.nullity());
         assertFalse(zero.isFullRank());
         assertTrue(Double.isInfinite(zero.conditionNumber()));
+        assertEquals(0.0, zero.largestRetainedSingularValue());
+        assertEquals(0.0, zero.smallestRetainedSingularValue());
         assertTrue(Double.isInfinite(zero.effectiveConditionNumber()));
     }
 

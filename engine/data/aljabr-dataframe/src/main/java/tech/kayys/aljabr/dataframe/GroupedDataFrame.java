@@ -2,7 +2,6 @@ package tech.kayys.aljabr.dataframe;
 
 import java.util.ArrayList;
 import java.util.BitSet;
-import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -122,12 +121,8 @@ public final class GroupedDataFrame {
 
     private List<Group> buildGroups() {
         Map<List<Object>, Group> ordered = new LinkedHashMap<>();
-        Series[] keys = new Series[keyColumns.length];
-        for (int i = 0; i < keyColumns.length; i++) keys[i] = source.column(keyColumns[i]);
         for (int row = 0; row < source.rowCount(); row++) {
-            List<Object> key = new ArrayList<>(keys.length);
-            for (Series series : keys) key.add(series.get(row));
-            List<Object> stableKey = Collections.unmodifiableList(key);
+            List<Object> stableKey = RowKey.of(source, keyColumns, row);
             ordered.computeIfAbsent(stableKey, ignored -> new Group()).add(row);
         }
         return List.copyOf(ordered.values());

@@ -214,6 +214,21 @@ class QRDecompositionTest {
     }
 
     @Test
+    void exposesIndividualDiagonalMagnitudesForConditioningDiagnostics() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {8.0, 0.0},
+                {0.0, 2.0},
+                {0.0, 0.0}
+        });
+
+        QRDecomposition decomposition = QRDecomposition.factor(matrix);
+
+        assertEquals(8.0, decomposition.largestDiagonalMagnitude(), 1.0e-12);
+        assertEquals(2.0, decomposition.smallestDiagonalMagnitude(), 1.0e-12);
+        assertEquals(4.0, decomposition.diagonalConditionEstimate(), 1.0e-12);
+    }
+
+    @Test
     void diagonalConditionIndicatorReflectsTriangularDiagonalSpread() {
         Matrix matrix = Matrix.of(new double[][]{
                 {1.0e6, 0.0},

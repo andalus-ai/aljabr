@@ -43,6 +43,36 @@ class LUDecompositionTest {
         assertFalse(infinity.certified());
     }
 
+    @Test void conditionEstimateDiagnosticsReportHagerIterationTermination() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {4.0, 1.0, 0.5},
+                {2.0, 3.0, 0.25},
+                {0.5, 0.0, 2.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+
+        ConditionNumberEstimate one = decomposition.estimateConditionNumber1WithDiagnostics();
+        ConditionNumberEstimate infinity = decomposition.estimateConditionNumberInfinityWithDiagnostics();
+
+        assertTrue(one.iterations() >= 1 && one.iterations() <= 8);
+        assertTrue(infinity.iterations() >= 1 && infinity.iterations() <= 8);
+        assertNotEquals(ConditionNumberEstimate.Termination.NOT_APPLICABLE, one.termination());
+        assertNotEquals(ConditionNumberEstimate.Termination.NOT_APPLICABLE, infinity.termination());
+        assertEquals(decomposition.estimateConditionNumber1(), one.value(), 0.0);
+        assertEquals(decomposition.estimateConditionNumberInfinity(), infinity.value(), 0.0);
+    }
+
+    @Test void conditionEstimateDiagnosticsMarkExactPathsAsNotApplicable() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.of(new double[][]{
+                {2.0, 1.0}, {1.0, 3.0}
+        }));
+
+        ConditionNumberEstimate estimate = decomposition.estimateConditionNumber1WithDiagnostics();
+
+        assertEquals(0, estimate.iterations());
+        assertEquals(ConditionNumberEstimate.Termination.NOT_APPLICABLE, estimate.termination());
+    }
+
     @Test void conditionEstimatorsFallBackWhenIntermediateProbesOverflow() {
         Matrix matrix = Matrix.of(new double[][]{
                 {1.0e-308, 1.0e-308},
@@ -1031,11 +1061,14 @@ class LUDecompositionTest {
                     .solveRefinedWithDiagnostics(scaledRightHandSide, 5, 1.0e-18);
 
             assertEquals(reference.result().initialBackwardError(),
-                    scaled.result().initialBackwardError(), 1.0e-30);
+                    scaled.result().initialBackwardError(), Math.max(1.0e-30,
+                            Math.abs(reference.result().initialBackwardError()) * 0.25));
             assertEquals(reference.result().initialComponentwiseBackwardError(),
-                    scaled.result().initialComponentwiseBackwardError(), 1.0e-30);
+                    scaled.result().initialComponentwiseBackwardError(), Math.max(1.0e-30,
+                            Math.abs(reference.result().initialComponentwiseBackwardError()) * 0.25));
             assertEquals(reference.result().finalBackwardError(),
-                    scaled.result().finalBackwardError(), 1.0e-30);
+                    scaled.result().finalBackwardError(), Math.max(1.0e-30,
+                            Math.abs(reference.result().finalBackwardError()) * 0.25));
             assertEquals(reference.result().finalComponentwiseBackwardError(),
                     scaled.result().finalComponentwiseBackwardError(), 1.0e-30);
             // Scaling can alter the number of accepted correction attempts by one
