@@ -51,13 +51,17 @@ public final class LUDecomposition {
 
         for (int column = 0; column < n; column++) {
             int best = column;
-            double bestLogRatio = scaledPivotLogRatio(
-                    Math.abs(lu[column][column]), rowScales[column]);
+            double bestMagnitude = Math.abs(lu[column][column]);
+            double bestRatio = scaledPivotRatio(bestMagnitude, rowScales[column]);
+            double bestLogRatio = scaledPivotLogRatio(bestMagnitude, rowScales[column]);
             for (int row = column + 1; row < n; row++) {
-                double logRatio = scaledPivotLogRatio(
-                        Math.abs(lu[row][column]), rowScales[row]);
-                if (logRatio > bestLogRatio) {
-                    bestLogRatio = logRatio;
+                double magnitude = Math.abs(lu[row][column]);
+                double ratio = scaledPivotRatio(magnitude, rowScales[row]);
+                if (ratio > bestRatio
+                        || (ratio == bestRatio
+                                && scaledPivotLogRatio(magnitude, rowScales[row]) > bestLogRatio)) {
+                    bestRatio = ratio;
+                    bestLogRatio = scaledPivotLogRatio(magnitude, rowScales[row]);
                     best = row;
                 }
             }
@@ -85,10 +89,16 @@ public final class LUDecomposition {
         return new LUDecomposition(lu, pivot, sign, logMatrixNormOne, matrix);
     }
 
+    /** Forms the ordinary scaled pivot ratio when it is representable. */
+    private static double scaledPivotRatio(double pivotMagnitude, double rowScale) {
+        return rowScale == 0.0 ? 0.0 : pivotMagnitude / rowScale;
+    }
+
     /**
-     * Returns the logarithm of a scaled pivot ratio without forming the ratio.
-     * Direct division can underflow distinct, non-zero candidates to the same
-     * zero value when row scales differ by more than the double range.
+     * Returns a logarithmic tie-breaker for scaled pivot ratios.
+     * Direct division remains the fast and more precise primary comparison;
+     * this fallback distinguishes non-zero ratios that both underflow to zero
+     * (and ratios that both overflow to infinity).
      */
     private static double scaledPivotLogRatio(double pivotMagnitude, double rowScale) {
         if (pivotMagnitude == 0.0 || rowScale == 0.0)
