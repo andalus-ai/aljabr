@@ -62,7 +62,7 @@ class StableDiffusionUNetFactoryTest {
 
             Tensor prediction = model.forward(sample, timestep, context);
             try {
-                assertThat(prediction.shape().toArray()).containsExactly(1L, 4L, 8L, 8L);
+                assertThat(prediction.shape().dims()).containsExactly(1L, 4L, 8L, 8L);
             } finally {
                 prediction.release();
             }
