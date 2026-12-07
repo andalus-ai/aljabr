@@ -26,5 +26,7 @@ public interface LeastSquaresMatrixSolution {
     double conditionEstimate();
 
     /** Typed interpretation of {@link #conditionEstimate()}. */
-    ConditioningEstimate conditioning();
+    default ConditioningEstimate conditioning() {
+        return ConditioningEstimate.unspecified(conditionEstimate());
+    }
 }
