@@ -533,6 +533,33 @@ class LUDecompositionTest {
         assertEquals(0.0, reconstructed.get(1, 1), 1e-12);
     }
 
+    @Test void matrixRightHandSideSolveMatchesIndependentVectorSolvesWithPivoting() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {0.0, 2.0, 1.0},
+                {3.0, 1.0, -1.0},
+                {1.0, -2.0, 4.0}
+        });
+        double[][] rhsValues = new double[3][8];
+        for (int row = 0; row < rhsValues.length; row++) {
+            for (int column = 0; column < rhsValues[row].length; column++)
+                rhsValues[row][column] = (row + 1.0) * (column - 2.5);
+        }
+        Matrix rightHandSides = Matrix.of(rhsValues);
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+
+        Matrix actual = decomposition.solve(rightHandSides);
+
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            Vector rhs = Vector.of(
+                    rightHandSides.get(0, column),
+                    rightHandSides.get(1, column),
+                    rightHandSides.get(2, column));
+            Vector expected = decomposition.solve(rhs);
+            for (int row = 0; row < matrix.rows(); row++)
+                assertEquals(expected.get(row), actual.get(row, column), 0.0);
+        }
+    }
+
     @Test void rejectsSingularAndNonsquareMatrices() {
         assertThrows(SingularMatrixException.class,
                 () -> LUDecomposition.factor(Matrix.of(new double[][]{{1, 2}, {2, 4}})));
