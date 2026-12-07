@@ -28,6 +28,15 @@ public final class Qwen3OmniMoeCodePredictorGenerator {
     }
 
     /**
+     * Generates all codec groups from one validated Talker frame output.
+     * The frame and its tensors remain borrowed; this method does not close them.
+     */
+    public int[] generate(Qwen3OmniMoeTalkerFrameOutput frame, CodePredictorSampler sampler) {
+        Objects.requireNonNull(frame, "frame");
+        return generate(frame.layer0Code(), frame.layer0Embedding(), frame.finalHiddenState(), sampler);
+    }
+
+    /**
      * Generates code groups 1..G-1 for one audio frame.
      *
      * @param layer0Code code already produced by the Talker codec head
