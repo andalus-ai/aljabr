@@ -54,16 +54,18 @@ public final class StableDiffusionUNetFactory {
                     "the current Stable Diffusion ResNet implementation requires normNumGroups=32");
         }
 
+        StableDiffusionUNetExecutionPlan executionPlan =
+                StableDiffusionUNetExecutionPlan.from(config);
         int firstChannels = config.blockOutChannels().getFirst();
         Conv2d inputProjection = new Conv2d(
                 backend, config.inChannels(), firstChannels, CONV_KERNEL, 1, CONV_PADDING);
 
         List<StableDiffusionDownBlock2D> downBlocks = createDownBlocks(
-                backend, config, attentionFactory);
+                backend, config, executionPlan, attentionFactory);
         StableDiffusionMidBlock2D midBlock = createMidBlock(
-                backend, config, attentionFactory);
+                backend, config, executionPlan, attentionFactory);
         List<StableDiffusionUpBlock2D> upBlocks = createUpBlocks(
-                backend, config, attentionFactory);
+                backend, config, executionPlan, attentionFactory);
 
         int finalChannels = config.blockOutChannels().getFirst();
         GroupNorm outputNorm = new GroupNorm(
@@ -97,21 +99,21 @@ public final class StableDiffusionUNetFactory {
     private static List<StableDiffusionDownBlock2D> createDownBlocks(
             ComputeBackend backend,
             StableDiffusionUNetConfig config,
+            StableDiffusionUNetExecutionPlan executionPlan,
             UNetAttentionFactory attentionFactory) {
-        List<StableDiffusionDownBlock2D> blocks = new ArrayList<>(config.stageCount());
-        for (StableDiffusionUNetConfig.DownStage stage : config.downStages()) {
-            int inChannels = stage.index() == 0
-                    ? config.blockOutChannels().getFirst()
-                    : config.blockOutChannels().get(stage.index() - 1);
-            boolean crossAttention = stage.type()
-                    == StableDiffusionUNetConfig.DownBlockType.CROSS_ATTENTION;
+        List<StableDiffusionDownBlock2D> blocks =
+                new ArrayList<>(executionPlan.downStages().size());
+        for (StableDiffusionUNetExecutionPlan.DownStagePlan plan : executionPlan.downStages()) {
+            StableDiffusionUNetConfig.DownStage stage = config.downStages().get(plan.index());
+            StableDiffusionUNetExecutionPlan.ResnetPlan firstResnet = plan.resnets().getFirst();
+            boolean crossAttention = firstResnet.hasCrossAttention();
             blocks.add(new StableDiffusionDownBlock2D(
-                    backend, stage.index(), inChannels, stage.channels(),
-                    stage.residualBlocks(), config.timeEmbeddingDim(),
-                    crossAttention ? stage.attentionHeads() : 0,
-                    crossAttention ? config.crossAttentionDim() : 0,
-                    stage.transformerDepth(), crossAttention,
-                    stage.hasDownsampler(), crossAttention ? attentionFactory : null));
+                    backend, plan.index(), plan.inputChannels(), plan.outputChannels(),
+                    plan.resnets().size(), config.timeEmbeddingDim(),
+                    crossAttention ? firstResnet.attentionHeads() : 0,
+                    crossAttention ? firstResnet.contextDimension() : 0,
+                    firstResnet.transformerDepth(), crossAttention,
+                    plan.hasDownsampler(), crossAttention ? attentionFactory : null));
         }
         return List.copyOf(blocks);
     }
@@ -119,44 +121,39 @@ public final class StableDiffusionUNetFactory {
     private static StableDiffusionMidBlock2D createMidBlock(
             ComputeBackend backend,
             StableDiffusionUNetConfig config,
+            StableDiffusionUNetExecutionPlan executionPlan,
             UNetAttentionFactory attentionFactory) {
-        StableDiffusionUNetConfig.MidBlock mid = config.midBlock();
+        StableDiffusionUNetExecutionPlan.MidStagePlan mid = executionPlan.midStage();
         return new StableDiffusionMidBlock2D(
                 backend, mid.channels(), config.timeEmbeddingDim(),
-                mid.attentionHeads(), config.crossAttentionDim(),
+                mid.attentionHeads(), mid.contextDimension(),
                 mid.transformerDepth(), mid.residualBlocks() - 1, attentionFactory);
     }
 
     private static List<StableDiffusionUpBlock2D> createUpBlocks(
             ComputeBackend backend,
             StableDiffusionUNetConfig config,
+            StableDiffusionUNetExecutionPlan executionPlan,
             UNetAttentionFactory attentionFactory) {
-        StableDiffusionUNetSkipPlan skipPlan = StableDiffusionUNetSkipPlan.from(config);
-        List<StableDiffusionUNetSkipPlan.SkipConsumption> consumption = skipPlan.consumed();
-        List<StableDiffusionUpBlock2D> blocks = new ArrayList<>(config.stageCount());
-        int cursor = 0;
-        int hiddenChannels = config.blockOutChannels().getLast();
+        List<StableDiffusionUpBlock2D> blocks =
+                new ArrayList<>(executionPlan.upStages().size());
+        int hiddenChannels = executionPlan.midStage().channels();
 
-        for (StableDiffusionUNetConfig.UpStage stage : config.upStages()) {
-            List<Integer> skipChannels = consumption.subList(
-                            cursor, cursor + stage.residualBlocks())
-                    .stream()
-                    .map(StableDiffusionUNetSkipPlan.SkipConsumption::skipChannels)
+        for (StableDiffusionUNetExecutionPlan.UpStagePlan plan : executionPlan.upStages()) {
+            StableDiffusionUNetConfig.UpStage stage = config.upStages().get(plan.index());
+            StableDiffusionUNetExecutionPlan.ResnetPlan firstResnet = plan.resnets().getFirst();
+            boolean crossAttention = firstResnet.hasCrossAttention();
+            List<Integer> skipChannels = plan.resnets().stream()
+                    .map(StableDiffusionUNetExecutionPlan.ResnetPlan::skipChannels)
                     .toList();
-            boolean crossAttention = stage.type()
-                    == StableDiffusionUNetConfig.UpBlockType.CROSS_ATTENTION;
             blocks.add(new StableDiffusionUpBlock2D(
-                    backend, stage.index(), hiddenChannels, stage.channels(),
+                    backend, plan.index(), hiddenChannels, plan.outputChannels(),
                     skipChannels, config.timeEmbeddingDim(),
-                    crossAttention ? stage.attentionHeads() : 0,
-                    crossAttention ? config.crossAttentionDim() : 0,
-                    stage.transformerDepth(), crossAttention,
-                    stage.hasUpsampler(), crossAttention ? attentionFactory : null));
-            cursor += stage.residualBlocks();
-            hiddenChannels = stage.channels();
-        }
-        if (cursor != consumption.size()) {
-            throw new IllegalStateException("factory did not assign every planned UNet skip consumption");
+                    crossAttention ? firstResnet.attentionHeads() : 0,
+                    crossAttention ? firstResnet.contextDimension() : 0,
+                    firstResnet.transformerDepth(), crossAttention,
+                    plan.hasUpsampler(), crossAttention ? attentionFactory : null));
+            hiddenChannels = plan.outputChannels();
         }
         return List.copyOf(blocks);
     }
