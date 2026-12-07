@@ -14,3 +14,5 @@ var solution = factor.solve(la.vector(1.0, 2.0));
 ```
 
 The adapter is discovered through Java `ServiceLoader`. Applications may also register `DefaultLinearAlgebraCapability` explicitly. The linear-algebra artifact already exports its Numerics dependency because public decomposition signatures use `Tolerance`; this adapter does not add a second Numerics dependency path.
+
+For choosing a decomposition and interpreting rank/conditioning diagnostics, see the [factorization guide](../aljabr-linear-algebra/docs/factorization-guide.md) in the owning module.
