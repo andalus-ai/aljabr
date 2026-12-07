@@ -93,6 +93,41 @@ class RealSchurFormTest {
     }
 
     @Test
+    void relativeResidualIsScaleIndependent() {
+        double cosine = Math.cos(0.37);
+        double sine = Math.sin(0.37);
+        Matrix q = Matrix.of(new double[][]{
+                {cosine, -sine},
+                {sine, cosine}
+        });
+        Matrix baseSchur = Matrix.of(new double[][]{
+                {3.0, 2.0},
+                {0.0, 1.0}
+        });
+
+        for (double scale : new double[]{1.0e-100, 1.0, 1.0e100}) {
+            Matrix scaledSchur = baseSchur.scale(scale);
+            Matrix original = q.multiply(scaledSchur).multiply(q.transpose());
+            RealSchurForm form = RealSchurForm.of(scaledSchur, q);
+
+            assertTrue(form.relativeResidualNorm(original) < 1.0e-14,
+                    "relative residual should remain small at scale " + scale);
+        }
+    }
+
+    @Test
+    void relativeResidualHandlesZeroMatrixAndRejectsShapeMismatch() {
+        RealSchurForm zeroForm = RealSchurForm.of(
+                Matrix.of(new double[][]{{0.0, 0.0}, {0.0, 0.0}}),
+                Matrix.identity(2));
+
+        assertEquals(0.0, zeroForm.relativeResidualNorm(
+                Matrix.of(new double[][]{{0.0, 0.0}, {0.0, 0.0}})));
+        assertThrows(IllegalArgumentException.class,
+                () -> zeroForm.relativeResidualNorm(Matrix.identity(1)));
+    }
+
+    @Test
     void reconstructsWithOrthogonalSimilarityFactor() {
         Matrix q = Matrix.of(new double[][]{
                 {0.0, -1.0, 0.0},
