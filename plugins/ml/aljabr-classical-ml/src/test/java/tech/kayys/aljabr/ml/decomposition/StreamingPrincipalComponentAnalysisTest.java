@@ -87,7 +87,17 @@ class StreamingPrincipalComponentAnalysisTest {
         empty.add(new double[] {1.0, 2.0});
         assertThrows(IllegalStateException.class, () -> empty.fit(1));
         empty.add(new double[] {2.0, 3.0});
-        assertThrows(IllegalArgumentException.class, () -> empty.fit(3));
+        IllegalArgumentException tooMany = assertThrows(
+                IllegalArgumentException.class, () -> empty.fit(3));
+        assertEquals("componentCount must be between 1 and 2", tooMany.getMessage());
+        IllegalArgumentException tooFew = assertThrows(
+                IllegalArgumentException.class, () -> empty.fit(0));
+        assertEquals("componentCount must be between 1 and 2", tooFew.getMessage());
+
+        IllegalArgumentException batchTooMany = assertThrows(
+                IllegalArgumentException.class, () -> PrincipalComponentAnalysis.fit(
+                        Matrix.of(new double[][] {{1.0, 2.0}, {2.0, 3.0}}), 3));
+        assertEquals(batchTooMany.getMessage(), tooMany.getMessage());
         assertTrue(empty.fit(1).totalExplainedVarianceRatio() >= 0.0);
     }
 
