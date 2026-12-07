@@ -9,13 +9,17 @@ class ToolCallProtocolDescriptorTest {
     @Test
     void descriptorIsValueBasedAndCanBeUsedForRegistrySelection() {
         ToolCallParser parser = output -> new ToolCallParseResult(java.util.List.of(), java.util.List.of());
-        var protocol = ToolCallProtocolDescriptor.of("vendor-neutral-call-format");
+        var protocol = tech.kayys.aljabr.spi.inference.ToolCallProtocolDescriptor
+                .of("vendor-neutral-call-format");
         var registry = ToolCallParserRegistry.builder()
                 .register(protocol, parser)
                 .build();
 
-        assertEquals(new ToolCallProtocolDescriptor("vendor-neutral-call-format"), protocol);
-        assertSame(parser, registry.find(ToolCallProtocolDescriptor.of("vendor-neutral-call-format")).orElseThrow());
+        assertEquals(new tech.kayys.aljabr.spi.inference.ToolCallProtocolDescriptor(
+                "vendor-neutral-call-format"), protocol);
+        assertSame(parser, registry.find(
+                tech.kayys.aljabr.spi.inference.ToolCallProtocolDescriptor
+                        .of("vendor-neutral-call-format")).orElseThrow());
         assertSame(parser, registry.require(protocol));
         assertEquals(java.util.List.of(protocol), java.util.List.copyOf(registry.protocols()));
     }
