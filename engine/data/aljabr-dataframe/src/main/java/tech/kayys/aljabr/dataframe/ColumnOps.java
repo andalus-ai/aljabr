@@ -93,6 +93,69 @@ final class ColumnOps {
         };
     }
 
+    static Column replace(Column source, Object target, Object replacement) {
+        validateValue(source.dataType(), target, "target");
+        validateValue(source.dataType(), replacement, "replacement");
+        Object[] values = new Object[source.size()];
+        for (int i = 0; i < values.length; i++) {
+            Object current = source.getObject(i);
+            values[i] = java.util.Objects.equals(current, target) ? replacement : current;
+        }
+        return fromObjects(source.dataType(), values);
+    }
+
+    private static void validateValue(DataType type, Object value, String role) {
+        if (value == null) return;
+        boolean valid = switch (type) {
+            case INT64 -> value instanceof Long;
+            case FLOAT64 -> value instanceof Double;
+            case BOOLEAN -> value instanceof Boolean;
+            case STRING -> value instanceof String;
+        };
+        if (!valid) throw new IllegalArgumentException(type + " " + role + " must use its exact boxed Java type");
+    }
+
+    private static Column fromObjects(DataType type, Object[] values) {
+        return switch (type) {
+            case INT64 -> {
+                long[] raw = new long[values.length];
+                BitSet nulls = new BitSet(values.length);
+                for (int i = 0; i < values.length; i++) {
+                    if (values[i] == null) nulls.set(i);
+                    else if (values[i] instanceof Long value) raw[i] = value;
+                    else throw new IllegalArgumentException("INT64 replacement must be a Long");
+                }
+                yield LongColumn.nullable(raw, nulls);
+            }
+            case FLOAT64 -> {
+                double[] raw = new double[values.length];
+                BitSet nulls = new BitSet(values.length);
+                for (int i = 0; i < values.length; i++) {
+                    if (values[i] == null) nulls.set(i);
+                    else if (values[i] instanceof Double value) raw[i] = value;
+                    else throw new IllegalArgumentException("FLOAT64 replacement must be a Double");
+                }
+                yield DoubleColumn.nullable(raw, nulls);
+            }
+            case BOOLEAN -> {
+                Boolean[] raw = new Boolean[values.length];
+                for (int i = 0; i < values.length; i++) {
+                    if (values[i] == null || values[i] instanceof Boolean) raw[i] = (Boolean) values[i];
+                    else throw new IllegalArgumentException("BOOLEAN replacement must be a Boolean");
+                }
+                yield BooleanColumn.nullable(raw);
+            }
+            case STRING -> {
+                String[] raw = new String[values.length];
+                for (int i = 0; i < values.length; i++) {
+                    if (values[i] == null || values[i] instanceof String) raw[i] = (String) values[i];
+                    else throw new IllegalArgumentException("STRING replacement must be a String");
+                }
+                yield StringColumn.of(raw);
+            }
+        };
+    }
+
     static Column concat(List<Series> series) {
         int size = 0;
         DataType type = series.get(0).dataType();
