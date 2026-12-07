@@ -45,6 +45,20 @@ double spread = stats.sampleVariance().orElseThrow();
 - Empty/all-null input has absent sum, mean, min, max, and variance; sample variance is absent for fewer than two observations.
 - Variance uses a one-pass Welford accumulator. The result distinguishes population variance (divide by N) from sample variance (divide by N-1).
 
+## DataFrame descriptive statistics
+
+```java
+var summary = frame.describe();
+var latency = summary.column("latency_ms");
+var selected = frame.describe("latency_ms", "request_size");
+```
+
+- `describe()` summarizes INT64 and FLOAT64 columns in source order and skips non-numeric columns.
+- `describe(String...)` summarizes only the requested numeric columns, preserving the requested order.
+- The result is an immutable `DataFrameStatistics` mapping column names to the existing `SeriesStatistics` values.
+- Each column keeps its own logical type; INT64 sum/min/max remain exact rather than being coerced to FLOAT64.
+- Empty and all-null numeric columns remain present with the same absent-result semantics as `Series.statistics()`.
+
 ## Grouping and aggregation
 
 ```java
