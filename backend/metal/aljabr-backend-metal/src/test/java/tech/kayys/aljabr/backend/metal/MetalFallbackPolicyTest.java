@@ -98,29 +98,3 @@ class MetalFallbackPolicyTest {
     }
 
 }
-
-    @Test
-    @ResourceLock("system-properties")
-    void strictPolicyRejectsAxisMaximumAndIndexedWinners() {
-        String previous = System.getProperty("aljabr.kernel.force.cpu");
-        System.setProperty("aljabr.kernel.force.cpu", "true");
-        try (MetalComputeBackend backend = new MetalComputeBackend(
-                    null,
-                    MetalRuntimePolicy.ALLOW_CPU_FALLBACK,
-                    MetalFallbackPolicy.FAIL_IF_UNSUPPORTED);
-                Tensor input = TensorFactory.of(
-                        new float[] {1f, 7f, 3f, 4f, 2f, 6f}, backend, 2, 3)) {
-            UnsupportedOperationException reductionFailure = assertThrows(
-                    UnsupportedOperationException.class,
-                    () -> backend.max(input, 1, true));
-            assertTrue(reductionFailure.getMessage().contains("'max'"));
-
-            UnsupportedOperationException indexedFailure = assertThrows(
-                    UnsupportedOperationException.class,
-                    () -> backend.maxWithIndex(input, 1, true));
-            assertTrue(indexedFailure.getMessage().contains("'maxWithIndex'"));
-        } finally {
-            if (previous == null) System.clearProperty("aljabr.kernel.force.cpu");
-            else System.setProperty("aljabr.kernel.force.cpu", previous);
-        }
-    }
