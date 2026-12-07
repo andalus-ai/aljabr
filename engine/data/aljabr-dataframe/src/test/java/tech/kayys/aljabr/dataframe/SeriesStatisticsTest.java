@@ -1,0 +1,64 @@
+package tech.kayys.aljabr.dataframe;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.util.BitSet;
+import org.junit.jupiter.api.Test;
+
+class SeriesStatisticsTest {
+    @Test void computesExactIntegerSummaryAndPopulationAndSampleVariance() {
+        Series series = Series.of("measure", 1L, 2L, 3L);
+        SeriesStatistics stats = series.statistics();
+
+        assertEquals(3L, stats.count());
+        assertEquals(0L, stats.nullCount());
+        assertEquals(6L, stats.sum().orElseThrow().longValue());
+        assertEquals(2.0, stats.mean().orElseThrow(), 0.0);
+        assertEquals(1L, stats.min().orElseThrow());
+        assertEquals(3L, stats.max().orElseThrow());
+        assertEquals(2.0 / 3.0, stats.populationVariance().orElseThrow(), 1e-15);
+        assertEquals(1.0, stats.sampleVariance().orElseThrow(), 1e-15);
+    }
+
+    @Test void excludesNullsAndPreservesFloatingSumStability() {
+        BitSet nulls = new BitSet(); nulls.set(1);
+        Series series = new Series("value", DoubleColumn.nullable(
+                new double[]{1.0e16, 0.0, 1.0, -1.0e16}, nulls));
+        SeriesStatistics stats = series.statistics();
+
+        assertEquals(3L, stats.count());
+        assertEquals(1L, stats.nullCount());
+        assertEquals(1.0, stats.sum().orElseThrow().doubleValue(), 0.0);
+        assertEquals(1.0 / 3.0, stats.mean().orElseThrow(), 1e-15);
+    }
+
+    @Test void emptyAndAllNullSeriesHaveAbsentNumericResults() {
+        Series empty = Series.of("empty", new long[0]);
+        Series allNull = new Series("missing", LongColumn.nullable(new long[]{0, 0}, bitSet(0, 1)));
+
+        assertEquals(0L, empty.count());
+        assertTrue(empty.statistics().sum().isEmpty());
+        assertTrue(empty.statistics().mean().isEmpty());
+        assertTrue(empty.statistics().sampleVariance().isEmpty());
+        assertEquals(2L, allNull.nullCount());
+        assertTrue(allNull.statistics().min().isEmpty());
+    }
+
+    @Test void singleValueHasZeroPopulationVarianceAndNoSampleVariance() {
+        SeriesStatistics stats = Series.of("one", 42.0).statistics();
+        assertEquals(0.0, stats.populationVariance().orElseThrow(), 0.0);
+        assertTrue(stats.sampleVariance().isEmpty());
+    }
+
+    @Test void rejectsNonNumericSeriesAndDetectsIntegerSumOverflow() {
+        assertThrows(IllegalArgumentException.class, () -> Series.of("label", "a").statistics());
+        assertThrows(ArithmeticException.class,
+                () -> Series.of("large", Long.MAX_VALUE, 1L).statistics());
+    }
+
+    private static BitSet bitSet(int... indexes) {
+        BitSet bits = new BitSet();
+        for (int index : indexes) bits.set(index);
+        return bits;
+    }
+}

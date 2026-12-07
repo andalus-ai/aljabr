@@ -28,6 +28,23 @@ var keep = frame.column("active").and(frame.column("verified"));
 - BOOLEAN and/or/not use SQL three-valued logic. Filtering treats null mask entries as false.
 - Expressions are eager and immutable. Attach a derived Series with `frame.withColumn(series)`.
 
+## Descriptive Series statistics
+
+```java
+var stats = frame.column("latency_ms").statistics();
+long observations = stats.count();
+long missing = stats.nullCount();
+double average = stats.mean().orElseThrow();
+double spread = stats.sampleVariance().orElseThrow();
+```
+
+- `count()` and `nullCount()` work for every logical Series type.
+- `statistics()` currently requires INT64 or FLOAT64 and excludes null entries.
+- Sum preserves INT64 or FLOAT64; INT64 overflow is checked and FLOAT64 uses compensated accumulation.
+- Mean, min, max, population variance, and sample variance are available. Min/max preserve the source boxed type.
+- Empty/all-null input has absent sum, mean, min, max, and variance; sample variance is absent for fewer than two observations.
+- Variance uses a one-pass Welford accumulator. The result distinguishes population variance (divide by N) from sample variance (divide by N-1).
+
 ## Grouping and aggregation
 
 ```java
