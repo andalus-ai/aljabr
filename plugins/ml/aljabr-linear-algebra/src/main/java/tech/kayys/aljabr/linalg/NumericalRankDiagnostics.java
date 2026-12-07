@@ -11,7 +11,7 @@ package tech.kayys.aljabr.linalg;
  *
  * @param rank estimated numerical rank
  * @param dimension number of columns in the original matrix
- * @param threshold absolute algorithm-specific cutoff used for the rank decision
+ * @param rankThreshold absolute algorithm-specific cutoff used for the rank decision
  */
 public record NumericalRankDiagnostics(int rank, int dimension, double rankThreshold) {
 
@@ -19,7 +19,7 @@ public record NumericalRankDiagnostics(int rank, int dimension, double rankThres
         if (dimension < 0) throw new IllegalArgumentException("dimension must be non-negative");
         if (rank < 0 || rank > dimension)
             throw new IllegalArgumentException("rank must be between zero and dimension");
-        if (!Double.isFinite(threshold) || rankThreshold < 0.0)
+        if (!Double.isFinite(rankThreshold) || rankThreshold < 0.0)
             throw new IllegalArgumentException("rankThreshold must be finite and non-negative");
     }
 
