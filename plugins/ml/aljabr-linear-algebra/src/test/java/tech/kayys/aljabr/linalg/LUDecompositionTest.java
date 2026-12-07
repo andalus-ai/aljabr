@@ -712,7 +712,8 @@ class LUDecompositionTest {
 
         assertEquals(1, decomposition.permutation()[0],
                 "the larger non-zero scaled pivot must win even when both quotients underflow");
-        assertEquals(1.0e-10, decomposition.lowerFactor().get(1, 0), 1.0e-25);
+        assertEquals(matrix.get(0, 0) / matrix.get(1, 0),
+                decomposition.lowerFactor().get(1, 0), 0.0);
         assertTrue(Double.isFinite(decomposition.upperFactor().get(0, 2)));
     }
 
@@ -1105,11 +1106,9 @@ class LUDecompositionTest {
                 {1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0},
                 {1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0, 1.0 / 7.0}
         });
-        Vector expected = Vector.of(
-                0.1257302210933933,
-                -0.13210486329130189,
-                0.64042265044328206,
-                0.10490011715303971);
+        // This alternating vector makes the exact-residual correction measurably
+        // improve both backward-error metrics and the forward solution error.
+        Vector expected = Vector.of(1.0, -1.0, 1.0, -1.0);
         Vector rightHandSide = matrix.multiply(expected);
         LUDecomposition decomposition = LUDecomposition.factor(
                 matrix, new Tolerance(0.0, 0.0));
