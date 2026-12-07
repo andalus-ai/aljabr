@@ -46,3 +46,16 @@ Before changing the baseline, verify:
 - Optional backend tests are run on their supported operating systems and hardware.
 
 See the [Gradle compatibility matrix](https://docs.gradle.org/current/userguide/compatibility.html) and [Gradle toolchains guide](https://docs.gradle.org/current/userguide/toolchains.html) before proposing an upgrade.
+
+
+## Valhalla and value-object experiments
+
+Valhalla value objects are an optional experiment, not a reason to raise the JDK baseline or convert public APIs wholesale.
+
+- Keep stable public APIs buildable on the JDK 25 baseline until a deliberate compatibility decision is made.
+- Consider only small immutable metadata/value types where value semantics are already correct and allocation or throughput measurements justify the change.
+- Do not convert tensors, buffers, storage handles, model instances, KV caches, execution contexts, streams, or lifecycle/concurrency objects merely because value objects become available.
+- Preserve ordinary records where they already express the required semantics. Benchmark before introducing preview-dependent representations.
+- Isolate preview-based experiments from the default build and published artifacts.
+
+The current Gradle compatibility matrix lists support for running Gradle through JDK 27 and toolchains through JDK 27; JDK 28 is not listed as supported. Re-check the official matrix at upgrade time: https://docs.gradle.org/current/userguide/compatibility.html.
