@@ -169,7 +169,43 @@ class GgufValidatorTest {
     }
 
     @Test
-    void appliesCustomArchitectureSchemaRequirements() throws Exception {
+    void acceptsQwen2MetadataProducedBySharedArchitectureMapper() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("qwen2"));
+        model.addMeta("qwen2.block_count", GgufMetaValue.ofUInt32(32));
+        model.addMeta("qwen2.embedding_length", GgufMetaValue.ofUInt32(4096));
+        model.addMeta("qwen2.feed_forward_length", GgufMetaValue.ofUInt32(11008));
+        model.addMeta("qwen2.attention.head_count", GgufMetaValue.ofUInt32(32));
+        model.addMeta("qwen2.context_length", GgufMetaValue.ofUInt32(32768));
+        model.addMeta("qwen2.attention.head_count_kv", GgufMetaValue.ofUInt32(8));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "valid-qwen2-profile.gguf"));
+
+        assertTrue(result.valid(), result.errors().toString());
+    }
+
+    @Test
+    void rejectsQwen2MissingRequiredScalarDimension() throws Exception {
+        GgufModel model = new GgufModel();
+        model.addMeta("general.architecture", GgufMetaValue.ofString("qwen2"));
+        model.addMeta("qwen2.block_count", GgufMetaValue.ofUInt32(32));
+        model.addMeta("qwen2.embedding_length", GgufMetaValue.ofUInt32(4096));
+        model.addMeta("qwen2.feed_forward_length", GgufMetaValue.ofUInt32(11008));
+        model.addMeta("qwen2.attention.head_count", GgufMetaValue.ofUInt32(32));
+        model.setTensorData(new byte[0]);
+
+        GgufValidator.ValidationResult result = GgufValidator.validate(
+                write(model, "incomplete-qwen2-profile.gguf"));
+
+        assertFalse(result.valid());
+        assertTrue(result.errors().stream()
+                .anyMatch(error -> error.contains("Missing required metadata: qwen2.context_length")));
+    }
+
+    @Test
+    void extendsDefaultArchitectureSchemasWithoutReplacingExistingProfiles() throws Exception {
         GgufModel model = new GgufModel();
         model.addMeta("general.architecture", GgufMetaValue.ofString("qwen2"));
         model.addMeta("qwen2.embedding_length", GgufMetaValue.ofUInt32(4096));
