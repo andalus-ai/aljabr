@@ -994,13 +994,17 @@ public final class LUDecomposition {
         return Matrix.of(result);
     }
 
+    /**
+     * Solves A*X=B for multiple right-hand sides using the packed factors.
+     * Each column is processed directly in a primitive array, avoiding
+     * intermediate Vector objects.
+     */
     public Matrix solve(Matrix rightHandSides) {
         Objects.requireNonNull(rightHandSides, "rightHandSides");
         if (rightHandSides.rows() != size()) throw new IllegalArgumentException("right-hand side row count must equal matrix size");
         double[][] result = new double[size()][rightHandSides.columns()];
         for (int column = 0; column < rightHandSides.columns(); column++) {
             double[] values = new double[size()];
-            for (int row = 0; row < size(); row++) values[row] = rightHandSides.get(row, column);
             for (int row = 0; row < size(); row++) values[row] = rightHandSides.get(pivot[row], column);
             solveInPlace(values);
             for (int row = 0; row < size(); row++) result[row][column] = values[row];
