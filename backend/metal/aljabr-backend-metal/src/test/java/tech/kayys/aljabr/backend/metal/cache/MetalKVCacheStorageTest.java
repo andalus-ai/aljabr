@@ -45,7 +45,7 @@ class MetalKVCacheStorageTest {
                                 view.readOnlyContents().get(java.lang.foreign.ValueLayout.JAVA_FLOAT, Float.BYTES)
                         });
                 assertArrayEquals(new float[] {1, 2}, values);
-                assertThrows(UnsupportedOperationException.class, () ->
+                assertThrows(IllegalArgumentException.class, () ->
                         MetalKVCacheBufferAccess.withBuffer(lease, region, view -> {
                             view.readOnlyContents().set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 0, 9);
                             return null;
@@ -103,7 +103,8 @@ class MetalKVCacheStorageTest {
                 escaped.set(view.readOnlyContents());
                 return null;
             });
-            assertThrows(IllegalStateException.class, () -> escaped.get().byteSize());
+            assertThrows(IllegalStateException.class, () ->
+                    escaped.get().get(ValueLayout.JAVA_FLOAT, 0));
             lease.close();
         }
     }
