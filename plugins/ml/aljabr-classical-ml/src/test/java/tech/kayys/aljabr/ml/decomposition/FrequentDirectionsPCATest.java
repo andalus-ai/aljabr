@@ -55,9 +55,9 @@ class FrequentDirectionsPCATest {
                 .merge(left).merge(right).fit();
         PrincipalComponentAnalysis batch = PrincipalComponentAnalysis.fit(Matrix.of(observations), 1);
 
-        assertEquals(6, left.count());
-        assertEquals(3.0, left.fit().mean().get(0), 1e-12);
-        assertEquals(12, right.count());
+        assertEquals(3, left.count());
+        assertEquals(2.0, left.fit().mean().get(0), 1e-12);
+        assertEquals(3, right.count());
         assertEquals(batch.mean().get(0), merged.mean().get(0), 1e-12);
         assertEquals(1.0, merged.totalExplainedVarianceRatio(), 1e-10);
         assertEquals(batch.singularValues()[0], merged.singularValues()[0], 1e-9);
