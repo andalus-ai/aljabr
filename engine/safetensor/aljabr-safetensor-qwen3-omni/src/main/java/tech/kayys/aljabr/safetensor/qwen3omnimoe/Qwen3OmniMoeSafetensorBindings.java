@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
+import tech.kayys.aljabr.models.qwen3omnimoe.Qwen3OmniMoeAudioConv2dCheckpointMapper;
 import tech.kayys.aljabr.models.qwen3omnimoe.Qwen3OmniMoeCodePredictorCheckpointMapper;
 import tech.kayys.aljabr.models.qwen3omnimoe.Qwen3OmniMoeConfig;
 import tech.kayys.aljabr.safetensor.loader.SafetensorTensor;
