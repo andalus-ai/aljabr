@@ -31,6 +31,14 @@ public final class GgufArchitectureSchemaRegistry {
                     "attention.head_count",
                     "context_length",
                     "vocab_size"))
+            // Qwen2 and its supported config variants use the shared scalar
+            // transformer dimensions emitted by LlamaArchMapper.
+            .register("qwen2", List.of(
+                    "block_count",
+                    "embedding_length",
+                    "feed_forward_length",
+                    "attention.head_count",
+                    "context_length"))
             .build();
 
     private final Map<String, ArchitectureSchema> schemas;
@@ -40,9 +48,9 @@ public final class GgufArchitectureSchemaRegistry {
     }
 
     /**
-     * Returns the built-in schemas. The default registry currently keeps the
-     * established Llama required-field profile without imposing it on other
-     * architectures.
+     * Returns the built-in schemas for Llama-compatible, Gemma 4, and Qwen2
+     * metadata profiles. Other architectures remain permissive until their
+     * required fields are established by converter or fixture evidence.
      */
     public static GgufArchitectureSchemaRegistry defaults() {
         return DEFAULTS;
