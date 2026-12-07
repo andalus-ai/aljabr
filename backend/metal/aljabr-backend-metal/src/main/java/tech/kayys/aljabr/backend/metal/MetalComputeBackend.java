@@ -39,7 +39,7 @@ public class MetalComputeBackend implements ComputeBackend {
         try {
             TensorStorage storage = Objects.requireNonNull(
                     cpuRes.storage(), "CPU fallback tensor storage must not be null");
-            return new DefaultTensor(cpuRes.shape(), cpuRes.dtype(), cpuRes.device(), storage, this);
+            return new DefaultTensor(cpuRes.shape(), cpuRes.dtype(), cpuRes.device(), storage, this, cpuRes.layout());
         } catch (UnsupportedOperationException storageNotExposed) {
             // Preserve support for Tensor implementations that do not expose
             // backing storage through the optional Tensor.storage() capability.
