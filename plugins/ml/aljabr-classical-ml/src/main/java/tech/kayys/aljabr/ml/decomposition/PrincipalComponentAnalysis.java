@@ -101,11 +101,8 @@ public final class PrincipalComponentAnalysis {
         Objects.requireNonNull(options, "options");
         int samples = observations.rows();
         int features = observations.columns();
-        int maximumComponents = Math.min(samples, features);
         if (samples < 2) throw new IllegalArgumentException("PCA requires at least two observations");
-        if (componentCount < 1 || componentCount > maximumComponents) {
-            throw new IllegalArgumentException("componentCount must be between 1 and " + maximumComponents);
-        }
+        validateComponentCount(samples, features, componentCount);
 
         double[] means = columnMeans(observations);
         Matrix centered = center(observations, means);
@@ -140,9 +137,7 @@ public final class PrincipalComponentAnalysis {
         if (covariance.columns() != features || mean.size() != features) {
             throw new IllegalArgumentException("mean and covariance dimensions must agree");
         }
-        if (componentCount < 1 || componentCount > features) {
-            throw new IllegalArgumentException("componentCount must be between 1 and " + features);
-        }
+        validateComponentCount(sampleCount, features, componentCount);
 
         double[] scales = ones(features);
         if (options.standardize()) {
@@ -315,6 +310,13 @@ public final class PrincipalComponentAnalysis {
                         diagnostics.effectiveConditionNumber(), count, diagnostics.rankDeficient());
         return new PrincipalComponentAnalysis(mean, Matrix.of(directions), retainedSingular,
                 retainedRatios, featureScales, retainedWhitening, retainedDiagnostics, featureCount);
+    }
+
+    static void validateComponentCount(long samples, int features, int componentCount) {
+        int maximumComponents = (int) Math.min(samples, features);
+        if (componentCount < 1 || componentCount > maximumComponents) {
+            throw new IllegalArgumentException("componentCount must be between 1 and " + maximumComponents);
+        }
     }
 
     static void validateVarianceTarget(double targetVariance) {
