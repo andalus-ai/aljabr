@@ -31,6 +31,53 @@ class PrincipalComponentAnalysisTest {
     }
 
     @Test
+    void canonicalizesComponentSignsAcrossBatchAndStreamingFits() {
+        double[][] values = {
+                {3.0, -2.0, 0.5}, {-3.0, 2.0, -0.5},
+                {1.0, 1.0, -2.0}, {-1.0, -1.0, 2.0},
+                {2.0, -1.0, -1.0}, {-2.0, 1.0, 1.0}
+        };
+        Matrix observations = Matrix.of(values);
+        PrincipalComponentAnalysis batch = PrincipalComponentAnalysis.fit(observations, 3);
+        PrincipalComponentAnalysis repeated = PrincipalComponentAnalysis.fit(observations, 3);
+        PrincipalComponentAnalysis streaming = new StreamingPrincipalComponentAnalysis(3)
+                .addAll(values).fit(3);
+
+        assertCanonicalSigns(batch.components());
+        assertCanonicalSigns(repeated.components());
+        assertCanonicalSigns(streaming.components());
+        for (int row = 0; row < batch.components().rows(); row++) {
+            for (int component = 0; component < batch.components().columns(); component++) {
+                assertEquals(batch.components().get(row, component),
+                        repeated.components().get(row, component), 1.0e-12);
+            }
+        }
+        // Distinct eigenvalues make the directions comparable up to numerical error.
+        for (int component = 0; component < batch.components().columns(); component++) {
+            double dot = 0.0;
+            for (int feature = 0; feature < batch.components().rows(); feature++) {
+                dot += batch.components().get(feature, component)
+                        * streaming.components().get(feature, component);
+            }
+            assertTrue(dot > 0.999999);
+        }
+    }
+
+    private static void assertCanonicalSigns(Matrix components) {
+        for (int component = 0; component < components.columns(); component++) {
+            int pivot = 0;
+            for (int feature = 1; feature < components.rows(); feature++) {
+                if (Math.abs(components.get(feature, component))
+                        > Math.abs(components.get(pivot, component))) {
+                    pivot = feature;
+                }
+            }
+            assertTrue(components.get(pivot, component) >= 0.0,
+                    "largest-magnitude loading must be non-negative");
+        }
+    }
+
+    @Test
     void transformAndInverseTransformReconstructFullRankObservations() {
         Matrix observations = Matrix.of(new double[][]{
                 {2.0, 0.0},
