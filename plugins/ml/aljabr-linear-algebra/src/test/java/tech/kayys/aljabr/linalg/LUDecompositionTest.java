@@ -700,6 +700,22 @@ class LUDecompositionTest {
         assertEquals(0.0, decomposition.componentwiseBackwardError(rhs, expected), 0.0);
     }
 
+    @Test void scaledPivotSelectionDistinguishesRatiosThatUnderflowOnDivision() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {1.0e-320, 1.0e308, 0.0},
+                {1.0e-310, 0.0, 1.0e308},
+                {0.0, 1.0e-308, 1.0e-308}
+        });
+
+        LUDecomposition decomposition = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0));
+
+        assertEquals(1, decomposition.permutation()[0],
+                "the larger non-zero scaled pivot must win even when both quotients underflow");
+        assertEquals(1.0, decomposition.lowerFactor().get(0, 0), 0.0);
+        assertTrue(Double.isFinite(decomposition.upperFactor().get(0, 0)));
+    }
+
     @Test void residualUsesExactFallbackWhenProductsOverflowButCancel() {
         Matrix matrix = Matrix.of(new double[][]{
                 {1.0e308, 1.0e308},
