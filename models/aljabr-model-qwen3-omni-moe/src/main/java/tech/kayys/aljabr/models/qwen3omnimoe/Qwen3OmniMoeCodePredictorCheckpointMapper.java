@@ -64,8 +64,13 @@ public final class Qwen3OmniMoeCodePredictorCheckpointMapper {
      * Binds already-decoded checkpoint tensors to the parameter names consumed
      * by {@link Qwen3OmniMoeCodePredictor}. The input map may contain tensors
      * from the rest of the Talker checkpoint; only this predictor's namespace
-     * is considered. Returned tensors are borrowed references: ownership stays
-     * with the caller.
+     * is considered. The returned map contains borrowed references and does not
+     * change ownership.
+     *
+     * <p>When the returned parameters are passed to the predictor constructor,
+     * ownership of the consumed tensors transfers to the predictor's modules.
+     * Do not release those tensors separately after successful construction.
+     * Tensors outside this predictor's namespace remain caller-owned.</p>
      *
      * <p>This method does not decode SafeTensors or allocate/copy tensor data.
      * It is the boundary between a storage-specific reader and the model.</p>
