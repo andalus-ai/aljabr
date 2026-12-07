@@ -236,3 +236,20 @@ this handoff and returns all code groups for that frame.
 This is an integration contract, not a Talker implementation. It does not
 produce layer-0 tokens, schedule multiple frames, or implement streaming,
 Code2Wav, or full-duplex behavior.
+
+### Talker codec output head
+
+`Qwen3OmniMoeTalkerCodecHead` implements the tied Talker codec projection
+and lookup table. The upstream checkpoint ties `codec_head.weight` to
+`model.codec_embedding.weight`; the Aljabr component therefore owns one
+weight tensor and uses it for both hidden-state projection and token embedding.
+This avoids registering the same tensor with two independently closing NN
+modules.
+
+The head accepts the mapped codec weight, exposes `logits(hiddenStates)`,
+and creates a `Qwen3OmniMoeTalkerFrameOutput` after the caller selects the
+layer-0 code. The frame embedding is newly allocated and caller-owned; the
+Talker hidden state is borrowed. This is the output-head boundary only: the
+Talker decoder, token-generation loop, cache, and sampling policy are not
+implemented by this component.
+
