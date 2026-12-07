@@ -6,6 +6,8 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 
+import tech.kayys.aljabr.core.tensor.Tensor;
+
 /**
  * Validates and maps the Hugging Face Qwen3-Omni code-predictor checkpoint
  * tensors to stable Aljabr parameter names.
@@ -56,6 +58,51 @@ public final class Qwen3OmniMoeCodePredictorCheckpointMapper {
                     + missing + ", unexpected=" + unexpected);
         }
         return new Mapping(bindings, expected.size());
+    }
+
+    /**
+     * Binds already-decoded checkpoint tensors to the parameter names consumed
+     * by {@link Qwen3OmniMoeCodePredictor}. The input map may contain tensors
+     * from the rest of the Talker checkpoint; only this predictor's namespace
+     * is considered. Returned tensors are borrowed references: ownership stays
+     * with the caller.
+     *
+     * <p>This method does not decode SafeTensors or allocate/copy tensor data.
+     * It is the boundary between a storage-specific reader and the model.</p>
+     */
+    public Map<String, Tensor> mapParameters(
+            Qwen3OmniMoeConfig.TalkerConfig talker,
+            Map<String, Tensor> checkpointTensors) {
+        Objects.requireNonNull(talker, "talker");
+        Objects.requireNonNull(checkpointTensors, "checkpointTensors");
+        Map<String, TensorSpec> expected = expectedTensors(talker);
+        Map<String, Tensor> parameters = new LinkedHashMap<>();
+        Set<String> missing = new TreeSet<>(expected.keySet());
+        Set<String> unexpected = new TreeSet<>();
+
+        for (Map.Entry<String, Tensor> entry : checkpointTensors.entrySet()) {
+            String checkpointName = Objects.requireNonNull(entry.getKey(), "checkpoint tensor name");
+            if (!checkpointName.startsWith(CHECKPOINT_PREFIX)) continue;
+            TensorSpec spec = expected.get(checkpointName);
+            if (spec == null) {
+                unexpected.add(checkpointName);
+                continue;
+            }
+            Tensor tensor = Objects.requireNonNull(entry.getValue(),
+                    "checkpoint tensor " + checkpointName);
+            if (!spec.matchesShape(tensor.shape().dims())) {
+                throw new IllegalArgumentException("Qwen3-Omni code-predictor tensor '"
+                        + checkpointName + "' must have shape " + spec.shapeDescription()
+                        + ", got " + tensor.shape());
+            }
+            missing.remove(checkpointName);
+            parameters.put(spec.parameterName(), tensor);
+        }
+        if (!missing.isEmpty() || !unexpected.isEmpty()) {
+            throw new IllegalArgumentException("Qwen3-Omni code-predictor tensor binding mismatch: missing="
+                    + missing + ", unexpected=" + unexpected);
+        }
+        return Map.copyOf(parameters);
     }
 
     public Map<String, TensorSpec> expectedTensors(Qwen3OmniMoeConfig.TalkerConfig talker) {

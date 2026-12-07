@@ -2,6 +2,10 @@ package tech.kayys.aljabr.models.qwen3omnimoe;
 
 import org.junit.jupiter.api.Test;
 
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
+import tech.kayys.aljabr.core.tensor.Tensor;
+import tech.kayys.aljabr.core.tensor.TensorFactory;
+
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -67,6 +71,64 @@ class Qwen3OmniMoeCodePredictorCheckpointMapperTest {
         unexpected.put("talker.code_predictor.unrecognized.weight",
                 new Qwen3OmniMoeAudioConv2dCheckpointMapper.TensorMetadata("F16", new long[]{1}));
         assertThrows(IllegalArgumentException.class, () -> mapper.mapMetadata(talker, unexpected));
+    }
+
+    @Test
+    void bindsDecodedCheckpointTensorsToPredictorParameterNamesWithoutCopying() {
+        var talker = smallTalkerConfig();
+        var mapper = new Qwen3OmniMoeCodePredictorCheckpointMapper();
+        var expected = mapper.expectedTensors(talker);
+        try (CpuBackend backend = new CpuBackend()) {
+            Map<String, Tensor> checkpoint = new LinkedHashMap<>();
+            expected.forEach((name, spec) -> checkpoint.put(name,
+                    TensorFactory.zeros(backend, toLongShape(spec.shape()))));
+            try {
+                Map<String, Tensor> parameters = mapper.mapParameters(talker, checkpoint);
+                assertEquals(expected.size(), parameters.size());
+                assertTrue(parameters.containsKey("code_predictor.model.codec_embedding.0.weight"));
+                assertSame(checkpoint.get("talker.code_predictor.model.codec_embedding.0.weight"),
+                        parameters.get("code_predictor.model.codec_embedding.0.weight"));
+                assertArrayEquals(new long[]{5, 6},
+                        parameters.get("code_predictor.model.codec_embedding.0.weight").shape().dims());
+            } finally {
+                checkpoint.values().forEach(Tensor::release);
+            }
+        }
+    }
+
+    @Test
+    void rejectsIncompleteDecodedCheckpointTensorSet() {
+        var talker = smallTalkerConfig();
+        var mapper = new Qwen3OmniMoeCodePredictorCheckpointMapper();
+        var expected = mapper.expectedTensors(talker);
+        try (CpuBackend backend = new CpuBackend()) {
+            Map<String, Tensor> checkpoint = new LinkedHashMap<>();
+            expected.forEach((name, spec) -> checkpoint.put(name,
+                    TensorFactory.zeros(backend, toLongShape(spec.shape()))));
+            Tensor removed = checkpoint.remove("talker.code_predictor.model.norm.weight");
+            try {
+                assertThrows(IllegalArgumentException.class,
+                        () -> mapper.mapParameters(talker, checkpoint));
+            } finally {
+                checkpoint.values().forEach(Tensor::release);
+                removed.release();
+            }
+        }
+    }
+
+    private static long[] toLongShape(int[] shape) {
+        long[] result = new long[shape.length];
+        for (int i = 0; i < shape.length; i++) result[i] = shape[i];
+        return result;
+    }
+
+    private static Qwen3OmniMoeConfig.TalkerConfig smallTalkerConfig() {
+        var text = new Qwen3OmniMoeConfig.TextConfig(
+                6, 8, 0, 0, 1, 2, 1, 2,
+                0, 0, 16, 32, 1.0e-6, 1_000_000.0);
+        var predictor = new Qwen3OmniMoeConfig.CodePredictorConfig(
+                4, 6, 1, 2, 1, 2, 3, 5);
+        return new Qwen3OmniMoeConfig.TalkerConfig(text, predictor, 3, 8, 1, 1, 1);
     }
 
     private static Map<String, Qwen3OmniMoeAudioConv2dCheckpointMapper.TensorMetadata> metadata(
