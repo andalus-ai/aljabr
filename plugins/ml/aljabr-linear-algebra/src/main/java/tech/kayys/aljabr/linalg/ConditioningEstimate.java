@@ -17,6 +17,11 @@ public record ConditioningEstimate(Kind kind, double value) {
             throw new IllegalArgumentException("value must be at least one and not NaN");
     }
 
+    /** Compatibility fallback for third-party result implementations without a typed classification. */
+    public static ConditioningEstimate unspecified(double value) {
+        return new ConditioningEstimate(Kind.UNSPECIFIED, value);
+    }
+
     /** Ratio of largest to smallest retained triangular diagonal magnitude. */
     public static ConditioningEstimate triangularDiagonalSpread(double value) {
         return new ConditioningEstimate(Kind.TRIANGULAR_DIAGONAL_SPREAD, value);
@@ -28,6 +33,8 @@ public record ConditioningEstimate(Kind kind, double value) {
     }
 
     public enum Kind {
+        /** Legacy or external implementation has not classified its diagnostic. */
+        UNSPECIFIED,
         /** Low-cost indicator from the triangular factor; not a matrix condition number. */
         TRIANGULAR_DIAGONAL_SPREAD,
         /** Spectral condition number restricted to singular directions retained by the rank tolerance. */
