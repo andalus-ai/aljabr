@@ -23,9 +23,9 @@ class Qwen3OmniMoeCodePredictorCheckpointMapperTest {
         assertTrue(mapping.parameterBindings().containsKey(
                 "talker.code_predictor.model.codec_embedding.0.weight"));
         assertArrayEquals(new int[]{2048, 2048},
-                expected.get("code_predictor.model.codec_embedding.0.weight").shape());
+                expected.get("talker.code_predictor.model.codec_embedding.0.weight").shape());
         assertArrayEquals(new int[]{1024, 2048},
-                expected.get("code_predictor.small_to_mtp_projection.weight").shape());
+                expected.get("talker.code_predictor.small_to_mtp_projection.weight").shape());
         assertTrue(mapping.parameterBindings().containsKey(
                 "talker.code_predictor.lm_head.2.weight"));
         assertEquals("code_predictor.model.layers.0.self_attn.q_norm.weight",
