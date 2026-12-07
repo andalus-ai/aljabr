@@ -20,4 +20,7 @@ public interface LeastSquaresVectorSolution {
 
     /** Algorithm-specific conditioning diagnostic. */
     double conditionEstimate();
+
+    /** Typed interpretation of {@link #conditionEstimate()}. */
+    ConditioningEstimate conditioning();
 }
