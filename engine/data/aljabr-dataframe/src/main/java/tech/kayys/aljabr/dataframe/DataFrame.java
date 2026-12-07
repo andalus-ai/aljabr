@@ -60,15 +60,20 @@ public final class DataFrame {
      * Non-numeric columns are skipped. At least one probability is required.
      */
     public DataFramePercentiles percentiles(double... probabilities) {
-        return percentiles(null, probabilities);
+        return computePercentiles(null, probabilities);
     }
 
     /**
      * Computes quantiles for selected numeric columns in the supplied order.
-     * With no column names, all numeric columns are included and non-numeric
-     * columns are skipped. Each probability follows Series.quantile(double).
+     * An empty selection includes all numeric columns and skips non-numeric columns.
+     * Each probability follows Series.quantile(double).
      */
     public DataFramePercentiles percentiles(String[] columnNames, double... probabilities) {
+        Objects.requireNonNull(columnNames, "columnNames");
+        return computePercentiles(columnNames, probabilities);
+    }
+
+    private DataFramePercentiles computePercentiles(String[] columnNames, double... probabilities) {
         Objects.requireNonNull(probabilities, "probabilities");
         if (probabilities.length == 0)
             throw new IllegalArgumentException("At least one percentile probability is required");
