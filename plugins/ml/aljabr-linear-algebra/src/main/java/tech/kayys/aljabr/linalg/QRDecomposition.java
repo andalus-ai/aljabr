@@ -114,6 +114,10 @@ public final class QRDecomposition {
      * off-diagonal entries of R also affect conditioning. Use SVD when a
      * spectral condition number is required.</p>
      */
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.triangularDiagonalSpread(diagonalConditionEstimate());
+    }
+
     public double diagonalConditionEstimate() {
         return largestDiagonalMagnitude() / smallestDiagonalMagnitude();
     }
