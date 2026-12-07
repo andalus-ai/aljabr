@@ -13,9 +13,19 @@ import tech.kayys.aljabr.numerics.Tolerance;
  * <p>Observations are consumed immediately; the original data is not retained.
  * For parallel ingestion, create one instance per worker and merge the
  * completed accumulators. Call {@link #fit(int)} to obtain the same immutable
- * transform model returned by batch {@link PrincipalComponentAnalysis}.</p>
+ * transform model contract returned by batch {@link PrincipalComponentAnalysis}.</p>
  *
- * <p>Instances are not thread-safe.</p>
+ * <p>This implementation diagonalizes the accumulated covariance matrix. Unlike
+ * batch PCA, which applies SVD directly to the centered observations, covariance
+ * formation squares the spectral condition number. Very small singular directions
+ * can therefore be lost earlier to floating-point rounding, especially for
+ * near-degenerate or nearly rank-deficient data. Use batch PCA when resolving the
+ * weakest directions is more important than bounded observation storage. An
+ * explicit {@link Tolerance} controls the rank cutoff; it cannot recover spectral
+ * information already lost while forming covariance.</p>
+ *
+ * <p>Instances are not thread-safe. Parallel merge order can also produce small
+ * floating-point differences; it is not a bitwise reproducibility guarantee.</p>
  */
 public final class StreamingPrincipalComponentAnalysis {
     private final OnlineMultivariateStatistics statistics;
