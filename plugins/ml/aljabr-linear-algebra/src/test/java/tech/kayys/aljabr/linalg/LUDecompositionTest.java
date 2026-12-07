@@ -1099,17 +1099,17 @@ class LUDecompositionTest {
 
 
     @Test void iterativeRefinementQuantifiablyImprovesHilbertSystemSolution() {
-        Matrix matrix = Matrix.of(new double[][]{
-                {1.0, 1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0},
-                {1.0 / 2.0, 1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0},
-                {1.0 / 3.0, 1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0},
-                {1.0 / 4.0, 1.0 / 5.0, 1.0 / 6.0, 1.0 / 7.0}
-        });
-        Vector expected = Vector.of(
-                0.1257302210933933,
-                -0.13210486329130189,
-                0.64042265044328206,
-                0.10490011715303971);
+        int size = 6;
+        double[][] values = new double[size][size];
+        double[] expectedValues = new double[size];
+        for (int row = 0; row < size; row++) {
+            expectedValues[row] = (row % 2 == 0 ? 1.0 : -1.0) * (row + 1.0);
+            for (int column = 0; column < size; column++) {
+                values[row][column] = 1.0 / (row + column + 1.0);
+            }
+        }
+        Matrix matrix = Matrix.of(values);
+        Vector expected = Vector.of(expectedValues);
         Vector rightHandSide = matrix.multiply(expected);
         LUDecomposition decomposition = LUDecomposition.factor(
                 matrix, new Tolerance(0.0, 0.0));
