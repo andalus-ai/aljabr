@@ -95,7 +95,6 @@ profile_one() {
     "-Pjmh.prof=jfr:dir=$profile_dir;configName=profile" \
     2>&1 | tee "$run_log"
 
-  local recording
   local recordings
   recordings="$(find "$profile_dir" -type f -name '*.jfr' -newer "$run_marker" -print | sort)"
   rm -f "$run_marker"
