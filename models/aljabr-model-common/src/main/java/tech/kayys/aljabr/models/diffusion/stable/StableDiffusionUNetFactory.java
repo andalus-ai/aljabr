@@ -104,7 +104,6 @@ public final class StableDiffusionUNetFactory {
         List<StableDiffusionDownBlock2D> blocks =
                 new ArrayList<>(executionPlan.downStages().size());
         for (StableDiffusionUNetExecutionPlan.DownStagePlan plan : executionPlan.downStages()) {
-            StableDiffusionUNetConfig.DownStage stage = config.downStages().get(plan.index());
             StableDiffusionUNetExecutionPlan.ResnetPlan firstResnet = plan.resnets().getFirst();
             boolean crossAttention = firstResnet.hasCrossAttention();
             blocks.add(new StableDiffusionDownBlock2D(
@@ -140,7 +139,6 @@ public final class StableDiffusionUNetFactory {
         int hiddenChannels = executionPlan.midStage().channels();
 
         for (StableDiffusionUNetExecutionPlan.UpStagePlan plan : executionPlan.upStages()) {
-            StableDiffusionUNetConfig.UpStage stage = config.upStages().get(plan.index());
             StableDiffusionUNetExecutionPlan.ResnetPlan firstResnet = plan.resnets().getFirst();
             boolean crossAttention = firstResnet.hasCrossAttention();
             List<Integer> skipChannels = plan.resnets().stream()
