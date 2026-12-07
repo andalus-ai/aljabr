@@ -27,6 +27,18 @@ var averages = frame.groupBy("region").mean("revenue");
 - FLOAT64 sums and means use compensated accumulation. Means are FLOAT64.
 - Aggregate output names are row_count, <column>_count, <column>_sum, and <column>_mean.
 
+## Distinct values and frequency counts
+
+```java
+var uniqueRows = frame.distinct();
+var uniqueCustomers = frame.dropDuplicates("customer_id");
+var labelFrequency = frame.valueCounts("label");
+```
+
+- Distinct and duplicate removal retain the first occurrence and preserve input order.
+- Multi-column keys are supported; null values form valid key components and compare equal.
+- `valueCounts` includes null as a value, preserves first-seen order and the source column's logical type, and returns an INT64 `count` column.
+
 ## Example
 
 ```java
