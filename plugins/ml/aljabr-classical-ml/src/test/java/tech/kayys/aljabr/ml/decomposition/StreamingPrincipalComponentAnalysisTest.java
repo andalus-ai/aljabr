@@ -120,10 +120,12 @@ class StreamingPrincipalComponentAnalysisTest {
         };
         tech.kayys.aljabr.numerics.Tolerance tolerance =
                 new tech.kayys.aljabr.numerics.Tolerance(1.0e-3, 0.0);
+        PrincipalComponentAnalysis batch = PrincipalComponentAnalysis.fitForExplainedVariance(
+                Matrix.of(values), 0.9, tolerance);
         PrincipalComponentAnalysis selected = new StreamingPrincipalComponentAnalysis(2)
-                .addAll(values).fitForExplainedVariance(
-                        0.9, PrincipalComponentAnalysisOptions.defaults(), tolerance);
-        assertEquals(1, selected.components().columns());
+                .addAll(values).fitForExplainedVariance(0.9, tolerance);
+        assertEquals(1, batch.components().columns());
+        assertEquals(batch.components().columns(), selected.components().columns());
         assertTrue(selected.totalExplainedVarianceRatio() >= 0.9);
     }
 
