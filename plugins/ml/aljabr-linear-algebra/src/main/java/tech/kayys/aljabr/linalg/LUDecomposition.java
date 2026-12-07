@@ -642,24 +642,27 @@ public final class LUDecomposition {
             throw new IllegalArgumentException("right-hand side size must equal matrix size");
 
         Vector solution = solve(rightHandSide);
-        double initialError = backwardError(rightHandSide, solution);
-        double initialComponentwiseError = componentwiseBackwardError(rightHandSide, solution);
+        Vector currentResidual = residual(rightHandSide, solution);
+        double initialError = backwardError(rightHandSide, solution, currentResidual);
+        double initialComponentwiseError = componentwiseBackwardError(
+                rightHandSide, solution, currentResidual);
         double currentError = initialError;
         double currentComponentwiseError = initialComponentwiseError;
         int iterations = 0;
         boolean stagnated = false;
         while (iterations < maxIterations
                 && (currentError > relativeTolerance || currentComponentwiseError > relativeTolerance)) {
-            Vector residual = residual(rightHandSide, solution);
-            Vector correction = solve(residual);
+            Vector correction = solve(currentResidual);
             double[] updated = solution.toArray();
             for (int i = 0; i < updated.length; i++) {
                 updated[i] += correction.get(i);
                 requireFinite(updated[i], "LU refinement update at row " + i);
             }
             Vector candidate = Vector.of(updated);
-            double candidateError = backwardError(rightHandSide, candidate);
-            double candidateComponentwiseError = componentwiseBackwardError(rightHandSide, candidate);
+            Vector candidateResidual = residual(rightHandSide, candidate);
+            double candidateError = backwardError(rightHandSide, candidate, candidateResidual);
+            double candidateComponentwiseError = componentwiseBackwardError(
+                    rightHandSide, candidate, candidateResidual);
             iterations++;
             if (!isRefinementCandidateAcceptable(currentError, currentComponentwiseError,
                     candidateError, candidateComponentwiseError, relativeTolerance)) {
@@ -667,6 +670,7 @@ public final class LUDecomposition {
                 break;
             }
             solution = candidate;
+            currentResidual = candidateResidual;
             currentError = candidateError;
             currentComponentwiseError = candidateComponentwiseError;
         }

@@ -1104,6 +1104,30 @@ class LUDecompositionTest {
     }
 
 
+    @Test void refinedSolveDiagnosticsMatchSharedResidualEvaluation() {
+        int size = 6;
+        double[][] values = new double[size][size];
+        double[] expectedValues = new double[size];
+        expectedValues[3] = -1.0;
+        for (int row = 0; row < size; row++)
+            for (int column = 0; column < size; column++)
+                values[row][column] = 1.0 / (row + column + 1.0);
+
+        Matrix matrix = Matrix.of(values);
+        Vector expected = Vector.of(expectedValues);
+        Vector rightHandSide = matrix.multiply(expected);
+        LUDecomposition decomposition = LUDecomposition.factor(
+                matrix, new Tolerance(0.0, 0.0));
+
+        IterativeRefinementResult result = decomposition.solveRefined(
+                rightHandSide, 5, 1.0e-30);
+
+        assertEquals(decomposition.backwardError(rightHandSide, result.solution()),
+                result.finalBackwardError(), 0.0);
+        assertEquals(decomposition.componentwiseBackwardError(rightHandSide, result.solution()),
+                result.finalComponentwiseBackwardError(), 0.0);
+    }
+
     @Test void iterativeRefinementQuantifiablyImprovesHilbertSystemSolution() {
         int size = 6;
         double[][] values = new double[size][size];
