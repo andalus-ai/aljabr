@@ -92,6 +92,16 @@ subprojects {
         ":models:aljabr-model-bert"
     )
 
+    // Only these optional provider modules call restricted FFM native-linker APIs
+    // (Linker.nativeLinker / SymbolLookup.libraryLookup). MemorySegment allocation,
+    // arena ownership, and mapped-file access alone do not justify granting native access.
+    val usesNativeAccess = path in setOf(
+        ":backend:metal:aljabr-backend-metal",
+        ":backend:cuda:aljabr-kernel-cuda",
+        ":engine:gguf:aljabr-gguf-converter",
+        ":engine:gguf:aljabr-gguf-llamacpp"
+    )
+
     // Configure Javadoc task
     tasks.withType<Javadoc> {
         options {
@@ -121,7 +131,9 @@ subprojects {
 
     tasks.withType<Test>().configureEach {
         dependsOn(tasks.named("jar"))
-        jvmArgs("--enable-native-access=ALL-UNNAMED")
+        if (usesNativeAccess) {
+            jvmArgs("--enable-native-access=ALL-UNNAMED")
+        }
         if (usesVectorApi) {
             jvmArgs("--add-modules=jdk.incubator.vector")
         }
@@ -129,7 +141,9 @@ subprojects {
     }
 
     tasks.withType<JavaExec>().configureEach {
-        jvmArgs("--enable-native-access=ALL-UNNAMED")
+        if (usesNativeAccess) {
+            jvmArgs("--enable-native-access=ALL-UNNAMED")
+        }
         if (usesVectorApi) {
             jvmArgs("--add-modules=jdk.incubator.vector")
         }
