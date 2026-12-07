@@ -94,12 +94,12 @@ class LeastSquaresVectorSolutionContractTest {
         assertFalse(svd.isFullColumnRank());
 
         assertEquals(PivotedQRDecomposition.factor(rankDeficient).rankThreshold(),
-                pivoted.threshold());
+                pivoted.rankThreshold());
         assertEquals(SingularValueDecomposition.factor(rankDeficient).rankThreshold(),
-                svd.threshold());
-        assertTrue(qr.threshold() >= 0.0);
-        assertTrue(pivoted.threshold() >= 0.0);
-        assertTrue(svd.threshold() >= 0.0);
+                svd.rankThreshold());
+        assertTrue(qr.rankThreshold() >= 0.0);
+        assertTrue(pivoted.rankThreshold() >= 0.0);
+        assertTrue(svd.rankThreshold() >= 0.0);
     }
 
     private static void assertVectorEquals(Vector expected, Vector actual, double tolerance) {
