@@ -13,5 +13,15 @@ public final class BooleanColumn implements Column {
     public DataType dataType(){return DataType.BOOLEAN;} public int size(){return size;}
     public boolean isNull(int index){check(index);return nulls.get(index);} public Object getObject(int index){return isNull(index)?null:values.get(index);}
     public BooleanColumn take(int[] indices){Objects.requireNonNull(indices);BitSet out=new BitSet(indices.length),missing=new BitSet(indices.length);for(int i=0;i<indices.length;i++){check(indices[i]);if(values.get(indices[i]))out.set(i);if(nulls.get(indices[i]))missing.set(i);}return new BooleanColumn(out,missing,indices.length);}
+    /** SQL three-valued conjunction; false dominates null. */
+    public BooleanColumn and(BooleanColumn other) { return SeriesOps.logical(this, other, true); }
+    /** SQL three-valued disjunction; true dominates null. */
+    public BooleanColumn or(BooleanColumn other) { return SeriesOps.logical(this, other, false); }
+    /** SQL three-valued negation; null remains null. */
+    public BooleanColumn not() {
+        Boolean[] result = new Boolean[size];
+        for (int i = 0; i < size; i++) if (!nulls.get(i)) result[i] = !values.get(i);
+        return nullable(result);
+    }
     private void check(int i){if(i<0||i>=size)throw new IndexOutOfBoundsException("index="+i+", size="+size);}
 }

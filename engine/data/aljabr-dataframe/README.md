@@ -11,6 +11,23 @@ A dependency-light, immutable, in-memory columnar data API for scientific and ML
 - Defensive copies at public array boundaries; transformations produce independent column storage.
 - Null entries in boolean filter masks are treated as false.
 
+## Column expressions
+
+```java
+var total = frame.column("price").multiply(frame.column("quantity"));
+var selected = frame.filter(frame.column("score").greaterThan(
+    Series.of("threshold", 0.8, 0.7, 0.9)));
+var ratio = frame.column("total").divide(frame.column("count"));
+var keep = frame.column("active").and(frame.column("verified"));
+```
+
+- Arithmetic is element-wise and requires equal-length operands with identical numeric types.
+- INT64 addition, subtraction, and multiplication are overflow checked; FLOAT64 operations preserve FLOAT64.
+- Division always returns FLOAT64 and follows IEEE-754 semantics for division by zero.
+- Comparisons return nullable BOOLEAN masks; null operands produce null results.
+- BOOLEAN and/or/not use SQL three-valued logic. Filtering treats null mask entries as false.
+- Expressions are eager and immutable. Attach a derived Series with `frame.withColumn(series)`.
+
 ## Grouping and aggregation
 
 ```java
