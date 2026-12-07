@@ -253,6 +253,14 @@ public final class SingularValueDecomposition {
 
     public double[] singularValues() { return singularValues.clone(); }
 
+    /**
+     * Returns the common numerical-rank view while preserving this algorithm's
+     * singular-value-based threshold semantics.
+     */
+    public NumericalRankDiagnostics rankDiagnostics() {
+        return new NumericalRankDiagnostics(rank(), originalMatrix.columns(), rankThreshold);
+    }
+
     /** Numerical rank under the tolerance supplied to factor(). */
     public int rank() {
         int rank = 0;

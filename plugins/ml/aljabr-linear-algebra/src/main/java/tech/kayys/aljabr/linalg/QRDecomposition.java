@@ -69,6 +69,14 @@ public final class QRDecomposition {
     }
 
     /**
+     * Returns the common numerical-rank view for this full-column-rank QR factorization.
+     * The factorization succeeds only when every column is retained.
+     */
+    public NumericalRankDiagnostics rankDiagnostics() {
+        return new NumericalRankDiagnostics(columns, columns, threshold);
+    }
+
+    /**
      * Returns the absolute pivot threshold used during factorization.
      * A Householder pivot whose trailing column norm is at or below this
      * value is treated as numerically rank deficient.
