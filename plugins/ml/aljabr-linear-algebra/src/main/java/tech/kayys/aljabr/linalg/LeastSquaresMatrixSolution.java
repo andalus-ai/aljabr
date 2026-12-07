@@ -24,4 +24,7 @@ public interface LeastSquaresMatrixSolution {
      * type for its precise definition.
      */
     double conditionEstimate();
+
+    /** Typed interpretation of {@link #conditionEstimate()}. */
+    ConditioningEstimate conditioning();
 }
