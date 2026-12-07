@@ -16,6 +16,11 @@ public record SvdLeastSquaresResult(
         int rank,
         double conditionEstimate) implements LeastSquaresVectorSolution {
 
+    @Override
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.retainedSingularSpectrum(conditionEstimate);
+    }
+
     public SvdLeastSquaresResult {
         Objects.requireNonNull(solution, "solution");
         if (!Double.isFinite(residualNorm) || residualNorm < 0.0)
