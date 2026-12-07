@@ -72,6 +72,14 @@ public final class PrincipalComponentAnalysis {
                 PrincipalComponentAnalysisOptions.defaults());
     }
 
+    /** Fits variance-selected centered-only PCA with an explicit decomposition tolerance. */
+    public static PrincipalComponentAnalysis fitForExplainedVariance(
+            Matrix observations, double targetVariance, Tolerance tolerance) {
+        Objects.requireNonNull(tolerance, "tolerance");
+        return fitForExplainedVariance(observations, targetVariance,
+                PrincipalComponentAnalysisOptions.defaults(), tolerance);
+    }
+
     /** Fits variance-selected PCA with explicit preprocessing options. */
     public static PrincipalComponentAnalysis fitForExplainedVariance(
             Matrix observations, double targetVariance, PrincipalComponentAnalysisOptions options) {
