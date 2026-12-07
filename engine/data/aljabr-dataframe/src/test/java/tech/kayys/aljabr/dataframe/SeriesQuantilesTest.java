@@ -49,6 +49,26 @@ class SeriesQuantilesTest {
     }
 
     @Test
+    void computesMultipleQuantilesWithInputOrderAndRetainsDuplicates() {
+        Series series = Series.of("values", 1L, 3L, 5L, 7L);
+
+        var results = series.quantiles(0.75, 0.0, 0.75, 1.0);
+
+        assertEquals(4, results.size());
+        assertEquals(5.5, results.get(0).orElseThrow().doubleValue(), 0.0);
+        assertEquals(Long.valueOf(1L), results.get(1).orElseThrow());
+        assertEquals(results.get(0), results.get(2));
+        assertEquals(Long.valueOf(7L), results.get(3).orElseThrow());
+    }
+
+    @Test
+    void validatesEveryProbabilityBeforeReturningBatchResults() {
+        Series series = Series.of("values", 1.0, 2.0);
+        assertThrows(IllegalArgumentException.class, () -> series.quantiles(0.5, Double.NaN));
+        assertEquals(List.of(), series.quantiles());
+    }
+
+    @Test
     void rejectsInvalidProbabilitiesAndNonNumericSeries() {
         Series values = Series.of("value", 1L, 2L);
         assertThrows(IllegalArgumentException.class, () -> values.quantile(-0.01));
