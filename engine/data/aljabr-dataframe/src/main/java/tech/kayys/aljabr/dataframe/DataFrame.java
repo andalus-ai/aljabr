@@ -216,6 +216,66 @@ public final class DataFrame {
         }
         return new GroupedDataFrame(this, keys);
     }
+    /** Returns a nullable BOOLEAN mask that is true where the selected column is null. */
+    public BooleanColumn isNull(String name) {
+        Series values = column(name);
+        Boolean[] mask = new Boolean[rowCount];
+        for (int row = 0; row < rowCount; row++) mask[row] = values.isNull(row);
+        return BooleanColumn.nullable(mask);
+    }
+
+    /** Returns a nullable BOOLEAN mask that is true where the selected column is not null. */
+    public BooleanColumn isNotNull(String name) {
+        Series values = column(name);
+        Boolean[] mask = new Boolean[rowCount];
+        for (int row = 0; row < rowCount; row++) mask[row] = !values.isNull(row);
+        return BooleanColumn.nullable(mask);
+    }
+
+    /**
+     * Replaces nulls in one column, preserving its logical type and column position.
+     * The replacement must have the exact boxed type of the column.
+     */
+    public DataFrame fillNull(String name, Object replacement) {
+        Series source = column(name);
+        Objects.requireNonNull(replacement, "replacement");
+        return withColumn(new Series(name, ColumnOps.replace(source.values(), null, replacement)));
+    }
+
+    /**
+     * Replaces values equal to target with replacement. A null target matches nulls;
+     * a null replacement creates nulls. Matching uses the column's boxed value equality.
+     */
+    public DataFrame replace(String name, Object target, Object replacement) {
+        Series source = column(name);
+        return withColumn(new Series(name, ColumnOps.replace(source.values(), target, replacement)));
+    }
+
+    /**
+     * Removes rows containing nulls in the selected columns. With no arguments,
+     * every column is checked. An empty subset retains all rows.
+     */
+    public DataFrame dropNulls(String... subset) {
+        Objects.requireNonNull(subset, "subset");
+        String[] checked = subset.clone();
+        java.util.LinkedHashSet<String> unique = new java.util.LinkedHashSet<>();
+        for (String name : checked) {
+            column(name);
+            if (!unique.add(name)) throw new IllegalArgumentException("Duplicate null-check column: " + name);
+        }
+        if (checked.length == 0) checked = columnNames().toArray(String[]::new);
+        int[] selected = new int[rowCount];
+        int count = 0;
+        for (int row = 0; row < rowCount; row++) {
+            boolean complete = true;
+            for (String name : checked) {
+                if (column(name).isNull(row)) { complete = false; break; }
+            }
+            if (complete) selected[count++] = row;
+        }
+        return take(Arrays.copyOf(selected, count));
+    }
+
     public DataFrame select(String... names){Objects.requireNonNull(names);LinkedHashMap<String,Series> selected=new LinkedHashMap<>();for(String name:names){Series value=column(name);if(selected.putIfAbsent(name,value)!=null)throw new IllegalArgumentException("Duplicate selected column: "+name);}return new DataFrame(selected,rowCount);}
     public DataFrame withColumn(Series series){Objects.requireNonNull(series);if(series.size()!=rowCount)throw new IllegalArgumentException("Column '"+series.name()+"' has "+series.size()+" rows; expected "+rowCount);LinkedHashMap<String,Series> copy=new LinkedHashMap<>(columns);copy.put(series.name(),series);return new DataFrame(copy,rowCount);}
     public DataFrame drop(String... names){Objects.requireNonNull(names);LinkedHashMap<String,Series> copy=new LinkedHashMap<>(columns);for(String name:names)if(copy.remove(Objects.requireNonNull(name))==null)throw new IllegalArgumentException("Unknown column: "+name);return new DataFrame(copy,rowCount);}
