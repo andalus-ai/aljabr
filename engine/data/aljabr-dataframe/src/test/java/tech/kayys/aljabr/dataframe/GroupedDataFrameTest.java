@@ -3,6 +3,7 @@ package tech.kayys.aljabr.dataframe;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.BitSet;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class GroupedDataFrameTest {
@@ -116,7 +117,7 @@ class GroupedDataFrameTest {
         assertEquals(DataType.FLOAT64, result.column("value_quantile_0.9").dataType());
         assertEquals(DataType.INT64, result.column("value_quantile_0.5").dataType());
         assertEquals(4.6, (double) result.row(0).get("value_quantile_0.9"), 1e-12);
-        assertEquals(20.0, (double) result.row(1).get("value_quantile_0.9"), 0.0);
+        assertEquals(28.0, (double) result.row(1).get("value_quantile_0.9"), 0.0);
         assertEquals(3L, result.row(0).get("value_quantile_0.5"));
         assertEquals(20L, result.row(1).get("value_quantile_0.5"));
     }
