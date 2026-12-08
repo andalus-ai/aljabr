@@ -981,14 +981,48 @@ public final class LUDecomposition {
         Objects.requireNonNull(rightHandSides, "rightHandSides");
         if (rightHandSides.rows() != size())
             throw new IllegalArgumentException("right-hand side row count must equal matrix size");
-        double[][] result = new double[size()][rightHandSides.columns()];
-        for (int column = 0; column < rightHandSides.columns(); column++) {
-            double[] values = new double[size()];
-            for (int row = 0; row < size(); row++) values[row] = rightHandSides.get(row, column);
-            Vector solution = solveTranspose(Vector.of(values));
-            for (int row = 0; row < size(); row++) result[row][column] = solution.get(row);
+
+        int n = size();
+        int columns = rightHandSides.columns();
+        double[][] result = rightHandSides.toArray();
+
+        // Solve U-transpose*Y = B. Reuse each solved column-row across all RHS.
+        for (int row = 0; row < n; row++) {
+            for (int precedingRow = 0; precedingRow < row; precedingRow++) {
+                double multiplier = lu[precedingRow][row];
+                for (int column = 0; column < columns; column++) {
+                    result[row][column] = Math.fma(
+                            -multiplier, result[precedingRow][column], result[row][column]);
+                    requireFinite(result[row][column],
+                            "LU matrix transpose forward substitution at (" + row + ", " + column + ")");
+                }
+            }
+            double diagonal = lu[row][row];
+            for (int column = 0; column < columns; column++) {
+                result[row][column] /= diagonal;
+                requireFinite(result[row][column],
+                        "LU matrix transpose diagonal solve at (" + row + ", " + column + ")");
+            }
         }
-        return Matrix.of(result);
+
+        // Solve L-transpose*Z = Y; L has a unit diagonal.
+        for (int row = n - 1; row >= 0; row--) {
+            for (int followingRow = row + 1; followingRow < n; followingRow++) {
+                double multiplier = lu[followingRow][row];
+                for (int column = 0; column < columns; column++) {
+                    result[row][column] = Math.fma(
+                            -multiplier, result[followingRow][column], result[row][column]);
+                    requireFinite(result[row][column],
+                            "LU matrix transpose backward substitution at (" + row + ", " + column + ")");
+                }
+            }
+        }
+
+        // Undo P in P*A=L*U: x=P-transpose*z.
+        double[][] solution = new double[n][columns];
+        for (int row = 0; row < n; row++)
+            System.arraycopy(result[row], 0, solution[pivot[row]], 0, columns);
+        return Matrix.of(solution);
     }
 
     public Matrix solve(Matrix rightHandSides) {
