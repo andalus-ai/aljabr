@@ -73,6 +73,16 @@ public final class StableDiffusionUNetDownPath extends NNModule {
     }
 
     /**
+     * The down path requires timestep conditioning and therefore cannot be
+     * invoked through the unary {@link NNModule#forward(Tensor)} contract.
+     */
+    @Override
+    public Tensor forward(Tensor input) {
+        throw new UnsupportedOperationException(
+                "Stable Diffusion down path requires input, time embedding, and optional context");
+    }
+
+    /**
      * Runs the input projection and all down stages.
      *
      * @param input latent input with shape [N, inChannels, H, W]
