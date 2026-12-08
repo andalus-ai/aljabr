@@ -41,6 +41,15 @@ class StableDiffusionUNetMidPathTest {
                 .hasMessageContaining("attentionFactory");
     }
 
+    @Test
+    void rejectsUnaryForwardBecauseConditioningIsRequired() {
+        try (var path = new StableDiffusionUNetMidPath(new CpuBackend(), twoStageConfig(), UNetAttentionFactory.spatialTransformer())) {
+            assertThatThrownBy(() -> path.forward(null))
+                    .isInstanceOf(UnsupportedOperationException.class)
+                    .hasMessageContaining("hidden state, time embedding, and encoder context");
+        }
+    }
+
     private static StableDiffusionUNetConfig twoStageConfig() {
         return new StableDiffusionUNetConfig(
                 4,
