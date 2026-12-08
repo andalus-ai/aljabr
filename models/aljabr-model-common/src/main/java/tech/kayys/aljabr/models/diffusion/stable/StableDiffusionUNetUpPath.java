@@ -78,12 +78,13 @@ public final class StableDiffusionUNetUpPath extends NNModule {
     }
 
     /**
-     * The up path requires skip samples and timestep conditioning.
+     * This decoder requires hidden state, down-path residuals, timestep conditioning,
+     * and encoder context when configured. Use the conditioned {@code forward} overload.
      */
     @Override
     public Tensor forward(Tensor input) {
         throw new UnsupportedOperationException(
-                "Stable Diffusion up path requires hidden state, residual samples, and time embedding");
+                "Stable Diffusion up path requires residual samples and timestep conditioning");
     }
 
     /**

@@ -59,12 +59,13 @@ public final class StableDiffusionUNetMidPath extends NNModule {
     }
 
     /**
-     * The mid path requires timestep and encoder-context conditioning.
+     * This bottleneck requires hidden state, timestep conditioning, and encoder context.
+     * Use {@link #forward(Tensor, Tensor, Tensor)} instead of the single-input module API.
      */
     @Override
     public Tensor forward(Tensor input) {
         throw new UnsupportedOperationException(
-                "Stable Diffusion mid path requires hidden state, time embedding, and encoder context");
+                "Stable Diffusion mid path requires hidden state, timestep conditioning, and encoder context");
     }
 
     /**
