@@ -78,15 +78,6 @@ public final class StableDiffusionUNetUpPath extends NNModule {
     }
 
     /**
-     * Runs all up stages, consuming the residual list emitted by the down path.
-     *
-     * @param hidden mid-path output [N, midChannels, H, W]
-     * @param residualSamples down-path residuals in production order
-     * @param timeEmbedding prepared timestep embedding [N, timeEmbeddingDim]
-     * @param context encoder context [N, sequenceLength, crossAttentionDim]
-     * @return final up-block output [N, lastStageChannels, H, W], borrowed from the forward graph
-     */
-    /**
      * This decoder requires hidden state, down-path residuals, timestep conditioning,
      * and encoder context when configured. Use the conditioned {@code forward} overload.
      */
@@ -96,6 +87,15 @@ public final class StableDiffusionUNetUpPath extends NNModule {
                 "Stable Diffusion up path requires residual samples and timestep conditioning");
     }
 
+    /**
+     * Runs all up stages, consuming the residual list emitted by the down path.
+     *
+     * @param hidden mid-path output [N, midChannels, H, W]
+     * @param residualSamples down-path residuals in production order
+     * @param timeEmbedding prepared timestep embedding [N, timeEmbeddingDim]
+     * @param context encoder context [N, sequenceLength, crossAttentionDim]
+     * @return final up-block output [N, lastStageChannels, H, W], borrowed from the forward graph
+     */
     public Tensor forward(
             Tensor hidden,
             List<Tensor> residualSamples,
