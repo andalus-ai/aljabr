@@ -194,6 +194,9 @@ public final class GroupedDataFrame {
             }
 
             String resultName = column + "_quantile_" + Double.toString(requested[percentile]);
+            for (String key : keyColumns)
+                if (key.equals(resultName))
+                    throw new IllegalArgumentException("Quantile result column conflicts with grouping key: " + resultName);
             BitSet nulls = new BitSet(groups.size());
             if (floating) {
                 double[] resultValues = new double[groups.size()];
