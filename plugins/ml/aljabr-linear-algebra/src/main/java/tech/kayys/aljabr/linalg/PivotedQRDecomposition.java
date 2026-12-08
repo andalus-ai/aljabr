@@ -398,6 +398,10 @@ public final class PivotedQRDecomposition {
      * return positive infinity; the ratio may also overflow for extreme
      * diagonal spreads.</p>
      */
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.triangularDiagonalSpread(diagonalConditionEstimate());
+    }
+
     public double diagonalConditionEstimate() {
         if (rank == 0) return Double.POSITIVE_INFINITY;
         return largestRetainedDiagonalMagnitude() / smallestRetainedDiagonalMagnitude();
