@@ -552,7 +552,7 @@ class LUDecompositionTest {
                         reconstructed.get(row, column), 1.0e-12);
     }
 
-@Test void solvesMultipleRightHandSides() {
+    @Test void solvesMultipleRightHandSides() {
         Matrix a = Matrix.of(new double[][]{{3, 1}, {1, 2}});
         Matrix b = Matrix.of(new double[][]{{9, 1}, {8, 0}});
         Matrix x = LUDecomposition.factor(a).solve(b);
