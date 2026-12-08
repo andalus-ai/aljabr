@@ -123,6 +123,9 @@ public final class GroupedDataFrame {
     private DataFrame quantile(String column, double probability, String resultName) {
         if (!Double.isFinite(probability) || probability < 0.0 || probability > 1.0)
             throw new IllegalArgumentException("Quantile probability must be finite and in [0, 1]");
+        for (String key : keyColumns)
+            if (key.equals(resultName))
+                throw new IllegalArgumentException("Quantile result column conflicts with grouping key: " + resultName);
         Series values = source.column(column);
         if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64)
             throw new IllegalArgumentException("quantile requires an INT64 or FLOAT64 column: " + column);
