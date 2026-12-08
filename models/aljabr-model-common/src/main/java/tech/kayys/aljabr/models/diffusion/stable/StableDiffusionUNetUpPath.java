@@ -78,6 +78,15 @@ public final class StableDiffusionUNetUpPath extends NNModule {
     }
 
     /**
+     * The up path requires skip samples and timestep conditioning.
+     */
+    @Override
+    public Tensor forward(Tensor input) {
+        throw new UnsupportedOperationException(
+                "Stable Diffusion up path requires hidden state, residual samples, and time embedding");
+    }
+
+    /**
      * Runs all up stages, consuming the residual list emitted by the down path.
      *
      * @param hidden mid-path output [N, midChannels, H, W]
