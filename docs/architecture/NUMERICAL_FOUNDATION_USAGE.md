@@ -129,3 +129,13 @@ Do not make Linear Algebra depend on Tensor just to provide this bridge. Do not 
 The current repository source includes Numerics contracts; dense Linear Algebra implementations for LU, QR, Cholesky, SVD, eigen/Schur and least-squares; Tensor abstractions and operations; neural primitives; and optimizer algorithms.
 
 Static inspection of the five module build scripts confirms the dependency edges in section 2. This review did not execute Gradle, inspect a resolved dependency graph, run tests or establish runtime performance. The existing source-level capabilities should not be described as integrated into every consumer until the corresponding implementation and tests exist.
+
+
+## 9. PCA algorithm stability
+
+Batch and streaming PCA expose the same fitted-model contract but use different decompositions: batch PCA applies SVD directly to centered observations, while streaming PCA diagonalizes accumulated covariance. Covariance formation squares the spectral condition number, so near-degenerate weak directions may be lost earlier in streaming mode. Algorithm selection guidance, comparison methodology and the limits of tolerance tuning are documented in [Streaming PCA: Numerical Stability and Algorithm Selection](STREAMING_PCA_NUMERICAL_STABILITY.md).
+
+
+## 10. Bounded-memory approximate PCA
+
+The proposed Frequent-Directions alternative is documented separately in [Frequent-Directions PCA: Design and Numerical Contract](FREQUENT_DIRECTIONS_PCA_DESIGN.md). Its buffered compression convention, Welford centering rows, centered merge correction and published merge-error theorem have been specified against the cited reference. It remains a design proposal, not an implemented capability, and must remain separate from exact-covariance streaming PCA.

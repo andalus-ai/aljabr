@@ -150,6 +150,35 @@ public final class RealSchurForm {
         return norm;
     }
 
+    /**
+     * Returns the Frobenius reconstruction residual relative to the
+     * Frobenius norm of the supplied original matrix.
+     *
+     * <p>This scale-independent diagnostic is useful when comparing
+     * decompositions of matrices with very different magnitudes. For a zero
+     * original matrix, the result is zero when reconstruction is exact and
+     * positive infinity otherwise.</p>
+     */
+    public double relativeResidualNorm(Matrix original) {
+        Objects.requireNonNull(original, "original");
+        int n = schur.rows();
+        if (original.rows() != n || original.columns() != n) {
+            throw new IllegalArgumentException("matrix shape must match the Schur form");
+        }
+
+        double originalNorm = 0.0;
+        for (int row = 0; row < n; row++) {
+            for (int column = 0; column < n; column++) {
+                originalNorm = Math.hypot(originalNorm, original.get(row, column));
+            }
+        }
+        double residual = residualNorm(original);
+        if (originalNorm == 0.0) {
+            return residual == 0.0 ? 0.0 : Double.POSITIVE_INFINITY;
+        }
+        return residual / originalNorm;
+    }
+
     /** Returns max(abs(Q-transpose*Q - I)). */
     public double orthogonalityError() {
         int n = orthogonal.rows();

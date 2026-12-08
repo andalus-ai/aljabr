@@ -117,6 +117,22 @@ public final class PivotedQRDecomposition {
         return norm.value();
     }
 
+    /**
+     * Returns the common numerical-rank view while preserving this algorithm's
+     * column-norm-based threshold semantics.
+     */
+    /**
+     * Returns a coherent snapshot of the shared rank and conditioning diagnostics.
+     * Algorithm-specific diagnostics remain available on this decomposition.
+     */
+    public FactorizationDiagnostics diagnostics() {
+        return new FactorizationDiagnostics(rankDiagnostics(), conditioning());
+    }
+
+    public NumericalRankDiagnostics rankDiagnostics() {
+        return new NumericalRankDiagnostics(rank, columns, threshold);
+    }
+
     /** Estimated numerical rank under the tolerance supplied to {@link #factor}. */
     public int rank() {
         return rank;
@@ -390,6 +406,10 @@ public final class PivotedQRDecomposition {
      * return positive infinity; the ratio may also overflow for extreme
      * diagonal spreads.</p>
      */
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.triangularDiagonalSpread(diagonalConditionEstimate());
+    }
+
     public double diagonalConditionEstimate() {
         if (rank == 0) return Double.POSITIVE_INFINITY;
         return largestRetainedDiagonalMagnitude() / smallestRetainedDiagonalMagnitude();

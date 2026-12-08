@@ -69,6 +69,22 @@ public final class QRDecomposition {
     }
 
     /**
+     * Returns the common numerical-rank view for this full-column-rank QR factorization.
+     * The factorization succeeds only when every column is retained.
+     */
+    /**
+     * Returns a coherent snapshot of the shared rank and conditioning diagnostics.
+     * Algorithm-specific diagnostics remain available on this decomposition.
+     */
+    public FactorizationDiagnostics diagnostics() {
+        return new FactorizationDiagnostics(rankDiagnostics(), conditioning());
+    }
+
+    public NumericalRankDiagnostics rankDiagnostics() {
+        return new NumericalRankDiagnostics(columns, columns, threshold);
+    }
+
+    /**
      * Returns the absolute pivot threshold used during factorization.
      * A Householder pivot whose trailing column norm is at or below this
      * value is treated as numerically rank deficient.
@@ -106,6 +122,10 @@ public final class QRDecomposition {
      * off-diagonal entries of R also affect conditioning. Use SVD when a
      * spectral condition number is required.</p>
      */
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.triangularDiagonalSpread(diagonalConditionEstimate());
+    }
+
     public double diagonalConditionEstimate() {
         return largestDiagonalMagnitude() / smallestDiagonalMagnitude();
     }
@@ -160,6 +180,10 @@ public final class QRDecomposition {
      * The input has length {@code rows}; the result has length {@code columns}.
      */
     public Vector applyQTranspose(Vector vector) {
+        return Vector.of(java.util.Arrays.copyOf(applyQTransposeFull(vector), columns));
+    }
+
+    private double[] applyQTransposeFull(Vector vector) {
         Objects.requireNonNull(vector, "vector");
         if (vector.size() != rows)
             throw new IllegalArgumentException("vector size must equal matrix row count");
@@ -172,7 +196,7 @@ public final class QRDecomposition {
             result[k] -= dot;
             for (int i = k + 1; i < rows; i++) result[i] = Math.fma(-qr[i][k], dot, result[i]);
         }
-        return Vector.of(java.util.Arrays.copyOf(result, columns));
+        return result;
     }
 
     /**
@@ -184,6 +208,16 @@ public final class QRDecomposition {
      * @return the least-squares solution with {@code columns} rows
      */
     public Matrix solveLeastSquares(Matrix rightHandSides) {
+        return solveLeastSquaresWithDiagnostics(rightHandSides).solution();
+    }
+
+    /**
+     * Solves a full-column-rank least-squares problem for multiple right-hand
+     * sides and reports residual norms and a QR diagonal-spread indicator.
+     * The residuals are obtained from the orthogonal complement after applying
+     * the stored Householder reflectors; Q is not materialized.
+     */
+    public LeastSquaresMatrixResult solveLeastSquaresWithDiagnostics(Matrix rightHandSides) {
         Objects.requireNonNull(rightHandSides, "rightHandSides");
         if (rightHandSides.rows() != rows)
             throw new IllegalArgumentException("right-hand side row count must equal matrix row count");
@@ -205,7 +239,6 @@ public final class QRDecomposition {
             }
         }
 
-        // Solve R*X = (Q^T*B)[0:columns, :] for all RHS columns.
         double[][] solution = new double[columns][rightHandSideCount];
         for (int row = columns - 1; row >= 0; row--) {
             if (Math.abs(qr[row][row]) <= threshold)
@@ -219,26 +252,43 @@ public final class QRDecomposition {
                 solution[row][column] = solved;
             }
         }
-        return Matrix.of(solution);
+
+        double[] residualNorms = new double[rightHandSideCount];
+        for (int column = 0; column < rightHandSideCount; column++) {
+            StableNorm residualNorm = new StableNorm();
+            for (int row = columns; row < rows; row++) residualNorm.add(transformed[row][column]);
+            residualNorms[column] = residualNorm.value();
+        }
+        return new LeastSquaresMatrixResult(
+                Matrix.of(solution), residualNorms, columns, diagonalConditionEstimate());
     }
 
     /** Solves the full-column-rank least-squares problem min ||A*x-b||_2. */
     public Vector solveLeastSquares(Vector rightHandSide) {
-        Objects.requireNonNull(rightHandSide, "rightHandSide");
-        if (rightHandSide.size() != rows)
-            throw new IllegalArgumentException("right-hand side size must equal matrix row count");
-        double[] y = applyQTranspose(rightHandSide).toArray();
-        double[] x = new double[columns];
+        return solveLeastSquaresWithDiagnostics(rightHandSide).solution();
+    }
+
+    /**
+     * Solves a full-column-rank least-squares problem and reports its residual
+     * norm, numerical rank, and QR diagonal-spread indicator.
+     */
+    public LeastSquaresResult solveLeastSquaresWithDiagnostics(Vector rightHandSide) {
+        double[] transformed = applyQTransposeFull(rightHandSide);
+        double[] solution = new double[columns];
         for (int k = columns - 1; k >= 0; k--) {
             if (Math.abs(qr[k][k]) <= threshold)
                 throw new SingularMatrixException("matrix is rank-deficient at QR diagonal " + k);
-            double value = y[k];
-            for (int j = k + 1; j < columns; j++) value = Math.fma(-qr[k][j], x[j], value);
+            double value = transformed[k];
+            for (int j = k + 1; j < columns; j++)
+                value = Math.fma(-qr[k][j], solution[j], value);
             double solved = value / qr[k][k];
             requireFiniteSolution(solved, k);
-            x[k] = solved;
+            solution[k] = solved;
         }
-        return Vector.of(x);
+        StableNorm residualNorm = new StableNorm();
+        for (int row = columns; row < rows; row++) residualNorm.add(transformed[row]);
+        return new LeastSquaresResult(
+                Vector.of(solution), residualNorm.value(), columns, diagonalConditionEstimate());
     }
 
     private static void requireFiniteSolution(double value, int row) {

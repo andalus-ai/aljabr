@@ -16,7 +16,17 @@ public record LeastSquaresResult(
         Vector solution,
         double residualNorm,
         int rank,
-        double diagonalConditionEstimate) {
+        double diagonalConditionEstimate) implements LeastSquaresVectorSolution {
+
+    @Override
+    public double conditionEstimate() {
+        return diagonalConditionEstimate;
+    }
+
+    @Override
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.triangularDiagonalSpread(diagonalConditionEstimate);
+    }
 
     public LeastSquaresResult {
         Objects.requireNonNull(solution, "solution");
