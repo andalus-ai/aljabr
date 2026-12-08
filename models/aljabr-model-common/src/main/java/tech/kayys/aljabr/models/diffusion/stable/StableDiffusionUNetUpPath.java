@@ -78,6 +78,16 @@ public final class StableDiffusionUNetUpPath extends NNModule {
     }
 
     /**
+     * This decoder requires hidden state, down-path residuals, timestep conditioning,
+     * and encoder context when configured. Use the conditioned {@code forward} overload.
+     */
+    @Override
+    public Tensor forward(Tensor input) {
+        throw new UnsupportedOperationException(
+                "Stable Diffusion up path requires residual samples and timestep conditioning");
+    }
+
+    /**
      * Runs all up stages, consuming the residual list emitted by the down path.
      *
      * @param hidden mid-path output [N, midChannels, H, W]

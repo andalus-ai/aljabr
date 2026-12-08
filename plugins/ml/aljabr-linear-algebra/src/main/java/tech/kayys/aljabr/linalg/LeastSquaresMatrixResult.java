@@ -20,6 +20,11 @@ public record LeastSquaresMatrixResult(
         int rank,
         double diagonalConditionEstimate) implements LeastSquaresMatrixSolution {
 
+    @Override
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.triangularDiagonalSpread(diagonalConditionEstimate);
+    }
+
     public LeastSquaresMatrixResult {
         Objects.requireNonNull(solution, "solution");
         Objects.requireNonNull(residualNorms, "residualNorms");

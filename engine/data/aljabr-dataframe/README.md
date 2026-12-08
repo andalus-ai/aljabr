@@ -72,6 +72,19 @@ var selected = frame.describe("latency_ms", "request_size");
 - Each column keeps its own logical type; INT64 sum/min/max remain exact rather than being coerced to FLOAT64.
 - Empty and all-null numeric columns remain present with the same absent-result semantics as `Series.statistics()`.
 
+## DataFrame percentiles
+
+```java
+var percentiles = frame.percentiles(0.50, 0.90, 0.95, 0.99);
+var p95Latency = percentiles.quantile("latency_ms", 0.95);
+var selected = frame.percentiles(new String[]{"latency_ms", "request_size"}, 0.50, 0.95);
+```
+
+- Computes any caller-selected probability set using the same Series.quantile() implementation and interpolation convention.
+- The all-numeric overload preserves source column order and skips non-numeric columns; the selector overload preserves requested order and rejects non-numeric selections.
+- Probability and column order are retained in an immutable DataFramePercentiles result. Duplicate probabilities and duplicate selected columns are rejected.
+- Nulls are excluded; empty/all-null columns remain present with empty optional values. Exact INT64 observations remain Long, interpolated values are Double.
+
 ## Grouping and aggregation
 
 ```java
@@ -87,6 +100,29 @@ var averages = frame.groupBy("region").mean("revenue");
 - INT64 sums use checked arithmetic and throw ArithmeticException on overflow.
 - FLOAT64 sums and means use compensated accumulation. Means are FLOAT64.
 - Aggregate output names are row_count, <column>_count, <column>_sum, and <column>_mean.
+
+### Batched grouped quantiles
+
+```java
+var percentiles = frame.groupBy("region")
+    .quantiles("latency_ms", 0.50, 0.90, 0.95, 0.99);
+```
+
+- Computes all requested probabilities in one pass per group using `Series.quantiles()`, which sorts that group's non-null values once.
+- Returns grouping keys followed by one aggregate column per requested probability, preserving the requested order.
+- Aggregate columns are named `<column>_quantile_<probability>`; each column independently preserves INT64 when every group result is an exact integer observation, otherwise it uses FLOAT64.
+
+### Grouped quantiles
+
+```java
+var medians = frame.groupBy("region").median("latency_ms");
+var p95 = frame.groupBy("region").quantile("latency_ms", 0.95);
+```
+
+- Each group uses the same linear interpolation and null-exclusion rules as Series quantiles.
+- All-null groups produce null; empty grouped inputs produce an empty result.
+- The aggregate column is named `<column>_median` or `<column>_quantile`.
+- Output stays INT64 when every non-null group result is an exact integer observation. If any group interpolates or the source is FLOAT64, output is FLOAT64 for a consistent column type.
 
 ## Missing values and replacement
 

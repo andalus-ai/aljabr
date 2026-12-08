@@ -23,6 +23,11 @@ public record LeastSquaresResult(
         return diagonalConditionEstimate;
     }
 
+    @Override
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.triangularDiagonalSpread(diagonalConditionEstimate);
+    }
+
     public LeastSquaresResult {
         Objects.requireNonNull(solution, "solution");
         if (!Double.isFinite(residualNorm) || residualNorm < 0.0)
