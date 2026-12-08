@@ -79,14 +79,14 @@ class GroupedDataFrameTest {
     @Test
     void preservesInt64WhenEveryGroupedQuantileIsAnObservedValue() {
         DataFrame frame = DataFrame.of(
-                Series.of("group", "a", "a", "b", "b"),
-                Series.of("value", 1L, 3L, 10L, 20L));
+                Series.of("group", "a", "a", "a", "b", "b", "b"),
+                Series.of("value", 1L, 3L, 5L, 10L, 20L, 30L));
 
         DataFrame result = frame.groupBy("group").median("value");
 
         assertEquals(DataType.INT64, result.column("value_median").dataType());
-        assertEquals(2L, result.row(0).get("value_median"));
-        assertEquals(15L, result.row(1).get("value_median"));
+        assertEquals(3L, result.row(0).get("value_median"));
+        assertEquals(20L, result.row(1).get("value_median"));
     }
 
     @Test
