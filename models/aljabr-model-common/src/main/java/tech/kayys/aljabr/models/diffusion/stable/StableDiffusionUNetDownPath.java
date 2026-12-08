@@ -73,13 +73,6 @@ public final class StableDiffusionUNetDownPath extends NNModule {
     }
 
     /**
-     * Runs the input projection and all down stages.
-     *
-     * @param input latent input with shape [N, inChannels, H, W]
-     * @param timeEmbedding prepared timestep embedding with shape [N, timeEmbeddingDim]
-     * @param context encoder context with shape [N, sequenceLength, crossAttentionDim]
-     */
-    /**
      * This path requires timestep conditioning and, when configured, encoder context.
      * Use {@link #forward(Tensor, Tensor, Tensor)} instead of the single-input module API.
      */
@@ -89,6 +82,13 @@ public final class StableDiffusionUNetDownPath extends NNModule {
                 "Stable Diffusion down path requires timestep conditioning; use forward(input, timeEmbedding, context)");
     }
 
+    /**
+     * Runs the input projection and all down stages.
+     *
+     * @param input latent input with shape [N, inChannels, H, W]
+     * @param timeEmbedding prepared timestep embedding with shape [N, timeEmbeddingDim]
+     * @param context encoder context with shape [N, sequenceLength, crossAttentionDim]
+     */
     public Output forward(Tensor input, Tensor timeEmbedding, Tensor context) {
         Objects.requireNonNull(input, "input must not be null");
         Objects.requireNonNull(timeEmbedding, "timeEmbedding must not be null");
