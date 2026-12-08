@@ -1230,6 +1230,30 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void maxPoolAppliesPaddingToTransposedOffsetInput() {
+        HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(1, 1, 2, 2), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(1, 1, 2, 2), new long[] { 4, 4, 1, 2 }, 1));
+        Tensor pooled = null;
+        try {
+            pooled = backend.maxPool2d(input, 2, 1, 1);
+
+            assertArrayEquals(new long[] { 1, 1, 3, 3 }, pooled.shape().dims());
+            assertArrayEquals(new float[] {
+                    1f, 3f, 3f,
+                    2f, 4f, 4f,
+                    2f, 4f, 4f
+            }, pooled.toFloatArray(), 0f);
+        } finally {
+            if (pooled != null) pooled.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
     void adaptiveAvgPoolUsesOverlappingWindowsForStridedOffsetInput() {
         HostStorage storage = new HostStorage(99f, 1f, 3f, 5f, 2f, 4f, 6f);
         DefaultTensor input = new DefaultTensor(
