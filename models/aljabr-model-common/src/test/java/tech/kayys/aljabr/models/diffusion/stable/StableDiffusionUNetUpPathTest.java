@@ -3,6 +3,8 @@ package tech.kayys.aljabr.models.diffusion.stable;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
@@ -45,6 +47,15 @@ class StableDiffusionUNetUpPathTest {
                 new CpuBackend(), twoStageConfig(), null))
                 .isInstanceOf(NullPointerException.class)
                 .hasMessageContaining("attentionFactory");
+    }
+
+    @Test
+    void rejectsUnaryForwardBecauseResidualsAndConditioningAreRequired() {
+        try (var path = new StableDiffusionUNetUpPath(new CpuBackend(), twoStageConfig(), UNetAttentionFactory.spatialTransformer())) {
+            assertThatThrownBy(() -> path.forward(null))
+                    .isInstanceOf(UnsupportedOperationException.class)
+                    .hasMessageContaining("hidden state, residual samples, and time embedding");
+        }
     }
 
     private static StableDiffusionUNetConfig twoStageConfig() {
