@@ -105,6 +105,21 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void allNullFloatGroupsRetainFloat64ResultType() {
+        BitSet nulls = new BitSet();
+        nulls.set(0, 2);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "b"),
+                new Series("value", DoubleColumn.nullable(new double[]{0.0, 0.0}, nulls)));
+
+        DataFrame result = frame.groupBy("group").median("value");
+
+        assertEquals(DataType.FLOAT64, result.column("value_median").dataType());
+        assertNull(result.row(0).get("value_median"));
+        assertNull(result.row(1).get("value_median"));
+    }
+
+    @Test
     void rejectsInvalidGroupedQuantileProbabilityAndNonNumericColumn() {
         DataFrame frame = DataFrame.of(
                 Series.of("group", "a"),
