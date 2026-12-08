@@ -101,6 +101,18 @@ var averages = frame.groupBy("region").mean("revenue");
 - FLOAT64 sums and means use compensated accumulation. Means are FLOAT64.
 - Aggregate output names are row_count, <column>_count, <column>_sum, and <column>_mean.
 
+### Grouped quantiles
+
+```java
+var medians = frame.groupBy("region").median("latency_ms");
+var p95 = frame.groupBy("region").quantile("latency_ms", 0.95);
+```
+
+- Each group uses the same linear interpolation and null-exclusion rules as Series quantiles.
+- All-null groups produce null; empty grouped inputs produce an empty result.
+- The aggregate column is named `<column>_median` or `<column>_quantile`.
+- Output stays INT64 when every non-null group result is an exact integer observation. If any group interpolates or the source is FLOAT64, output is FLOAT64 for a consistent column type.
+
 ## Missing values and replacement
 
 ```java
