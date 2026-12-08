@@ -268,3 +268,19 @@ The Talker codec output projection is tied to
 shape/name validation only. It does not yet execute Talker attention or MoE
 layers, or implement autoregressive generation.
 
+
+
+### Talker top-k router
+
+`Qwen3OmniMoeTalkerTopKRouter` computes the Talker router's linear scores,
+applies softmax across experts, selects the configured top-k experts per token,
+and optionally renormalizes the selected probabilities. Equal probabilities
+are resolved by ascending expert index for deterministic routing.
+
+The router owns its mapped `[experts, hidden]` weight. Its current selector
+materializes probabilities on the host because the Tensor API does not yet
+provide backend-native top-k/gather operations. Consequently this is an
+inference routing boundary with detached route decisions, not a differentiable
+training implementation or an optimized sparse-expert kernel. The expert
+feed-forward execution and shared-expert contribution remain separate follow-up
+work.
