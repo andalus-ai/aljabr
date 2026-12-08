@@ -522,6 +522,33 @@ class LUDecompositionTest {
                         actualColumns.get(row, column), 1.0e-12);
     }
 
+    @Test void matrixTransposeRightHandSideSolveMatchesIndependentVectorSolvesWithPivoting() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {0.0, 3.0, 1.0},
+                {0.0, 0.0, 4.0},
+                {2.0, 1.0, 0.0}
+        });
+        double[][] rhsValues = new double[3][8];
+        for (int row = 0; row < rhsValues.length; row++) {
+            for (int column = 0; column < rhsValues[row].length; column++)
+                rhsValues[row][column] = (row - 1.5) * (column + 0.25);
+        }
+        Matrix rightHandSides = Matrix.of(rhsValues);
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+
+        Matrix actual = decomposition.solveTranspose(rightHandSides);
+
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            Vector rhs = Vector.of(
+                    rightHandSides.get(0, column),
+                    rightHandSides.get(1, column),
+                    rightHandSides.get(2, column));
+            Vector expected = decomposition.solveTranspose(rhs);
+            for (int row = 0; row < matrix.rows(); row++)
+                assertEquals(expected.get(row), actual.get(row, column), 0.0);
+        }
+    }
+
     @Test void solvesMultipleRightHandSides() {
         Matrix a = Matrix.of(new double[][]{{3, 1}, {1, 2}});
         Matrix b = Matrix.of(new double[][]{{9, 1}, {8, 0}});
