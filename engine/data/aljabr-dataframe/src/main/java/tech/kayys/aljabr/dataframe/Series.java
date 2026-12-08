@@ -53,6 +53,15 @@ public final class Series {
         return SeriesQuantiles.quantile(this, probability);
     }
 
+    /**
+     * Computes multiple quantiles in the supplied order. The underlying values
+     * are sorted once, so requesting several probabilities avoids repeated sorts.
+     * Duplicate probabilities are retained; an empty input returns an empty list.
+     */
+    public java.util.List<java.util.Optional<Number>> quantiles(double... probabilities) {
+        return SeriesQuantiles.quantiles(this, probabilities);
+    }
+
     /** Median, equivalent to {@code quantile(0.5)}. */
     public java.util.Optional<Number> median() {
         return quantile(0.5);

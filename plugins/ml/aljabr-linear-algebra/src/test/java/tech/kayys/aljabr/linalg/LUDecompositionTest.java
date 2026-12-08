@@ -522,6 +522,36 @@ class LUDecompositionTest {
                         actualColumns.get(row, column), 1.0e-12);
     }
 
+    @Test void matrixTransposeSolveMatchesIndependentVectorSolves() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {0.0, 3.0, 1.0},
+                {0.0, 0.0, 4.0},
+                {2.0, 1.0, 0.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Matrix rightHandSides = Matrix.of(new double[][]{
+                {2.0, -1.0, 0.5},
+                {3.0, 0.25, -2.0},
+                {-1.0, 4.0, 1.5}
+        });
+
+        Matrix actual = decomposition.solveTranspose(rightHandSides);
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            Vector rhs = Vector.of(
+                    rightHandSides.get(0, column),
+                    rightHandSides.get(1, column),
+                    rightHandSides.get(2, column));
+            Vector expected = decomposition.solveTranspose(rhs);
+            for (int row = 0; row < matrix.rows(); row++)
+                assertEquals(expected.get(row), actual.get(row, column), 1.0e-12);
+        }
+        Matrix reconstructed = matrix.transpose().multiply(actual);
+        for (int row = 0; row < rightHandSides.rows(); row++)
+            for (int column = 0; column < rightHandSides.columns(); column++)
+                assertEquals(rightHandSides.get(row, column),
+                        reconstructed.get(row, column), 1.0e-12);
+    }
+
     @Test void solvesMultipleRightHandSides() {
         Matrix a = Matrix.of(new double[][]{{3, 1}, {1, 2}});
         Matrix b = Matrix.of(new double[][]{{9, 1}, {8, 0}});
@@ -531,6 +561,33 @@ class LUDecompositionTest {
         assertEquals(8.0, reconstructed.get(1, 0), 1e-12);
         assertEquals(1.0, reconstructed.get(0, 1), 1e-12);
         assertEquals(0.0, reconstructed.get(1, 1), 1e-12);
+    }
+
+    @Test void matrixRightHandSideSolveMatchesIndependentVectorSolvesWithPivoting() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {0.0, 2.0, 1.0},
+                {3.0, 1.0, -1.0},
+                {1.0, -2.0, 4.0}
+        });
+        double[][] rhsValues = new double[3][8];
+        for (int row = 0; row < rhsValues.length; row++) {
+            for (int column = 0; column < rhsValues[row].length; column++)
+                rhsValues[row][column] = (row + 1.0) * (column - 2.5);
+        }
+        Matrix rightHandSides = Matrix.of(rhsValues);
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+
+        Matrix actual = decomposition.solve(rightHandSides);
+
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            Vector rhs = Vector.of(
+                    rightHandSides.get(0, column),
+                    rightHandSides.get(1, column),
+                    rightHandSides.get(2, column));
+            Vector expected = decomposition.solve(rhs);
+            for (int row = 0; row < matrix.rows(); row++)
+                assertEquals(expected.get(row), actual.get(row, column), 0.0);
+        }
     }
 
     @Test void rejectsSingularAndNonsquareMatrices() {
