@@ -105,6 +105,36 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void computesSeveralGroupedQuantilesWithOneResultColumnPerProbability() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a", "b", "b", "b"),
+                Series.of("value", 1L, 3L, 5L, 10L, 20L, 30L));
+
+        DataFrame result = frame.groupBy("group").quantiles("value", 0.9, 0.5);
+
+        assertEquals(List.of("group", "value_quantile_0.9", "value_quantile_0.5"), result.columnNames());
+        assertEquals(DataType.FLOAT64, result.column("value_quantile_0.9").dataType());
+        assertEquals(DataType.INT64, result.column("value_quantile_0.5").dataType());
+        assertEquals(4.6, (double) result.row(0).get("value_quantile_0.9"), 1e-12);
+        assertEquals(20.0, (double) result.row(1).get("value_quantile_0.9"), 0.0);
+        assertEquals(3L, result.row(0).get("value_quantile_0.5"));
+        assertEquals(20L, result.row(1).get("value_quantile_0.5"));
+    }
+
+    @Test
+    void groupedQuantilesRejectEmptyDuplicateAndInvalidProbabilitySets() {
+        DataFrame frame = DataFrame.of(Series.of("group", "a"), Series.of("value", 1L));
+        var grouped = frame.groupBy("group");
+
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("value"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("value", 0.5, 0.5));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("value", Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("value", -0.1));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("value", 1.1));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("group", 0.5));
+    }
+
+    @Test
     void allNullFloatGroupsRetainFloat64ResultType() {
         BitSet nulls = new BitSet();
         nulls.set(0, 2);
