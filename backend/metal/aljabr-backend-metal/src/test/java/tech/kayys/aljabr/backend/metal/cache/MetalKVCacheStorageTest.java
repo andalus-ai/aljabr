@@ -103,7 +103,12 @@ class MetalKVCacheStorageTest {
                 escaped.set(view.readOnlyContents());
                 return null;
             });
-            assertThrows(IllegalStateException.class, () ->
+            RuntimeException accessFailure = assertThrows(RuntimeException.class, () ->
+                    escaped.get().get(ValueLayout.JAVA_FLOAT, 0));
+            org.junit.jupiter.api.Assertions.assertTrue(
+                    accessFailure instanceof IllegalStateException
+                            || accessFailure instanceof IndexOutOfBoundsException,
+                    "Escaped callback memory must be inaccessible after its arena closes");            assertThrows(IllegalStateException.class, () ->
                     escaped.get().get(ValueLayout.JAVA_FLOAT, 0));
             lease.close();
         }
