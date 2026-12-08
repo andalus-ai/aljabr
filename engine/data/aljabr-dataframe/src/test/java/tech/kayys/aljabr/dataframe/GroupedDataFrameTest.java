@@ -62,6 +62,62 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void computesGroupedQuantilesAndUsesFloat64WhenAnyGroupInterpolates() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a", "b", "b"),
+                Series.of("value", 1L, 3L, 5L, 10L, 20L));
+
+        DataFrame result = frame.groupBy("group").quantile("value", 0.5);
+
+        assertEquals(DataType.FLOAT64, result.column("value_quantile").dataType());
+        assertEquals("a", result.row(0).get("group"));
+        assertEquals(3.0, (double) result.row(0).get("value_quantile"), 0.0);
+        assertEquals("b", result.row(1).get("group"));
+        assertEquals(15.0, (double) result.row(1).get("value_quantile"), 0.0);
+    }
+
+    @Test
+    void preservesInt64WhenEveryGroupedQuantileIsAnObservedValue() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "b", "b"),
+                Series.of("value", 1L, 3L, 10L, 20L));
+
+        DataFrame result = frame.groupBy("group").median("value");
+
+        assertEquals(DataType.INT64, result.column("value_median").dataType());
+        assertEquals(2L, result.row(0).get("value_median"));
+        assertEquals(15L, result.row(1).get("value_median"));
+    }
+
+    @Test
+    void groupedQuantileExcludesNullsAndKeepsAllNullGroupsNull() {
+        BitSet nulls = new BitSet();
+        nulls.set(1);
+        nulls.set(2);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "b"),
+                new Series("value", LongColumn.nullable(new long[]{7L, 0L, 0L}, nulls)));
+
+        DataFrame result = frame.groupBy("group").median("value");
+
+        assertEquals(7L, result.row(0).get("value_median"));
+        assertNull(result.row(1).get("value_median"));
+    }
+
+    @Test
+    void rejectsInvalidGroupedQuantileProbabilityAndNonNumericColumn() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a"),
+                Series.of("label", "x"));
+        var grouped = frame.groupBy("group");
+
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantile("label", 0.5));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantile("label", Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantile("label", -0.1));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantile("label", 1.1));
+    }
+
+    @Test
     void emptyInputProducesEmptyGroupedResult() {
         DataFrame frame = DataFrame.of(
                 Series.of("group", new String[0]),
