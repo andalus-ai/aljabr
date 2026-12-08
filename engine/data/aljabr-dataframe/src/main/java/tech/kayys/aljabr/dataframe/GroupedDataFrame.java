@@ -154,6 +154,76 @@ public final class GroupedDataFrame {
         return result(new Series(resultName, DoubleColumn.nullable(output, nulls)));
     }
 
+    /**
+     * Computes several quantiles per group, sorting each group's values only once.
+     * Output columns are named <column>_quantile_<probability>, in the supplied
+     * probability order. Duplicate probabilities are rejected.
+     */
+    public DataFrame quantiles(String column, double... probabilities) {
+        Objects.requireNonNull(probabilities, "probabilities");
+        if (probabilities.length == 0)
+            throw new IllegalArgumentException("At least one quantile probability is required");
+        double[] requested = probabilities.clone();
+        java.util.LinkedHashSet<Double> unique = new java.util.LinkedHashSet<>();
+        for (int i = 0; i < requested.length; i++) {
+            double probability = requested[i];
+            if (!Double.isFinite(probability) || probability < 0.0 || probability > 1.0)
+                throw new IllegalArgumentException("Quantile probability must be finite and in [0, 1]");
+            requested[i] = probability == 0.0 ? 0.0 : probability;
+            if (!unique.add(requested[i]))
+                throw new IllegalArgumentException("Duplicate quantile probability: " + requested[i]);
+        }
+
+        Series values = source.column(column);
+        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64)
+            throw new IllegalArgumentException("quantiles requires an INT64 or FLOAT64 column: " + column);
+
+        List<List<java.util.Optional<Number>>> byGroup = new ArrayList<>(groups.size());
+        for (Group group : groups)
+            byGroup.add(values.take(group.selection()).quantiles(requested));
+
+        List<Series> output = groupedKeys();
+        for (int percentile = 0; percentile < requested.length; percentile++) {
+            boolean floating = values.dataType() == DataType.FLOAT64;
+            for (List<java.util.Optional<Number>> groupResults : byGroup) {
+                java.util.Optional<Number> value = groupResults.get(percentile);
+                if (value.isPresent() && !(value.get() instanceof Long)) {
+                    floating = true;
+                    break;
+                }
+            }
+
+            String resultName = column + "_quantile_" + Double.toString(requested[percentile]);
+            BitSet nulls = new BitSet(groups.size());
+            if (floating) {
+                double[] resultValues = new double[groups.size()];
+                for (int group = 0; group < groups.size(); group++) {
+                    java.util.Optional<Number> value = byGroup.get(group).get(percentile);
+                    if (value.isPresent()) resultValues[group] = value.get().doubleValue();
+                    else nulls.set(group);
+                }
+                output.add(new Series(resultName, DoubleColumn.nullable(resultValues, nulls)));
+            } else {
+                long[] resultValues = new long[groups.size()];
+                for (int group = 0; group < groups.size(); group++) {
+                    java.util.Optional<Number> value = byGroup.get(group).get(percentile);
+                    if (value.isPresent()) resultValues[group] = value.get().longValue();
+                    else nulls.set(group);
+                }
+                output.add(new Series(resultName, LongColumn.nullable(resultValues, nulls)));
+            }
+        }
+        return DataFrame.of(output.toArray(Series[]::new));
+    }
+
+    private List<Series> groupedKeys() {
+        List<Series> output = new ArrayList<>(keyColumns.length);
+        int[] firstRows = new int[groups.size()];
+        for (int i = 0; i < groups.size(); i++) firstRows[i] = groups.get(i).rows[0];
+        for (String key : keyColumns) output.add(source.column(key).take(firstRows));
+        return output;
+    }
+
     /** Computes the median independently for each group. */
     public DataFrame median(String column) {
         return quantile(column, 0.5, column + "_median");
