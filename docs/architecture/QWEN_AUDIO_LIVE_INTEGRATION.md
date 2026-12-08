@@ -253,3 +253,18 @@ Talker hidden state is borrowed. This is the output-head boundary only: the
 Talker decoder, token-generation loop, cache, and sampling policy are not
 implemented by this component.
 
+### Talker checkpoint schema
+
+`Qwen3OmniMoeTalkerCheckpointMapper` validates the main Talker decoder
+namespace independently of the residual code predictor. It covers the
+Talker codec embedding, final norm, attention projections and per-head Q/K
+norms, sparse expert router and expert matrices, and the shared expert path.
+It binds already-decoded tensors without copying them and leaves the
+`talker.code_predictor.*` namespace untouched.
+
+The Talker codec output projection is tied to
+`talker.model.codec_embedding.weight`; the schema does not require a second
+`codec_head.weight` allocation. This increment establishes checkpoint
+shape/name validation only. It does not yet execute Talker attention or MoE
+layers, or implement autoregressive generation.
+
