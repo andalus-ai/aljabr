@@ -72,6 +72,19 @@ var selected = frame.describe("latency_ms", "request_size");
 - Each column keeps its own logical type; INT64 sum/min/max remain exact rather than being coerced to FLOAT64.
 - Empty and all-null numeric columns remain present with the same absent-result semantics as `Series.statistics()`.
 
+## DataFrame percentiles
+
+```java
+var percentiles = frame.percentiles(0.50, 0.90, 0.95, 0.99);
+var p95Latency = percentiles.quantile("latency_ms", 0.95);
+var selected = frame.percentiles(new String[]{"latency_ms", "request_size"}, 0.50, 0.95);
+```
+
+- Computes any caller-selected probability set using the same Series.quantile() implementation and interpolation convention.
+- The all-numeric overload preserves source column order and skips non-numeric columns; the selector overload preserves requested order and rejects non-numeric selections.
+- Probability and column order are retained in an immutable DataFramePercentiles result. Duplicate probabilities and duplicate selected columns are rejected.
+- Nulls are excluded; empty/all-null columns remain present with empty optional values. Exact INT64 observations remain Long, interpolated values are Double.
+
 ## Grouping and aggregation
 
 ```java
