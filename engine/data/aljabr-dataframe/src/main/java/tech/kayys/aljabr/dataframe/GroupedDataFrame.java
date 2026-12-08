@@ -233,10 +233,7 @@ public final class GroupedDataFrame {
     }
 
     private DataFrame result(Series aggregate) {
-        List<Series> output = new ArrayList<>(keyColumns.length + 1);
-        int[] firstRows = new int[groups.size()];
-        for (int i = 0; i < groups.size(); i++) firstRows[i] = groups.get(i).rows[0];
-        for (String key : keyColumns) output.add(source.column(key).take(firstRows));
+        List<Series> output = groupedKeys();
         output.add(aggregate);
         return DataFrame.of(output.toArray(Series[]::new));
     }
