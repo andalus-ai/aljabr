@@ -20,6 +20,101 @@ public final class DataFrame {
     }
     public static DataFrame empty(){return new DataFrame(Map.of(),0);}
     public int rowCount(){return rowCount;} public int columnCount(){return columns.size();}
+
+    /**
+     * Summarizes all numeric columns (INT64 and FLOAT64), preserving source
+     * column order and exact integer statistics.
+     */
+    public DataFrameStatistics describe() {
+        return describe(new String[0]);
+    }
+
+    /**
+     * Summarizes the selected numeric columns in the supplied order. With no
+     * names, all numeric columns are included and non-numeric columns skipped.
+     *
+     * @throws IllegalArgumentException if a selected column is unknown,
+     *         non-numeric, or repeated
+     */
+    public DataFrameStatistics describe(String... columnNames) {
+        Objects.requireNonNull(columnNames, "columnNames");
+        LinkedHashMap<String, SeriesStatistics> summaries = new LinkedHashMap<>();
+        if (columnNames.length == 0) {
+            for (Series series : columns.values()) {
+                if (series.dataType() == DataType.INT64 || series.dataType() == DataType.FLOAT64)
+                    summaries.put(series.name(), series.statistics());
+            }
+        } else {
+            for (String name : columnNames) {
+                Series series = column(name);
+                if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64)
+                    throw new IllegalArgumentException("Descriptive statistics require a numeric column: " + name);
+                if (summaries.putIfAbsent(name, series.statistics()) != null)
+                    throw new IllegalArgumentException("Duplicate describe column: " + name);
+            }
+        }
+        return new DataFrameStatistics(summaries);
+    }
+    /**
+     * Computes quantiles for every numeric column, preserving source column order.
+     * Non-numeric columns are skipped. At least one probability is required.
+     */
+    public DataFramePercentiles percentiles(double... probabilities) {
+        return computePercentiles(null, probabilities);
+    }
+
+    /**
+     * Computes quantiles for selected numeric columns in the supplied order.
+     * An empty selection includes all numeric columns and skips non-numeric columns.
+     * Each probability follows Series.quantile(double).
+     */
+    public DataFramePercentiles percentiles(String[] columnNames, double... probabilities) {
+        Objects.requireNonNull(columnNames, "columnNames");
+        return computePercentiles(columnNames, probabilities);
+    }
+
+    private DataFramePercentiles computePercentiles(String[] columnNames, double... probabilities) {
+        Objects.requireNonNull(probabilities, "probabilities");
+        if (probabilities.length == 0)
+            throw new IllegalArgumentException("At least one percentile probability is required");
+
+        LinkedHashMap<Double, Boolean> requested = new LinkedHashMap<>();
+        for (double probability : probabilities) {
+            if (!Double.isFinite(probability) || probability < 0.0 || probability > 1.0)
+                throw new IllegalArgumentException("Percentile probability must be finite and in [0, 1]");
+            double normalized = probability == 0.0 ? 0.0 : probability;
+            if (requested.putIfAbsent(normalized, Boolean.TRUE) != null)
+                throw new IllegalArgumentException("Duplicate percentile probability: " + normalized);
+        }
+
+        java.util.List<Double> orderedProbabilities = java.util.List.copyOf(requested.keySet());
+        LinkedHashMap<String, Map<Double, java.util.Optional<Number>>> summaries = new LinkedHashMap<>();
+        if (columnNames == null || columnNames.length == 0) {
+            for (Series series : columns.values()) {
+                if (series.dataType() == DataType.INT64 || series.dataType() == DataType.FLOAT64)
+                    summaries.put(series.name(), percentileValues(series, orderedProbabilities));
+            }
+        } else {
+            for (String name : columnNames) {
+                Series series = column(name);
+                if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64)
+                    throw new IllegalArgumentException("Percentiles require a numeric column: " + name);
+                if (summaries.putIfAbsent(name, percentileValues(series, orderedProbabilities)) != null)
+                    throw new IllegalArgumentException("Duplicate percentile column: " + name);
+            }
+        }
+        return new DataFramePercentiles(summaries, orderedProbabilities);
+    }
+
+    private static Map<Double, java.util.Optional<Number>> percentileValues(
+            Series series, java.util.List<Double> probabilities) {
+        double[] requested = probabilities.stream().mapToDouble(Double::doubleValue).toArray();
+        java.util.List<java.util.Optional<Number>> results = series.quantiles(requested);
+        LinkedHashMap<Double, java.util.Optional<Number>> values = new LinkedHashMap<>();
+        for (int i = 0; i < requested.length; i++) values.put(requested[i], results.get(i));
+        return values;
+    }
+
     public List<String> columnNames(){return List.copyOf(columns.keySet());} public List<Series> columns(){return List.copyOf(columns.values());}
     public boolean hasColumn(String name){return columns.containsKey(name);}
     public Series column(String name){Series value=columns.get(Objects.requireNonNull(name));if(value==null)throw new IllegalArgumentException("Unknown column: "+name);return value;}

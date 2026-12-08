@@ -23,6 +23,30 @@ public class MetalLibraryDiscovery {
                 && LEGACY_LIB_NAMES.contains(fileName.toString().toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * Finds a bridge built in the current Gradle module or repository checkout.
+     * Package-private so the module-relative lookup remains covered without
+     * depending on a developer's working directory or installed native library.
+     */
+    static Path findLocalBuildLibrary(Path cwd) {
+        Path[] localCandidates = new Path[] {
+                cwd.resolve("target/native/darwin-aarch64").resolve(LIB_NAME),
+                cwd.resolve("backend/metal/aljabr-backend-metal/target/native/darwin-aarch64")
+                        .resolve(LIB_NAME),
+                cwd.resolve("../aljabr/backend/metal/aljabr-backend-metal/target/native/darwin-aarch64")
+                        .resolve(LIB_NAME),
+                cwd.resolve("aljabr/backend/metal/aljabr-backend-metal/target/native/darwin-aarch64")
+                        .resolve(LIB_NAME),
+                cwd.resolve(LIB_NAME)
+        };
+        for (Path candidate : localCandidates) {
+            if (Files.exists(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
     public static Path findLibrary() {
         // 1. Explicit override
         String override = System.getProperty("aljabr.metal.dylib");
@@ -38,17 +62,9 @@ public class MetalLibraryDiscovery {
 
         // 2. Prefer freshly built local development outputs when running from the repo.
         Path cwd = Path.of("").toAbsolutePath();
-        Path[] localCandidates = new Path[] {
-                cwd.resolve("aljabr/backend/metal/aljabr-backend-metal/target/native/darwin-aarch64")
-                        .resolve(LIB_NAME),
-                cwd.resolve("../aljabr/backend/metal/aljabr-backend-metal/target/native/darwin-aarch64")
-                        .resolve(LIB_NAME),
-                cwd.resolve("backend/metal/aljabr-backend-metal/target/native/darwin-aarch64").resolve(LIB_NAME),
-                cwd.resolve(LIB_NAME)
-        };
-        for (Path candidate : localCandidates) {
-            if (Files.exists(candidate))
-                return candidate;
+        Path localBuildLibrary = findLocalBuildLibrary(cwd);
+        if (localBuildLibrary != null) {
+            return localBuildLibrary;
         }
 
         // 3. Standard Aljabr installation path (~/.aljabr/libs)

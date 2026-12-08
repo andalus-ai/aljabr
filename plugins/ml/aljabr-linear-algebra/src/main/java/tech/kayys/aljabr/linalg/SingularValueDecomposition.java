@@ -253,6 +253,22 @@ public final class SingularValueDecomposition {
 
     public double[] singularValues() { return singularValues.clone(); }
 
+    /**
+     * Returns the common numerical-rank view while preserving this algorithm's
+     * singular-value-based threshold semantics.
+     */
+    /**
+     * Returns a coherent snapshot of the shared rank and conditioning diagnostics.
+     * Algorithm-specific diagnostics remain available on this decomposition.
+     */
+    public FactorizationDiagnostics diagnostics() {
+        return new FactorizationDiagnostics(rankDiagnostics(), conditioning());
+    }
+
+    public NumericalRankDiagnostics rankDiagnostics() {
+        return new NumericalRankDiagnostics(rank(), originalMatrix.columns(), rankThreshold);
+    }
+
     /** Numerical rank under the tolerance supplied to factor(). */
     public int rank() {
         int rank = 0;
@@ -294,6 +310,10 @@ public final class SingularValueDecomposition {
      * Spectral condition number of the original rectangular matrix.
      * Returns positive infinity when the matrix is numerically rank deficient.
      */
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.retainedSingularSpectrum(effectiveConditionNumber());
+    }
+
     public double conditionNumber() {
         if (!isFullRank()) return Double.POSITIVE_INFINITY;
         return largestRetainedSingularValue() / smallestRetainedSingularValue();
@@ -408,20 +428,31 @@ public final class SingularValueDecomposition {
 
     /** Moore-Penrose least-squares solution using the tolerance-truncated pseudoinverse. */
     public Vector solve(Vector rightHandSide) {
+        return solveWithDiagnostics(rightHandSide).solution();
+    }
+
+    /**
+     * Solves one right-hand side and reports its residual norm, numerical rank,
+     * and retained-spectrum condition estimate.
+     */
+    public SvdLeastSquaresResult solveWithDiagnostics(Vector rightHandSide) {
         Objects.requireNonNull(rightHandSide, "rightHandSide");
         if (rightHandSide.size() != u.rows())
             throw new IllegalArgumentException("right-hand side size must equal original matrix row count");
-        double[] result = new double[v.rows()];
-        for (int j = 0; j < singularValues.length; j++) {
-            double sigma = singularValues[j];
+        double[] solution = new double[v.rows()];
+        for (int component = 0; component < singularValues.length; component++) {
+            double sigma = singularValues[component];
             if (sigma <= rankThreshold) continue;
             double projection = 0.0;
-            for (int i = 0; i < u.rows(); i++)
-                projection = Math.fma(u.get(i, j), rightHandSide.get(i), projection);
+            for (int row = 0; row < u.rows(); row++)
+                projection = Math.fma(u.get(row, component), rightHandSide.get(row), projection);
             double coefficient = projection / sigma;
-            for (int i = 0; i < v.rows(); i++)
-                result[i] = Math.fma(v.get(i, j), coefficient, result[i]);
+            for (int row = 0; row < v.rows(); row++)
+                solution[row] = Math.fma(v.get(row, component), coefficient, solution[row]);
         }
-        return Vector.of(result);
+        Vector solutionVector = Vector.of(solution);
+        Vector residual = originalMatrix.multiply(solutionVector).subtract(rightHandSide);
+        return new SvdLeastSquaresResult(
+                solutionVector, residual.norm2(), rank(), effectiveConditionNumber());
     }
 }

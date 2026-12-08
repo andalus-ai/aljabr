@@ -43,4 +43,35 @@ class BuiltInCapabilityDiscoveryTest {
                         .collect(java.util.stream.Collectors.toSet()));
         assertEquals(CompatibilityReport.ConversionFidelity.FULL, gguf.compatibility().fidelity());
     }
+    @Test
+    void documentsOnlyRoutesBackedByBuiltInReadersAndExecutors() {
+        var readers = tech.kayys.aljabr.spi.model.ir.ModelDescriptorReaders.discover();
+        var executors = tech.kayys.aljabr.spi.model.ir.ModelConversionExecutors.discover();
+        var sourceFormats = readers.stream()
+                .flatMap(reader -> reader.formats().stream())
+                .map(format -> format.toLowerCase(java.util.Locale.ROOT))
+                .collect(java.util.stream.Collectors.toSet());
+
+        assertEquals(Set.of("gguf", "safetensors"), sourceFormats);
+
+        var routes = new java.util.HashSet<String>();
+        for (String source : sourceFormats) {
+            for (String target : Set.of("gguf", "safetensors")) {
+                if (tech.kayys.aljabr.spi.model.ir.ModelConversionExecutors
+                        .find(executors, source, target).isPresent()) {
+                    routes.add(source + " -> " + target);
+                }
+            }
+        }
+
+        assertEquals(Set.of(
+                "safetensors -> gguf",
+                "gguf -> gguf",
+                "safetensors -> safetensors",
+                "gguf -> safetensors"), routes);
+        assertTrue(tech.kayys.aljabr.spi.model.ir.ModelConversionExecutors
+                .find(executors, "onnx", "safetensors").isEmpty(),
+                "A target planner profile alone must not imply a runnable conversion route");
+    }
+
 }

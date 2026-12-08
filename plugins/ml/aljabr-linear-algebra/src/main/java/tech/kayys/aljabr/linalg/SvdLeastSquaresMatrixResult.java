@@ -16,7 +16,12 @@ public record SvdLeastSquaresMatrixResult(
         Matrix solution,
         double[] residualNorms,
         int rank,
-        double conditionEstimate) {
+        double conditionEstimate) implements LeastSquaresMatrixSolution {
+
+    @Override
+    public ConditioningEstimate conditioning() {
+        return ConditioningEstimate.retainedSingularSpectrum(conditionEstimate);
+    }
 
     public SvdLeastSquaresMatrixResult {
         Objects.requireNonNull(solution, "solution");

@@ -37,6 +37,35 @@ public final class Series {
     public long nullCount() { return size() - count(); }
     /** Descriptive statistics for numeric Series; null entries are excluded. */
     public SeriesStatistics statistics() { return SeriesStatistics.calculate(this); }
+    /**
+     * Returns the linearly interpolated quantile using the conventional
+     * position p * (n - 1). Null values are excluded. Exact INT64 observations
+     * are returned as Long; interpolated values are returned as Double.
+     *
+     * <p>FLOAT64 values use {@link Double#compare(double, double)} ordering,
+     * which places NaN after positive infinity. An empty/all-null Series
+     * returns an empty Optional.</p>
+     *
+     * @param probability quantile probability in the inclusive range [0, 1]
+     * @throws IllegalArgumentException if probability is NaN, infinite, or outside [0, 1]
+     */
+    public java.util.Optional<Number> quantile(double probability) {
+        return SeriesQuantiles.quantile(this, probability);
+    }
+
+    /**
+     * Computes multiple quantiles in the supplied order. The underlying values
+     * are sorted once, so requesting several probabilities avoids repeated sorts.
+     * Duplicate probabilities are retained; an empty input returns an empty list.
+     */
+    public java.util.List<java.util.Optional<Number>> quantiles(double... probabilities) {
+        return SeriesQuantiles.quantiles(this, probabilities);
+    }
+
+    /** Median, equivalent to {@code quantile(0.5)}. */
+    public java.util.Optional<Number> median() {
+        return quantile(0.5);
+    }
 
     private static String requireName(String value){Objects.requireNonNull(value);if(value.isBlank()||!value.equals(value.trim()))throw new IllegalArgumentException("Series name must be non-blank and have no surrounding whitespace");return value;}
 }
