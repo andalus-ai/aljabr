@@ -73,13 +73,13 @@ public final class StableDiffusionUNetDownPath extends NNModule {
     }
 
     /**
-     * The down path requires timestep conditioning and therefore cannot be
-     * invoked through the unary {@link NNModule#forward(Tensor)} contract.
+     * This path requires timestep conditioning and, when configured, encoder context.
+     * Use {@link #forward(Tensor, Tensor, Tensor)} instead of the single-input module API.
      */
     @Override
     public Tensor forward(Tensor input) {
         throw new UnsupportedOperationException(
-                "Stable Diffusion down path requires input, time embedding, and optional context");
+                "Stable Diffusion down path requires timestep conditioning; use forward(input, timeEmbedding, context)");
     }
 
     /**
