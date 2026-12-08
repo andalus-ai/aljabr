@@ -110,6 +110,55 @@ public final class GroupedDataFrame {
         return result(new Series(column + "_mean", DoubleColumn.nullable(means, nulls)));
     }
 
+    /**
+     * Computes a linearly interpolated quantile independently for each group.
+     * Null values are excluded; groups with no non-null values produce null.
+     * The result is INT64 only when every non-null group result is an exact
+     * integer observation; otherwise the result is FLOAT64.
+     */
+    public DataFrame quantile(String column, double probability) {
+        return quantile(column, probability, column + "_quantile");
+    }
+
+    private DataFrame quantile(String column, double probability, String resultName) {
+        if (!Double.isFinite(probability) || probability < 0.0 || probability > 1.0)
+            throw new IllegalArgumentException("Quantile probability must be finite and in [0, 1]");
+        Series values = source.column(column);
+        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64)
+            throw new IllegalArgumentException("quantile requires an INT64 or FLOAT64 column: " + column);
+
+        List<java.util.Optional<Number>> results = new ArrayList<>(groups.size());
+        boolean hasInterpolatedOrFloating = false;
+        for (Group group : groups) {
+            java.util.Optional<Number> value = values.take(group.selection()).quantile(probability);
+            results.add(value);
+            if (value.isPresent() && !(value.get() instanceof Long))
+                hasInterpolatedOrFloating = true;
+        }
+
+        BitSet nulls = new BitSet(groups.size());
+        if (!hasInterpolatedOrFloating) {
+            long[] output = new long[groups.size()];
+            for (int group = 0; group < groups.size(); group++) {
+                if (results.get(group).isPresent()) output[group] = results.get(group).get().longValue();
+                else nulls.set(group);
+            }
+            return result(new Series(resultName, LongColumn.nullable(output, nulls)));
+        }
+
+        double[] output = new double[groups.size()];
+        for (int group = 0; group < groups.size(); group++) {
+            if (results.get(group).isPresent()) output[group] = results.get(group).get().doubleValue();
+            else nulls.set(group);
+        }
+        return result(new Series(resultName, DoubleColumn.nullable(output, nulls)));
+    }
+
+    /** Computes the median independently for each group. */
+    public DataFrame median(String column) {
+        return quantile(column, 0.5, column + "_median");
+    }
+
     private DataFrame result(Series aggregate) {
         List<Series> output = new ArrayList<>(keyColumns.length + 1);
         int[] firstRows = new int[groups.size()];
@@ -134,6 +183,9 @@ public final class GroupedDataFrame {
         void add(int row) {
             if (size == rows.length) rows = java.util.Arrays.copyOf(rows, size * 2);
             rows[size++] = row;
+        }
+        int[] selection() {
+            return java.util.Arrays.copyOf(rows, size);
         }
     }
 }
