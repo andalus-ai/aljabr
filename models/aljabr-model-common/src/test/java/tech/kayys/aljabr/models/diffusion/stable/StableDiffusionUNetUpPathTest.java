@@ -49,6 +49,15 @@ class StableDiffusionUNetUpPathTest {
                 .hasMessageContaining("attentionFactory");
     }
 
+    @Test
+    void rejectsUnaryForwardBecauseResidualsAndConditioningAreRequired() {
+        try (var path = new StableDiffusionUNetUpPath(new CpuBackend(), twoStageConfig(), UNetAttentionFactory.spatialTransformer())) {
+            assertThatThrownBy(() -> path.forward(null))
+                    .isInstanceOf(UnsupportedOperationException.class)
+                    .hasMessageContaining("hidden state, residual samples, and time embedding");
+        }
+    }
+
     private static StableDiffusionUNetConfig twoStageConfig() {
         return new StableDiffusionUNetConfig(
                 4,

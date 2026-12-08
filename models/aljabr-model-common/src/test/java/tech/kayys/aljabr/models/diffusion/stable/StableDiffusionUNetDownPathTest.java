@@ -58,6 +58,15 @@ class StableDiffusionUNetDownPathTest {
                 .hasMessageContaining("attentionFactory");
     }
 
+    @Test
+    void rejectsUnaryForwardBecauseConditioningIsRequired() {
+        try (var path = new StableDiffusionUNetDownPath(new CpuBackend(), twoStageConfig(), UNetAttentionFactory.spatialTransformer())) {
+            assertThatThrownBy(() -> path.forward(null))
+                    .isInstanceOf(UnsupportedOperationException.class)
+                    .hasMessageContaining("input, time embedding, and optional context");
+        }
+    }
+
     private static StableDiffusionUNetConfig twoStageConfig() {
         return new StableDiffusionUNetConfig(
                 4,
