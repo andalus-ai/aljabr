@@ -128,7 +128,7 @@ public final class GroupedDataFrame {
             throw new IllegalArgumentException("quantile requires an INT64 or FLOAT64 column: " + column);
 
         List<java.util.Optional<Number>> results = new ArrayList<>(groups.size());
-        boolean hasInterpolatedOrFloating = false;
+        boolean hasInterpolatedOrFloating = values.dataType() == DataType.FLOAT64;
         for (Group group : groups) {
             java.util.Optional<Number> value = values.take(group.selection()).quantile(probability);
             results.add(value);
