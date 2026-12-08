@@ -59,14 +59,6 @@ public final class StableDiffusionUNetMidPath extends NNModule {
     }
 
     /**
-     * Runs the bottleneck using prepared timestep and encoder-context tensors.
-     *
-     * @param hidden down-path output [N, channels, H, W]
-     * @param timeEmbedding prepared timestep embedding [N, timeEmbeddingDim]
-     * @param context encoder context [N, sequenceLength, contextDimension]
-     * @return bottleneck output [N, channels, H, W], borrowed from the forward graph
-     */
-    /**
      * This bottleneck requires hidden state, timestep conditioning, and encoder context.
      * Use {@link #forward(Tensor, Tensor, Tensor)} instead of the single-input module API.
      */
@@ -76,6 +68,14 @@ public final class StableDiffusionUNetMidPath extends NNModule {
                 "Stable Diffusion mid path requires hidden state, timestep conditioning, and encoder context");
     }
 
+    /**
+     * Runs the bottleneck using prepared timestep and encoder-context tensors.
+     *
+     * @param hidden down-path output [N, channels, H, W]
+     * @param timeEmbedding prepared timestep embedding [N, timeEmbeddingDim]
+     * @param context encoder context [N, sequenceLength, contextDimension]
+     * @return bottleneck output [N, channels, H, W], borrowed from the forward graph
+     */
     public Tensor forward(Tensor hidden, Tensor timeEmbedding, Tensor context) {
         Objects.requireNonNull(hidden, "hidden must not be null");
         Objects.requireNonNull(timeEmbedding, "timeEmbedding must not be null");
