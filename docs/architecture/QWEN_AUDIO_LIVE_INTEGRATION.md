@@ -253,3 +253,34 @@ Talker hidden state is borrowed. This is the output-head boundary only: the
 Talker decoder, token-generation loop, cache, and sampling policy are not
 implemented by this component.
 
+### Talker checkpoint schema
+
+`Qwen3OmniMoeTalkerCheckpointMapper` validates the main Talker decoder
+namespace independently of the residual code predictor. It covers the
+Talker codec embedding, final norm, attention projections and per-head Q/K
+norms, sparse expert router and expert matrices, and the shared expert path.
+It binds already-decoded tensors without copying them and leaves the
+`talker.code_predictor.*` namespace untouched.
+
+The Talker codec output projection is tied to
+`talker.model.codec_embedding.weight`; the schema does not require a second
+`codec_head.weight` allocation. This increment establishes checkpoint
+shape/name validation only. It does not yet execute Talker attention or MoE
+layers, or implement autoregressive generation.
+
+
+
+### Talker top-k router
+
+`Qwen3OmniMoeTalkerTopKRouter` computes the Talker router's linear scores,
+applies softmax across experts, selects the configured top-k experts per token,
+and optionally renormalizes the selected probabilities. Equal probabilities
+are resolved by ascending expert index for deterministic routing.
+
+The router owns its mapped `[experts, hidden]` weight. Its current selector
+materializes probabilities on the host because the Tensor API does not yet
+provide backend-native top-k/gather operations. Consequently this is an
+inference routing boundary with detached route decisions, not a differentiable
+training implementation or an optimized sparse-expert kernel. The expert
+feed-forward execution and shared-expert contribution remain separate follow-up
+work.
