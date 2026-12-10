@@ -143,15 +143,16 @@ public final class Qwen3OmniMoeTalkerSparseMoeBlock extends NNModule {
                     }
                 }
 
+                Tensor nextRouted;
                 try (Tensor indices = TensorFactory.of(tokenIndices, computeBackend(), count);
                      Tensor selectedStates = hiddenStates.indexSelect(0, indices);
                      Tensor expertOutput = experts.get(expertIndex).forward(selectedStates);
                      Tensor weights = TensorFactory.of(routeWeights, computeBackend(), count, 1);
-                     Tensor weightedOutput = expertOutput.mul(weights);
-                     Tensor nextRouted = routed.indexAdd(0, indices, weightedOutput)) {
-                    routed.release();
-                    routed = nextRouted;
+                     Tensor weightedOutput = expertOutput.mul(weights)) {
+                    nextRouted = routed.indexAdd(0, indices, weightedOutput);
                 }
+                routed.release();
+                routed = nextRouted;
             }
 
             try (Tensor sharedGate = sharedGateProjection.forward(hiddenStates);
@@ -169,7 +170,7 @@ public final class Qwen3OmniMoeTalkerSparseMoeBlock extends NNModule {
             throw failure;
         } finally {
             // routed is released after producing the returned sum.
-            if (routed.isOpen()) routed.release();
+            routed.release();
         }
     }
 
