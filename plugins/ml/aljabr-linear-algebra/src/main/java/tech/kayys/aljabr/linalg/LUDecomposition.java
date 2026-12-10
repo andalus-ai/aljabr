@@ -689,6 +689,35 @@ public final class LUDecomposition {
     }
 
     /**
+     * Refines each column of a matrix of right-hand sides using this
+     * factorization and returns diagnostics in matching column order.
+     *
+     * <p>Each column is an independent system with the same coefficient
+     * matrix. The returned list is immutable; an empty right-hand-side matrix
+     * produces an empty list.</p>
+     *
+     * @param rightHandSides matrix whose columns are right-hand-side vectors
+     * @param maxIterations maximum correction attempts for each column
+     * @param relativeTolerance stopping threshold for both backward-error metrics
+     * @return one refinement outcome per right-hand-side column
+     */
+    public List<IterativeRefinementOutcome> solveRefinedWithDiagnostics(
+            Matrix rightHandSides, int maxIterations, double relativeTolerance) {
+        Objects.requireNonNull(rightHandSides, "rightHandSides");
+        if (rightHandSides.rows() != size())
+            throw new IllegalArgumentException("right-hand side row count must equal matrix size");
+        List<IterativeRefinementOutcome> outcomes = new ArrayList<>(rightHandSides.columns());
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            double[] values = new double[size()];
+            for (int row = 0; row < size(); row++)
+                values[row] = rightHandSides.get(row, column);
+            outcomes.add(solveRefinedWithDiagnostics(
+                    Vector.of(values), maxIterations, relativeTolerance));
+        }
+        return List.copyOf(outcomes);
+    }
+
+    /**
      * Refines a solve and returns the legacy result shape.
      *
      * @param rightHandSide right-hand side vector
