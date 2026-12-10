@@ -27,6 +27,6 @@ class WhisperSafetensorEncoderMaterializerTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new WhisperSafetensorEncoderMaterializer(0));
         assertEquals(WhisperSafetensorEncoderMaterializer.DEFAULT_MAX_MATERIALIZED_BYTES,
-                new WhisperSafetensorEncoderMaterializer().maxMaterializedBytesForTesting());
+                new WhisperSafetensorEncoderMaterializer().maxMaterializedBytes());
     }
 }
