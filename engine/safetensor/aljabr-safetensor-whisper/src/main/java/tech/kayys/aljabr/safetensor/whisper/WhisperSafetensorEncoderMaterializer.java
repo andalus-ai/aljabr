@@ -129,8 +129,8 @@ public final class WhisperSafetensorEncoderMaterializer {
 
     private void requireWithinBudget(long elements) {
         // Conversion creates a temporary flat array before the immutable reference
-        // parameter object snapshots it, so budget for both copies at peak.
-        long bytes = Math.multiplyExact(elements, 2L * Float.BYTES);
+        // parameter object snapshots it, so budget conservatively for the flat, reshaped, and defensive-snapshot copies at peak.
+        long bytes = Math.multiplyExact(elements, 3L * Float.BYTES);
         if (bytes > maxMaterializedBytes) {
             throw new IllegalArgumentException("Whisper parameter materialization requires "
                     + bytes + " bytes, exceeding configured limit " + maxMaterializedBytes
