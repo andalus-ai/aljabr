@@ -36,7 +36,7 @@ class WhisperEncoderCpuReferenceTest {
     }
 
     @Test
-    void rejectsLayerCountAndMaskShapeErrors() {
+    void rejectsZeroLayerCount() {
         float[][][] conv = {{{0, 1, 0}}};
         float[] bias = {0};
         float[][] positions = {{0}, {0}};
