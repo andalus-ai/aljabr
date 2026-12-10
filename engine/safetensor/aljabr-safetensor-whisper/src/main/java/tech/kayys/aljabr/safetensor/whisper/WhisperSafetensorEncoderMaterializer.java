@@ -123,7 +123,9 @@ public final class WhisperSafetensorEncoderMaterializer {
     }
 
     private void requireWithinBudget(long elements) {
-        long bytes = Math.multiplyExact(elements, Float.BYTES);
+        // Conversion creates a temporary flat array before the immutable reference
+        // parameter object snapshots it, so budget for both copies at peak.
+        long bytes = Math.multiplyExact(elements, 2L * Float.BYTES);
         if (bytes > maxMaterializedBytes) {
             throw new IllegalArgumentException("Whisper parameter materialization requires "
                     + bytes + " bytes, exceeding configured limit " + maxMaterializedBytes
@@ -167,6 +169,22 @@ public final class WhisperSafetensorEncoderMaterializer {
         }
     }
 
+    private static float[][][] reshapeTensor3d(
+            WhisperSafetensorBindings.Binding binding, String name, int a, int b, int c) {
+        SafetensorTensor tensor = tensor(binding, name);
+        requireShape(tensor, name, a, b, c);
+        float[] flat = tensor.toFloatArray();
+        float[][][] result = new float[a][b][c];
+        int offset = 0;
+        for (int i = 0; i < a; i++) {
+            for (int j = 0; j < b; j++) {
+                System.arraycopy(flat, offset, result[i][j], 0, c);
+                offset += c;
+            }
+        }
+        return result;
+    }
+
     static float[][] reshapeMatrix(float[] flat, int rows, int columns) {
         Objects.requireNonNull(flat, "flat");
         if (rows <= 0 || columns <= 0 || (long) rows * columns != flat.length) {
@@ -181,17 +199,31 @@ public final class WhisperSafetensorEncoderMaterializer {
 
     /** Raw convolution and positional arrays; the consumer owns these heap copies. */
     public record FrontendParameters(
-            float[] conv1Weight, float[] conv1Bias,
-            float[] conv2Weight, float[] conv2Bias,
+            float[][][] conv1Weight, float[] conv1Bias,
+            float[][][] conv2Weight, float[] conv2Bias,
             float[][] positionalEmbedding) {
         public FrontendParameters {
-            conv1Weight = conv1Weight.clone();
+            conv1Weight = copy(conv1Weight);
             conv1Bias = conv1Bias.clone();
-            conv2Weight = conv2Weight.clone();
+            conv2Weight = copy(conv2Weight);
             conv2Bias = conv2Bias.clone();
             positionalEmbedding = copy(positionalEmbedding);
         }
 
+        @Override public float[][][] conv1Weight() { return copy(conv1Weight); }
+        @Override public float[] conv1Bias() { return conv1Bias.clone(); }
+        @Override public float[][][] conv2Weight() { return copy(conv2Weight); }
+        @Override public float[] conv2Bias() { return conv2Bias.clone(); }
+        @Override public float[][] positionalEmbedding() { return copy(positionalEmbedding); }
+
+        private static float[][][] copy(float[][][] source) {
+            float[][][] result = new float[source.length][][];
+            for (int i = 0; i < source.length; i++) {
+                result[i] = new float[source[i].length][];
+                for (int j = 0; j < source[i].length; j++) result[i][j] = source[i][j].clone();
+            }
+            return result;
+        }
         private static float[][] copy(float[][] source) {
             float[][] result = new float[source.length][];
             for (int i = 0; i < source.length; i++) result[i] = source[i].clone();
@@ -205,5 +237,7 @@ public final class WhisperSafetensorEncoderMaterializer {
             weight = weight.clone();
             bias = bias.clone();
         }
+        @Override public float[] weight() { return weight.clone(); }
+        @Override public float[] bias() { return bias.clone(); }
     }
 }
