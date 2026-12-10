@@ -101,6 +101,24 @@ var averages = frame.groupBy("region").mean("revenue");
 - FLOAT64 sums and means use compensated accumulation. Means are FLOAT64.
 - Aggregate output names are row_count, <column>_count, <column>_sum, and <column>_mean.
 
+### Multi-column grouped aggregation
+
+```java
+var summary = frame.groupBy("region").aggregate(
+    Aggregation.countRows(),
+    Aggregation.count("customer_id"),
+    Aggregation.sum("revenue"),
+    Aggregation.mean("latency_ms"),
+    Aggregation.median("revenue"),
+    Aggregation.quantile("latency_ms", 0.95));
+```
+
+- One call combines row counts, non-null counts, sums, means, medians, and quantiles across different input columns.
+- Aggregation descriptors are created with typed factories; each produces one deterministically named result column.
+- Group keys and rows retain first-seen order, and the existing grouped view is reused rather than rebuilding group membership.
+- Existing semantics are preserved: nulls are excluded from numeric aggregates, all-null numeric groups produce null, INT64 sums are overflow checked, FLOAT64 sums/means use compensated accumulation, and quantiles use the Series interpolation convention.
+- Duplicate result names (including collisions with grouping keys) and empty aggregation lists are rejected.
+
 ### Batched grouped quantiles
 
 ```java
