@@ -46,7 +46,7 @@ class StableDiffusionUNetMidPathTest {
         try (var path = new StableDiffusionUNetMidPath(new CpuBackend(), twoStageConfig(), UNetAttentionFactory.spatialTransformer())) {
             assertThatThrownBy(() -> path.forward(null))
                     .isInstanceOf(UnsupportedOperationException.class)
-                    .hasMessageContaining("hidden state, time embedding, and encoder context");
+                    .hasMessageContaining("hidden state, timestep conditioning, and encoder context");
         }
     }
 

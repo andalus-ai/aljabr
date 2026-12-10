@@ -54,7 +54,7 @@ class StableDiffusionUNetUpPathTest {
         try (var path = new StableDiffusionUNetUpPath(new CpuBackend(), twoStageConfig(), UNetAttentionFactory.spatialTransformer())) {
             assertThatThrownBy(() -> path.forward(null))
                     .isInstanceOf(UnsupportedOperationException.class)
-                    .hasMessageContaining("hidden state, residual samples, and time embedding");
+                    .hasMessageContaining("residual samples and timestep conditioning");
         }
     }
 
