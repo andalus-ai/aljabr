@@ -174,6 +174,12 @@ public final class Qwen3OmniMoeTalkerSparseMoeBlock extends NNModule {
         }
     }
 
+    @Override
+    public void close() {
+        router.close();
+        super.close();
+    }
+
     private static ComputeBackend backendOf(
             Qwen3OmniMoeConfig.TalkerConfig talker,
             int layerIndex,
