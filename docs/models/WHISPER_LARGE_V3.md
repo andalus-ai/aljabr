@@ -104,7 +104,7 @@ gate before advertising executable Whisper inference.
 | 30-second chunking | Implemented |
 | CPU reference conv1d / linear / layer norm / GELU | Implemented |
 | CPU reference scaled dot-product attention with key masking | Implemented |
-| Single pre-norm encoder-layer reference composition | Implemented |
+| Single pre-norm encoder-layer reference composition | Implemented |\n| Full convolutional + positional + stacked encoder reference composition | Implemented; numerical conformance pending |
 | Safetensors checkpoint presence validation | Implemented |
 | Validated Safetensors-to-CPU parameter conversion | Implemented layer-at-a-time in optional adapter |
 | Whisper tokenizer execution / task-token decoding | Not implemented |
@@ -113,7 +113,7 @@ gate before advertising executable Whisper inference.
 | Timestamp alignment / segment decoding | Not implemented |
 | CPU / accelerator provider conformance | Not implemented |
 
-`WhisperEncoderCpuKernels` and `WhisperAttentionCpuKernels` provide deterministic, dense-array CPU reference operations for validating individual encoder building blocks. Attention uses `[batch, heads, sequence, headWidth]` tensors and an optional `[batch, keySequence]` visibility mask; fully masked query rows return zero vectors. `WhisperEncoderLayerCpuReference` composes Q/K/V projections, head split/merge, masked self-attention, attention output projection, residual connections, pre-normalization, feed-forward projections, and GELU into one inference-mode encoder layer. Its parameter snapshot defensively copies supplied arrays. Dropout is omitted (as in evaluation mode), and the class is a reference implementation rather than an optimized provider kernel. It does not yet provide the complete 32-layer encoder, positional embeddings, convolutional feature projection integration, or checkpoint-to-parameter materialization.
+`WhisperEncoderCpuKernels` and `WhisperAttentionCpuKernels` provide deterministic, dense-array CPU reference operations for validating individual encoder building blocks. Attention uses `[batch, heads, sequence, headWidth]` tensors and an optional `[batch, keySequence]` visibility mask; fully masked query rows return zero vectors. `WhisperEncoderLayerCpuReference` composes Q/K/V projections, head split/merge, masked self-attention, attention output projection, residual connections, pre-normalization, feed-forward projections, and GELU into one inference-mode encoder layer. Its parameter snapshot defensively copies supplied arrays. Dropout is omitted (as in evaluation mode), and the class is a reference implementation rather than an optimized provider kernel. It does not yet provide the optimized provider execution or numerical conformance against official Hugging Face encoder fixtures.
 
 The plugin therefore does **not** advertise `DIRECT_SAFETENSOR_INFERENCE`. Parameter conversion is an explicit reference-data operation, not direct execution over the mapped checkpoint tensors.
 Do not interpret model-family recognition, frontend output, or a complete
