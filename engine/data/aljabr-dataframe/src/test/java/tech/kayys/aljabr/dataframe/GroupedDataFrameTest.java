@@ -164,6 +164,80 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void combinesMultipleColumnsAndOperationsInOneGroupedResult() {
+        DataFrame frame = DataFrame.of(
+                Series.of("region", "west", "west", "east", "east"),
+                Series.of("revenue", 10L, 30L, 5L, 15L),
+                Series.of("latency", 2.0, 4.0, 8.0, 10.0),
+                Series.of("label", "a", null, "b", "b"));
+
+        DataFrame result = frame.groupBy("region").aggregate(
+                Aggregation.countRows(),
+                Aggregation.count("label"),
+                Aggregation.sum("revenue"),
+                Aggregation.mean("latency"),
+                Aggregation.median("revenue"),
+                Aggregation.quantile("latency", 0.75));
+
+        assertEquals(List.of("region", "row_count", "label_count", "revenue_sum",
+                "latency_mean", "revenue_median", "latency_quantile"), result.columnNames());
+        assertEquals("west", result.row(0).get("region"));
+        assertEquals(2L, result.row(0).get("row_count"));
+        assertEquals(1L, result.row(0).get("label_count"));
+        assertEquals(40L, result.row(0).get("revenue_sum"));
+        assertEquals(3.0, (double) result.row(0).get("latency_mean"), 0.0);
+        assertEquals(20L, result.row(0).get("revenue_median"));
+        assertEquals(3.5, (double) result.row(0).get("latency_quantile"), 0.0);
+        assertEquals("east", result.row(1).get("region"));
+    }
+
+    @Test
+    void groupedAggregateRejectsEmptyNullAndCollidingDescriptors() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a"),
+                Series.of("value", 1L, 3L));
+        var grouped = frame.groupBy("group");
+
+        assertThrows(IllegalArgumentException.class, () -> grouped.aggregate());
+        assertThrows(NullPointerException.class, () -> grouped.aggregate((Aggregation) null));
+        assertThrows(IllegalArgumentException.class,
+                () -> grouped.aggregate(Aggregation.sum("value"), Aggregation.sum("value")));
+        assertThrows(IllegalArgumentException.class,
+                () -> grouped.aggregate(Aggregation.countRows(), Aggregation.countRows()));
+        assertThrows(IllegalArgumentException.class,
+                () -> grouped.aggregate(Aggregation.sum("group")));
+        assertThrows(IllegalArgumentException.class, () -> Aggregation.quantile("value", Double.NaN));
+    }
+
+    @Test
+    void groupedAggregatePreservesNullAndEmptyGroupSemantics() {
+        BitSet nulls = new BitSet();
+        nulls.set(0, 2);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "b"),
+                new Series("value", LongColumn.nullable(new long[]{0L, 0L}, nulls)));
+
+        DataFrame result = frame.groupBy("group").aggregate(
+                Aggregation.countRows(), Aggregation.count("value"), Aggregation.sum("value"),
+                Aggregation.mean("value"), Aggregation.median("value"));
+
+        assertEquals(2, result.rowCount());
+        for (int row = 0; row < result.rowCount(); row++) {
+            assertEquals(1L, result.row(row).get("row_count"));
+            assertEquals(0L, result.row(row).get("value_count"));
+            assertNull(result.row(row).get("value_sum"));
+            assertNull(result.row(row).get("value_mean"));
+            assertNull(result.row(row).get("value_median"));
+        }
+
+        DataFrame empty = DataFrame.of(
+                Series.of("group", new String[0]),
+                Series.of("value", new long[0]));
+        assertEquals(0, empty.groupBy("group").aggregate(
+                Aggregation.countRows(), Aggregation.sum("value")).rowCount());
+    }
+
+    @Test
     void emptyInputProducesEmptyGroupedResult() {
         DataFrame frame = DataFrame.of(
                 Series.of("group", new String[0]),
