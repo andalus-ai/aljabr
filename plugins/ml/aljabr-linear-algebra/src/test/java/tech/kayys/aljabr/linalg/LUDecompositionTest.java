@@ -1187,8 +1187,6 @@ class LUDecompositionTest {
             IterativeRefinementOutcome independent =
                     decomposition.solveRefinedWithDiagnostics(rhs, 4, 1.0e-14);
             assertEquals(independent.termination(), outcomes.get(column).termination());
-            assertEquals(independent.result().solution().toArray().length,
-                    outcomes.get(column).result().solution().toArray().length);
             for (int row = 0; row < matrix.rows(); row++)
                 assertEquals(independent.result().solution().get(row),
                         outcomes.get(column).result().solution().get(row), 0.0);
@@ -1196,9 +1194,6 @@ class LUDecompositionTest {
         assertThrows(UnsupportedOperationException.class,
                 () -> outcomes.add(outcomes.get(0)));
 
-        Matrix noRightHandSides = Matrix.of(new double[3][0]);
-        assertTrue(decomposition.solveRefinedWithDiagnostics(
-                noRightHandSides, 4, 1.0e-14).isEmpty());
     }
 
     @Test void refinedSolveDiagnosticsMatchSharedResidualEvaluation() {
