@@ -65,6 +65,30 @@ and single-file or sharded Safetensors weight index. A successful report means
 the expected checkpoint files and metadata are present; it does not mean a
 runtime provider can execute the model.
 
+
+## Safetensors parameter materialization
+
+The optional `engine:safetensor:aljabr-safetensor-whisper` adapter can bind a
+validated checkpoint and explicitly materialize CPU reference parameters.
+`WhisperSafetensorEncoderMaterializer` converts one encoder layer at a time,
+plus the convolutional frontend/positional tensors and the encoder's final
+layer-normalization tensors. F32, F16, and BF16 are converted through the
+shared `SafetensorTensor.toFloatArray()` contract.
+
+Materialization is deliberately bounded. The default per-operation peak-heap
+budget is 256 MiB and can be configured explicitly. The budget accounts for
+temporary flat arrays, reshaped arrays, and defensive snapshots. Keep the
+`WhisperSafetensorCheckpoint` open while binding/materializing; tensor views
+are valid only for the checkpoint lifetime. Do not materialize all 32 large-v3
+layers into heap arrays at once: execute/release one layer at a time or use a
+future tensor-provider-backed parameter path.
+
+The materializer supplies parameter objects; it does not by itself provide a
+complete end-to-end encoder runner. In particular, final encoder layer
+normalization must be applied after the stacked encoder layers. Numerical
+conformance against trusted Hugging Face output fixtures remains a required
+gate before advertising executable Whisper inference.
+
 ## Capability maturity
 
 | Capability | State |
@@ -82,6 +106,7 @@ runtime provider can execute the model.
 | CPU reference scaled dot-product attention with key masking | Implemented |
 | Single pre-norm encoder-layer reference composition | Implemented |
 | Safetensors checkpoint presence validation | Implemented |
+| Validated Safetensors-to-CPU parameter conversion | Implemented layer-at-a-time in optional adapter |
 | Whisper tokenizer execution / task-token decoding | Not implemented |
 | Whisper encoder / decoder execution | Not implemented |
 | Transcription / translation generation | Not implemented |
@@ -90,7 +115,7 @@ runtime provider can execute the model.
 
 `WhisperEncoderCpuKernels` and `WhisperAttentionCpuKernels` provide deterministic, dense-array CPU reference operations for validating individual encoder building blocks. Attention uses `[batch, heads, sequence, headWidth]` tensors and an optional `[batch, keySequence]` visibility mask; fully masked query rows return zero vectors. `WhisperEncoderLayerCpuReference` composes Q/K/V projections, head split/merge, masked self-attention, attention output projection, residual connections, pre-normalization, feed-forward projections, and GELU into one inference-mode encoder layer. Its parameter snapshot defensively copies supplied arrays. Dropout is omitted (as in evaluation mode), and the class is a reference implementation rather than an optimized provider kernel. It does not yet provide the complete 32-layer encoder, positional embeddings, convolutional feature projection integration, or checkpoint-to-parameter materialization.
 
-The plugin therefore does **not** advertise `DIRECT_SAFETENSOR_INFERENCE`.
+The plugin therefore does **not** advertise `DIRECT_SAFETENSOR_INFERENCE`. Parameter conversion is an explicit reference-data operation, not direct execution over the mapped checkpoint tensors.
 Do not interpret model-family recognition, frontend output, or a complete
 checkpoint report as validated speech inference.
 
