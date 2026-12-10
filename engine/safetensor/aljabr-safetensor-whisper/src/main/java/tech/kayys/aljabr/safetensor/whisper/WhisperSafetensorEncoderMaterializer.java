@@ -32,6 +32,11 @@ public final class WhisperSafetensorEncoderMaterializer {
         this.maxMaterializedBytes = maxMaterializedBytes;
     }
 
+    /** Configured peak-heap budget for a single materialization operation. */
+    public long maxMaterializedBytes() {
+        return maxMaterializedBytes;
+    }
+
     /**
      * Materializes exactly one encoder layer. Call once per layer and release
      * the returned object before materializing another when heap is constrained.
