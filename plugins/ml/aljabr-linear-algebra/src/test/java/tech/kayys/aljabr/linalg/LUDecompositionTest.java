@@ -1161,6 +1161,46 @@ class LUDecompositionTest {
     }
 
 
+    @Test void multiRightHandSideRefinementDiagnosticsMatchIndependentColumns() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {4.0, 1.0, 0.0},
+                {1.0, 3.0, 1.0},
+                {0.0, 1.0, 2.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Matrix expected = Matrix.of(new double[][]{
+                {1.0, -2.0},
+                {2.0, 0.5},
+                {-1.0, 3.0}
+        });
+        Matrix rightHandSides = matrix.multiply(expected);
+
+        List<IterativeRefinementOutcome> outcomes =
+                decomposition.solveRefinedWithDiagnostics(rightHandSides, 4, 1.0e-14);
+
+        assertEquals(rightHandSides.columns(), outcomes.size());
+        for (int column = 0; column < outcomes.size(); column++) {
+            Vector rhs = Vector.of(
+                    rightHandSides.get(0, column),
+                    rightHandSides.get(1, column),
+                    rightHandSides.get(2, column));
+            IterativeRefinementOutcome independent =
+                    decomposition.solveRefinedWithDiagnostics(rhs, 4, 1.0e-14);
+            assertEquals(independent.termination(), outcomes.get(column).termination());
+            assertEquals(independent.result().solution().toArray().length,
+                    outcomes.get(column).result().solution().toArray().length);
+            for (int row = 0; row < matrix.rows(); row++)
+                assertEquals(independent.result().solution().get(row),
+                        outcomes.get(column).result().solution().get(row), 0.0);
+        }
+        assertThrows(UnsupportedOperationException.class,
+                () -> outcomes.add(outcomes.get(0)));
+
+        Matrix noRightHandSides = Matrix.of(new double[3][0]);
+        assertTrue(decomposition.solveRefinedWithDiagnostics(
+                noRightHandSides, 4, 1.0e-14).isEmpty());
+    }
+
     @Test void refinedSolveDiagnosticsMatchSharedResidualEvaluation() {
         int size = 6;
         double[][] values = new double[size][size];
