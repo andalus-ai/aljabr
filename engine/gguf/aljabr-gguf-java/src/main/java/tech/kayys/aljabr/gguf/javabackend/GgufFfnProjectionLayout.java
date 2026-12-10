@@ -17,18 +17,38 @@ final class GgufFfnProjectionLayout {
             GGUFTensorInfo[] downWeights,
             int embeddingDimension,
             int intermediateDimension) {
+        if (upWeights == null) {
+            throw new IllegalArgumentException("FFN up/down projection arrays must not be null");
+        }
+        int[] intermediateDimensions = new int[upWeights.length];
+        java.util.Arrays.fill(intermediateDimensions, intermediateDimension);
+        validate(gateWeights, upWeights, downWeights, embeddingDimension, intermediateDimensions);
+    }
+
+    static void validate(
+            GGUFTensorInfo[] gateWeights,
+            GGUFTensorInfo[] upWeights,
+            GGUFTensorInfo[] downWeights,
+            int embeddingDimension,
+            int[] intermediateDimensions) {
         if (upWeights == null || downWeights == null) {
             throw new IllegalArgumentException("FFN up/down projection arrays must not be null");
         }
-        if (gateWeights != null && gateWeights.length != upWeights.length
-                || downWeights.length != upWeights.length) {
+        if ((gateWeights != null && gateWeights.length != upWeights.length)
+                || downWeights.length != upWeights.length
+                || intermediateDimensions == null
+                || intermediateDimensions.length != upWeights.length) {
             throw new IllegalArgumentException("FFN projection arrays must have equal layer counts");
         }
-        if (embeddingDimension <= 0 || intermediateDimension <= 0) {
+        if (embeddingDimension <= 0) {
             throw new IllegalArgumentException("FFN embedding and intermediate dimensions must be positive");
         }
 
         for (int layer = 0; layer < upWeights.length; layer++) {
+            int intermediateDimension = intermediateDimensions[layer];
+            if (intermediateDimension <= 0) {
+                throw new IllegalArgumentException("FFN embedding and intermediate dimensions must be positive");
+            }
             validateProjection(upWeights[layer], "ffn_up", layer,
                     embeddingDimension, intermediateDimension);
             validateProjection(downWeights[layer], "ffn_down", layer,

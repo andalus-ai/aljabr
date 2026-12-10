@@ -112,7 +112,7 @@ final class GgufPrefillQkvProjection {
             GgufKvCacheWriteExecution.storeBatch(cache, layer, 0, keys, 0, values, 0,
                     tokenCount * kvDimension);
         } else {
-            GgufKvCacheReadExecution.copyLayerToBatch(cache, kvLayerToUse, keys, values,
+            GgufKvCacheReadExecution.copyPrefillLayerToBatch(cache, kvLayerToUse, keys, values,
                     tokenCount, attentionKvDimension);
         }
 

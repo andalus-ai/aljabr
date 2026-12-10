@@ -54,4 +54,48 @@ final class GgufKvCacheRouting {
         }
         return ownerLayer;
     }
+
+    static int resolveCacheLayer(int layer, GGUFTensorInfo[] keyWeights, boolean[] slidingWindowLayers) {
+        if (keyWeights == null) {
+            throw new IllegalArgumentException("Key projection metadata must not be null");
+        }
+        if (layer < 0 || layer >= keyWeights.length) {
+            throw new IllegalArgumentException("layer is outside key projection metadata");
+        }
+        if (keyWeights[layer] != null) {
+            return layer;
+        }
+        if (slidingWindowLayers != null && slidingWindowLayers.length == keyWeights.length) {
+            boolean isSwa = slidingWindowLayers[layer];
+            for (int prev = layer - 1; prev >= 0; prev--) {
+                if (keyWeights[prev] != null && slidingWindowLayers[prev] == isSwa) {
+                    return prev;
+                }
+            }
+        }
+        return resolveCacheLayer(layer, keyWeights,
+                slidingWindowLayers != null && layer < slidingWindowLayers.length && slidingWindowLayers[layer]);
+    }
+
+    static int resolveCacheLayer(int layer, GGUFTensorInfo[] keyWeights, GgufModelConfig config) {
+        if (config == null) {
+            return resolveCacheLayer(layer, keyWeights, false);
+        }
+        if (keyWeights == null) {
+            throw new IllegalArgumentException("Key projection metadata must not be null");
+        }
+        if (layer < 0 || layer >= keyWeights.length) {
+            throw new IllegalArgumentException("layer is outside key projection metadata");
+        }
+        if (keyWeights[layer] != null) {
+            return layer;
+        }
+        boolean isSwa = config.isSwaLayer(layer);
+        for (int prev = layer - 1; prev >= 0; prev--) {
+            if (keyWeights[prev] != null && config.isSwaLayer(prev) == isSwa) {
+                return prev;
+            }
+        }
+        return resolveCacheLayer(layer, keyWeights, isSwa);
+    }
 }

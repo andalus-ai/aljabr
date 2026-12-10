@@ -33,7 +33,7 @@ final class GgufPrefillFfnExecution {
             GgufModelConfig config,
             GgufExecutionDispatcher execution) {
         int dimension = config.embeddingDim();
-        int ffnDimension = config.ffnDim();
+        int ffnDimension = config.ffnDimForLayer(layer);
         float rmsNormEpsilon = config.rmsNormEps();
         boolean isGeGLU = config.isGeGLU();
 
