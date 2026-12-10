@@ -15,39 +15,39 @@ final class GgufTensorPayloadTransformerRegistry {
 
     private record Conversion(GgmlType source, GgmlType target) {}
 
-    private static final Map<Conversion, Factory> FACTORIES = Map.of(
-            new Conversion(GgmlType.F32, GgmlType.F16),
-            (tensor, shape) -> new F32ToF16TensorTransformer(),
-            new Conversion(GgmlType.F32, GgmlType.Q2_K),
-            (tensor, shape) -> requireBlockAlignedFastestDimension(
-                    tensor, shape, GgmlType.Q2_K, new F32ToQ2_KTensorTransformer()),
-            new Conversion(GgmlType.F32, GgmlType.Q3_K),
-            (tensor, shape) -> requireBlockAlignedFastestDimension(
-                    tensor, shape, GgmlType.Q3_K, new F32ToQ3_KTensorTransformer()),
-            new Conversion(GgmlType.F32, GgmlType.Q4_0),
-            (tensor, shape) -> requireBlockAlignedFastestDimension(
-                    tensor, shape, GgmlType.Q4_0, new F32ToQ4_0TensorTransformer()),
-            new Conversion(GgmlType.F32, GgmlType.Q4_K),
-            (tensor, shape) -> requireBlockAlignedFastestDimension(
-                    tensor, shape, GgmlType.Q4_K, new F32ToQ4_KTensorTransformer()),
-            new Conversion(GgmlType.F32, GgmlType.Q4_1),
-            (tensor, shape) -> requireBlockAlignedFastestDimension(
-                    tensor, shape, GgmlType.Q4_1, new F32ToQ4_1TensorTransformer()),
-            new Conversion(GgmlType.F32, GgmlType.Q5_0),
-            (tensor, shape) -> requireBlockAlignedFastestDimension(
-                    tensor, shape, GgmlType.Q5_0, new F32ToQ5_0TensorTransformer()),
-            new Conversion(GgmlType.F32, GgmlType.Q5_1),
-            (tensor, shape) -> requireBlockAlignedFastestDimension(
-                    tensor, shape, GgmlType.Q5_1, new F32ToQ5_1TensorTransformer()),
-            new Conversion(GgmlType.F32, GgmlType.Q5_K),
-            (tensor, shape) -> requireBlockAlignedFastestDimension(
-                    tensor, shape, GgmlType.Q5_K, new F32ToQ5_KTensorTransformer()),
-            new Conversion(GgmlType.F32, GgmlType.Q6_K),
-            (tensor, shape) -> requireBlockAlignedFastestDimension(
-                    tensor, shape, GgmlType.Q6_K, new F32ToQ6_KTensorTransformer()),
-            new Conversion(GgmlType.F32, GgmlType.Q8_0),
-            (tensor, shape) -> requireBlockAlignedFastestDimension(
-                    tensor, shape, GgmlType.Q8_0, new F32ToQ8_0TensorTransformer()));
+    private static final Map<Conversion, Factory> FACTORIES = Map.ofEntries(
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.F16),
+                    (tensor, shape) -> new F32ToF16TensorTransformer()),
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.Q2_K),
+                    (tensor, shape) -> requireBlockAlignedFastestDimension(
+                            tensor, shape, GgmlType.Q2_K, new F32ToQ2_KTensorTransformer())),
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.Q3_K),
+                    (tensor, shape) -> requireBlockAlignedFastestDimension(
+                            tensor, shape, GgmlType.Q3_K, new F32ToQ3_KTensorTransformer())),
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.Q4_0),
+                    (tensor, shape) -> requireBlockAlignedFastestDimension(
+                            tensor, shape, GgmlType.Q4_0, new F32ToQ4_0TensorTransformer())),
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.Q4_K),
+                    (tensor, shape) -> requireBlockAlignedFastestDimension(
+                            tensor, shape, GgmlType.Q4_K, new F32ToQ4_KTensorTransformer())),
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.Q4_1),
+                    (tensor, shape) -> requireBlockAlignedFastestDimension(
+                            tensor, shape, GgmlType.Q4_1, new F32ToQ4_1TensorTransformer())),
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.Q5_0),
+                    (tensor, shape) -> requireBlockAlignedFastestDimension(
+                            tensor, shape, GgmlType.Q5_0, new F32ToQ5_0TensorTransformer())),
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.Q5_1),
+                    (tensor, shape) -> requireBlockAlignedFastestDimension(
+                            tensor, shape, GgmlType.Q5_1, new F32ToQ5_1TensorTransformer())),
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.Q5_K),
+                    (tensor, shape) -> requireBlockAlignedFastestDimension(
+                            tensor, shape, GgmlType.Q5_K, new F32ToQ5_KTensorTransformer())),
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.Q6_K),
+                    (tensor, shape) -> requireBlockAlignedFastestDimension(
+                            tensor, shape, GgmlType.Q6_K, new F32ToQ6_KTensorTransformer())),
+            Map.entry(new Conversion(GgmlType.F32, GgmlType.Q8_0),
+                    (tensor, shape) -> requireBlockAlignedFastestDimension(
+                            tensor, shape, GgmlType.Q8_0, new F32ToQ8_0TensorTransformer())));
 
     private GgufTensorPayloadTransformerRegistry() {}
 
