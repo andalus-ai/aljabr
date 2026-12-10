@@ -95,6 +95,11 @@ public class LUFactorizationBenchmark {
         return matrixChecksum(factorization.solve(matrixRightHandSides));
     }
 
+    @Benchmark
+    public double solveTransposeMultipleRightHandSides() {
+        return matrixChecksum(factorization.solveTranspose(matrixRightHandSides));
+    }
+
     private static double diagonalChecksum(Matrix upper) {
         double checksum = 0.0;
         for (int i = 0; i < upper.rows(); i++) {
