@@ -73,7 +73,7 @@ final class GgufMetalDecodeRegistration {
                             int n2 = layerNKVH * layerHDim;
                             int wO_K = n0;
                             int wO_N = dim;
-                            int ffnIntermediate = ffnDim;
+                            int ffnIntermediate = cfg.ffnDimForLayer(l);
                             int stride = strides[l];
         
                             float attnScale = cfg.attentionScale();
