@@ -63,7 +63,7 @@ class StableDiffusionUNetDownPathTest {
         try (var path = new StableDiffusionUNetDownPath(new CpuBackend(), twoStageConfig(), UNetAttentionFactory.spatialTransformer())) {
             assertThatThrownBy(() -> path.forward(null))
                     .isInstanceOf(UnsupportedOperationException.class)
-                    .hasMessageContaining("input, time embedding, and optional context");
+                    .hasMessageContaining("timestep conditioning; use forward(input, timeEmbedding, context)");
         }
     }
 
