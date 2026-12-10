@@ -230,6 +230,37 @@ public final class GroupedDataFrame {
         return output;
     }
 
+    /**
+     * Computes several aggregations over this grouped view in one result frame.
+     * The existing group index is reused; input and grouping order are preserved.
+     * Each descriptor contributes exactly one output column.
+     */
+    public DataFrame aggregate(Aggregation... aggregations) {
+        Objects.requireNonNull(aggregations, "aggregations");
+        if (aggregations.length == 0)
+            throw new IllegalArgumentException("At least one aggregation is required");
+
+        List<Series> output = groupedKeys();
+        java.util.Set<String> names = new java.util.LinkedHashSet<>(List.of(keyColumns));
+        for (Aggregation aggregation : aggregations) {
+            Objects.requireNonNull(aggregation, "aggregation");
+            String resultName = aggregation.resultName();
+            if (!names.add(resultName))
+                throw new IllegalArgumentException("Duplicate aggregation result column: " + resultName);
+
+            DataFrame single = switch (aggregation.kind()) {
+                case COUNT_ROWS -> countRows();
+                case COUNT -> count(aggregation.column());
+                case SUM -> sum(aggregation.column());
+                case MEAN -> mean(aggregation.column());
+                case MEDIAN -> median(aggregation.column());
+                case QUANTILE -> quantile(aggregation.column(), aggregation.probability());
+            };
+            output.add(single.column(resultName));
+        }
+        return DataFrame.of(output.toArray(Series[]::new));
+    }
+
     /** Computes the median independently for each group. */
     public DataFrame median(String column) {
         return quantile(column, 0.5, column + "_median");
