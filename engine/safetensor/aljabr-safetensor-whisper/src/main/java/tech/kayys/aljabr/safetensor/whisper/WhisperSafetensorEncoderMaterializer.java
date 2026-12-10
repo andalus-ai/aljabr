@@ -99,9 +99,9 @@ public final class WhisperSafetensorEncoderMaterializer {
         requireWithinBudget(elements);
         int d = config.dModel();
         return new FrontendParameters(
-                tensor(binding, "encoder.conv1.weight").toFloatArray(),
+                reshapeTensor3d(binding, "encoder.conv1.weight", d, config.numMelBins(), 3),
                 vector(binding, "encoder.conv1.bias", d),
-                tensor(binding, "encoder.conv2.weight").toFloatArray(),
+                reshapeTensor3d(binding, "encoder.conv2.weight", d, d, 3),
                 vector(binding, "encoder.conv2.bias", d),
                 matrix(binding, "encoder.embed_positions.weight", config.maxSourcePositions(), d));
     }
