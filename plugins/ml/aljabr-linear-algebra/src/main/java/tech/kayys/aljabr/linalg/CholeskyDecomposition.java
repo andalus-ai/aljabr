@@ -44,6 +44,78 @@ public final class CholeskyDecomposition {
     /** Returns the lower-triangular factor L. */
     public Matrix lower() { return lower; }
 
+    /** Returns the order of the factored matrix. */
+    public int size() { return lower.rows(); }
+
+    /** Returns {@code L*L^T}, the symmetric positive-definite matrix this factorization represents. */
+    public Matrix reconstruct() { return lower.multiply(lower.transpose()); }
+
+    /**
+     * Returns the explicit inverse by solving {@code A*X=I}.
+     *
+     * <p>Prefer {@link #solve(Matrix)} or {@link #solve(Vector)} when the
+     * inverse is only applied to data: it is cheaper and avoids amplifying
+     * round-off. The result is symmetric up to round-off.</p>
+     */
+    public Matrix inverse() { return solve(Matrix.identity(size())); }
+
+    /**
+     * Returns the factorization of {@code A + x*x^T} in {@code O(n^2)} work,
+     * without refactoring. The sum of a positive-definite matrix and a
+     * positive semidefinite rank-one term is always positive definite, so
+     * this operation cannot fail for mathematical reasons.
+     *
+     * @param vector the update vector {@code x}; its size must equal {@link #size()}
+     * @return a new factorization; this instance is unchanged
+     */
+    public CholeskyDecomposition rankOneUpdate(Vector vector) {
+        return rankOneModify(vector, true);
+    }
+
+    /**
+     * Returns the factorization of {@code A - x*x^T} in {@code O(n^2)} work.
+     *
+     * @param vector the downdate vector {@code x}; its size must equal {@link #size()}
+     * @return a new factorization; this instance is unchanged
+     * @throws SingularMatrixException if {@code A - x*x^T} is not positive definite
+     *         (numerically: a pivot became non-positive or non-finite)
+     */
+    public CholeskyDecomposition rankOneDowndate(Vector vector) {
+        return rankOneModify(vector, false);
+    }
+
+    private CholeskyDecomposition rankOneModify(Vector vector, boolean update) {
+        Objects.requireNonNull(vector, "vector");
+        int n = size();
+        if (vector.size() != n)
+            throw new IllegalArgumentException("update vector size must equal matrix size");
+
+        double[][] l = lower.toArray();
+        double[] x = vector.toArray();
+        for (int k = 0; k < n; k++) {
+            double diagonal = l[k][k];
+            double r;
+            if (update) {
+                r = Math.hypot(diagonal, x[k]);
+            } else {
+                // (d - x)(d + x) avoids the cancellation in d*d - x*x.
+                double square = (diagonal - x[k]) * (diagonal + x[k]);
+                if (!Double.isFinite(square) || square <= 0.0)
+                    throw new SingularMatrixException(
+                            "downdated matrix is not positive definite at diagonal " + k);
+                r = Math.sqrt(square);
+            }
+            double c = r / diagonal;
+            double s = x[k] / diagonal;
+            l[k][k] = r;
+            for (int i = k + 1; i < n; i++) {
+                l[i][k] = ((update ? l[i][k] + s * x[i] : l[i][k] - s * x[i])) / c;
+                x[i] = c * x[i] - s * l[i][k];
+            }
+        }
+        return new CholeskyDecomposition(Matrix.of(l));
+    }
+
     /**
      * Returns the determinant of the factored matrix. The result may be
      * positive infinity or zero when outside the representable double range;

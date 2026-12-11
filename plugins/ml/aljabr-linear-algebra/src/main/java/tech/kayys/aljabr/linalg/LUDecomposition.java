@@ -1114,4 +1114,16 @@ public final class LUDecomposition {
         }
         return Matrix.of(result);
     }
+
+    /**
+     * Returns the explicit inverse by solving {@code A*X=I}.
+     *
+     * <p>Prefer {@link #solve(Vector)} or {@link #solve(Matrix)} when the
+     * inverse is only applied to data: it is cheaper and avoids amplifying
+     * round-off. Use {@link #conditionNumber1()} or the condition estimates to
+     * judge how many digits of the inverse can be trusted.</p>
+     *
+     * @throws SingularMatrixException if the factorization is singular
+     */
+    public Matrix inverse() { return solve(Matrix.identity(size())); }
 }
