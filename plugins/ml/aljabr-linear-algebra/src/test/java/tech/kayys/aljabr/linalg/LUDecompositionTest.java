@@ -2,6 +2,9 @@ package tech.kayys.aljabr.linalg;
 
 import org.junit.jupiter.api.Test;
 import tech.kayys.aljabr.numerics.Tolerance;
+
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class LUDecompositionTest {
