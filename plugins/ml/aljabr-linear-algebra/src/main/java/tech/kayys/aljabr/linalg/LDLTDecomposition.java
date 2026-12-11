@@ -411,6 +411,15 @@ public final class LDLTDecomposition {
         return Matrix.of(result);
     }
 
+    /**
+     * Returns the explicit inverse by solving {@code A*X=I}. The result is
+     * symmetric up to round-off. Prefer {@link #solve(Vector)} or
+     * {@link #solve(Matrix)} when the inverse is only applied to data.
+     *
+     * @throws SingularMatrixException if a pivot block is exactly singular
+     */
+    public Matrix inverse() { return solve(Matrix.identity(n)); }
+
     private void solveInPlace(double[] b) {
         if (isSingular())
             throw new SingularMatrixException("LDL^T factorization is singular; cannot solve");

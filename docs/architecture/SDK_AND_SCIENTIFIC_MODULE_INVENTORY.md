@@ -26,7 +26,7 @@ This document records the source-backed baseline for the SDK facade and pandas-i
 | Forecasting API | `:engine:forecasting:aljabr-forecasting-api` | `tech.kayys.aljabr.forecasting.api` | Already has request/result/task/model contracts and a `SeriesForecast` type. |
 | Time-series API | `:engine:timeseries:aljabr-timeseries-api` | `tech.kayys.aljabr.timeseries.api` | Existing `TimeSeries`, `CovariateSeries`, and related types. |
 
-The linear algebra README lists LU, QR, pivoted QR, Cholesky, thin SVD, symmetric eigen decomposition, Hessenberg reduction, real Schur, condition-number diagnostics, and least-squares APIs. These are CPU reference algorithms; the README explicitly distinguishes them from optimized BLAS/LAPACK implementations.
+The linear algebra README lists LU, QR, pivoted QR, Cholesky (with rank-one update/downdate), Bunch-Kaufman LDL^T for symmetric indefinite matrices, thin SVD, symmetric eigen decomposition, general eigen decomposition with real/complex eigenvectors, Hessenberg reduction, real Schur, matrix exponential, matrix-free Krylov solvers (conjugate gradients and restarted GMRES), condition-number diagnostics, and least-squares APIs. These are CPU reference algorithms; the README explicitly distinguishes them from optimized BLAS/LAPACK implementations.
 
 The Numerics module currently supplies precision/tolerance contracts, finite-value checks, non-finite policy, deterministic random sources, and stable norm support. Its README explicitly says it is not yet a statistical algorithm implementation.
 

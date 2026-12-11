@@ -295,6 +295,27 @@ class LDLTDecompositionTest {
     }
 
     @Test
+    void inverseIsATwoSidedInverseForIndefiniteMatricesAndRejectsSingularOnes() {
+        Random random = new Random(21);
+        for (int n = 1; n <= 15; n++) {
+            Matrix a = withSpectrum(spectrumWithMixedSigns(n, random), random);
+            Matrix inverse = LDLTDecomposition.factor(a).inverse();
+
+            assertTrue(relativeDifference(Matrix.identity(n), a.multiply(inverse)) < 1.0e-11, "A*inv, n=" + n);
+            assertTrue(relativeDifference(Matrix.identity(n), inverse.multiply(a)) < 1.0e-11, "inv*A, n=" + n);
+            assertTrue(relativeDifference(LUDecomposition.factor(a).inverse(), inverse) < 1.0e-10, "vs LU, n=" + n);
+        }
+        assertThrows(SingularMatrixException.class,
+                () -> LDLTDecomposition.factor(Matrix.of(new double[][]{{1, 1}, {1, 1}})).inverse());
+    }
+
+    private static double[] spectrumWithMixedSigns(int n, Random random) {
+        double[] spectrum = new double[n];
+        for (int i = 0; i < n; i++) spectrum[i] = (0.5 + random.nextDouble()) * (i % 2 == 0 ? 1.0 : -1.0);
+        return spectrum;
+    }
+
+    @Test
     void invalidInputsAreRejected() {
         Matrix asymmetric = Matrix.of(new double[][]{{1, 2}, {3, 4}});
         Matrix rectangular = Matrix.of(new double[][]{{1, 2, 3}, {4, 5, 6}});
