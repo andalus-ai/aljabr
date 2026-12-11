@@ -1,8 +1,10 @@
 package tech.kayys.aljabr.linalg;
 
+import java.util.Arrays;
 import java.util.Objects;
 import tech.kayys.aljabr.numerics.NumericalChecks;
 import tech.kayys.aljabr.numerics.StableNorm;
+import tech.kayys.aljabr.numerics.Tolerance;
 
 /** Immutable dense row-major matrix with finite double-precision elements. */
 public final class Matrix {
@@ -41,9 +43,105 @@ public final class Matrix {
         return new Matrix(values, size, size);
     }
 
+    /** Creates a square matrix with the supplied main diagonal and zeros elsewhere. */
+    public static Matrix diagonal(double... entries) {
+        Objects.requireNonNull(entries, "entries");
+        if (entries.length == 0) throw new IllegalArgumentException("diagonal must have at least one entry");
+        double[][] values = new double[entries.length][entries.length];
+        for (int i = 0; i < entries.length; i++) values[i][i] = entries[i];
+        return new Matrix(values, entries.length, entries.length);
+    }
+
+    /** Creates a square matrix with the supplied vector on its main diagonal. */
+    public static Matrix diagonal(Vector diagonal) {
+        Objects.requireNonNull(diagonal, "diagonal");
+        return diagonal(diagonal.toArray());
+    }
+
+    /** Returns the outer product {@code left * right^T}, with shape {@code left.size() x right.size()}. */
+    public static Matrix outer(Vector left, Vector right) {
+        Objects.requireNonNull(left, "left");
+        Objects.requireNonNull(right, "right");
+        double[][] values = new double[left.size()][right.size()];
+        for (int row = 0; row < left.size(); row++)
+            for (int column = 0; column < right.size(); column++)
+                values[row][column] = left.get(row) * right.get(column);
+        return new Matrix(values, left.size(), right.size());
+    }
+
     public int rows() { return rows; }
     public int columns() { return columns; }
     public double get(int row, int column) { return values[row][column]; }
+
+    /** Returns a copy of one row. */
+    public Vector row(int row) {
+        Objects.checkIndex(row, rows);
+        return Vector.of(values[row]);
+    }
+
+    /** Returns a copy of one column. */
+    public Vector column(int column) {
+        Objects.checkIndex(column, columns);
+        double[] result = new double[rows];
+        for (int row = 0; row < rows; row++) result[row] = values[row][column];
+        return Vector.of(result);
+    }
+
+    /** Returns a copy of the main diagonal, of length {@code min(rows, columns)}. */
+    public Vector diagonal() {
+        int length = Math.min(rows, columns);
+        double[] result = new double[length];
+        for (int i = 0; i < length; i++) result[i] = values[i][i];
+        return Vector.of(result);
+    }
+
+    /**
+     * Returns a copy of a contiguous block. Row and column ranges are
+     * half-open: {@code [rowStart, rowEnd)} and {@code [columnStart, columnEnd)}.
+     *
+     * @throws IndexOutOfBoundsException if a range lies outside the matrix
+     * @throws IllegalArgumentException if a range is empty
+     */
+    public Matrix submatrix(int rowStart, int rowEnd, int columnStart, int columnEnd) {
+        Objects.checkFromToIndex(rowStart, rowEnd, rows);
+        Objects.checkFromToIndex(columnStart, columnEnd, columns);
+        if (rowStart == rowEnd || columnStart == columnEnd)
+            throw new IllegalArgumentException("submatrix must contain at least one row and one column");
+        double[][] result = new double[rowEnd - rowStart][];
+        for (int row = rowStart; row < rowEnd; row++)
+            result[row - rowStart] = Arrays.copyOfRange(values[row], columnStart, columnEnd);
+        return new Matrix(result, rowEnd - rowStart, columnEnd - columnStart);
+    }
+
+    /**
+     * Returns the sum of the diagonal entries of a square matrix.
+     *
+     * @throws IllegalArgumentException if the matrix is not square
+     * @throws ArithmeticException if the sum is not representable as a finite double
+     */
+    public double trace() {
+        if (rows != columns) throw new IllegalArgumentException("trace requires a square matrix");
+        double sum = 0.0;
+        for (int i = 0; i < rows; i++) sum += values[i][i];
+        if (!Double.isFinite(sum)) throw new ArithmeticException("trace is not representable in double precision");
+        return sum;
+    }
+
+    /**
+     * Returns whether this matrix is square and symmetric within {@code tolerance}.
+     * Two mirrored entries match when their difference does not exceed
+     * {@code tolerance.absolute() + tolerance.relative() * normInfinity()},
+     * the same scale-aware rule used by the symmetric factorizations.
+     */
+    public boolean isSymmetric(Tolerance tolerance) {
+        Objects.requireNonNull(tolerance, "tolerance");
+        if (rows != columns) return false;
+        double threshold = tolerance.absolute() + scaledNormInfinity(tolerance.relative());
+        for (int row = 1; row < rows; row++)
+            for (int column = 0; column < row; column++)
+                if (Math.abs(values[row][column] - values[column][row]) > threshold) return false;
+        return true;
+    }
 
     public double[][] toArray() {
         double[][] copy = new double[rows][];
@@ -115,6 +213,52 @@ public final class Matrix {
             maximum = Math.max(maximum, norm.value());
         }
         return maximum;
+    }
+
+    /** Maximum absolute column sum, the induced 1-norm. Infinite if the sum overflows. */
+    public double norm1() {
+        double maximum = 0.0;
+        for (int column = 0; column < columns; column++) {
+            double sum = 0.0;
+            for (int row = 0; row < rows; row++) sum += Math.abs(values[row][column]);
+            maximum = Math.max(maximum, sum);
+        }
+        return maximum;
+    }
+
+    /**
+     * Frobenius norm, computed with scaled sum-of-squares accumulation so
+     * intermediate squares cannot overflow or underflow. The result is
+     * infinite only when the mathematical norm exceeds the double range.
+     */
+    public double normFrobenius() {
+        StableNorm norm = new StableNorm();
+        for (int row = 0; row < rows; row++)
+            for (int column = 0; column < columns; column++) norm.add(values[row][column]);
+        return norm.value();
+    }
+
+    /**
+     * Raises a square matrix to a non-negative integer power by binary
+     * exponentiation. {@code power(0)} is the identity. Negative exponents are
+     * deliberately unsupported: form an inverse through a factorization such as
+     * {@link LUDecomposition} so the conditioning policy stays explicit.
+     *
+     * @throws IllegalArgumentException if the matrix is not square or the exponent is negative
+     * @throws IllegalArgumentException if an intermediate entry overflows the double range
+     */
+    public Matrix power(int exponent) {
+        if (rows != columns) throw new IllegalArgumentException("matrix power requires a square matrix");
+        if (exponent < 0) throw new IllegalArgumentException("exponent must be non-negative");
+        Matrix result = identity(rows);
+        Matrix base = this;
+        int remaining = exponent;
+        while (remaining > 0) {
+            if ((remaining & 1) != 0) result = result.multiply(base);
+            remaining >>= 1;
+            if (remaining > 0) base = base.multiply(base);
+        }
+        return result;
     }
 
     /** Maximum absolute row sum, the induced infinity norm. */
