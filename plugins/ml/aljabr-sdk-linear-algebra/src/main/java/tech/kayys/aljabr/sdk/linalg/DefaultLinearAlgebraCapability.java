@@ -1,6 +1,8 @@
 package tech.kayys.aljabr.sdk.linalg;
 
 import tech.kayys.aljabr.linalg.CholeskyDecomposition;
+import tech.kayys.aljabr.linalg.EigenDecomposition;
+import tech.kayys.aljabr.linalg.LDLTDecomposition;
 import tech.kayys.aljabr.linalg.LUDecomposition;
 import tech.kayys.aljabr.linalg.Matrix;
 import tech.kayys.aljabr.linalg.PivotedQRDecomposition;
@@ -68,6 +70,16 @@ public final class DefaultLinearAlgebraCapability implements LinearAlgebraCapabi
     }
 
     @Override
+    public LDLTDecomposition ldlt(Matrix matrix) {
+        return LDLTDecomposition.factor(matrix);
+    }
+
+    @Override
+    public LDLTDecomposition ldlt(Matrix matrix, Tolerance tolerance) {
+        return LDLTDecomposition.factor(matrix, tolerance);
+    }
+
+    @Override
     public SingularValueDecomposition svd(Matrix matrix) {
         return SingularValueDecomposition.factor(matrix);
     }
@@ -85,5 +97,10 @@ public final class DefaultLinearAlgebraCapability implements LinearAlgebraCapabi
     @Override
     public SymmetricEigenDecomposition symmetricEigen(Matrix matrix, Tolerance tolerance) {
         return SymmetricEigenDecomposition.factor(matrix, tolerance);
+    }
+
+    @Override
+    public EigenDecomposition eigen(Matrix matrix) {
+        return EigenDecomposition.factor(matrix);
     }
 }

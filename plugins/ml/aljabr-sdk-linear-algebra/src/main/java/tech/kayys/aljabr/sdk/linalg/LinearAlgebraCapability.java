@@ -1,6 +1,8 @@
 package tech.kayys.aljabr.sdk.linalg;
 
 import tech.kayys.aljabr.linalg.CholeskyDecomposition;
+import tech.kayys.aljabr.linalg.EigenDecomposition;
+import tech.kayys.aljabr.linalg.LDLTDecomposition;
 import tech.kayys.aljabr.linalg.LUDecomposition;
 import tech.kayys.aljabr.linalg.Matrix;
 import tech.kayys.aljabr.linalg.PivotedQRDecomposition;
@@ -46,6 +48,10 @@ public interface LinearAlgebraCapability extends SdkCapability {
 
     CholeskyDecomposition cholesky(Matrix matrix, Tolerance tolerance);
 
+    LDLTDecomposition ldlt(Matrix matrix);
+
+    LDLTDecomposition ldlt(Matrix matrix, Tolerance tolerance);
+
     SingularValueDecomposition svd(Matrix matrix);
 
     SingularValueDecomposition svd(Matrix matrix, Tolerance tolerance);
@@ -53,4 +59,7 @@ public interface LinearAlgebraCapability extends SdkCapability {
     SymmetricEigenDecomposition symmetricEigen(Matrix matrix);
 
     SymmetricEigenDecomposition symmetricEigen(Matrix matrix, Tolerance tolerance);
+
+    /** Eigenvalues and right eigenvectors of a general (non-symmetric) real square matrix. */
+    EigenDecomposition eigen(Matrix matrix);
 }

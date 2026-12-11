@@ -51,6 +51,20 @@ public final class Vector {
         return NumericalChecks.requireFinite(sum, "dot product");
     }
 
+    /** Sum of absolute values. Infinite if the sum overflows. */
+    public double norm1() {
+        double sum = 0.0;
+        for (double value : values) sum += Math.abs(value);
+        return sum;
+    }
+
+    /** Largest absolute value. */
+    public double normInfinity() {
+        double maximum = 0.0;
+        for (double value : values) maximum = Math.max(maximum, Math.abs(value));
+        return maximum;
+    }
+
     public double norm2() {
         StableNorm norm = new StableNorm();
         for (double value : values) norm.add(value);
