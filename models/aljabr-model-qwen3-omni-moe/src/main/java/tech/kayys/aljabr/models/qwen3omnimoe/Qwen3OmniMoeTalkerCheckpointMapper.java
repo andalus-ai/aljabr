@@ -171,7 +171,7 @@ public final class Qwen3OmniMoeTalkerCheckpointMapper {
 
     private static void add(Map<String, TensorSpec> result,
             String suffix, String parameter, int... shape) {
-        String name = MODEL_PREFIX + suffix;
+        String name = CHECKPOINT_PREFIX + suffix;
         if (result.put(name, new TensorSpec(parameter, shape)) != null) {
             throw new IllegalStateException("duplicate Qwen3-Omni Talker tensor " + name);
         }

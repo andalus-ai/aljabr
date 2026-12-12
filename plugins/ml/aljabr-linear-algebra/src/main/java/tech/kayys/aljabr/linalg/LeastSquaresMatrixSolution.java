@@ -25,6 +25,14 @@ public interface LeastSquaresMatrixSolution {
      */
     double conditionEstimate();
 
+    /**
+     * Returns a common diagnostics snapshot with one residual norm per RHS.
+     */
+    default LeastSquaresDiagnostics diagnostics() {
+        return new LeastSquaresDiagnostics(rank(), solution().rows(), conditioning(),
+                java.util.Arrays.stream(residualNorms()).boxed().toList());
+    }
+
     /** Typed interpretation of {@link #conditionEstimate()}. */
     default ConditioningEstimate conditioning() {
         return ConditioningEstimate.unspecified(conditionEstimate());

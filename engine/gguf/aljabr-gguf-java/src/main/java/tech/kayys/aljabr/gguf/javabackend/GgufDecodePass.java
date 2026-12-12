@@ -333,7 +333,7 @@ final class GgufDecodePass {
             GGUFVectorOps.rope(q, nH, layerHDim, cfg.rotaryDimForLayer(layer), pos, layerRopeFreq, layerRopeFreqs);
 
             int kvLayerToUse = GgufKvCacheRouting.resolveCacheLayer(
-                    layer, layerWeights.wK, cfg.isSwaLayer(layer));
+                    layer, layerWeights.wK, cfg);
             GgufKvCacheRouting.validateCacheGeometry(cache, kvLayerToUse, layerNKVH, layerHDim);
             if (layerWeights.wK[layer] != null) {
 
@@ -488,18 +488,19 @@ final class GgufDecodePass {
                                 layerWeights.ffnDown[layer], xb, xb, cfg.isGeGLU())) {
                     // Done directly in xb
                 } else {
+                    int layerFfnDim = cfg.ffnDimForLayer(layer);
                     if (layerWeights.ffnGate[layer] != null) {
                         execution.dispatchMatVecPair(layerWeights.ffnGate[layer], gate, layerWeights.ffnUp[layer], up,
                                 xb);
                         if (cfg.isGeGLU()) {
-                            GGUFVectorOps.geGLU(gate, up, hb, ffnDim);
+                            GGUFVectorOps.geGLU(gate, up, hb, layerFfnDim);
                         } else {
-                            GGUFVectorOps.swiGLU(gate, up, hb, ffnDim);
+                            GGUFVectorOps.swiGLU(gate, up, hb, layerFfnDim);
                         }
                     } else {
                         execution.dispatchMatVec(layerWeights.ffnUp[layer], xb, up);
-                        GGUFVectorOps.siluInPlace(up, ffnDim);
-                        System.arraycopy(up, 0, hb, 0, ffnDim);
+                        GGUFVectorOps.siluInPlace(up, layerFfnDim);
+                        System.arraycopy(up, 0, hb, 0, layerFfnDim);
                     }
                     execution.dispatchMatVec(layerWeights.ffnDown[layer], hb, xb);
                 }

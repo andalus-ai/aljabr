@@ -72,6 +72,14 @@ public final class QRDecomposition {
      * Returns the common numerical-rank view for this full-column-rank QR factorization.
      * The factorization succeeds only when every column is retained.
      */
+    /**
+     * Returns a coherent snapshot of the shared rank and conditioning diagnostics.
+     * Algorithm-specific diagnostics remain available on this decomposition.
+     */
+    public FactorizationDiagnostics diagnostics() {
+        return new FactorizationDiagnostics(rankDiagnostics(), conditioning());
+    }
+
     public NumericalRankDiagnostics rankDiagnostics() {
         return new NumericalRankDiagnostics(columns, columns, threshold);
     }

@@ -21,6 +21,15 @@ public interface LeastSquaresVectorSolution {
     /** Algorithm-specific conditioning diagnostic. */
     double conditionEstimate();
 
+    /**
+     * Returns a common diagnostics snapshot for this solution.
+     * The residual is exposed as a single-element list.
+     */
+    default LeastSquaresDiagnostics diagnostics() {
+        return new LeastSquaresDiagnostics(rank(), solution().size(), conditioning(),
+                java.util.List.of(residualNorm()));
+    }
+
     /** Typed interpretation of {@link #conditionEstimate()}. */
     default ConditioningEstimate conditioning() {
         return ConditioningEstimate.unspecified(conditionEstimate());

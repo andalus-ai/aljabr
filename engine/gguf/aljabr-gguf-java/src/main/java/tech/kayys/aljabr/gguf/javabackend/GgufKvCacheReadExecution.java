@@ -22,10 +22,35 @@ final class GgufKvCacheReadExecution {
             float[] targetValues,
             int tokenCount,
             int targetStride) {
+        copyLayerToBatchInternal(cache, sourceLayer, targetKeys, targetValues, tokenCount, targetStride, true);
+    }
+
+    /**
+     * Copies {@code tokenCount} prefill entries from an earlier layer in the
+     * same prefill pass before {@code cache.advance(tokenCount)} commits them.
+     */
+    static void copyPrefillLayerToBatch(
+            KVCache cache,
+            int sourceLayer,
+            float[] targetKeys,
+            float[] targetValues,
+            int tokenCount,
+            int targetStride) {
+        copyLayerToBatchInternal(cache, sourceLayer, targetKeys, targetValues, tokenCount, targetStride, false);
+    }
+
+    private static void copyLayerToBatchInternal(
+            KVCache cache,
+            int sourceLayer,
+            float[] targetKeys,
+            float[] targetValues,
+            int tokenCount,
+            int targetStride,
+            boolean requireCommittedSequence) {
         if (cache == null) {
             throw new IllegalArgumentException("KV cache must not be null");
         }
-        if (tokenCount < 0 || tokenCount > cache.seqLen()) {
+        if (tokenCount < 0 || (requireCommittedSequence && tokenCount > cache.seqLen())) {
             throw new IllegalArgumentException("tokenCount must be within the committed KV sequence");
         }
         int sourceStride = cache.headStride(sourceLayer);
@@ -44,6 +69,10 @@ final class GgufKvCacheReadExecution {
         }
         float[] sourceKeys = cache.kLayer(sourceLayer);
         float[] sourceValues = cache.vLayer(sourceLayer);
+        long requiredSourceLength = (long) tokenCount * sourceStride;
+        if (sourceKeys.length < requiredSourceLength || sourceValues.length < requiredSourceLength) {
+            throw new IllegalArgumentException("tokenCount exceeds KV cache capacity");
+        }
         if (sourceStride == targetStride) {
             System.arraycopy(sourceKeys, 0, targetKeys, 0, tokenCount * targetStride);
             System.arraycopy(sourceValues, 0, targetValues, 0, tokenCount * targetStride);
