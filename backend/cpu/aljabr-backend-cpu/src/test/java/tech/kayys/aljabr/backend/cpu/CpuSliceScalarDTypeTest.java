@@ -15,7 +15,6 @@ import tech.kayys.aljabr.core.tensor.DefaultTensor;
 import tech.kayys.aljabr.core.tensor.DeviceType;
 import tech.kayys.aljabr.core.tensor.Shape;
 import tech.kayys.aljabr.core.tensor.Tensor;
-import tech.kayys.aljabr.core.tensor.TensorLayout;
 
 /**
  * Scalar dtypes use element-based layouts, so CPU slicing can create retained
