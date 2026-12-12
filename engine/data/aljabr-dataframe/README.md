@@ -114,6 +114,7 @@ var summary = frame.groupBy("region").aggregate(
 ```
 
 - One call combines row counts, non-null counts, sums, means, medians, and quantiles across different input columns.
+- Compatible scalar operations (counts, sums, and means) share one traversal of each group's row indexes; quantiles/medians use a separate order-statistic pass because they require sorting.
 - Aggregation descriptors are created with typed factories; each produces one deterministically named result column.
 - Group keys and rows retain first-seen order, and the existing grouped view is reused rather than rebuilding group membership.
 - Existing semantics are preserved: nulls are excluded from numeric aggregates, all-null numeric groups produce null, INT64 sums are overflow checked, FLOAT64 sums/means use compensated accumulation, and quantiles use the Series interpolation convention.
