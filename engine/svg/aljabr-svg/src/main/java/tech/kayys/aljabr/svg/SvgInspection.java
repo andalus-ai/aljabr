@@ -21,11 +21,13 @@ public record SvgInspection(
         String height,
         String viewBox,
         List<String> elementNames,
-        List<String> securityFindings) {
+        List<String> securityFindings,
+        List<SvgAnimation> animations) {
 
     public SvgInspection {
         elementNames = List.copyOf(elementNames);
         securityFindings = List.copyOf(securityFindings);
+        animations = List.copyOf(animations);
     }
 
     public boolean isSafeForRestrictedRendering() {
