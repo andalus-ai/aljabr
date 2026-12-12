@@ -45,6 +45,15 @@ public final class SvgInspector {
         return inspect(new ByteArrayInputStream(source));
     }
 
+    /** Inspects a document and rejects it if it violates the restricted untrusted-output profile. */
+    public SvgInspection validateSafe(byte[] source) {
+        SvgInspection inspection = inspect(source);
+        if (!inspection.isSafeForRestrictedRendering()) {
+            throw new SvgInspectionException("SVG violates restricted profile: " + inspection.securityFindings());
+        }
+        return inspection;
+    }
+
     public SvgInspection inspect(InputStream source) {
         java.util.Objects.requireNonNull(source, "source");
         byte[] bytes = readBounded(source);
@@ -111,6 +120,11 @@ public final class SvgInspector {
 
         while (reader.hasNext()) {
             int event = reader.next();
+            if (event == XMLStreamConstants.PROCESSING_INSTRUCTION
+                    && "xml-stylesheet".equalsIgnoreCase(reader.getPITarget())) {
+                findings.add("External stylesheet processing instruction is not allowed");
+                continue;
+            }
             if (event == XMLStreamConstants.DTD || event == XMLStreamConstants.ENTITY_REFERENCE) {
                 findings.add("DTD/entity content is not allowed");
                 continue;
@@ -161,7 +175,7 @@ public final class SvgInspector {
             }
 
             if ("path".equals(normalized)) paths++;
-            if ("text".equals(normalized) || "textPath".equals(local)) texts++;
+            if ("text".equals(normalized) || "textpath".equals(normalized)) texts++;
             if ("linearGradient".equals(local) || "radialGradient".equals(local)) gradients++;
             if (normalized.startsWith("animate")) animations++;
             if ("cosine".equals(normalized)) cosine++;
