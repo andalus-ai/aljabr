@@ -93,7 +93,7 @@ public final class CodeAudioParser {
                     samples = integerAttribute(reader, "samples", -1);
                     profile = attribute(reader, "profile");
                     transformSize = profileSize(profile);
-                    if (rate <= 0 || samples < 0 || transformSize <= 0) {
+                    if (rate <= 0 || samples < 0 || transformSize <= 0 || profile == null || !profile.contains("q9")) {
                         throw new SvgInspectionException("CodeAudio requires valid rate, samples and an mdct profile containing hN");
                     }
                     if ((long) samples > (long) rate * limits.maximumDurationSeconds()) {
@@ -109,11 +109,24 @@ public final class CodeAudioParser {
                     double at = seconds(requiredAttribute(reader, "at"));
                     double offset = optionalDouble(attribute(reader, "gainOffsetDb"), 0.0, "gainOffsetDb");
                     String bins = requiredAttribute(reader, "bins");
-                    frames.add(new CodeAudioDocument.Frame(at, offset, gains.peek(), parseRuns(bins)));
+                    double framePosition = at * rate / transformSize;
+                    if (Math.abs(framePosition - Math.rint(framePosition)) > 1e-6) {
+                        throw new SvgInspectionException("CodeAudio frame timestamp is not on the profile hop grid");
+                    }
+                    List<CodeAudioDocument.CoefficientRun> runs = parseRuns(bins);
+                    for (CodeAudioDocument.CoefficientRun run : runs) {
+                        if (run.firstBin() + run.quantizedCoefficients().size() > transformSize) {
+                            throw new SvgInspectionException("CodeAudio coefficient run exceeds the MDCT bin range");
+                        }
+                    }
+                    frames.add(new CodeAudioDocument.Frame(at, offset, gains.peek(), runs));
                 } else if ("band".equals(name)) {
                     if (rate < 0) throw new SvgInspectionException("band must be inside an audio element");
                     int low = integerAttribute(reader, "lo", -1);
                     int high = integerAttribute(reader, "hi", -1);
+                    if (low < 0 || high < low || high >= transformSize) {
+                        throw new SvgInspectionException("CodeAudio band range exceeds the MDCT bin range");
+                    }
                     bands.add(new CodeAudioDocument.Band(low, high, parseKnots(requiredAttribute(reader, "knots"))));
                     if (bands.size() > limits.maximumBands()) throw new SvgInspectionException("CodeAudio band limit exceeded");
                 }
@@ -159,6 +172,11 @@ public final class CodeAudioParser {
             if (result.size() > limits.maximumKnotsPerBand()) throw new SvgInspectionException("Too many band envelope knots");
         }
         if (result.isEmpty()) throw new SvgInspectionException("CodeAudio band must contain at least one knot");
+        double previous = -1;
+        for (CodeAudioDocument.EnvelopeKnot knot : result) {
+            if (knot.timeSeconds() <= previous) throw new SvgInspectionException("CodeAudio band knots must be strictly time-ordered");
+            previous = knot.timeSeconds();
+        }
         return result;
     }
 
