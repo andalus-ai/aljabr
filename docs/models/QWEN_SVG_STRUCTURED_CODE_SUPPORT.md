@@ -16,7 +16,7 @@ Qwen-SVG describes one generated SVG document as a shared representation for:
 - **CodeLanguage:** editable multilingual text and glyph/calligraphy paths.
 - **CodeAudio:** cosine coefficients and band-energy envelopes embedded in the document and decoded into audio.
 
-This is a useful capability beyond one Qwen checkpoint. It gives Aljabr a reusable way to carry, inspect, validate, transform and optionally decode model-generated structured media.
+This is a useful capability beyond one Qwen checkpoint. It gives Aljabr a reusable way to carry, inspect and validate model-generated structured documents, while audio synthesis remains in Suling.
 
 ### Important upstream limitation
 
@@ -35,7 +35,8 @@ At this review, the public Qwen-SVG repository exposes its README, examples/asse
 | Model architecture, checkpoint mapping and tokenizer | A future model-family adapter, only when evidence exists | Qwen-SVG-specific model implementation |
 | Structured generated document contract | Aljabr model/format API | Preserve source, MIME type, format metadata and output ownership |
 | SVG structure parsing and validation | Optional structured-media / SVG engine | Parse and validate; do not render or execute |
-| CodeAudio decoding | Optional Aljabr signal/audio capability | Pure Java reference decoder; no JavaScript engine |
+| CodeAudio parsing and immutable format data | Optional Aljabr SVG/structured-document capability | Parse and validate the embedded q9 structure; no audio DSP dependency |
+| CodeAudio signal synthesis | Suling (`andalus-ai/suling`) | Codec-owned pure Java decoder and PCM output; Aljabr-independent |
 | Browser rendering, UI, playback controls and presentation | Consumer application / presentation product | Outside Aljabr |
 | Serving, request scheduling, streaming and deployment | AQLI | Consume Aljabr output contracts |
 | Dataset and training workflows | Tafkir | Consume Aljabr computation/training primitives |
@@ -133,9 +134,9 @@ The model plugin should declare structured SVG generation as an output capabilit
 - [x] Extract the documented q9 profile, sparse coefficient-run grammar, group/frame gain inheritance, hop/window dimensions and main-component basis from the technical report.
 - [x] Add `CodeAudioParser` and immutable `CodeAudioDocument` frame/run/band-envelope records in `engine/svg/aljabr-svg`.
 - [x] Validate q9 profile, frame hop alignment, coefficient range, run length, MDCT bin range, band ranges, knot ordering and bounded document/frame/band sizes.
-- [x] Implement a scalar q9 main-component reference synthesizer using the report's sine-windowed cosine basis, q9 amplitude mapping, group/frame gain and overlap-add into the declared output sample count. The API explicitly rejects documents with `<band>` data rather than silently dropping background noise.
+- [x] Implement the scalar q9 main-component reference synthesizer in Suling using the report's sine-windowed cosine basis, q9 amplitude mapping, group/frame gain and overlap-add into the declared output sample count. The Suling API explicitly rejects documents with `<band>` data rather than silently dropping background noise.
 - [ ] Resolve and verify the legacy background-noise generator (the report does not specify its PRNG/seed and full band synthesis details).
-- [x] Add scalar basis, gain and output-length tests; official waveform golden-vector parity remains pending because the upstream JavaScript decoder is not published as a reusable implementation.
+- [x] Add scalar basis, gain and PCM-contract tests in Suling; official waveform golden-vector parity remains pending because the upstream JavaScript decoder is not published as a reusable implementation.
 - [ ] Add vectorized optimization only after reference parity is established.
 
 ### Phase C — Qwen-SVG model adapter
