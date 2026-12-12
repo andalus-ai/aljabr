@@ -94,7 +94,8 @@ jobs:
           set -euo pipefail
           ./gradlew --no-daemon --stacktrace \
             :plugins:ml:aljabr-numerics:test \
-            :plugins:ml:aljabr-linear-algebra:test
+            :plugins:ml:aljabr-linear-algebra:test \
+            :plugins:ml:aljabr-signal:test
 
       - name: Build and Test (CPU)
         shell: bash
