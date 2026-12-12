@@ -187,7 +187,8 @@ public final class SvgInspector {
                         && isExternalReference(value)) {
                     findings.add("External resource reference is not allowed: " + name);
                 }
-                if ((attribute.equals("style") || value.toLowerCase(Locale.ROOT).contains("url("))\n                        && containsExternalCssReference(value)) {
+                if ((attribute.equals("style") || value.toLowerCase(Locale.ROOT).contains("url("))
+                        && containsExternalCssReference(value)) {
                     findings.add("External CSS resource reference is not allowed");
                 }
             }
