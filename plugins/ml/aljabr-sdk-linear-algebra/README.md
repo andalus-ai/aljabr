@@ -2,7 +2,7 @@
 
 Optional adapter exposing the canonical `:plugins:ml:aljabr-linear-algebra` API through the dependency-light SDK capability registry.
 
-Add `:plugins:ml:aljabr-sdk-linear-algebra` only when dense linear algebra is needed. It exports the existing `Matrix`, `Vector`, and decomposition types and delegates to the owning module for QR, pivoted QR, LU, Cholesky, SVD, and symmetric eigen factorization.
+Add `:plugins:ml:aljabr-sdk-linear-algebra` only when dense linear algebra is needed. It exports the existing `Matrix`, `Vector`, and decomposition types and delegates to the owning module for QR, pivoted QR, LU, Cholesky, LDL^T (symmetric indefinite), SVD, symmetric eigen and general eigen decomposition.
 
 ```java
 var sdk = AljabrSdk.load();

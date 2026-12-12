@@ -1,0 +1,66 @@
+package tech.kayys.aljabr.svg;
+
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Immutable, non-executable description of an SVG animation declaration.
+ *
+ * <p>Values remain in their source syntax. Typed timing accessors parse only
+ * standalone SVG/SMIL time tokens; event/syncbase expressions remain
+ * unresolved. This type does not evaluate timing, CSS, keyframes, scripts,
+ * or transforms.</p>
+ */
+public record SvgAnimation(
+        Kind kind,
+        String elementName,
+        String targetElementId,
+        Map<String, String> attributes,
+        String declaration) {
+
+    public SvgAnimation {
+        if (kind == null) throw new IllegalArgumentException("kind must not be null");
+        attributes = Map.copyOf(attributes);
+    }
+
+    /**
+     * Returns parsed begin-list tokens for SVG animation elements.
+     * The raw attribute remains available through {@link #attributes()}.
+     */
+    public List<SvgTimeValue> beginTimes() {
+        return svgTimeList("begin");
+    }
+
+    /**
+     * Returns parsed end-list tokens for SVG animation elements.
+     * The raw attribute remains available through {@link #attributes()}.
+     */
+    public List<SvgTimeValue> endTimes() {
+        return svgTimeList("end");
+    }
+
+    /** Returns the parsed SVG duration token, if a dur attribute is present. */
+    public Optional<SvgTimeValue> duration() {
+        if (kind != Kind.SVG_ANIMATION_ELEMENT) return Optional.empty();
+        String value = attributes.get("dur");
+        return value == null ? Optional.empty() : Optional.of(SvgTimeValue.parseSvg(value));
+    }
+
+    private List<SvgTimeValue> svgTimeList(String attributeName) {
+        if (kind != Kind.SVG_ANIMATION_ELEMENT) return List.of();
+        String value = attributes.get(attributeName);
+        if (value == null || value.isBlank()) return List.of();
+        return Arrays.stream(value.split(";", -1))
+                .map(String::trim)
+                .map(SvgTimeValue::parseSvg)
+                .toList();
+    }
+
+    public enum Kind {
+        SVG_ANIMATION_ELEMENT,
+        INLINE_CSS_ANIMATION,
+        CSS_KEYFRAMES_STYLESHEET
+    }
+}

@@ -3,6 +3,7 @@ package tech.kayys.aljabr.dataframe;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.BitSet;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class GroupedDataFrameTest {
@@ -59,6 +60,181 @@ class GroupedDataFrameTest {
         DataFrame frame = DataFrame.of(Series.of("group", "a", "a"),
                 Series.of("value", Long.MAX_VALUE, 1L));
         assertThrows(ArithmeticException.class, () -> frame.groupBy("group").sum("value"));
+    }
+
+    @Test
+    void computesGroupedQuantilesAndUsesFloat64WhenAnyGroupInterpolates() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a", "b", "b"),
+                Series.of("value", 1L, 3L, 5L, 10L, 20L));
+
+        DataFrame result = frame.groupBy("group").quantile("value", 0.5);
+
+        assertEquals(DataType.FLOAT64, result.column("value_quantile").dataType());
+        assertEquals("a", result.row(0).get("group"));
+        assertEquals(3.0, (double) result.row(0).get("value_quantile"), 0.0);
+        assertEquals("b", result.row(1).get("group"));
+        assertEquals(15.0, (double) result.row(1).get("value_quantile"), 0.0);
+    }
+
+    @Test
+    void preservesInt64WhenEveryGroupedQuantileIsAnObservedValue() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a", "b", "b", "b"),
+                Series.of("value", 1L, 3L, 5L, 10L, 20L, 30L));
+
+        DataFrame result = frame.groupBy("group").median("value");
+
+        assertEquals(DataType.INT64, result.column("value_median").dataType());
+        assertEquals(3L, result.row(0).get("value_median"));
+        assertEquals(20L, result.row(1).get("value_median"));
+    }
+
+    @Test
+    void groupedQuantileExcludesNullsAndKeepsAllNullGroupsNull() {
+        BitSet nulls = new BitSet();
+        nulls.set(1);
+        nulls.set(2);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "b"),
+                new Series("value", LongColumn.nullable(new long[]{7L, 0L, 0L}, nulls)));
+
+        DataFrame result = frame.groupBy("group").median("value");
+
+        assertEquals(7L, result.row(0).get("value_median"));
+        assertNull(result.row(1).get("value_median"));
+    }
+
+    @Test
+    void computesSeveralGroupedQuantilesWithOneResultColumnPerProbability() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a", "b", "b", "b"),
+                Series.of("value", 1L, 3L, 5L, 10L, 20L, 30L));
+
+        DataFrame result = frame.groupBy("group").quantiles("value", 0.9, 0.5);
+
+        assertEquals(List.of("group", "value_quantile_0.9", "value_quantile_0.5"), result.columnNames());
+        assertEquals(DataType.FLOAT64, result.column("value_quantile_0.9").dataType());
+        assertEquals(DataType.INT64, result.column("value_quantile_0.5").dataType());
+        assertEquals(4.6, (double) result.row(0).get("value_quantile_0.9"), 1e-12);
+        assertEquals(28.0, (double) result.row(1).get("value_quantile_0.9"), 0.0);
+        assertEquals(3L, result.row(0).get("value_quantile_0.5"));
+        assertEquals(20L, result.row(1).get("value_quantile_0.5"));
+    }
+
+    @Test
+    void groupedQuantilesRejectEmptyDuplicateAndInvalidProbabilitySets() {
+        DataFrame frame = DataFrame.of(Series.of("group", "a"), Series.of("value", 1L));
+        var grouped = frame.groupBy("group");
+
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("value"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("value", 0.5, 0.5));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("value", Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("value", -0.1));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("value", 1.1));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantiles("group", 0.5));
+    }
+
+    @Test
+    void allNullFloatGroupsRetainFloat64ResultType() {
+        BitSet nulls = new BitSet();
+        nulls.set(0, 2);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "b"),
+                new Series("value", DoubleColumn.nullable(new double[]{0.0, 0.0}, nulls)));
+
+        DataFrame result = frame.groupBy("group").median("value");
+
+        assertEquals(DataType.FLOAT64, result.column("value_median").dataType());
+        assertNull(result.row(0).get("value_median"));
+        assertNull(result.row(1).get("value_median"));
+    }
+
+    @Test
+    void rejectsInvalidGroupedQuantileProbabilityAndNonNumericColumn() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a"),
+                Series.of("label", "x"));
+        var grouped = frame.groupBy("group");
+
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantile("label", 0.5));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantile("label", Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantile("label", -0.1));
+        assertThrows(IllegalArgumentException.class, () -> grouped.quantile("label", 1.1));
+    }
+
+    @Test
+    void combinesMultipleColumnsAndOperationsInOneGroupedResult() {
+        DataFrame frame = DataFrame.of(
+                Series.of("region", "west", "west", "east", "east"),
+                Series.of("revenue", 10L, 30L, 5L, 15L),
+                Series.of("latency", 2.0, 4.0, 8.0, 10.0),
+                Series.of("label", "a", null, "b", "b"));
+
+        DataFrame result = frame.groupBy("region").aggregate(
+                Aggregation.countRows(),
+                Aggregation.count("label"),
+                Aggregation.sum("revenue"),
+                Aggregation.mean("latency"),
+                Aggregation.median("revenue"),
+                Aggregation.quantile("latency", 0.75));
+
+        assertEquals(List.of("region", "row_count", "label_count", "revenue_sum",
+                "latency_mean", "revenue_median", "latency_quantile"), result.columnNames());
+        assertEquals("west", result.row(0).get("region"));
+        assertEquals(2L, result.row(0).get("row_count"));
+        assertEquals(1L, result.row(0).get("label_count"));
+        assertEquals(40L, result.row(0).get("revenue_sum"));
+        assertEquals(3.0, (double) result.row(0).get("latency_mean"), 0.0);
+        assertEquals(20L, result.row(0).get("revenue_median"));
+        assertEquals(3.5, (double) result.row(0).get("latency_quantile"), 0.0);
+        assertEquals("east", result.row(1).get("region"));
+    }
+
+    @Test
+    void groupedAggregateRejectsEmptyNullAndCollidingDescriptors() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a"),
+                Series.of("value", 1L, 3L));
+        var grouped = frame.groupBy("group");
+
+        assertThrows(IllegalArgumentException.class, () -> grouped.aggregate());
+        assertThrows(NullPointerException.class, () -> grouped.aggregate((Aggregation) null));
+        assertThrows(IllegalArgumentException.class,
+                () -> grouped.aggregate(Aggregation.sum("value"), Aggregation.sum("value")));
+        assertThrows(IllegalArgumentException.class,
+                () -> grouped.aggregate(Aggregation.countRows(), Aggregation.countRows()));
+        assertThrows(IllegalArgumentException.class,
+                () -> grouped.aggregate(Aggregation.sum("group")));
+        assertThrows(IllegalArgumentException.class, () -> Aggregation.quantile("value", Double.NaN));
+    }
+
+    @Test
+    void groupedAggregatePreservesNullAndEmptyGroupSemantics() {
+        BitSet nulls = new BitSet();
+        nulls.set(0, 2);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "b"),
+                new Series("value", LongColumn.nullable(new long[]{0L, 0L}, nulls)));
+
+        DataFrame result = frame.groupBy("group").aggregate(
+                Aggregation.countRows(), Aggregation.count("value"), Aggregation.sum("value"),
+                Aggregation.mean("value"), Aggregation.median("value"));
+
+        assertEquals(2, result.rowCount());
+        for (int row = 0; row < result.rowCount(); row++) {
+            assertEquals(1L, result.row(row).get("row_count"));
+            assertEquals(0L, result.row(row).get("value_count"));
+            assertNull(result.row(row).get("value_sum"));
+            assertNull(result.row(row).get("value_mean"));
+            assertNull(result.row(row).get("value_median"));
+        }
+
+        DataFrame empty = DataFrame.of(
+                Series.of("group", new String[0]),
+                Series.of("value", new long[0]));
+        assertEquals(0, empty.groupBy("group").aggregate(
+                Aggregation.countRows(), Aggregation.sum("value")).rowCount());
     }
 
     @Test

@@ -257,6 +257,14 @@ public final class SingularValueDecomposition {
      * Returns the common numerical-rank view while preserving this algorithm's
      * singular-value-based threshold semantics.
      */
+    /**
+     * Returns a coherent snapshot of the shared rank and conditioning diagnostics.
+     * Algorithm-specific diagnostics remain available on this decomposition.
+     */
+    public FactorizationDiagnostics diagnostics() {
+        return new FactorizationDiagnostics(rankDiagnostics(), conditioning());
+    }
+
     public NumericalRankDiagnostics rankDiagnostics() {
         return new NumericalRankDiagnostics(rank(), originalMatrix.columns(), rankThreshold);
     }

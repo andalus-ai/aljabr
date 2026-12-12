@@ -284,3 +284,26 @@ inference routing boundary with detached route decisions, not a differentiable
 training implementation or an optimized sparse-expert kernel. The expert
 feed-forward execution and shared-expert contribution remain separate follow-up
 work.
+
+
+### Talker sparse MoE feed-forward block
+
+`Qwen3OmniMoeTalkerSparseMoeBlock` composes the top-k router with the
+checkpoint's packed expert matrices and shared expert projections. For each
+selected expert it gathers the routed token rows, applies the expert's
+gated-SiLU MLP, scales each row by its selected router probability, and
+accumulates the result at the original token indices. The shared expert runs
+for every token; its gated-SiLU output is multiplied by the sigmoid of the
+shared-expert gate projection and added to the routed result.
+
+The block accepts flattened `[tokens, hidden]` states, matching the current
+Talker decoder-layer convention. It owns the mapped router, expert, and shared
+expert tensors. Packed expert matrices are expanded into per-expert linear
+modules at construction, so this implementation is a correctness-first
+portable path rather than a fused sparse kernel. The router's top-k decision
+still materializes probabilities on the host; backend-native top-k and fused
+expert dispatch remain future optimization work.
+
+This component implements the feed-forward sub-block only. It does not yet
+compose Talker attention, residual/norm placement, token sampling, or
+autoregressive Talker generation.

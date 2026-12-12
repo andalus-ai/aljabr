@@ -57,11 +57,11 @@ jobs:
             profiler_args=(-Pjmh.prof=gc)
           fi
 
-          ./gradlew --no-daemon --stacktrace \\
-            :plugins:ml:aljabr-linear-algebra:jmh \\
-            -Pjmh.include=RealSchurSolverBenchmark \\
-            -Pjmh.result=json \\
-            "-Pjmh.output=$report_dir/current.json" \\
+          ./gradlew --no-daemon --stacktrace \
+            :plugins:ml:aljabr-linear-algebra:jmh \
+            -Pjmh.include=RealSchurSolverBenchmark \
+            -Pjmh.result=json \
+            "-Pjmh.output=$report_dir/current.json" \
             "${profiler_args[@]}"
 
       - name: Run benchmark on pre-optimization baseline
@@ -79,11 +79,11 @@ jobs:
 
           (
             cd "$baseline_dir"
-            ./gradlew --no-daemon --stacktrace \\
-              :plugins:ml:aljabr-linear-algebra:jmh \\
-              -Pjmh.include=RealSchurSolverBenchmark \\
-              -Pjmh.result=json \\
-              "-Pjmh.output=$report_dir/baseline.json" \\
+            ./gradlew --no-daemon --stacktrace \
+              :plugins:ml:aljabr-linear-algebra:jmh \
+              -Pjmh.include=RealSchurSolverBenchmark \
+              -Pjmh.result=json \
+              "-Pjmh.output=$report_dir/baseline.json" \
               "${profiler_args[@]}"
           )
           cp "$baseline_dir/$report_dir/baseline.json" "$GITHUB_WORKSPACE/$report_dir/baseline.json"

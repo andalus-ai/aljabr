@@ -54,7 +54,7 @@ final class GgufKvProjectionLayout {
 
             if (!hasKey) {
                 int owner = GgufKvCacheRouting.resolveCacheLayer(
-                        layer, keyWeights, slidingWindowLayers[layer]);
+                        layer, keyWeights, slidingWindowLayers);
                 if (kvHeads[layer] != kvHeads[owner]
                         || headDimensions[layer] != headDimensions[owner]) {
                     throw new IllegalArgumentException("Shared KV layer " + layer

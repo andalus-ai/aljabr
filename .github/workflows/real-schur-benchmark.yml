@@ -46,11 +46,11 @@ jobs:
             result_name=real-schur-gc.json
           fi
 
-          ./gradlew --no-daemon --stacktrace \\
-            :plugins:ml:aljabr-linear-algebra:jmh \\
-            -Pjmh.include=RealSchurSolverBenchmark \\
-            -Pjmh.result=json \\
-            "-Pjmh.output=$report_dir/$result_name" \\
+          ./gradlew --no-daemon --stacktrace \
+            :plugins:ml:aljabr-linear-algebra:jmh \
+            -Pjmh.include=RealSchurSolverBenchmark \
+            -Pjmh.result=json \
+            "-Pjmh.output=$report_dir/$result_name" \
             "${profiler_args[@]}"
 
       - name: Upload JMH results

@@ -16,7 +16,7 @@ final class GgufPrefillMetalCacheSync {
             KVCache cache, int layers) {
         for (int layer = 0; layer < layers; layer++) {
             int sourceLayer = GgufKvCacheRouting.resolveCacheLayer(
-                    layer, keyWeights, config.isSwaLayer(layer));
+                    layer, keyWeights, config);
             GgufKvCacheRouting.validateCacheGeometry(cache, sourceLayer,
                     config.nKVHeadsForLayer(layer), config.headDimForLayer(layer));
             int stride = cache.headStride(sourceLayer);

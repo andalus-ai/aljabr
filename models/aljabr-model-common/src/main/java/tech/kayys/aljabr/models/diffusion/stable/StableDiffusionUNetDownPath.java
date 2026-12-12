@@ -73,6 +73,16 @@ public final class StableDiffusionUNetDownPath extends NNModule {
     }
 
     /**
+     * This path requires timestep conditioning and, when configured, encoder context.
+     * Use {@link #forward(Tensor, Tensor, Tensor)} instead of the single-input module API.
+     */
+    @Override
+    public Tensor forward(Tensor input) {
+        throw new UnsupportedOperationException(
+                "Stable Diffusion down path requires timestep conditioning; use forward(input, timeEmbedding, context)");
+    }
+
+    /**
      * Runs the input projection and all down stages.
      *
      * @param input latent input with shape [N, inChannels, H, W]

@@ -36,7 +36,9 @@ record GgufModelConfig(
         float embeddingScale,   // token embedding multiplier (e.g. sqrt(dim) or 1.0)
         boolean hasUnitVNorm,   // whether V has unscaled/unit RMSNorm (no learnable scale tensor)
         boolean isGeGLU,        // whether FFN uses GeGLU vs SwiGLU
-        boolean isGemma4        // backward compatibility convenience flag
+        boolean isGemma4,       // backward compatibility convenience flag
+        int[] ffnDimPerLayer,   // null when uniform; non-null when heterogeneous
+        int sharedKvLayers      // trailing layers sharing KV from last non-shared layer of same type
 ) {
 
     static GgufModelConfig from(GGUFModel model) {
@@ -61,7 +63,8 @@ record GgufModelConfig(
         int ropeDimensionCount = intMeta(meta, arch, "rope.dimension_count", 0);
         int ropeDimensionCountSwa = intMeta(meta, arch, "rope.dimension_count_swa", 0);
         int slidingWindow   = intMeta(meta, arch, "attention.sliding_window", 0);
-        int nEmbdPerLayer   = intMeta(meta, arch, "embedding_length_per_layer", 0);
+        int nEmbdPerLayer   = intMeta(meta, arch, "embedding_length_per_layer_input",
+                intMeta(meta, arch, "embedding_length_per_layer", 0));
         int[] headDimPerLyr = null;
 
         if (swaPattern != null) {
@@ -111,12 +114,16 @@ record GgufModelConfig(
         int maxJavaCtx = Integer.getInteger("aljabr.gguf.java.max_context", 1024);
         int contextLength = Math.min(rawContextLength, maxJavaCtx);
 
+        int ffnDim = intOrListMaxMeta(meta, arch, "feed_forward_length", embeddingDim * 4);
+        int[] ffnDimPerLayer = intListMeta(meta, arch, "feed_forward_length");
+        int sharedKvLayers = intMeta(meta, arch, "attention.shared_kv_layers", 0);
+
         return new GgufModelConfig(
                 arch,
                 contextLength,
                 embeddingDim,
                 layerCount,
-                intMeta(meta, arch, "feed_forward_length", embeddingDim * 4),
+                ffnDim,
                 nHeads,
                 nKVHeads,
                 headDim,
@@ -139,7 +146,20 @@ record GgufModelConfig(
                 embeddingScale,
                 hasUnitVNorm,
                 isGeGLU,
-                isGemma4);
+                isGemma4,
+                ffnDimPerLayer,
+                sharedKvLayers);
+    }
+
+    int firstSharedKvLayer() {
+        return (sharedKvLayers > 0 && sharedKvLayers < nLayers) ? (nLayers - sharedKvLayers) : nLayers;
+    }
+
+    int ffnDimForLayer(int layer) {
+        if (ffnDimPerLayer != null && layer >= 0 && layer < ffnDimPerLayer.length) {
+            return ffnDimPerLayer[layer];
+        }
+        return ffnDim;
     }
 
     /**

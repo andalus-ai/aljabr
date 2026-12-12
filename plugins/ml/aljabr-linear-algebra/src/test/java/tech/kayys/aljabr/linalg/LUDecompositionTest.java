@@ -2,6 +2,9 @@ package tech.kayys.aljabr.linalg;
 
 import org.junit.jupiter.api.Test;
 import tech.kayys.aljabr.numerics.Tolerance;
+
+import java.util.List;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class LUDecompositionTest {
@@ -520,6 +523,36 @@ class LUDecompositionTest {
             for (int column = 0; column < expectedColumns.columns(); column++)
                 assertEquals(expectedColumns.get(row, column),
                         actualColumns.get(row, column), 1.0e-12);
+    }
+
+    @Test void matrixTransposeSolveMatchesIndependentVectorSolves() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {0.0, 3.0, 1.0},
+                {0.0, 0.0, 4.0},
+                {2.0, 1.0, 0.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Matrix rightHandSides = Matrix.of(new double[][]{
+                {2.0, -1.0, 0.5},
+                {3.0, 0.25, -2.0},
+                {-1.0, 4.0, 1.5}
+        });
+
+        Matrix actual = decomposition.solveTranspose(rightHandSides);
+        for (int column = 0; column < rightHandSides.columns(); column++) {
+            Vector rhs = Vector.of(
+                    rightHandSides.get(0, column),
+                    rightHandSides.get(1, column),
+                    rightHandSides.get(2, column));
+            Vector expected = decomposition.solveTranspose(rhs);
+            for (int row = 0; row < matrix.rows(); row++)
+                assertEquals(expected.get(row), actual.get(row, column), 1.0e-12);
+        }
+        Matrix reconstructed = matrix.transpose().multiply(actual);
+        for (int row = 0; row < rightHandSides.rows(); row++)
+            for (int column = 0; column < rightHandSides.columns(); column++)
+                assertEquals(rightHandSides.get(row, column),
+                        reconstructed.get(row, column), 1.0e-12);
     }
 
     @Test void solvesMultipleRightHandSides() {
@@ -1130,6 +1163,41 @@ class LUDecompositionTest {
         }
     }
 
+
+    @Test void multiRightHandSideRefinementDiagnosticsMatchIndependentColumns() {
+        Matrix matrix = Matrix.of(new double[][]{
+                {4.0, 1.0, 0.0},
+                {1.0, 3.0, 1.0},
+                {0.0, 1.0, 2.0}
+        });
+        LUDecomposition decomposition = LUDecomposition.factor(matrix);
+        Matrix expected = Matrix.of(new double[][]{
+                {1.0, -2.0},
+                {2.0, 0.5},
+                {-1.0, 3.0}
+        });
+        Matrix rightHandSides = matrix.multiply(expected);
+
+        List<IterativeRefinementOutcome> outcomes =
+                decomposition.solveRefinedWithDiagnostics(rightHandSides, 4, 1.0e-14);
+
+        assertEquals(rightHandSides.columns(), outcomes.size());
+        for (int column = 0; column < outcomes.size(); column++) {
+            Vector rhs = Vector.of(
+                    rightHandSides.get(0, column),
+                    rightHandSides.get(1, column),
+                    rightHandSides.get(2, column));
+            IterativeRefinementOutcome independent =
+                    decomposition.solveRefinedWithDiagnostics(rhs, 4, 1.0e-14);
+            assertEquals(independent.termination(), outcomes.get(column).termination());
+            for (int row = 0; row < matrix.rows(); row++)
+                assertEquals(independent.result().solution().get(row),
+                        outcomes.get(column).result().solution().get(row), 0.0);
+        }
+        assertThrows(UnsupportedOperationException.class,
+                () -> outcomes.add(outcomes.get(0)));
+
+    }
 
     @Test void refinedSolveDiagnosticsMatchSharedResidualEvaluation() {
         int size = 6;

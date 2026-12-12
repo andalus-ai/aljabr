@@ -139,7 +139,7 @@ final class GgufPrefillPass {
             int qDim = nH * layerHDim;
             int kvDim = layerNKVH * layerHDim;
             boolean hasOwnKv = GgufDecodeEligibility.hasOwnKvCache(layerWeights.wK[layer] != null);
-            int kvLayerToUse = GgufKvCacheRouting.resolveCacheLayer(layer, layerWeights.wK, isSwa);
+            int kvLayerToUse = GgufKvCacheRouting.resolveCacheLayer(layer, layerWeights.wK, cfg);
             GgufKvCacheRouting.validateCacheGeometry(cache, kvLayerToUse, layerNKVH, layerHDim);
             int attentionKVHeads = cache.nKVHeads(kvLayerToUse);
             int attentionKvDim = attentionKVHeads * layerHDim;

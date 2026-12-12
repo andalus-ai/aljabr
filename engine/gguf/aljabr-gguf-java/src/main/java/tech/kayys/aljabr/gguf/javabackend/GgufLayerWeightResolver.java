@@ -70,8 +70,10 @@ final class GgufLayerWeightResolver {
                     .orElse(1.0f);
 
             weights.wQ[layer] = tensors.requireTensor(prefix + "attn_q.weight");
-            weights.wK[layer] = tensors.findTensor(prefix + "attn_k.weight").orElse(null);
-            weights.wV[layer] = tensors.findTensor(prefix + "attn_v.weight").orElse(null);
+            if (layer < config.firstSharedKvLayer()) {
+                weights.wK[layer] = tensors.findTensor(prefix + "attn_k.weight").orElse(null);
+                weights.wV[layer] = tensors.findTensor(prefix + "attn_v.weight").orElse(null);
+            }
             weights.wO[layer] = tensors.requireTensor(prefix + "attn_output.weight");
 
             GGUFTensorInfo ffnNorm = tensors.requireTensor(prefix + "ffn_norm.weight");
@@ -101,10 +103,12 @@ final class GgufLayerWeightResolver {
         int[] kvHeads = new int[layers];
         int[] headDimensions = new int[layers];
         boolean[] slidingWindowLayers = new boolean[layers];
+        int[] ffnDimensions = new int[layers];
         for (int layer = 0; layer < layers; layer++) {
             kvHeads[layer] = config.nKVHeadsForLayer(layer);
             headDimensions[layer] = config.headDimForLayer(layer);
             slidingWindowLayers[layer] = config.isSwaLayer(layer);
+            ffnDimensions[layer] = config.ffnDimForLayer(layer);
         }
         GgufQueryProjectionLayout.validate(
                 weights.wQ, config.nHeads(), headDimensions, embeddingDimension);
@@ -114,7 +118,7 @@ final class GgufLayerWeightResolver {
                 weights.wO, config.nHeads(), headDimensions, embeddingDimension);
         GgufFfnProjectionLayout.validate(
                 weights.ffnGate, weights.ffnUp, weights.ffnDown,
-                embeddingDimension, config.ffnDim());
+                embeddingDimension, ffnDimensions);
 
         return weights;
     }
