@@ -494,9 +494,9 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             throw new IllegalArgumentException(
                     "Slice offsets and sizes must both have one entry per tensor dimension");
         }
-        if (a.dtype() != DType.F32) {
+        if (a.dtype().isQuantized()) {
             throw new UnsupportedOperationException(
-                    "CPU slice currently supports F32 tensors only; actual dtype is " + a.dtype());
+                    "CPU slice does not yet support block-quantized tensors; actual dtype is " + a.dtype());
         }
 
         Shape outShape = new Shape(sizes);
