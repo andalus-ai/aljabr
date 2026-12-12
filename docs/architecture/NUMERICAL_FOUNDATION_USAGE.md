@@ -10,7 +10,7 @@ This document describes how numerical and linear-algebra capabilities should be 
 
 | Existing Gradle project | Owns | Current role |
 |---|---|---|
-| `:plugins:ml:aljabr-numerics` | Numerical precision, tolerances, finite-value checks, deterministic random-source contracts | Small, dependency-light numerical foundation |
+| `:plugins:ml:aljabr-numerics` | Numerical precision, tolerances, finite-value checks, deterministic random-source contracts, shared scalar special functions (`erf`, `erfc`) | Small, dependency-light numerical foundation |
 | `:plugins:ml:aljabr-linear-algebra` | Dense `Matrix` / `Vector`, factorizations, eigen/Schur routines, condition diagnostics and least-squares solvers | General-purpose dense linear algebra |
 | `:plugins:ml:aljabr-signal` | Optional spectral-analysis primitives: complex and real FFT of any length, tapering windows | Dependency-free module shared by audio front ends and other spectral consumers |
 | `:plugins:ml:aljabr-tensor` | N-dimensional shapes/dtypes, tensor semantics, storage, memory ownership, tensor operations and backend interaction | Tensor computation foundation |
