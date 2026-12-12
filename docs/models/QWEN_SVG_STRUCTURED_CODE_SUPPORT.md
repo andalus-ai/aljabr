@@ -140,7 +140,7 @@ The model plugin should declare structured SVG generation as an output capabilit
 - [x] Capture inline CSS animation declarations and embedded stylesheets containing keyframes without evaluating CSS.
 - [x] Preserve source syntax and keep animation evaluation/playback in downstream renderers.
 - [x] Add small typed time-value parsers with separate SVG/SMIL and CSS grammars; unresolved event/syncbase and CSS expressions remain verbatim.
-- [x] Keep repeat-count, keyframe, event and timeline semantics as raw metadata; do not resolve or evaluate them.
+- [x] Preserve raw repeat attributes and expose typed, non-evaluating `repeatCount` / `repeatDur` accessors; do not expand repeats or evaluate the timeline.
 - [x] Add typed `beginTimes()`, `endTimes()` and `duration()` accessors for SVG animation elements; CSS declarations remain raw source.
 
 ### Phase A.2 — typed animation time tokens
@@ -148,7 +148,8 @@ The model plugin should declare structured SVG generation as an output capabilit
 - [x] Parse SVG/SMIL unit values (`s`, `ms`), clock values (`mm:ss`, `hh:mm:ss`) and `indefinite`.
 - [x] Parse CSS time dimensions (`s`, `ms`) and unitless zero using a separate grammar.
 - [x] Preserve unsupported eventbase/syncbase, `calc()`, and other expressions as unresolved source text.
-- [ ] Do not interpret `repeatCount`, keyframes, CSS shorthand/cascade, event timing or animation playback in Aljabr.
+- [x] Parse non-negative numeric and `indefinite` `repeatCount` values; parse `repeatDur` with the SVG time-token grammar and retain unsupported values as unresolved source.
+- [ ] Do not expand repeats, resolve event timing, evaluate keyframes/CSS cascade or implement animation playback in Aljabr.
 
 ### Phase B — CodeAudio reference support
 
@@ -204,7 +205,7 @@ The capability is not complete merely because a module or model descriptor exist
 | Generic multimodal document transport | Existing `DOCUMENT` + `MultimodalContent.ofDocument(...)` is sufficient for current source payloads; no duplicate contract added |
 | SVG structure inspection and restricted-profile checks | Implemented in optional `aljabr-svg`; tests added, execution pending |
 | Static Java2D SVG rendering | Optional JSVG 2.2.0 adapter added; tests added, execution pending |
-| CodeVideo animation declaration inspection | Implemented in optional `aljabr-svg`; typed SVG/CSS time-token parsing added, timeline evaluation/playback remains downstream |
+| CodeVideo animation declaration inspection | Implemented in optional `aljabr-svg`; typed begin/end/duration and repeat metadata accessors added, timeline evaluation/playback remains downstream |
 | CodeLanguage text/glyph inspection | Basic SVG text/path structure inspection only; no language-specific parser |
 | CodeAudio parser and immutable q9 data model | Implemented in optional Aljabr SVG module for documented q9 profile, sparse runs, group gains and band knots |
 | CodeAudio main-component synthesis | Scalar Java reference decoder implemented in Suling; tests added, execution and official golden-vector parity pending |
