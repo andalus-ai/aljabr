@@ -706,3 +706,13 @@ The diagnostics foundation now includes explicit execution lifecycle contracts i
 - Suling (`andalus-ai/suling`) is the preferred independent Java media/codec integration target. Integrate it through an optional adapter module only after artifact publication and compatibility coordinates are stable; never add it as a dependency of the audio SPI, audio core, or model modules.
 - Do not duplicate WAV/FLAC/FFmpeg/MP3/Opus/AAC implementations in Aljabr. Provider PCM must cross into Aljabr through an explicit copy/borrow/lifetime boundary. Aljabr owns resampling/channel transforms and model-specific feature extraction only where those are computational model inputs, not codec/container operations.
 - A model must accept caller-supplied PCM even when no codec provider is installed. Codec availability must not determine whether the model capability can be embedded or tested.
+
+## Structured multimodal documents and SVG
+
+- Reuse the existing `DOCUMENT` modality and `MultimodalContent` payload contract for SVG and other structured documents. Do not add a modality enum value for each document format.
+- Preserve original model-generated source bytes. Parsing, validation, normalization, rendering and decoding are separate operations; never silently rewrite the source during inspection.
+- Keep format inspection dependency-light and non-executing. The optional SVG core uses bounded JDK StAX parsing with DTDs, external entities and external resolution disabled.
+- Apply explicit resource limits to untrusted structured output: input size, nesting depth, element count, attribute count and attribute/text lengths. Report active content and external references; do not execute scripts, event handlers, CSS imports or remote resources.
+- Keep renderers as optional adapters. JSVG may be used for static Java2D rendering behind the Aljabr SVG adapter; do not make AWT, JavaFX, Batik, a browser or a renderer a dependency of the structured-document core.
+- Qwen-style extension elements such as `cosine` and `band` are structured payloads, not SVG rendering instructions. Preserve/inspect them independently; CodeAudio decoding must use a verified format specification and reference vectors.
+- Rendering, animation playback, audio playback and UI belong to downstream presentation applications. AQLI transports/streams documents; it does not own rendering or DSP semantics.
