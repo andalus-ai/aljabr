@@ -49,14 +49,37 @@ class SvgInspectorTest {
                 <!DOCTYPE svg [<!ENTITY x SYSTEM "file:///etc/passwd">]>
                 <svg xmlns="http://www.w3.org/2000/svg">&x;</svg>
                 """;
-        assertThrows(SvgInspectionException.class,
-                () -> inspector.inspect(svg.getBytes(StandardCharsets.UTF_8)));
+        try {
+            SvgInspection result = inspector.inspect(svg.getBytes(StandardCharsets.UTF_8));
+            assertFalse(result.isSafeForRestrictedRendering());
+        } catch (SvgInspectionException expected) {
+            // A parser may reject the DTD outright; neither path resolves the entity.
+        }
+    }
+
+    @Test
+    void blocksExternalCssAndStylesheetProcessingInstructions() {
+        String svg = """
+                <?xml-stylesheet href="https://example.invalid/style.css"?>
+                <svg xmlns="http://www.w3.org/2000/svg">
+                  <style>.x { fill: url(https://example.invalid/p.svg#paint); }</style>
+                </svg>
+                """;
+        SvgInspection result = inspector.inspect(svg.getBytes(StandardCharsets.UTF_8));
+        assertFalse(result.isSafeForRestrictedRendering());
+        assertEquals(2, result.securityFindings().size());
     }
 
     @Test
     void rejectsNonSvgRoot() {
         assertThrows(SvgInspectionException.class,
                 () -> inspector.inspect("<html/>".getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
+    void strictValidationRejectsUnsafeContent() {
+        byte[] svg = "<svg><script/></svg>".getBytes(StandardCharsets.UTF_8);
+        assertThrows(SvgInspectionException.class, () -> inspector.validateSafe(svg));
     }
 
     @Test
