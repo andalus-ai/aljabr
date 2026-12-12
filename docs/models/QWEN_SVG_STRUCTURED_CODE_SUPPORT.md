@@ -1,0 +1,189 @@
+# Qwen-SVG and Structured Multimodal Code Support
+
+**Status:** Architecture proposal / implementation gate  
+**Reviewed:** 2026-12-12  
+**Upstream:** https://github.com/QwenLM/Qwen-SVG  
+**Research report:** https://arxiv.org/abs/2612.15631
+
+## 1. Executive decision
+
+Aljabr should support the structured multimodal code representation demonstrated by Qwen-SVG, while keeping the model adapter and document-processing capabilities independently installable.
+
+Qwen-SVG describes one generated SVG document as a shared representation for:
+
+- **CodeImage:** vector shapes, paths, groups, fills, gradients and opacity.
+- **CodeVideo:** timed transforms and CSS/SVG keyframe animation.
+- **CodeLanguage:** editable multilingual text and glyph/calligraphy paths.
+- **CodeAudio:** cosine coefficients and band-energy envelopes embedded in the document and decoded into audio.
+
+This is a useful capability beyond one Qwen checkpoint. It gives Aljabr a reusable way to carry, inspect, validate, transform and optionally decode model-generated structured media.
+
+### Important upstream limitation
+
+At this review, the public Qwen-SVG repository exposes its README, examples/assets and technical report, but no model checkpoint, model configuration, tokenizer package, inference implementation or published parameter/architecture specification. Therefore:
+
+- Do **not** add a QwenSvgModelFamilyPlugin or advertise native Qwen-SVG inference yet.
+- Do **not** infer that the existing Qwen2/2.5/3 causal-LM adapters can execute Qwen-SVG.
+- Do build format-level and signal-level primitives that are independently useful and can later be connected to a verified model adapter.
+- Revisit model-family integration only after upstream publishes inspectable architecture/configuration, tokenizer details, weights and a reference inference path.
+
+## 2. Ownership and module boundaries
+
+| Concern | Owner | Scope |
+|---|---|---|
+| Tensor operations, transforms and numerical kernels | Existing Aljabr tensor / numerics / signal modules | Reuse existing primitives; no SVG-specific tensor core |
+| Model architecture, checkpoint mapping and tokenizer | A future model-family adapter, only when evidence exists | Qwen-SVG-specific model implementation |
+| Structured generated document contract | Aljabr model/format API | Preserve source, MIME type, format metadata and output ownership |
+| SVG structure parsing and validation | Optional structured-media / SVG engine | Parse and validate; do not render or execute |
+| CodeAudio decoding | Optional Aljabr signal/audio capability | Pure Java reference decoder; no JavaScript engine |
+| Browser rendering, UI, playback controls and presentation | Consumer application / presentation product | Outside Aljabr |
+| Serving, request scheduling, streaming and deployment | AQLI | Consume Aljabr output contracts |
+| Dataset and training workflows | Tafkir | Consume Aljabr computation/training primitives |
+
+Do not make a browser, JavaScript runtime, Python, native media stack, AQLI or Tafkir a dependency of the foundational implementation.
+
+## 3. Capability design
+
+### 3.1 Structured document output
+
+Use the existing multimodal document/content contracts as the initial integration seam. SVG output should be represented as a document payload with:
+
+- MIME type application/svg+xml;
+- UTF-8 source bytes or a bounded stream;
+- optional declared format/version metadata;
+- explicit ownership and close semantics for streamed/buffered content;
+- optional validation results and structured diagnostics.
+
+Do not add an SVG-only modality enum merely to carry an SVG document. Keep the document format extensible so other structured outputs (for example HTML, JSON, or future scene formats) do not require another modality enum.
+
+The model-output layer must preserve the exact generated source when requested. Parsing, normalization and validation must not silently rewrite the original model output.
+
+### 3.2 SVG inspection and validation
+
+An optional SVG engine should expose format-level operations, not a rendering API:
+
+- parse well-formed XML/SVG with bounded input size, nesting depth, element count and attribute lengths;
+- inspect viewBox, dimensions, element/group hierarchy, paths, text, gradients and animation declarations;
+- distinguish standard SVG elements/attributes from Qwen-SVG-specific CodeAudio elements;
+- report unsupported constructs without silently discarding them;
+- preserve unknown safe extension elements for forward compatibility;
+- offer an explicit safe-profile validator for untrusted model output.
+
+Security is a first-class requirement. The safe profile must reject or disable script execution, event-handler attributes, external resource loading, dangerous URL references, entity expansion and other active-content/XXE vectors. Parsing an SVG must never execute it. A permissive archival parser and a strict untrusted-output validator are separate policies.
+
+The engine must not depend on Batik, a browser, WebView, JavaFX or another renderer in its core artifact. A renderer can be a separate optional adapter if a real consumer requires one.
+
+### 3.3 CodeVideo and CodeLanguage
+
+Keep animation and text as structured document content:
+
+- retain timing, keyframes, transforms and CSS/SVG animation declarations;
+- expose enough parsed metadata for consumers to inspect timelines and edit individual elements;
+- preserve multilingual text and glyph outlines;
+- do not implement a second animation engine or typography/rendering stack in Aljabr.
+
+Timeline evaluation and visual presentation belong to downstream renderers. Aljabr may provide pure data/time parsing helpers when those are independently reusable.
+
+### 3.4 CodeAudio
+
+The upstream README describes CodeAudio using windowed cosine coefficients, per-window gain offsets and band-energy envelopes, with a JavaScript decoder in its demonstration. Aljabr should provide a Java-native decoder only after the report's complete syntax and numerical rules have been verified.
+
+Proposed separation:
+
+1. **Parser:** parse CodeAudio elements and validate timestamps, bins, quantized coefficients, gains and band envelopes.
+2. **Signal contract:** represent sample rate, window/hop sizes, transform parameters and output format explicitly.
+3. **Reference decoder:** implement the specified inverse transform and overlap-add in pure Java, using existing signal/numerics primitives where they fit.
+4. **Conformance:** compare against upstream/reference vectors for exact frame alignment, gain handling, windowing, overlap-add, clipping and output length.
+5. **Optimization:** add vectorized/backend kernels only after the scalar reference is correct and benchmarked.
+
+The README's example mentions 16 kHz audio, a 64 ms window and a 32 ms hop. Treat these as example parameters, not universal defaults. Do not assume undocumented bin quantization, band interpolation, window normalization or clipping behavior.
+
+Do not embed or run the upstream JavaScript renderer in Aljabr. Do not claim audio decoding support until a Java implementation passes reference parity tests.
+
+## 4. Model integration gate
+
+When upstream publishes model artifacts, perform a separate model-readiness audit:
+
+1. Identify the actual base architecture and model type from configuration and checkpoint metadata.
+2. Confirm tokenizer vocabulary, special tokens, prompt/task templates and stop conditions.
+3. Map every checkpoint tensor and verify shapes, dtypes and weight naming.
+4. Determine whether the model is a standard Qwen decoder with output-format fine-tuning or a materially different multimodal architecture.
+5. Implement or extend the appropriate model-family adapter without duplicating Qwen decoder blocks.
+6. Validate text-to-SVG and any image/video/audio-conditioned tasks independently.
+7. Compare generated documents and decoded audio with the official reference implementation.
+8. Advertise only the tasks and formats that passed those checks.
+
+The model plugin should declare structured SVG generation as an output capability only after an executable path is validated. A model descriptor, example SVG or parser test alone is not proof of inference support.
+
+## 5. Delivery sequence
+
+### Phase A — contracts and safe document handling
+
+- Audit the existing document and multimodal response contracts for source preservation, streaming and resource ownership.
+- Add the smallest generic structured-document output contract only if the existing API cannot express it.
+- Implement an optional SVG parser/inspector and strict safe-profile validator.
+- Add tests for XML/SVG parsing, namespaces, gradients, path/group structure, text, animation, malformed documents, active content, external references and resource limits.
+- Keep the module optional and dependency-light.
+
+### Phase B — CodeAudio reference support
+
+- Extract the complete CodeAudio grammar and mathematical rules from the technical report and official examples.
+- Implement parser and immutable audio-frame representation.
+- Implement pure Java reference decoding using the existing signal module where appropriate.
+- Add golden/reference-vector tests, including sample count and numerical error tolerances.
+- Add vectorized optimization only after reference parity is established.
+
+### Phase C — Qwen-SVG model adapter
+
+- Wait for upstream model artifacts and architecture details.
+- Add model-family/checkpoint/tokenizer support based on evidence.
+- Reuse the existing Qwen architecture implementation if compatible; otherwise isolate the actual architecture differences.
+- Validate all supported task paths and document unsupported tasks explicitly.
+
+### Phase D — downstream integration
+
+- AQLI may transport and stream the generated document as an output payload; it must not own SVG parsing or CodeAudio math.
+- Presentation products may render SVG and provide playback/editing interfaces.
+- Tafkir may later train or fine-tune compatible structured-code models using Aljabr's reusable training primitives.
+
+## 6. Acceptance criteria
+
+The capability is not complete merely because a module or model descriptor exists.
+
+**Structured document support**
+- SVG output can be transported without loss or forced rasterization.
+- Parser and validator enforce documented resource limits.
+- Parsing never executes scripts or fetches external resources.
+- Unknown safe extension elements are preserved or explicitly reported.
+- Ownership, streaming and error behavior are tested.
+
+**CodeAudio support**
+- Grammar and numerical semantics are traceable to upstream documentation/reference behavior.
+- Pure Java decoding has deterministic tests and reference comparisons.
+- Sample rate, duration, frame count and output sample count are correct.
+- No JavaScript or Python runtime is required.
+
+**Qwen-SVG model support**
+- Real upstream checkpoint/configuration/tokenizer artifacts are available.
+- Weight mapping and architecture compatibility are verified.
+- At least one end-to-end task has reference-backed output parity.
+- Capability metadata reflects only validated tasks and supported backends.
+
+## 7. Current support status
+
+| Capability | Status |
+|---|---|
+| Existing Qwen2/2.5/3 family support | Existing adapters; validate per architecture/backend |
+| Generic multimodal document transport | Existing SPI has document content support; audit response/output path before extending |
+| SVG parsing and safe validation | Not implemented by this proposal |
+| CodeVideo / CodeLanguage inspection | Not implemented by this proposal |
+| CodeAudio Java decoder | Not implemented; mathematical specification/reference parity required |
+| Qwen-SVG model checkpoint/inference | Blocked by unavailable upstream model artifacts |
+
+## 8. References
+
+- Qwen-SVG repository: https://github.com/QwenLM/Qwen-SVG
+- Qwen-SVG technical report, arXiv:2612.15631: https://arxiv.org/abs/2612.15631
+- Existing Aljabr model SPI: spi/aljabr-spi-model
+- Existing Qwen family adapter: models/aljabr-model-qwen
+- Existing signal capability: plugins/ml/aljabr-signal
