@@ -197,11 +197,11 @@ public final class SvgInspector {
                         animationAttributes, null));
             }
             String elementId = attribute(reader, "id");
-            if (elementId != null && !elementId.isBlank()
-                    && containsCssAnimation(attribute(reader, "style"))) {
+            String inlineStyle = attribute(reader, "style");
+            if (containsCssAnimation(inlineStyle)) {
                 animationDeclarations.add(new SvgAnimation(
                         SvgAnimation.Kind.INLINE_CSS_ANIMATION, local, elementId,
-                        Map.of("style", attribute(reader, "style")), attribute(reader, "style")));
+                        Map.of("style", inlineStyle), inlineStyle));
             }
             elementIds.add(elementId);
             if ("cosine".equals(normalized)) cosine++;
@@ -257,7 +257,9 @@ public final class SvgInspector {
 
     private static boolean containsKeyframesOrAnimation(String value) {
         String css = value.toLowerCase(Locale.ROOT);
-        return css.contains("@keyframes") || css.contains("animation:");
+        return css.contains("@keyframes") || css.contains("animation:")
+                || css.contains("animation-name:") || css.contains("animation-duration:")
+                || css.contains("-webkit-animation");
     }
 
     private static String attribute(XMLStreamReader reader, String name) {
