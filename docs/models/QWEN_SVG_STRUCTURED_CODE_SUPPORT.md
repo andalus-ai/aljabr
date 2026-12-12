@@ -70,6 +70,7 @@ An optional SVG engine should expose format-level operations, not a rendering AP
 - expose SVG animation elements (including animateTransform, animateMotion and set), target element IDs, and raw timing/keyframe attributes as immutable non-executable metadata;
 - retain embedded CSS keyframe stylesheets and inline animation declarations as source text; this is inspection only, not CSS cascade evaluation or playback;
 - provide explicit, non-evaluating SVG/SMIL and CSS time-token parsers; preserve event/syncbase expressions and unsupported CSS expressions verbatim;
+- expose typed begin/end lists and duration tokens on SVG animation declarations while retaining the complete raw attribute map;
 - distinguish standard SVG elements/attributes from Qwen-SVG-specific CodeAudio elements;
 - report unsupported constructs without silently discarding them;
 - preserve unknown safe extension elements for forward compatibility;
@@ -140,6 +141,7 @@ The model plugin should declare structured SVG generation as an output capabilit
 - [x] Preserve source syntax and keep animation evaluation/playback in downstream renderers.
 - [x] Add small typed time-value parsers with separate SVG/SMIL and CSS grammars; unresolved event/syncbase and CSS expressions remain verbatim.
 - [x] Keep repeat-count, keyframe, event and timeline semantics as raw metadata; do not resolve or evaluate them.
+- [x] Add typed `beginTimes()`, `endTimes()` and `duration()` accessors for SVG animation elements; CSS declarations remain raw source.
 
 ### Phase A.2 — typed animation time tokens
 
