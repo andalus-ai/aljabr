@@ -30,6 +30,34 @@ class SvgInspectorTest {
     }
 
     @Test
+    void exposesSvgAnimationTimelineDeclarationsAsImmutableData() {
+        String svg = """
+                <svg xmlns="http://www.w3.org/2000/svg">
+                  <rect id="box">
+                    <animateTransform attributeName="transform" type="translate"
+                        from="0 0" to="100 0" begin="1s" dur="2s" repeatCount="indefinite"/>
+                  </rect>
+                  <style>@keyframes pulse { from { opacity: 0; } to { opacity: 1; } }
+                    .pulse { animation: pulse 2s ease-in-out infinite; }</style>
+                  <circle id="dot" style="animation-name: pulse; animation-duration: 2s"/>
+                </svg>
+                """;
+        SvgInspection result = inspector.inspect(svg.getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(1, result.animationElementCount());
+        assertEquals(3, result.animations().size());
+        SvgAnimation svgAnimation = result.animations().get(0);
+        assertEquals(SvgAnimation.Kind.SVG_ANIMATION_ELEMENT, svgAnimation.kind());
+        assertEquals("box", svgAnimation.targetElementId());
+        assertEquals("1s", svgAnimation.attributes().get("begin"));
+        assertEquals(SvgAnimation.Kind.CSS_KEYFRAMES_STYLESHEET, result.animations().get(1).kind());
+        assertTrue(result.animations().get(1).declaration().contains("@keyframes pulse"));
+        assertEquals(SvgAnimation.Kind.INLINE_CSS_ANIMATION, result.animations().get(2).kind());
+        assertEquals("dot", result.animations().get(2).targetElementId());
+        assertTrue(result.isSafeForRestrictedRendering());
+    }
+
+    @Test
     void reportsActiveContentAndExternalReferences() {
         String svg = """
                 <svg xmlns="http://www.w3.org/2000/svg">
