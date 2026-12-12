@@ -188,6 +188,7 @@ Use `./gradlew projects` as the source of truth for the exact current Gradle mod
 - [Gradle Distribution Audit](docs/architecture/GRADLE_DISTRIBUTION_AUDIT.md) — static audit of project inclusion, compiler flags, Jandex, publication metadata and dependency-resolution policy.
 - [Aljabr Numerics](core/aljabr-numerics/README.md) — precision, tolerances, validation and reproducible random-source contracts.
 - [Aljabr Linear Algebra](core/aljabr-linear-algebra/README.md) — initial dense CPU matrix/vector and pivoted LU reference APIs.
+- [Aljabr Signal](plugins/ml/aljabr-signal/README.md) — optional dependency-free FFT, real FFT and window functions.
 - [Java Tensor Research Quickstart](docs/examples/TENSOR_RESEARCH_QUICKSTART.md) — current tensor API example, scope and research workflow milestones.
 - [Metal Performance Benchmarking](docs/metal-performance-benchmarking.md) — repeatable profiling protocol, dispatch measurements and performance interpretation.
 - [Metal Q4_K Dispatch Status](docs/performance/metal-q4k-dispatch-status.md) — implemented kernels, measured B4/MR4 results, production policy and remaining validation.
