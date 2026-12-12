@@ -187,8 +187,12 @@ public final class SingularValueDecomposition {
      * orthonormal even when the input matrix is rank deficient.
      */
     private static void completeOrthonormalColumn(double[][] u, int column) {
+        // Reuse one candidate vector across basis attempts. Completion is
+        // uncommon, but allocating a fresh row-sized array for every rejected
+        // basis direction creates avoidable garbage for rank-deficient input.
+        double[] candidate = new double[u.length];
         for (int basis = 0; basis < u.length; basis++) {
-            double[] candidate = new double[u.length];
+            Arrays.fill(candidate, 0.0);
             candidate[basis] = 1.0;
             // Re-orthogonalize twice (modified Gram-Schmidt) to limit loss
             // of orthogonality when many basis directions have already been
