@@ -184,7 +184,9 @@ The capability is not complete merely because a module or model descriptor exist
 | SVG structure inspection and restricted-profile checks | Implemented in optional `aljabr-svg`; tests added, execution pending |
 | Static Java2D SVG rendering | Optional JSVG 2.2.0 adapter added; tests added, execution pending |
 | CodeVideo / CodeLanguage inspection | Not implemented by this proposal |
-| CodeAudio parser and immutable q9 data model | Implemented for documented q9 profile, sparse runs, group gains and band knots |\n| CodeAudio main-component synthesis | Scalar Java reference implementation added; test execution and official golden-vector parity pending |\n| CodeAudio background-band synthesis | Not implemented; PRNG/seed and full band synthesis details are not specified sufficiently for compatible output |
+| CodeAudio parser and immutable q9 data model | Implemented in optional Aljabr SVG module for documented q9 profile, sparse runs, group gains and band knots |
+| CodeAudio main-component synthesis | Scalar Java reference decoder implemented in Suling; tests added, execution and official golden-vector parity pending |
+| CodeAudio background-band synthesis | Not implemented; PRNG/seed and full band synthesis details are not specified sufficiently for compatible output |
 | Qwen-SVG model checkpoint/inference | Blocked by unavailable upstream model artifacts |
 
 ## 8. References
