@@ -101,7 +101,7 @@ public final class SvgInspector {
 
     private SvgInspection scan(XMLStreamReader reader) throws XMLStreamException {
         int elements = 0, paths = 0, texts = 0, gradients = 0, animations = 0;
-        int cosine = 0, bands = 0, depth = 0, maximumDepth = 0;
+        int cosine = 0, bands = 0, depth = 0, maximumDepth = 0;\n        int styleDepth = -1;\n        StringBuilder styleText = new StringBuilder();
         String width = null, height = null, viewBox = null;
         boolean rootSeen = false;
         Set<String> names = new LinkedHashSet<>();
@@ -114,7 +114,7 @@ public final class SvgInspector {
                 continue;
             }
             if (event != XMLStreamConstants.START_ELEMENT) {
-                if (event == XMLStreamConstants.END_ELEMENT) depth--;
+                if (event == XMLStreamConstants.CHARACTERS && styleDepth >= 0) {\n                    styleText.append(reader.getText());\n                    if (styleText.length() > limits.maximumAttributeLength()) {\n                        throw new SvgInspectionException("Embedded SVG style exceeds maximum length");\n                    }\n                }\n                if (event == XMLStreamConstants.END_ELEMENT) {\n                    if ("style".equalsIgnoreCase(reader.getLocalName()) && styleDepth == depth) {\n                        if (containsExternalCssReference(styleText.toString())) {\n                            findings.add("External CSS resource reference is not allowed");\n                        }\n                        styleDepth = -1;\n                        styleText.setLength(0);\n                    }\n                    depth--;\n                }
                 continue;
             }
 
@@ -149,7 +149,7 @@ public final class SvgInspector {
             if (normalized.startsWith("animate")) animations++;
             if ("cosine".equals(normalized)) cosine++;
             if ("band".equals(normalized)) bands++;
-            if (ACTIVE_ELEMENTS.contains(local)) findings.add("Active element is not allowed: <" + local + ">");
+            if (ACTIVE_ELEMENTS.contains(normalized)) findings.add("Active element is not allowed: <" + local + ">");\n            if ("style".equals(normalized)) styleDepth = depth;
 
             if (reader.getAttributeCount() > limits.maximumAttributesPerElement()) {
                 throw new SvgInspectionException("SVG element exceeds maximum attribute count");
