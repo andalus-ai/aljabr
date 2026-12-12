@@ -176,12 +176,33 @@ public record SvgCssKeyframes(String name, List<Frame> frames, String source) {
     }
 
     private static int findKeyframes(String value, int start) {
-        String lower = value.toLowerCase(Locale.ROOT);
-        int standard = lower.indexOf("@keyframes", start);
-        int prefixed = lower.indexOf("@-webkit-keyframes", start);
-        if (standard < 0) return prefixed;
-        if (prefixed < 0) return standard;
-        return Math.min(standard, prefixed);
+        char quote = 0;
+        for (int i = start; i < value.length(); i++) {
+            char c = value.charAt(i);
+            if (quote != 0) {
+                if (c == '\\\\') i++;
+                else if (c == quote) quote = 0;
+                continue;
+            }
+            if (c == '/' && i + 1 < value.length() && value.charAt(i + 1) == '*') {
+                int end = value.indexOf("*/", i + 2);
+                if (end < 0) return -1;
+                i = end + 1;
+                continue;
+            }
+            if (c == '\'' || c == '"') {
+                quote = c;
+                continue;
+            }
+            if (c == '@' && (value.regionMatches(true, i, "@keyframes", 0, 10)
+                    || value.regionMatches(true, i, "@-webkit-keyframes", 0, 18))) {
+                int length = value.regionMatches(true, i, "@-webkit-keyframes", 0, 18) ? 18 : 10;
+                int end = i + length;
+                if (end == value.length() || !Character.isLetterOrDigit(value.charAt(end))
+                        && value.charAt(end) != '-' && value.charAt(end) != '_') return i;
+            }
+        }
+        return -1;
     }
 
     private static int keyframesTokenLength(String value, int at) {
