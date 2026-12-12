@@ -64,6 +64,7 @@ The root build's project substitutions currently map these public coordinates to
 |---|---|
 | `aljabr-numerics` | `:plugins:ml:aljabr-numerics` |
 | `aljabr-linear-algebra` | `:plugins:ml:aljabr-linear-algebra` |
+| `aljabr-signal` | `:plugins:ml:aljabr-signal` |
 | `aljabr-tensor` | `:plugins:ml:aljabr-tensor` |
 | `aljabr-nn` | `:plugins:ml:aljabr-nn` |
 | `aljabr-autograd` | `:plugins:ml:aljabr-autograd` |

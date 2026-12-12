@@ -12,6 +12,7 @@ This document describes how numerical and linear-algebra capabilities should be 
 |---|---|---|
 | `:plugins:ml:aljabr-numerics` | Numerical precision, tolerances, finite-value checks, deterministic random-source contracts | Small, dependency-light numerical foundation |
 | `:plugins:ml:aljabr-linear-algebra` | Dense `Matrix` / `Vector`, factorizations, eigen/Schur routines, condition diagnostics and least-squares solvers | General-purpose dense linear algebra |
+| `:plugins:ml:aljabr-signal` | Optional spectral-analysis primitives: complex and real FFT of any length, tapering windows | Dependency-free module shared by audio front ends and other spectral consumers |
 | `:plugins:ml:aljabr-tensor` | N-dimensional shapes/dtypes, tensor semantics, storage, memory ownership, tensor operations and backend interaction | Tensor computation foundation |
 | `:plugins:ml:aljabr-nn` | Neural-network layers, parameters, normalization, attention and composition primitives | Tensor-based neural primitives |
 | `:plugins:ml:aljabr-optim` | Optimizer algorithms and optimizer state | Tensor/parameter update algorithms |
@@ -38,6 +39,7 @@ More precisely:
 
 - `:plugins:ml:aljabr-linear-algebra` exports `:plugins:ml:aljabr-numerics` with Gradle `api`. This is appropriate because public factorization APIs expose the shared `Tolerance` contract.
 - `:plugins:ml:aljabr-numerics` currently has no production dependency; its test dependency is JUnit.
+- `:plugins:ml:aljabr-signal` has no production dependency (not even Numerics); its test dependency is JUnit. It is an optional extension, consistent with the scope document's "signal-processing ... through optional modules".
 - `:plugins:ml:aljabr-tensor` currently exports diagnostics and does not declare a production dependency on Numerics or Linear Algebra.
 - `:plugins:ml:aljabr-nn` exports Tensor because its public neural APIs use tensor types.
 - `:plugins:ml:aljabr-optim` exports NN and Tensor because optimizer APIs operate on parameters and tensors.
@@ -88,6 +90,7 @@ Tensor remains the execution and data abstraction for N-dimensional, dtype-aware
 | Neural-network layers | Shared scalar validation only where useful | No default dense-object dependency | Primary computation contract |
 | Gradient optimizers | Shared finite/tolerance semantics where useful | Only for algorithms with a genuine linear-system subproblem | Primary parameter/gradient contract |
 | Scientific algorithms | Precision, tolerances, deterministic random sources | Solvers and decompositions as required | Only for tensor-shaped workloads |
+| Audio / spectral features | None | None | Not required; operates on `double[]` frames |
 
 This is a consumer guide, not a mandate to add every row as a module. A capability should be added only with a coherent public API, an actual consumer, algorithm-specific reference tests and an independently useful dependency boundary.
 
