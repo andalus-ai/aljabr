@@ -7,7 +7,6 @@ import com.github.weisj.jsvg.view.ViewBox;
 import java.awt.Graphics2D;
 import java.io.ByteArrayInputStream;
 import java.util.Objects;
-import tech.kayys.aljabr.svg.SvgInspection;
 import tech.kayys.aljabr.svg.SvgInspector;
 
 /**
@@ -36,11 +35,7 @@ public final class JsvgRenderer {
             throw new IllegalArgumentException("Render dimensions must be positive");
         }
 
-        SvgInspection inspection = inspector.inspect(svgSource);
-        if (!inspection.isSafeForRestrictedRendering()) {
-            throw new IllegalArgumentException(
-                    "SVG contains active or external content: " + inspection.securityFindings());
-        }
+        inspector.validateSafe(svgSource);
 
         // SVGLoader is intentionally created per call; JSVG does not guarantee
         // that loader instances are thread-safe.
