@@ -88,7 +88,7 @@ Timeline evaluation and visual presentation belong to downstream renderers. Alja
 
 ### 3.4 CodeAudio
 
-The upstream README describes CodeAudio using windowed cosine coefficients, per-window gain offsets and band-energy envelopes, with a JavaScript decoder in its demonstration. Aljabr should provide a Java-native decoder only after the report's complete syntax and numerical rules have been verified.
+The upstream README and report describe CodeAudio using sparse windowed cosine coefficients, per-window gain offsets and band-energy envelopes. Aljabr now parses the documented q9 subset into immutable Java records. The report specifies the main cosine basis and q9 coefficient mapping, but leaves the legacy background-noise PRNG/seed and some band synthesis details unspecified; the parser preserves band knots without pretending to decode them.
 
 Proposed separation:
 
@@ -98,7 +98,7 @@ Proposed separation:
 4. **Conformance:** compare against upstream/reference vectors for exact frame alignment, gain handling, windowing, overlap-add, clipping and output length.
 5. **Optimization:** add vectorized/backend kernels only after the scalar reference is correct and benchmarked.
 
-The README's example mentions 16 kHz audio, a 64 ms window and a 32 ms hop. Treat these as example parameters, not universal defaults. Do not assume undocumented bin quantization, band interpolation, window normalization or clipping behavior.
+The report's examples include 16 kHz audio, a 64 ms window and a 32 ms hop (`N=512`), but the profile carries the transform size and other profiles may differ. The documented q9 mapping is `sign(q) * 10^(gainDb/20) * (abs(q)/9)^2`; the main basis is the report's sine-windowed cosine over `2N` samples with hop `N`. Do not assume undocumented background-noise generation, band interpolation edge behavior or peak-limiter threshold.
 
 Do not embed or run the upstream JavaScript renderer in Aljabr. Do not claim audio decoding support until a Java implementation passes reference parity tests.
 
@@ -130,11 +130,13 @@ The model plugin should declare structured SVG generation as an output capabilit
 
 ### Phase B — CodeAudio reference support
 
-- Extract the complete CodeAudio grammar and mathematical rules from the technical report and official examples.
-- Implement parser and immutable audio-frame representation.
-- Implement pure Java reference decoding using the existing signal module where appropriate.
-- Add golden/reference-vector tests, including sample count and numerical error tolerances.
-- Add vectorized optimization only after reference parity is established.
+- [x] Extract the documented q9 profile, sparse coefficient-run grammar, group/frame gain inheritance, hop/window dimensions and main-component basis from the technical report.
+- [x] Add `CodeAudioParser` and immutable `CodeAudioDocument` frame/run/band-envelope records in `engine/svg/aljabr-svg`.
+- [x] Validate q9 profile, frame hop alignment, coefficient range, run length, MDCT bin range, band ranges, knot ordering and bounded document/frame/band sizes.
+- [ ] Implement scalar main-component synthesis and overlap-add, with exact output sample trimming.
+- [ ] Resolve and verify the legacy background-noise generator (the report does not specify its PRNG/seed and full band synthesis details).
+- [ ] Add golden/reference-vector tests, including sample count and numerical error tolerances.
+- [ ] Add vectorized optimization only after reference parity is established.
 
 ### Phase C — Qwen-SVG model adapter
 
@@ -181,7 +183,7 @@ The capability is not complete merely because a module or model descriptor exist
 | SVG structure inspection and restricted-profile checks | Implemented in optional `aljabr-svg`; tests added, execution pending |
 | Static Java2D SVG rendering | Optional JSVG 2.2.0 adapter added; tests added, execution pending |
 | CodeVideo / CodeLanguage inspection | Not implemented by this proposal |
-| CodeAudio Java decoder | Not implemented; mathematical specification/reference parity required |
+| CodeAudio parser and immutable q9 data model | Implemented; main/background synthesis not yet implemented |\n| CodeAudio Java decoder | Not implemented; main synthesis and background-noise parity remain required |
 | Qwen-SVG model checkpoint/inference | Blocked by unavailable upstream model artifacts |
 
 ## 8. References
