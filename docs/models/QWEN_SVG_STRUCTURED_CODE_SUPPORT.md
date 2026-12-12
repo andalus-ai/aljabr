@@ -67,6 +67,8 @@ An optional SVG engine should expose format-level operations, not a rendering AP
 - use the dependency-free JDK StAX inspector in `engine/svg/aljabr-svg`;
 - keep the original generated source bytes untouched; inspection returns metadata and security findings, not a rewritten document;
 - inspect viewBox, dimensions, element/group hierarchy, paths, text, gradients and animation declarations;
+- expose SVG animation elements (including animateTransform, animateMotion and set), target element IDs, and raw timing/keyframe attributes as immutable non-executable metadata;
+- retain embedded CSS keyframe stylesheets and inline animation declarations as source text; this is inspection only, not CSS parsing, timeline evaluation or playback;
 - distinguish standard SVG elements/attributes from Qwen-SVG-specific CodeAudio elements;
 - report unsupported constructs without silently discarding them;
 - preserve unknown safe extension elements for forward compatibility;
@@ -127,7 +129,15 @@ The model plugin should declare structured SVG generation as an output capabilit
 - [x] Add optional `engine/svg/aljabr-svg` with bounded JDK StAX inspection, SVG structure summaries and restricted-profile security findings.
 - [x] Add optional `engine/svg/aljabr-svg-jsvg` for static Java2D rendering using JSVG 2.2.0; it depends on the core inspector and is not pulled into core.
 - [x] Add tests for representative CodeImage/CodeLanguage/CodeVideo/CodeAudio elements, active content, external references, DTD/entity payloads and input limits.
+- [x] Expose SVG animation elements and CSS animation declarations as immutable, non-executable inspection metadata; preserve original timing/value syntax.
 - [ ] Run the module tests and verify behavior against the repository's actual Gradle/JDK toolchain before merging.
+
+### Phase A.1 — CodeVideo timeline inspection
+
+- [x] Capture SVG animation element attributes, including target element ID and raw begin/duration/end/repeat/keyframe values.
+- [x] Capture inline CSS animation declarations and embedded stylesheets containing keyframes without evaluating CSS.
+- [x] Preserve source syntax and keep animation evaluation/playback in downstream renderers.
+- [ ] Add richer typed time-value parsing only when a concrete consumer needs normalized timing and SVG/CSS edge cases are specified.
 
 ### Phase B — CodeAudio reference support
 
