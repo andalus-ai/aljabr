@@ -28,6 +28,7 @@ import tech.kayys.aljabr.svg.SvgInspectionException;
  */
 public final class CodeAudioParser {
     private static final Pattern PROFILE_SIZE = Pattern.compile("(?:^|-)h(\\d+)(?:-|$)");
+    private static final Pattern PROFILE_RATE = Pattern.compile("(?:^|-)r(\\d+)(?:-|$)");
     private static final Pattern RUN = Pattern.compile("(\\d+):(-?\\d+(?:,-?\\d+){0,15})");
     private final Limits limits;
 
@@ -93,7 +94,8 @@ public final class CodeAudioParser {
                     samples = integerAttribute(reader, "samples", -1);
                     profile = attribute(reader, "profile");
                     transformSize = profileSize(profile);
-                    if (rate <= 0 || samples < 0 || transformSize <= 0 || profile == null || !profile.contains("q9")) {
+                    int profileRate = profileRate(profile);
+                    if (rate <= 0 || samples < 0 || transformSize <= 0 || profile == null || !profile.contains("q9") || profileRate != rate) {
                         throw new SvgInspectionException("CodeAudio requires valid rate, samples and an mdct profile containing hN");
                     }
                     if ((long) samples > (long) rate * limits.maximumDurationSeconds()) {
@@ -178,6 +180,12 @@ public final class CodeAudioParser {
             previous = knot.timeSeconds();
         }
         return result;
+    }
+
+    private static int profileRate(String profile) {
+        if (profile == null) return -1;
+        Matcher matcher = PROFILE_RATE.matcher(profile);
+        return matcher.find() ? Integer.parseInt(matcher.group(1)) : -1;
     }
 
     private static int profileSize(String profile) {
