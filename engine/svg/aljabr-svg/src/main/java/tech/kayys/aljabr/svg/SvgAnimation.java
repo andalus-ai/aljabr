@@ -43,8 +43,24 @@ public record SvgAnimation(
 
     /** Returns the parsed SVG duration token, if a dur attribute is present. */
     public Optional<SvgTimeValue> duration() {
+        return svgTimeAttribute("dur");
+    }
+
+    /** Returns the parsed repeat count; unsupported values remain unresolved. */
+    public Optional<SvgRepeatCount> repeatCount() {
         if (kind != Kind.SVG_ANIMATION_ELEMENT) return Optional.empty();
-        String value = attributes.get("dur");
+        String value = attributes.get("repeatCount");
+        return value == null ? Optional.empty() : Optional.of(SvgRepeatCount.parse(value));
+    }
+
+    /** Returns the parsed repeat duration; unsupported values remain unresolved. */
+    public Optional<SvgTimeValue> repeatDuration() {
+        return svgTimeAttribute("repeatDur");
+    }
+
+    private Optional<SvgTimeValue> svgTimeAttribute(String attributeName) {
+        if (kind != Kind.SVG_ANIMATION_ELEMENT) return Optional.empty();
+        String value = attributes.get(attributeName);
         return value == null ? Optional.empty() : Optional.of(SvgTimeValue.parseSvg(value));
     }
 
