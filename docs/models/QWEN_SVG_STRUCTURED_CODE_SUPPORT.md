@@ -121,8 +121,7 @@ The model plugin should declare structured SVG generation as an output capabilit
 
 ### Phase A — contracts and safe document handling
 
-- Audit the existing document and multimodal response contracts for source preservation, streaming and resource ownership.
-- Add the smallest generic structured-document output contract only if the existing API cannot express it.
+- [x] Audit the existing document and multimodal response contracts: `DOCUMENT` plus `MultimodalContent.ofDocument(...)` already carries MIME type, format and byte payload. Streaming/resource-lifetime enhancements remain a separate API-wide concern, not an SVG-specific extension.
 - [x] Reuse the existing `DOCUMENT` modality and `MultimodalContent.ofDocument(...)`; do not add another modality or duplicate document contract.
 - [x] Add optional `engine/svg/aljabr-svg` with bounded JDK StAX inspection, SVG structure summaries and restricted-profile security findings.
 - [x] Add optional `engine/svg/aljabr-svg-jsvg` for static Java2D rendering using JSVG 2.2.0; it depends on the core inspector and is not pulled into core.
