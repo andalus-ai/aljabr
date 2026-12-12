@@ -5,6 +5,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -117,6 +119,8 @@ public final class SvgInspector {
         boolean rootSeen = false;
         Set<String> names = new LinkedHashSet<>();
         List<String> findings = new ArrayList<>();
+        List<SvgAnimation> animationDeclarations = new ArrayList<>();
+        List<String> elementIds = new ArrayList<>();
 
         while (reader.hasNext()) {
             int event = reader.next();
@@ -138,12 +142,19 @@ public final class SvgInspector {
                 }
                 if (event == XMLStreamConstants.END_ELEMENT) {
                     if ("style".equalsIgnoreCase(reader.getLocalName()) && styleDepth == depth) {
-                        if (containsExternalCssReference(styleText.toString())) {
+                        String stylesheet = styleText.toString();
+                        if (containsExternalCssReference(stylesheet)) {
                             findings.add("External CSS resource reference is not allowed");
+                        }
+                        if (containsKeyframesOrAnimation(stylesheet)) {
+                            animationDeclarations.add(new SvgAnimation(
+                                    SvgAnimation.Kind.CSS_KEYFRAMES_STYLESHEET,
+                                    "style", null, Map.of(), stylesheet));
                         }
                         styleDepth = -1;
                         styleText.setLength(0);
                     }
+                    if (!elementIds.isEmpty()) elementIds.remove(elementIds.size() - 1);
                     depth--;
                 }
                 continue;
@@ -177,7 +188,22 @@ public final class SvgInspector {
             if ("path".equals(normalized)) paths++;
             if ("text".equals(normalized) || "textpath".equals(normalized)) texts++;
             if ("linearGradient".equals(local) || "radialGradient".equals(local)) gradients++;
-            if (normalized.startsWith("animate")) animations++;
+            if (normalized.startsWith("animate") || "set".equals(normalized)) {
+                animations++;
+                Map<String, String> animationAttributes = attributes(reader);
+                String targetId = elementIds.isEmpty() ? null : elementIds.get(elementIds.size() - 1);
+                animationDeclarations.add(new SvgAnimation(
+                        SvgAnimation.Kind.SVG_ANIMATION_ELEMENT, local, targetId,
+                        animationAttributes, null));
+            }
+            String elementId = attribute(reader, "id");
+            String inlineStyle = attribute(reader, "style");
+            if (containsCssAnimation(inlineStyle)) {
+                animationDeclarations.add(new SvgAnimation(
+                        SvgAnimation.Kind.INLINE_CSS_ANIMATION, local, elementId,
+                        Map.of("style", inlineStyle), inlineStyle));
+            }
+            elementIds.add(elementId);
             if ("cosine".equals(normalized)) cosine++;
             if ("band".equals(normalized)) bands++;
             if (ACTIVE_ELEMENTS.contains(normalized)) findings.add("Active element is not allowed: <" + local + ">");
@@ -210,7 +236,30 @@ public final class SvgInspector {
         if (!rootSeen) throw new SvgInspectionException("Empty XML document is not an SVG");
         return new SvgInspection(elements, paths, texts, gradients, animations,
                 cosine, bands, maximumDepth, width, height, viewBox,
-                List.copyOf(names), findings);
+                List.copyOf(names), findings, animationDeclarations);
+    }
+
+    private static Map<String, String> attributes(XMLStreamReader reader) {
+        Map<String, String> values = new LinkedHashMap<>();
+        for (int i = 0; i < reader.getAttributeCount(); i++) {
+            values.put(reader.getAttributeLocalName(i), reader.getAttributeValue(i));
+        }
+        return Map.copyOf(values);
+    }
+
+    private static boolean containsCssAnimation(String value) {
+        if (value == null) return false;
+        String css = value.toLowerCase(Locale.ROOT);
+        return css.contains("animation:")
+                || css.contains("animation-name:")
+                || css.contains("animation-duration:");
+    }
+
+    private static boolean containsKeyframesOrAnimation(String value) {
+        String css = value.toLowerCase(Locale.ROOT);
+        return css.contains("@keyframes") || css.contains("animation:")
+                || css.contains("animation-name:") || css.contains("animation-duration:")
+                || css.contains("-webkit-animation");
     }
 
     private static String attribute(XMLStreamReader reader, String name) {
