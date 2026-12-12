@@ -48,7 +48,7 @@ Do not make a browser, JavaScript runtime, Python, native media stack, AQLI or T
 
 Use the existing multimodal document/content contracts as the initial integration seam. SVG output should be represented as a document payload with:
 
-- MIME type application/svg+xml;
+- MIME type `image/svg+xml`;
 - UTF-8 source bytes or a bounded stream;
 - optional declared format/version metadata;
 - explicit ownership and close semantics for streamed/buffered content;
@@ -63,6 +63,8 @@ The model-output layer must preserve the exact generated source when requested. 
 An optional SVG engine should expose format-level operations, not a rendering API:
 
 - parse well-formed XML/SVG with bounded input size, nesting depth, element count and attribute lengths;
+- use the dependency-free JDK StAX inspector in `engine/svg/aljabr-svg`;
+- keep the original generated source bytes untouched; inspection returns metadata and security findings, not a rewritten document;
 - inspect viewBox, dimensions, element/group hierarchy, paths, text, gradients and animation declarations;
 - distinguish standard SVG elements/attributes from Qwen-SVG-specific CodeAudio elements;
 - report unsupported constructs without silently discarding them;
@@ -71,7 +73,7 @@ An optional SVG engine should expose format-level operations, not a rendering AP
 
 Security is a first-class requirement. The safe profile must reject or disable script execution, event-handler attributes, external resource loading, dangerous URL references, entity expansion and other active-content/XXE vectors. Parsing an SVG must never execute it. A permissive archival parser and a strict untrusted-output validator are separate policies.
 
-The engine must not depend on Batik, a browser, WebView, JavaFX or another renderer in its core artifact. A renderer can be a separate optional adapter if a real consumer requires one.
+The core inspector must not depend on Batik, a browser, WebView, JavaFX or another renderer. The optional `engine/svg/aljabr-svg-jsvg` adapter uses JSVG 2.2.0 (MIT) for static Java2D rendering after Aljabr restricted-profile inspection. JSVG does not execute scripts and its default resource policy disables external resources. It is a renderer, not the source of truth for parsing or CodeAudio; its loader is instantiated per call because it is not guaranteed thread-safe. Rendering does not evaluate CodeVideo animation or decode CodeAudio. Keep this adapter opt-in so core consumers do not acquire AWT/renderer dependencies.
 
 ### 3.3 CodeVideo and CodeLanguage
 
@@ -121,9 +123,11 @@ The model plugin should declare structured SVG generation as an output capabilit
 
 - Audit the existing document and multimodal response contracts for source preservation, streaming and resource ownership.
 - Add the smallest generic structured-document output contract only if the existing API cannot express it.
-- Implement an optional SVG parser/inspector and strict safe-profile validator.
-- Add tests for XML/SVG parsing, namespaces, gradients, path/group structure, text, animation, malformed documents, active content, external references and resource limits.
-- Keep the module optional and dependency-light.
+- [x] Reuse the existing `DOCUMENT` modality and `MultimodalContent.ofDocument(...)`; do not add another modality or duplicate document contract.
+- [x] Add optional `engine/svg/aljabr-svg` with bounded JDK StAX inspection, SVG structure summaries and restricted-profile security findings.
+- [x] Add optional `engine/svg/aljabr-svg-jsvg` for static Java2D rendering using JSVG 2.2.0; it depends on the core inspector and is not pulled into core.
+- [x] Add tests for representative CodeImage/CodeLanguage/CodeVideo/CodeAudio elements, active content, external references, DTD/entity payloads and input limits.
+- [ ] Run the module tests and verify behavior against the repository's actual Gradle/JDK toolchain before merging.
 
 ### Phase B — CodeAudio reference support
 
@@ -174,8 +178,9 @@ The capability is not complete merely because a module or model descriptor exist
 | Capability | Status |
 |---|---|
 | Existing Qwen2/2.5/3 family support | Existing adapters; validate per architecture/backend |
-| Generic multimodal document transport | Existing SPI has document content support; audit response/output path before extending |
-| SVG parsing and safe validation | Not implemented by this proposal |
+| Generic multimodal document transport | Existing `DOCUMENT` + `MultimodalContent.ofDocument(...)` is sufficient for current source payloads; no duplicate contract added |
+| SVG structure inspection and restricted-profile checks | Implemented in optional `aljabr-svg`; tests added, execution pending |
+| Static Java2D SVG rendering | Optional JSVG 2.2.0 adapter added; tests added, execution pending |
 | CodeVideo / CodeLanguage inspection | Not implemented by this proposal |
 | CodeAudio Java decoder | Not implemented; mathematical specification/reference parity required |
 | Qwen-SVG model checkpoint/inference | Blocked by unavailable upstream model artifacts |
