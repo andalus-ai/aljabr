@@ -229,6 +229,7 @@ subprojects {
             safeSubstitute("tech.kayys.aljabr:aljabr-autograd-nn", ":plugins:ml:aljabr-autograd-nn")
             safeSubstitute("tech.kayys.aljabr:aljabr-numerics", ":plugins:ml:aljabr-numerics")
             safeSubstitute("tech.kayys.aljabr:aljabr-linear-algebra", ":plugins:ml:aljabr-linear-algebra")
+            safeSubstitute("tech.kayys.aljabr:aljabr-signal", ":plugins:ml:aljabr-signal")
             safeSubstitute("tech.kayys.aljabr:aljabr-3d", ":plugins:ml:aljabr-3d")
 
             // Model-format engines.
