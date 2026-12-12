@@ -63,6 +63,6 @@ class SvgInspectorTest {
     void enforcesInputAndNestingLimits() {
         SvgInspector small = new SvgInspector(new SvgInspector.Limits(32, 2, 10, 4, 16));
         assertThrows(SvgInspectionException.class,
-                () -> small.inspect("<svg>" + " ".repeat(40) + "</svg>".getBytes(StandardCharsets.UTF_8)));
+                () -> small.inspect(("<svg>" + " ".repeat(40) + "</svg>").getBytes(StandardCharsets.UTF_8)));
     }
 }
