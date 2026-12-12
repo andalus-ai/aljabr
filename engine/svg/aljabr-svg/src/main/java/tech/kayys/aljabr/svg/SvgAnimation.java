@@ -74,6 +74,16 @@ public record SvgAnimation(
                 .toList();
     }
 
+    /**
+     * Returns parsed keyframe rules for an embedded CSS stylesheet declaration.
+     * CSS declarations on individual elements and SVG/SMIL animation elements
+     * do not expose stylesheet keyframes through this accessor.
+     */
+    public List<SvgCssKeyframes> keyframes() {
+        if (kind != Kind.CSS_KEYFRAMES_STYLESHEET || declaration == null) return List.of();
+        return SvgCssKeyframes.parse(declaration);
+    }
+
     public enum Kind {
         SVG_ANIMATION_ELEMENT,
         INLINE_CSS_ANIMATION,
