@@ -25,7 +25,7 @@ public final class SvgInspector {
     public static final String SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 
     private static final Set<String> ACTIVE_ELEMENTS =
-            Set.of("script", "foreignObject", "iframe", "object", "embed");
+            Set.of("script", "foreignobject", "iframe", "object", "embed");
 
     private final Limits limits;
 
@@ -116,7 +116,7 @@ public final class SvgInspector {
                 continue;
             }
             if (event != XMLStreamConstants.START_ELEMENT) {
-                if (event == XMLStreamConstants.CHARACTERS && styleDepth >= 0) {
+                if ((event == XMLStreamConstants.CHARACTERS || event == XMLStreamConstants.CDATA) && styleDepth >= 0) {
                     styleText.append(reader.getText());
                     if (styleText.length() > limits.maximumAttributeLength()) {
                         throw new SvgInspectionException("Embedded SVG style exceeds maximum length");
