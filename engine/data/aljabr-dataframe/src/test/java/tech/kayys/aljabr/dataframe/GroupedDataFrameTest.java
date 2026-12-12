@@ -192,6 +192,36 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void groupedAggregateSharesScalarSemanticsAcrossRepeatedColumns() {
+        BitSet nulls = new BitSet();
+        nulls.set(1);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "b"),
+                new Series("amount", LongColumn.nullable(new long[]{4L, 0L, 9L}, nulls)),
+                Series.of("ratio", 1.0e16, 1.0, -1.0e16));
+
+        DataFrame result = frame.groupBy("group").aggregate(
+                Aggregation.count("amount"), Aggregation.sum("amount"), Aggregation.mean("amount"),
+                Aggregation.sum("ratio"), Aggregation.mean("ratio"));
+
+        assertEquals(1L, result.row(0).get("amount_count"));
+        assertEquals(4L, result.row(0).get("amount_sum"));
+        assertEquals(4.0, (double) result.row(0).get("amount_mean"), 0.0);
+        assertEquals(1.0, (double) result.row(0).get("ratio_sum"), 0.0);
+        assertEquals(1.0 / 3.0, (double) result.row(0).get("ratio_mean"), 1e-15);
+        assertEquals(1L, result.row(1).get("amount_count"));
+        assertEquals(9L, result.row(1).get("amount_sum"));
+    }
+
+    @Test
+    void groupedAggregateDetectsInt64OverflowDuringSharedScan() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a"), Series.of("amount", Long.MAX_VALUE, 1L));
+        assertThrows(ArithmeticException.class, () -> frame.groupBy("group").aggregate(
+                Aggregation.count("amount"), Aggregation.sum("amount"), Aggregation.mean("amount")));
+    }
+
+    @Test
     void groupedAggregateRejectsEmptyNullAndCollidingDescriptors() {
         DataFrame frame = DataFrame.of(
                 Series.of("group", "a", "a"),
