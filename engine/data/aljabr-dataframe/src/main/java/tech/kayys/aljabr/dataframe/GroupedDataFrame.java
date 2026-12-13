@@ -240,25 +240,112 @@ public final class GroupedDataFrame {
         if (aggregations.length == 0)
             throw new IllegalArgumentException("At least one aggregation is required");
 
-        List<Series> output = groupedKeys();
+        Aggregation[] requested = aggregations.clone();
+        Series[] inputs = new Series[requested.length];
         java.util.Set<String> names = new java.util.LinkedHashSet<>(List.of(keyColumns));
-        for (Aggregation aggregation : aggregations) {
-            Objects.requireNonNull(aggregation, "aggregation");
-            String resultName = aggregation.resultName();
-            if (!names.add(resultName))
-                throw new IllegalArgumentException("Duplicate aggregation result column: " + resultName);
+        for (int i = 0; i < requested.length; i++) {
+            Aggregation aggregation = Objects.requireNonNull(requested[i], "aggregation");
+            if (!names.add(aggregation.resultName()))
+                throw new IllegalArgumentException("Duplicate aggregation result column: " + aggregation.resultName());
+            if (aggregation.kind() == Aggregation.Kind.COUNT_ROWS) continue;
+            Series values = source.column(aggregation.column());
+            if (aggregation.kind() != Aggregation.Kind.COUNT
+                    && values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64)
+                throw new IllegalArgumentException(aggregation.kind().name().toLowerCase()
+                        + " requires an INT64 or FLOAT64 column: " + aggregation.column());
+            inputs[i] = values;
+        }
 
-            DataFrame single = switch (aggregation.kind()) {
-                case COUNT_ROWS -> countRows();
-                case COUNT -> count(aggregation.column());
-                case SUM -> sum(aggregation.column());
-                case MEAN -> mean(aggregation.column());
-                case MEDIAN -> median(aggregation.column());
-                case QUANTILE -> quantile(aggregation.column(), aggregation.probability());
-            };
-            output.add(single.column(resultName));
+        int groupCount = groups.size();
+        int aggregationCount = requested.length;
+        long[][] counts = new long[aggregationCount][groupCount];
+        long[][] integerSums = new long[aggregationCount][groupCount];
+        CompensatedSum[][] floatingSums = new CompensatedSum[aggregationCount][groupCount];
+        for (int aggregation = 0; aggregation < aggregationCount; aggregation++) {
+            Aggregation descriptor = requested[aggregation];
+            if ((descriptor.kind() == Aggregation.Kind.SUM
+                    && inputs[aggregation].dataType() == DataType.FLOAT64)
+                    || descriptor.kind() == Aggregation.Kind.MEAN) {
+                for (int group = 0; group < groupCount; group++)
+                    floatingSums[aggregation][group] = new CompensatedSum();
+            }
+        }
+
+        // Scalar aggregates share one traversal of each group's row indexes.
+        // Order-statistic operations need a separate pass because they must sort values.
+        for (int groupIndex = 0; groupIndex < groupCount; groupIndex++) {
+            Group group = groups.get(groupIndex);
+            for (int position = 0; position < group.size; position++) {
+                int row = group.rows[position];
+                for (int aggregationIndex = 0; aggregationIndex < aggregationCount; aggregationIndex++) {
+                    Aggregation descriptor = requested[aggregationIndex];
+                    switch (descriptor.kind()) {
+                        case COUNT_ROWS, MEDIAN, QUANTILE -> { }
+                        case COUNT -> {
+                            if (!inputs[aggregationIndex].isNull(row)) counts[aggregationIndex][groupIndex]++;
+                        }
+                        case SUM, MEAN -> {
+                            Series values = inputs[aggregationIndex];
+                            if (values.isNull(row)) continue;
+                            counts[aggregationIndex][groupIndex]++;
+                            if (descriptor.kind() == Aggregation.Kind.SUM
+                                    && values.dataType() == DataType.INT64) {
+                                integerSums[aggregationIndex][groupIndex] = Math.addExact(
+                                        integerSums[aggregationIndex][groupIndex], (Long) values.get(row));
+                            } else {
+                                floatingSums[aggregationIndex][groupIndex]
+                                        .add(((Number) values.get(row)).doubleValue());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        List<Series> output = groupedKeys();
+        for (int aggregationIndex = 0; aggregationIndex < aggregationCount; aggregationIndex++) {
+            Aggregation descriptor = requested[aggregationIndex];
+            String resultName = descriptor.resultName();
+            switch (descriptor.kind()) {
+                case COUNT_ROWS -> {
+                    long[] values = new long[groupCount];
+                    for (int group = 0; group < groupCount; group++) values[group] = groups.get(group).size;
+                    output.add(new Series(resultName, LongColumn.of(values)));
+                }
+                case COUNT -> output.add(new Series(resultName, LongColumn.of(counts[aggregationIndex])));
+                case SUM -> {
+                    if (inputs[aggregationIndex].dataType() == DataType.INT64) {
+                        output.add(new Series(resultName, LongColumn.nullable(integerSums[aggregationIndex],
+                                emptyResultMask(counts[aggregationIndex]))));
+                    } else {
+                        double[] values = new double[groupCount];
+                        for (int group = 0; group < groupCount; group++)
+                            values[group] = floatingSums[aggregationIndex][group].value();
+                        output.add(new Series(resultName, DoubleColumn.nullable(values,
+                                emptyResultMask(counts[aggregationIndex]))));
+                    }
+                }
+                case MEAN -> {
+                    double[] values = new double[groupCount];
+                    BitSet nulls = emptyResultMask(counts[aggregationIndex]);
+                    for (int group = 0; group < groupCount; group++)
+                        if (!nulls.get(group))
+                            values[group] = floatingSums[aggregationIndex][group].value()
+                                    / counts[aggregationIndex][group];
+                    output.add(new Series(resultName, DoubleColumn.nullable(values, nulls)));
+                }
+                case MEDIAN -> output.add(median(descriptor.column()).column(resultName));
+                case QUANTILE -> output.add(quantile(descriptor.column(), descriptor.probability()).column(resultName));
+            }
         }
         return DataFrame.of(output.toArray(Series[]::new));
+    }
+
+    private static BitSet emptyResultMask(long[] counts) {
+        BitSet nulls = new BitSet(counts.length);
+        for (int group = 0; group < counts.length; group++)
+            if (counts[group] == 0) nulls.set(group);
+        return nulls;
     }
 
     /** Computes the median independently for each group. */
