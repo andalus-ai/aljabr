@@ -203,3 +203,33 @@ The project targets JDK 28. In the current JDK 28 early-access specification, Va
 ## Scope and semantics
 
 This is an eager in-memory foundation, not a claim of full pandas compatibility. Index semantics, CSV/Parquet/Arrow adapters, chunked/streaming execution, and Tensor interop remain separately testable extensions. The core stays small and independently installable.
+
+
+## Grouped aggregation benchmarks
+
+The JMH suite compares a combined scalar aggregation with the equivalent
+individual grouped operations. The DataFrame and grouped view are created in
+trial setup, outside the timed methods, so the comparison isolates aggregation
+work rather than input construction or group formation.
+
+Run the full parameter matrix:
+
+```bash
+./gradlew :engine:data:aljabr-dataframe:jmh \
+  -Pjmh.include=GroupedAggregationBenchmark
+```
+
+The matrix varies row count (10k/100k), group cardinality (10/1k), numeric
+storage (INT64/FLOAT64), and null density (0%/25%). To capture allocation data:
+
+```bash
+./gradlew :engine:data:aljabr-dataframe:jmh \
+  -Pjmh.include=GroupedAggregationBenchmark \
+  -Pjmh.prof=gc
+```
+
+For a focused run, pass JMH parameters through `-Pjmh.params`, for example
+`-Pjmh.params=rowCount=100000,groupCount=1000,valueType=FLOAT64,nullPercent=25`.
+The benchmark reports measurements only; no performance claim or regression
+threshold is encoded until representative runs have been collected on target
+hardware.
