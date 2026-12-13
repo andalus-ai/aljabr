@@ -178,7 +178,8 @@ public final class SingularValueDecomposition {
                 completeOrthonormalColumn(u, j);
             }
         }
-        return new SingularValueDecomposition(Matrix.of(u), singularValues, Matrix.of(sortedV), threshold, matrix,
+        return new SingularValueDecomposition(
+                Matrix.fromOwnedArray(u), singularValues, Matrix.fromOwnedArray(sortedV), threshold, matrix,
                 completedSweeps, finalMaxCorrelation, correlationTolerance);
     }
 
