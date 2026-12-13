@@ -54,11 +54,11 @@ class Qwen3OmniMoeTalkerSparseMoeBlockTest {
                         1, 0, 0, 1,
                         1, 0, 0, 1
                 }, backend, 2, 2, 2));
-        result.put(prefix + "shared_expert.gate_proj",
+        result.put(prefix + "shared_expert.gate_proj.weight",
                 TensorFactory.of(new float[]{1, 0, 0, 1}, backend, 2, 2));
-        result.put(prefix + "shared_expert.up_proj",
+        result.put(prefix + "shared_expert.up_proj.weight",
                 TensorFactory.of(new float[]{1, 0, 0, 1}, backend, 2, 2));
-        result.put(prefix + "shared_expert.down_proj",
+        result.put(prefix + "shared_expert.down_proj.weight",
                 TensorFactory.of(new float[]{1, 0, 0, 1}, backend, 2, 2));
         result.put(prefix + "shared_expert_gate.weight", TensorFactory.zeros(backend, 1, 2));
         return result;
