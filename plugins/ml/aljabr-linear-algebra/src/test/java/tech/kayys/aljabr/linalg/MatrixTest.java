@@ -23,6 +23,18 @@ class MatrixTest {
         assertEquals(1.0, matrix.get(0, 0));
     }
 
+    @Test void takesOwnershipOfInternalResultArraysWithoutChangingPublicCopyContract() {
+        double[][] owned = {{1.0, 2.0}, {3.0, 4.0}};
+        Matrix matrix = Matrix.fromOwnedArray(owned);
+        owned[0][0] = 99.0;
+        assertEquals(99.0, matrix.get(0, 0));
+
+        double[][] source = {{5.0, 6.0}};
+        Matrix copied = Matrix.of(source);
+        source[0][0] = 88.0;
+        assertEquals(5.0, copied.get(0, 0));
+    }
+
     @Test void rejectsRaggedNonFiniteAndNonconformingValues() {
         assertThrows(IllegalArgumentException.class, () -> Matrix.of(new double[][]{{Double.NaN}}));
         assertThrows(IllegalArgumentException.class, () -> Vector.of(Double.POSITIVE_INFINITY));
