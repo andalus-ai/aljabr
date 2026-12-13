@@ -4,6 +4,7 @@ import java.util.SplittableRandom;
 import java.util.concurrent.TimeUnit;
 
 import org.openjdk.jmh.annotations.Benchmark;
+import org.openjdk.jmh.annotations.AuxCounters;
 import org.openjdk.jmh.annotations.BenchmarkMode;
 import org.openjdk.jmh.annotations.Fork;
 import org.openjdk.jmh.annotations.Level;
@@ -156,6 +157,36 @@ public class SingularValueDecompositionBenchmark {
     @Benchmark
     public void factor(Blackhole blackhole) {
         blackhole.consume(SingularValueDecomposition.factor(matrix));
+    }
+
+    /**
+     * Diagnostic companion to {@link #factor(Blackhole)}. The auxiliary
+     * counters expose average Jacobi sweep and final-correlation behavior
+     * without changing the production decomposition API or the primary
+     * throughput benchmark.
+     */
+    @Benchmark
+    public void factorWithDiagnostics(FactorizationCounters counters, Blackhole blackhole) {
+        SingularValueDecomposition result = SingularValueDecomposition.factor(matrix);
+        counters.factorizations++;
+        counters.sweeps += result.sweeps();
+        counters.finalMaxCorrelation += result.finalMaxCorrelation();
+        blackhole.consume(result);
+    }
+
+    @State(Scope.Thread)
+    @AuxCounters(AuxCounters.Type.EVENTS)
+    public static class FactorizationCounters {
+        public long factorizations;
+        public long sweeps;
+        public double finalMaxCorrelation;
+
+        @Setup(Level.Iteration)
+        public void reset() {
+            factorizations = 0;
+            sweeps = 0;
+            finalMaxCorrelation = 0.0;
+        }
     }
 
     /** Measures the public multi-RHS least-squares API on a precomputed factorization. */
