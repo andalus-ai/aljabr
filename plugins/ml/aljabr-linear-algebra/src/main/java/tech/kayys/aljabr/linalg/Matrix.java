@@ -16,9 +16,38 @@ public final class Matrix {
         this.rows = rows;
         this.columns = columns;
         this.values = values;
-        for (int row = 0; row < rows; row++)
-            for (int column = 0; column < columns; column++)
-                NumericalChecks.requireFinite(values[row][column], "matrix[" + row + "][" + column + "]");
+        for (int row = 0; row < rows; row++) {
+            for (int column = 0; column < columns; column++) {
+                double value = values[row][column];
+                if (!Double.isFinite(value)) {
+                    throw new IllegalArgumentException(
+                            "matrix[" + row + "][" + column + "] must be finite, but was " + value);
+                }
+            }
+        }
+    }
+
+    /**
+     * Creates a matrix by taking ownership of an exclusively owned array.
+     *
+     * <p>The caller must not retain or mutate the supplied array after this
+     * method returns. Unlike {@link #of(double[][])}, this method does not
+     * make a defensive copy and is intended for package-internal algorithms
+     * that have just allocated their result storage.</p>
+     */
+    static Matrix fromOwnedArray(double[][] values) {
+        Objects.requireNonNull(values, "values");
+        if (values.length == 0) throw new IllegalArgumentException("matrix must have at least one row");
+        Objects.requireNonNull(values[0], "row 0");
+        int columns = values[0].length;
+        if (columns == 0) throw new IllegalArgumentException("matrix must have at least one column");
+        for (int row = 1; row < values.length; row++) {
+            Objects.requireNonNull(values[row], "row " + row);
+            if (values[row].length != columns) {
+                throw new IllegalArgumentException("matrix rows must have equal length");
+            }
+        }
+        return new Matrix(values, values.length, columns);
     }
 
     public static Matrix of(double[][] values) {
