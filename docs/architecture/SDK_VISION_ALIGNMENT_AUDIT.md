@@ -624,3 +624,112 @@ A handoff is complete when the consumer has acknowledged the artifact or recorde
 7. Validate the CPU slice before authorizing broader provider or graph migrations.
 
 **Handoff status:** this matrix is ready for team use. It does not mean reports have been submitted, decisions accepted, teams assigned or implementation started.
+
+
+## 10. Repository readiness and execution baseline
+
+**Audit date:** 2026-12-14  
+**Inspected branch:** `main`  
+**Inspected commit:** `9eced8c6fcaf2205049043ad8db23807edc13d17`  
+**Method:** read-only inspection of repository guidance, Gradle wrapper/properties, root Gradle build, settings and the primary CPU/core/Metal GitHub Actions workflows. No checkout, local Gradle invocation, build, test, benchmark or workflow dispatch was performed.
+
+### 10.1 Confirmed baseline
+
+| Area | Observed state | Implication for workstream execution |
+|---|---|---|
+| Default branch | `main`; latest inspected commit is the handoff-matrix documentation commit above | Use this exact commit as the initial audit baseline; record a newer commit if the branch advances before work starts |
+| Branch protection | GitHub reports branch protection disabled for `main` | Do not assume required checks or review gates enforce the architecture process; maintainers should decide whether to enable protection and required checks before implementation PRs |
+| Gradle wrapper | Gradle `9.4.0` in `gradle/wrapper/gradle-wrapper.properties` | Use `./gradlew`; do not rely on a locally installed Gradle version |
+| Root Java toolchain | `JavaLanguageVersion.of(25)` in root `build.gradle.kts` | The repository's configured toolchain remains JDK 25, not JDK 28 |
+| Default feature selection | `gradle.properties` sets CPU and Metal backend names; training is disabled; optional providers/integrations are gated in settings | Audit the actual default project graph before adding flags; optional modules must be tested explicitly |
+| Main CI | `.github/workflows/ci.yml` sets up Temurin 25; compiles linear-algebra JMH sources, tests numerics/linear algebra/signal, then runs the default CPU-oriented `test` lifecycle excluding the Metal backend test task | This is the broad default CI baseline; it is not evidence that every optional provider or integration is validated |
+| Core CI | `.github/workflows/aljabr-core-ci.yml` uses Temurin 25 and has separate tensor+CPU and off-heap/legacy-memory jobs | Useful focused checks for memory work; note the explicit optional-store flags in the memory job |
+| Metal CI | `.github/workflows/metal-ci.yml` uses `macos-15`, verifies Apple Silicon and Xcode, compiles the Objective-C bridge, then runs Metal and GGUF tests | Metal validation is a separate platform-specific lane, not part of the Linux CPU baseline |
+| Kotlin/JDK 28 | A prior local build observation reported Kotlin falling back from target 28 to JVM target 25 | Treat JDK 28 readiness as unresolved until the Kotlin Gradle plugin/compiler and all relevant build plugins support the desired target |
+
+### 10.2 JDK 28 decision: target policy versus current build reality
+
+The architectural intention to adopt JDK 28 must not be confused with the current repository configuration. The inspected root build explicitly configures Java 25, and the primary CI workflows install Java 25. The previous Kotlin target warning is an additional compatibility signal.
+
+For now:
+
+1. Keep the repository's verified build baseline at JDK 25 while the teams perform source audits and contract design.
+2. Do not silently change the root toolchain or CI matrix to 28 as part of the execution-architecture refactor.
+3. Create a separate toolchain-readiness task to verify the exact Gradle wrapper, Kotlin Gradle plugin/compiler, annotation processors, test tooling, publishing plugins and native/FFM build paths against JDK 28.
+4. Decide whether JDK 28 is the minimum supported toolchain, an optional toolchain, or a development-only target. State that policy explicitly.
+5. Once compatibility is demonstrated, update toolchain configuration, CI and contributor docs together; keep preview/incubator/native-access flags scoped to the modules that need them.
+
+The target JDK decision should be coordinated with the repository maintainers; execution-contract teams should not each independently change compiler targets.
+
+### 10.3 Reproducible starting commands
+
+These commands are derived from the inspected workflow and module paths. They are proposed starting points for a clean checkout, not commands executed during this audit.
+
+**Record environment and repository state first:**
+
+```bash
+git status --short --branch
+git rev-parse HEAD
+java -version
+./gradlew --version
+```
+
+**Focused numerical baseline (mirrors the primary CI stage):**
+
+```bash
+./gradlew --no-daemon --stacktrace \
+  :plugins:ml:aljabr-numerics:test \
+  :plugins:ml:aljabr-linear-algebra:test \
+  :plugins:ml:aljabr-signal:test
+```
+
+**Tensor and CPU backend baseline (mirrors Core CI):**
+
+```bash
+./gradlew --no-daemon --stacktrace \
+  :plugins:ml:aljabr-tensor:test \
+  :backend:cpu:aljabr-backend-cpu:test
+```
+
+**Memory-provider baseline (explicitly opts in to both providers used by Core CI):**
+
+```bash
+./gradlew --no-daemon --stacktrace \
+  -PwithOffHeapStore=true -PwithHelixDb=true \
+  :core:aljabr-offheap:test \
+  :core:aljabr-helixdb:test
+```
+
+**Default broad CI lifecycle (mirrors the main CI test invocation):**
+
+```bash
+./gradlew --no-daemon --stacktrace --warning-mode all \
+  test -x :backend:metal:aljabr-backend-metal:test
+```
+
+For a team report, record the exact command, exit code, JDK vendor/version, Gradle wrapper version, OS/architecture, commit SHA and any required Gradle properties. A successful focused task does not imply that the full repository build passes.
+
+### 10.4 Team start checklist
+
+Before a team begins:
+- [ ] Confirm the worktree is clean or list pre-existing local changes; do not overwrite another team's work.
+- [ ] Record the actual base commit and branch.
+- [ ] Use the checked-in Gradle wrapper and report the Java runtime/toolchain selected by Gradle.
+- [ ] Run only the focused baseline relevant to the team's scope; capture failures without broad unrelated cleanup.
+- [ ] Confirm the relevant optional modules and flags from `settings.gradle.kts`.
+- [ ] Read the current `AGENTS.md`, Sections 6–10 of this audit and the shared team brief.
+- [ ] Create the assigned workstream report using the agreed path; include source paths, consumers and exact evidence.
+- [ ] Do not change shared public contracts, JDK targets or root build conventions without coordinator agreement.
+
+### 10.5 Coordinator readiness gates
+
+Before implementation assignments are issued, the coordinator should confirm:
+
+1. **Baseline pinned:** all teams know the same base commit or explicitly record why they use a newer one.
+2. **Build reality recorded:** JDK 25 is the current configured baseline; JDK 28 is a separate compatibility decision.
+3. **Focused checks understood:** teams know the relevant CI lane and optional feature flags for their scope.
+4. **Review enforcement understood:** branch protection is currently disabled; maintainers decide the review/check policy rather than assuming it exists.
+5. **Ownership assigned:** one accountable owner per workstream and one owner per shared public contract.
+6. **Reports coordinated:** report paths and handoff expectations are known before parallel work starts.
+
+**Readiness status:** repository configuration and CI workflows have been inspected, but no build/test was run and no team readiness has been demonstrated. The six audits can begin from the pinned source baseline. Cross-cutting implementation should wait for the contract gates in Sections 8–9. JDK 28 adoption remains a separate toolchain-readiness decision.
