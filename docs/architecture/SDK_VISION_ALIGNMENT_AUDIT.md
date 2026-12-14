@@ -852,3 +852,139 @@ Workstream G is complete when maintainers can answer, with reproducible evidence
 
 **Validation status:** this section is a delegation brief only. No JDK 28 build, Kotlin reproduction, Gradle task, test, publication or native/FFM validation was executed while preparing it.
 
+## 12. Unified workstream tracker and reporting protocol
+
+**Purpose:** give the architecture coordinator one consistent view of all seven audit workstreams while preserving independent execution. This section is a tracking template and operating protocol; it is not evidence that teams have been assigned or that reports, builds or implementation work have started.
+
+### 12.1 Workstream register
+
+Use this table as the single summary index. Update it when an owner accepts the assignment, a report is submitted, a blocker appears or a gate is passed. Link the report and relevant PR/ADR rather than copying detailed findings into this table.
+
+| ID | Workstream | Report path | Primary handoffs | Initial state |
+|---|---|---|---|---|
+| A | Execution runtime | `docs/architecture/workstreams/WORKSTREAM-A-RUNTIME.md` | B, C, D, F | Brief ready; owner/report pending |
+| B | Backend contract and kernel dispatch | `docs/architecture/workstreams/WORKSTREAM-B-BACKEND.md` | A, C, D, E, F | Brief ready; owner/report pending |
+| C | Graph and execution planning | `docs/architecture/workstreams/WORKSTREAM-C-GRAPH.md` | A, B, D, F | Brief ready; owner/report pending |
+| D | Asynchronous execution and synchronization | `docs/architecture/workstreams/WORKSTREAM-D-ASYNC.md` | A, B, C, E, F | Brief ready; owner/report pending |
+| E | Memory ownership and migration | `docs/architecture/workstreams/WORKSTREAM-E-MEMORY.md` | A, B, D, F | Brief ready; owner/report pending |
+| F | Tests, benchmarks and observability | `docs/architecture/workstreams/WORKSTREAM-F-QUALITY.md` | A, B, C, D, E | Brief ready; owner/report pending |
+| G | JDK 28 toolchain readiness | `docs/architecture/workstreams/WORKSTREAM-G-JDK28-TOOLCHAIN.md` | All teams; coordinator/maintainers | Brief ready; owner/report pending |
+
+**Owner:** TBD for every workstream until a maintainer explicitly assigns and the assignee accepts it.  
+**Baseline:** record the actual inspected commit in each report; use the repository baseline in Section 10 only if it is still the commit being inspected.
+
+### 12.2 Shared status vocabulary
+
+Use exactly one primary status per workstream:
+
+| Status | Meaning | Evidence required to advance |
+|---|---|---|
+| Ready | Scope and brief are prepared; assignment may be made | Brief exists and boundaries are understood |
+| Assigned | An accountable owner has accepted the work | Owner and target branch/base commit recorded |
+| In progress | Audit or approved bounded task is actively underway | Report contains dated progress and inspected evidence |
+| Review | Deliverable is submitted for coordinator/consumer review | Report/PR link and explicit review request |
+| Blocked | Work cannot proceed on a named dependency | Blocker, impact, responsible resolver and unblocking condition recorded |
+| Accepted | Audit deliverable or decision is accepted | Coordinator/required consumers acknowledge it; open conditions recorded |
+| Complete | Workstream's defined exit criteria are satisfied | Acceptance evidence, tests where required and remaining limitations recorded |
+| Deferred | Maintainers intentionally postpone the work | Reason, owner of revisit and trigger/date recorded |
+
+Do not use “complete” to mean merely that a report file exists. Keep implementation, test, validation and optimization status separate. A proposal is not an accepted decision; a passing unit test is not cross-backend validation.
+
+### 12.3 Required report header and progress record
+
+Every workstream report starts with this compact metadata block:
+
+```markdown
+# Workstream <ID> — <Title>
+
+- Status: Ready / Assigned / In progress / Review / Blocked / Accepted / Complete / Deferred
+- Owner:
+- Reviewers / consumers:
+- Inspected repository:
+- Inspected branch:
+- Inspected commit:
+- Report updated:
+- Related PRs:
+- Related ADRs:
+- Blocking dependencies:
+- Next concrete deliverable:
+```
+
+For each meaningful update, append a dated record:
+
+```markdown
+### Progress — YYYY-MM-DD
+
+- Status:
+- Inspected areas / source paths:
+- Confirmed findings:
+- Hypotheses still requiring validation:
+- Tests / commands actually run and results:
+- Decisions requested:
+- Handoffs sent / received:
+- Blockers and who can resolve them:
+- Next action and expected artifact:
+```
+
+Reports should be append/update-in-place, not a sequence of near-duplicate documents. Keep source evidence and detailed analysis in the report; keep the tracker concise.
+
+### 12.4 Cross-workstream blocker and handoff log
+
+The coordinator maintains a short log here or in the relevant report. Every blocker must be actionable; “waiting for another team” is insufficient without naming the exact artifact or decision required.
+
+| Date | From → To | Required artifact / decision | Impact if delayed | Owner to resolve | State |
+|---|---|---|---|---|---|
+| TBD | E → D | Ownership vocabulary and storage lifetime map | Delays in-flight resource-lifetime proposal | TBD | Not yet raised |
+| TBD | D → B | Submission/completion and in-flight retention requirements | Delays backend execution contract | TBD | Not yet raised |
+| TBD | B → C/A | Provider capabilities and submission contract proposal | Delays graph/runtime integration proposals | TBD | Not yet raised |
+| TBD | C → B/A | Graph dependency and materialization semantics | Delays aligned graph/runtime design | TBD | Not yet raised |
+| TBD | F → all | Independent reference and conformance acceptance matrix | Delays validation gate definition | TBD | Not yet raised |
+| TBD | G → coordinator/maintainers | JDK compatibility matrix and supported-toolchain recommendation | Blocks JDK 28 baseline/toolchain changes, not A–F source audits | TBD | Not yet raised |
+
+These rows describe expected handoffs, not completed handoffs or currently active blockers. Replace “TBD / Not yet raised” only when an actual assignment or handoff exists.
+
+### 12.5 Coordinator review cadence and decision rules
+
+At each coordination review, cover only:
+
+1. **Status changes:** what moved since the previous review, with links to evidence.
+2. **New findings:** confirmed behavior versus hypotheses; severity and affected public contracts.
+3. **Handoffs:** what was delivered, who acknowledged it and what remains unresolved.
+4. **Blockers:** one named resolver and a specific unblocking condition for each.
+5. **Decision requests:** options, trade-offs, compatibility impact and required reviewers.
+6. **Next bounded increment:** the smallest useful deliverable that can proceed without assuming unsettled contracts.
+
+Record architecture decisions using the ADR process in Section 8. The coordinator should not resolve technical disagreements by editing a shared API unilaterally; obtain evidence from affected workstreams and name the contract owner.
+
+### 12.6 Readiness dashboard and implementation authorization
+
+The coordinator should maintain the following gate view. A gate is passed only when its evidence is linked and reviewed.
+
+| Gate | Required evidence | Current state |
+|---|---|---|
+| G0 — Audit assignments accepted | Named owners, common base commit and report locations for A–G | Pending |
+| G1 — Audit reports reviewed | Source-backed reports from A–G; findings and gaps classified | Pending |
+| G2 — Ownership and async lifetime aligned | Joint E+D proposal and accepted decision/ADR | Pending |
+| G3 — Backend contract aligned | B proposal incorporates accepted E+D constraints | Pending |
+| G4 — Graph/runtime aligned | C and A proposals consume the agreed backend/lifecycle contracts | Pending |
+| G5 — CPU vertical slice authorized | Narrow scope, implementation owner, F acceptance tests and rollback plan approved | Pending |
+| G6 — CPU vertical slice validated | Exact commands/results, lifecycle/failure tests and reproducible performance baseline | Pending |
+| G7 — Broader migration authorized | Provider-by-provider conformance and incremental migration plan approved | Pending |
+| G-JDK — JDK policy accepted | G evidence reviewed; maintainers accept minimum/tested JDK and preview-feature policy | Pending |
+
+G-JDK is an independent policy gate. It does not need to be passed before A–F complete their source audits or prepare contract proposals. It must be passed before changing the repository's required JDK baseline or coordinating shared Java/Kotlin/Gradle/CI target changes.
+
+**Implementation rule:** audit acceptance does not automatically authorize implementation. The coordinator records the specific gate passed, the bounded implementation scope, accountable owner, reviewers, tests and compatibility/rollback plan before shared-contract or broad migration work begins.
+
+### 12.7 Initial tracker snapshot
+
+At the time this section is added:
+
+- Seven workstream briefs exist in this document (A–F in Section 7 and G in Section 11).
+- No team owner or reviewer is recorded as assigned by this tracker.
+- No workstream report is represented here as submitted or accepted.
+- The repository baseline and CI configuration are documented in Section 10; no new build or test execution is claimed.
+- All implementation gates remain pending until evidence is submitted and reviewed.
+
+This snapshot must be updated from actual team reports and maintainer decisions; do not infer progress from the existence of this planning document.
+
