@@ -1,0 +1,249 @@
+# CPU-First Vertical Slice: Storage Ownership Through Execution Completion
+
+- **Status:** Proposed implementation specification — gated on ADR-001 review and acceptance
+- **Date:** 2026-12-14
+- **Decision owner:** Architecture coordinator
+- **Required contributors:** Workstreams E (memory), D (async execution), B (backend), F (quality)
+- **Consulted contributors:** C (graph), A (runtime)
+- **Related decision:** [ADR-001 — Memory Ownership and Execution Lifetime](ADR-001-memory-ownership-and-execution-lifetime.md)
+- **Related plan:** [SDK Vision Alignment Audit, Section 6](../SDK_VISION_ALIGNMENT_AUDIT.md#6-execution-architecture-and-multi-team-work-plan)
+
+## 1. Purpose
+
+Prove one complete and narrow lifecycle through Aljabr:
+
+**allocate storage → create tensor handles → submit one operation → retain resources → execute → observe completion → release resources exactly once.**
+
+The first production integration should use the CPU reference backend and the canonical storage/allocation path selected by Workstream E. The tests must also exercise a deterministically delayed completion so they can prove that closing caller-owned tensor handles does not reclaim memory still used by accepted work.
+
+A synchronous CPU call alone cannot prove the in-flight lifetime guarantee: if the operation completes before the call returns, there is no interval in which the caller can close its handles while work is still pending. Therefore this specification requires both:
+- a real CPU-backend integration test for normal synchronous behavior; and
+- a test-only controllable execution fixture that holds accepted work pending while the same ownership/lease mechanism is exercised.
+
+The controllable fixture is a lifecycle test tool, not a new production backend or public scheduler.
+
+## 2. Gate before implementation
+
+Do not begin shared-contract implementation until:
+
+1. ADR-001 has been reviewed by D and E and accepted by the architecture coordinator, possibly with explicit conditions.
+2. E has identified the canonical storage retain/release path and documented which current APIs are owners, borrows, retained views and copies.
+3. D has identified the submission acceptance point and terminal completion semantics.
+4. B has confirmed that the proposed execution-lifetime hook can be implemented by backend providers without depending on CPU-specific internals.
+5. F has reviewed the proposed test matrix and confirmed that the critical lifetime cases can be tested deterministically.
+
+If ADR-001 is revised, update this specification before implementation. Do not infer a concrete API name from this document.
+
+## 3. Scope of the first slice
+
+### Included
+
+- One canonical storage allocation route, chosen from the audited `TensorAllocator` / `TensorStorage` implementation.
+- One small tensor operation supported by the CPU reference backend.
+- A bounded input/output set: preferably two read inputs and one written output, if the existing API supports this without adding new abstractions.
+- Explicit retention of every storage resource the operation can access.
+- A clear distinction between submission rejection and accepted work.
+- Synchronous completion through the real CPU backend.
+- Deterministically delayed completion through a test-only fixture.
+- Exactly-once release and failure cleanup.
+- Tests for caller close while work is pending.
+- A retained-view case if current public APIs already support it cleanly.
+
+### Excluded
+
+- Rewriting `ComputeBackend` or decomposing its entire operation surface.
+- Migrating every CPU kernel, allocator, buffer pool or backend.
+- Removing `CpuBuffer`, `Buffer`, `OffHeapBufferPool`, `LockFreeBufferPool` or `InferenceSession`.
+- Implementing GPU queues, Metal/CUDA/Vulkan/OpenCL integration or device transfers.
+- A general-purpose task scheduler, universal async framework or plugin registry.
+- Graph fusion, graph scheduling or full lazy execution integration.
+- Concurrent mutation guarantees for aliased tensors.
+- Changing the JDK baseline or introducing preview APIs.
+- Performance optimization beyond measuring that the slice has no unexpected material regression.
+
+The first slice should validate a contract, not become a vehicle for unrelated cleanup.
+
+## 4. Proposed execution scenario
+
+Choose the smallest existing CPU operation that:
+- reads at least one input tensor;
+- writes a distinct output tensor;
+- uses the canonical tensor storage path;
+- has deterministic expected values;
+- does not require model loading, inference sessions or a large graph stack.
+
+A simple elementwise operation is preferred if the existing public API and CPU backend support it. Otherwise choose an equally small copy or arithmetic operation and document why.
+
+Conceptual flow:
+
+```text
+TensorAllocator allocates input/output storage
+        |
+TensorFactory (or existing public construction API) creates handles
+        |
+caller submits operation to backend
+        |
+submission path obtains execution leases for all accessed storage
+        |
+backend accepts operation
+        |
+operation executes (inline on CPU or held pending in test fixture)
+        |
+terminal completion is observed
+        |
+execution releases each lease exactly once
+        |
+caller-owned handles may close independently
+        |
+storage is reclaimed only after the final owner/view/execution lease ends
+```
+
+The exact order of caller close and operation completion must be varied in tests.
+
+## 5. Contract behavior to implement
+
+These are required observable behaviors, not prescribed class or method names.
+
+### 5.1 Before acceptance
+
+- The submission path identifies every storage resource the operation may access: inputs, output, scratch, staging or other buffers where applicable.
+- It acquires the required execution retention before accepted work can access those resources.
+- If validation or submission fails before acceptance, provisional retention is released and caller ownership remains unchanged.
+- A partially acquired resource set is rolled back safely if a later acquisition fails.
+- No accepted work is reported when the backend did not accept it.
+
+### 5.2 After acceptance
+
+- The accepted operation is responsible for retaining its resources until it can no longer access them.
+- Closing an input/output tensor handle after acceptance does not invalidate storage used by the operation.
+- Completion has one terminal outcome: success, failure or confirmed cancellation/termination.
+- Every execution retention is released exactly once after the terminal condition is safe.
+- If cleanup itself fails, the original operation failure remains observable and cleanup failure is retained as secondary diagnostic information.
+
+### 5.3 Synchronous CPU behavior
+
+- The CPU backend follows the same resource-retention contract.
+- It may complete inline before the submission call returns.
+- On return, the caller can observe the operation's documented completion semantics and output visibility.
+- No unnecessary background thread, queue or public future is introduced solely to make CPU execution look asynchronous.
+
+### 5.4 Delayed test-fixture behavior
+
+- The fixture accepts an operation and holds it pending under explicit test control.
+- The test closes caller handles while the operation remains pending.
+- The fixture can then execute or terminate the operation and signal terminal completion.
+- The test can inspect storage lifecycle counters or a test-only allocation tracker to prove storage was not reclaimed while pending and was reclaimed after the last reference was released.
+- The fixture uses the same production retention/release path as the CPU backend. It must not simulate safety by keeping unrelated extra references alive in the test.
+- Use deterministic latches/barriers or explicit gates; do not use sleeps or timing assumptions.
+
+The fixture should be minimal and test-only. If the existing architecture cannot expose a safe seam for this fixture, D and E must explain the limitation and propose the smallest seam before adding one.
+
+## 6. Required test matrix
+
+F must turn this into concrete tests using existing project conventions. The following behaviors are the minimum acceptance set.
+
+| Case | Setup / action | Required result |
+|---|---|---|
+| CPU synchronous success | Allocate, construct, execute the selected operation | Correct output; operation completes according to CPU contract; all execution retention released |
+| Pending work, caller closes handles | Accept delayed work, close caller input/output handles while pending | Storage remains valid and is not reclaimed before terminal completion |
+| Pending work completes | Release the fixture gate and complete operation | Execution retention released exactly once; storage reclaimed only after all owners/views are closed |
+| Reject before acceptance | Force validation/submission rejection | No accepted operation; provisional retention released; caller handles remain valid |
+| Failure after acceptance | Accept, then fail execution | Failure observable; retention released exactly once after work is known to have stopped |
+| Cancellation requested | Request cancellation while fixture still holds work | No early release while work may still access storage |
+| Cancellation confirmed | Fixture confirms termination | Terminal cancellation observable; retention released exactly once |
+| Retained view | Create a supported retained view, close parent handle | View remains valid; final release occurs only after view and execution retention end |
+| Multiple resources | Operation uses multiple input/output resources | Every resource remains valid until terminal completion; no partial-release leak |
+| Repeated close/release | Exercise documented idempotency/invalid-close semantics | No double free, underflow or silent leak |
+| Concurrent retain/close | Race retain against owner close where API promises this is safe | Outcome follows documented atomicity contract; no use-after-free |
+| Shutdown with pending work | Close/stop the test execution scope while work is pending | Defined terminal policy; no reclamation while work may still access storage |
+
+Do not mark a case passed if the relevant API does not promise that behavior. First resolve the contract and record the decision.
+
+## 7. Instrumentation and evidence
+
+Prefer existing test fixtures and diagnostics. Add narrowly scoped test instrumentation only if current code cannot prove lifecycle behavior.
+
+Evidence should include:
+- storage identity and allocation/reclamation counts in tests, without exposing raw memory addresses as a public API;
+- lease acquisition/release counts or equivalent test-visible accounting;
+- operation acceptance and terminal outcome;
+- exact test names and commands;
+- assertions that no lease is released before terminal completion and none remains afterward;
+- failure-path evidence, not only happy-path counters.
+
+Instrumentation must not add production hot-path overhead beyond what the accepted contract requires. Avoid logging tensor contents or large payloads.
+
+## 8. Ownership and implementation boundaries
+
+| Concern | Primary owner | Review |
+|---|---|---|
+| Canonical storage API and atomic retain/release behavior | E | D, F |
+| Execution lease acquisition/release at submission/completion | D | E, B |
+| CPU operation integration | B | D, E |
+| Deterministic delayed test fixture and lifecycle tests | F, with D/E support | B |
+| Graph follow-up implications | C | D, E |
+| Runtime shutdown follow-up implications | A | D |
+| Shared contract and sequencing decisions | Architecture coordinator | A–G as relevant |
+
+Avoid placing queue/future/completion types in the storage package merely to solve execution lifetime. Equally, do not let the execution layer bypass the storage contract with backend-specific raw-memory ownership.
+
+## 9. Suggested implementation increments
+
+Each increment should be a small reviewable PR or a clearly isolated commit series. The coordinator may adjust the order after D/E report their findings.
+
+1. **Contract mapping:** annotate the chosen real call path with ownership and submission/completion transitions. No production code changes.
+2. **Storage retention seam:** ensure the chosen storage path can safely retain and release an execution-owned reference. Add focused unit tests for concurrent close/retain and retained views only where promised.
+3. **Submission integration:** connect one CPU operation to acquire execution retention before acceptance and release it on every terminal path.
+4. **Deterministic fixture:** add a test-only delayed execution fixture using the same retention mechanism.
+5. **Lifecycle tests:** implement the required cases for the chosen operation and storage provider.
+6. **CPU correctness regression:** run existing relevant tensor and CPU backend tests; verify numerical output and existing API behavior.
+7. **Review and record:** update ADR-001 with the final contract, link test evidence, and record any deferred cases before expanding to more operations.
+
+Do not combine legacy pool removal, broad interface splitting or unrelated kernel refactoring with these increments.
+
+## 10. Exit criteria for the vertical slice
+
+The slice is ready for coordinator acceptance only when:
+
+- [ ] ADR-001 is accepted or its accepted conditions are explicitly reflected here.
+- [ ] The selected production path uses the agreed canonical storage allocator and lifetime contract.
+- [ ] One real CPU backend operation executes correctly with no regression in existing behavior.
+- [ ] The delayed fixture exercises the same retention/release mechanism as production integration.
+- [ ] Caller close during pending work cannot reclaim resources still in use.
+- [ ] Pre-acceptance rejection releases provisional retention.
+- [ ] Accepted success, failure and confirmed cancellation release retention exactly once.
+- [ ] Shutdown behavior for the fixture is explicit and tested.
+- [ ] F can run the lifecycle tests deterministically without sleeps.
+- [ ] Existing relevant tensor and CPU backend tests pass, with exact commands/results recorded.
+- [ ] The PR documents compatibility impact, rollback path and deferred work.
+- [ ] No unrelated legacy API removal or broad architecture rewrite is included.
+
+A green test suite is necessary but not sufficient: reviewers must confirm that the test fixture exercises the same retention path as production.
+
+## 11. After acceptance: expansion plan
+
+Only after the CPU slice is accepted should the coordinator authorize expansion:
+
+1. Apply the same lifecycle contract to additional CPU operations by category.
+2. Validate graph/lazy materialization and intermediate retention with C.
+3. Validate actual asynchronous/native/device submission and completion with one device backend (Metal is a candidate if its CI/hardware environment is available).
+4. Add transfer/staging resource retention and host-visibility tests.
+5. Reconcile remaining legacy allocation/pool paths based on E's consumer inventory.
+6. Add cross-backend conformance coverage and performance measurements.
+7. Revisit broader `ComputeBackend` decomposition only with B's evidence and actual migration pressure.
+
+No device backend should be declared compliant solely because the CPU fixture passes. Device completion and visibility must be validated on that backend.
+
+## 12. Current status and next action
+
+**Proposed; not approved for implementation.** This document does not claim that the selected operation, test seam or canonical allocator has been finalized, nor that any code or tests have been changed or run.
+
+The immediate task is for E, D, B and F to review Sections 2–8 and return:
+- accepted requirements;
+- requirements needing refinement;
+- current API/call-path blockers;
+- the proposed first CPU operation and storage provider;
+- a minimal implementation/test change list;
+- evidence needed for acceptance.
+
+The coordinator should authorize the first code change only after that review and ADR-001 acceptance.
