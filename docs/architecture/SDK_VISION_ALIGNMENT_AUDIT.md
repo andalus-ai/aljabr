@@ -341,3 +341,120 @@ The architecture coordinator should:
 7. Keep the audit status explicit: proposed, implemented, tested, validated and optimized are different states.
 
 **Delegation status:** briefs are ready to assign. No team has been assigned by this document, and no implementation work is implied.
+
+
+## 8. Architecture coordinator decision process and lightweight ADRs
+
+**Purpose:** turn the six independent audits into one coherent architecture without creating a heavyweight approval process. This section governs cross-workstream decisions; it does not replace normal code review.
+
+### 8.1 Coordinator responsibilities
+
+The coordinator is the single integrator for cross-cutting architecture, not the sole implementer or a bottleneck for isolated work.
+
+- Maintain the decision log and identify the current owner of each shared contract.
+- Ensure proposals are based on the same inspected base commit and current source.
+- Resolve overlaps between teams, especially memory ownership (E), asynchronous completion (D), backend contracts (B) and graph planning (C).
+- Keep Aljabr/AQLI/Tafkir boundaries explicit.
+- Approve only the smallest coherent next increment; defer unrelated cleanup.
+- Make unresolved assumptions and validation gaps visible.
+
+Each workstream still owns its domain analysis and implementation. A shared public API or SPI has one accountable owner, even when several teams contribute.
+
+### 8.2 Decision flow
+
+1. **Discover:** teams submit source-backed findings, consumers, tests and risks. No shared contract changes during this stage.
+2. **Frame:** coordinator writes a short problem statement and identifies affected contracts, owners and downstream consumers.
+3. **Compare:** affected teams provide compatible options, trade-offs, migration impact and evidence. Prefer reuse and the smallest change that resolves the demonstrated problem.
+4. **Decide:** record one outcome: **Accept**, **Accept with conditions**, **Experiment**, **Defer**, or **Reject**. State the rationale and consequences.
+5. **Implement:** assign one owner, a bounded scope, dependencies and acceptance tests. Shared-interface changes are coordinated rather than merged independently.
+6. **Validate:** record exact build/test/benchmark commands and outcomes. Update the decision status if evidence changes the conclusion.
+
+A decision may be made asynchronously in a focused review of the written proposals. Hold a joint review only when teams have incompatible assumptions or the decision changes a shared contract.
+
+### 8.3 Decision rules and escalation
+
+- **Evidence before abstraction:** do not add a new interface, registry, scheduler or lifecycle layer without a concrete use case and consumer map.
+- **One contract, one owner:** contributors may propose changes, but the named owner coordinates the canonical contract and compatibility.
+- **Upstream before downstream:** settle memory ownership and in-flight completion before backend and graph implementations depend on them.
+- **Preserve a working reference:** CPU behavior and independent correctness tests remain the baseline for execution changes.
+- **Compatibility is explicit:** every public API change states source/binary compatibility impact, deprecation window (if any), migration path and release boundary.
+- **Separate fact from proposal:** an ADR must not describe a proposed design as existing behavior or imply validation that has not happened.
+- **Escalate only real conflicts:** if two teams cannot agree, each records its preferred option and evidence; the coordinator makes or escalates the decision to the repository maintainers. Do not leave competing public contracts in parallel by default.
+
+### 8.4 Lightweight ADR lifecycle
+
+Use an ADR when a decision affects a public API/SPI, module boundary, ownership/lifecycle semantics, backend contract, execution model, compatibility policy or a cross-team dependency. Do not write an ADR for routine implementation details.
+
+Store decisions in `docs/architecture/decisions/` using a sortable name such as `0001-memory-ownership-and-completion.md`. Keep a short index at `docs/architecture/decisions/README.md` when the first ADR is accepted.
+
+Suggested statuses:
+- **Proposed** — under review; not implementation authority.
+- **Accepted** — chosen direction; implementation may proceed within stated conditions.
+- **Experimental** — approved only for a bounded prototype; not a stable public contract.
+- **Superseded** — replaced by a later ADR; link to the replacement.
+- **Rejected** — considered and explicitly not chosen; retain the rationale to prevent repeated debate.
+
+An ADR is not a proof of implementation. Track implementation and validation separately in the relevant workstream report or PR.
+
+### 8.5 Copy-ready ADR template
+
+Use this compact template; remove sections that genuinely do not apply, but retain the decision and validation status.
+
+```markdown
+# ADR-NNNN: <short decision title>
+
+- Status: Proposed
+- Date: YYYY-MM-DD
+- Decision owner: <team/person>
+- Contributors/reviewers: <teams>
+- Related workstreams: <A-F>
+- Supersedes / superseded by: <ADR, if applicable>
+
+## Context
+What concrete problem or constraint requires a decision? Cite inspected source paths,
+call sites, tests or build evidence. Separate confirmed facts from assumptions.
+
+## Decision drivers
+- <required behavior, safety, compatibility, portability, performance, DX, etc.>
+
+## Options considered
+1. <Option A> — benefits, costs and risks.
+2. <Option B> — benefits, costs and risks.
+3. <Keep current behavior / defer>, where meaningful.
+
+## Decision
+State the selected option precisely. Identify the contract owner and what is in/out
+of scope. Avoid describing future work as already implemented.
+
+## Consequences
+- Positive:
+- Negative / trade-offs:
+- Compatibility and migration:
+- Aljabr / AQLI / Tafkir ownership impact:
+- Dependencies on other decisions:
+
+## Implementation and acceptance
+- Owner:
+- Bounded implementation steps:
+- Required tests / conformance:
+- Required benchmarks or observability (if applicable):
+- Rollback or compatibility strategy:
+
+## Validation status
+- Not run / in progress / passed / failed:
+- Exact commands and environment:
+- Results and remaining gaps:
+```
+
+### 8.6 First decisions to bring forward
+
+Do not pre-judge these decisions before the audits. The first review should prepare, at minimum:
+
+1. **Memory ownership and in-flight lifetime (Teams E + D):** distinguish handle ownership, storage retention and operation completion; define cleanup on failure, cancellation and shutdown.
+2. **Backend submission and completion (Teams B + D):** define what submission returns, how completion/errors are observed, and how capabilities constrain dispatch.
+3. **Graph interaction with execution (Teams C + B + D):** define dependencies, materialization and failure propagation using the agreed execution semantics.
+4. **Runtime boundary (Team A, reviewed with B):** decide what provider lifecycle belongs in Aljabr and what serving/request orchestration remains in AQLI.
+
+These are candidate decision topics, not decisions already made. The coordinator should create an ADR only after the relevant evidence and options are available.
+
+**Process acceptance:** a decision is ready when its owner, scope, rationale, compatibility impact, dependencies and acceptance evidence are clear. Keep the process lightweight: one short ADR per meaningful cross-cutting decision, not one document per code change.
