@@ -220,3 +220,124 @@ Before integration, require:
 5. Only then decide whether `ComputeBackend` needs decomposition and which graph/runtime abstractions are justified.
 
 **Validation status:** source inspection only for this addendum. No Gradle build, test suite, benchmark or hardware validation was run as part of this documentation update.
+
+
+## 7. Copy-ready team briefs
+
+Use the following briefs to delegate the initial audit. These are deliberately audit-first: teams should not start broad refactors or change shared public contracts during this pass.
+
+### Shared instructions for every team
+
+> Work in the existing `andalus-ai/aljabr` repository. Inspect the current default branch and actual Gradle project/source layout before relying on this document; this audit is a guide, not a substitute for source evidence.
+>
+> For this assignment, perform a source-backed audit first. Do not make broad production-code changes, delete/deprecate APIs, relocate modules or independently redesign shared public contracts. Trace important types to their callers, implementations, tests and build dependencies. Distinguish confirmed facts, likely risks and unverified hypotheses.
+>
+> Reuse existing contracts where possible. Do not introduce a universal plugin framework, scheduler, execution framework or abstraction solely for architectural neatness. Keep Aljabr independent of AQLI serving and Tafkir workflow orchestration. Preserve the CPU/reference implementation as a correctness baseline.
+>
+> Submit one focused report at `docs/architecture/workstreams/WORKSTREAM-<LETTER>-<SLUG>.md`. Include: (1) scope and inspected commit; (2) source paths and dependency/call-site map; (3) current behavior and lifecycle; (4) evidence-backed problems and severity; (5) target contract and explicit non-goals; (6) migration steps and compatibility risks; (7) tests and benchmarks needed; (8) dependencies on other teams; (9) tasks safe to parallelize versus tasks that must wait. Do not claim tests or benchmarks were run unless you actually ran them; record exact commands and results.
+>
+> Before proposing a shared API change, identify its consumers and coordinate with the architecture coordinator and the owner of the related upstream contract. Keep the PR limited to the audit report unless the coordinator explicitly approves a small isolated test/prototype.
+
+### Team A — Execution runtime audit
+
+**Objective:** Establish what owns compute-provider discovery, initialization, selection, runtime/session lifecycle and shutdown in Aljabr, and where the boundary with AQLI should sit.
+
+**Inspect:** Existing compute runtime/context/session types; provider registry and discovery; ServiceLoader and explicit registration; backend selection and fallback; initialization failures and partial cleanup; diagnostics; all direct consumers in Aljabr and downstream-facing APIs.
+
+**Answer these questions:**
+- Which runtime/session abstractions already exist, and which are actually used?
+- Does runtime lifecycle duplicate provider lifecycle or inference-serving lifecycle?
+- Who selects a provider, and can a caller explicitly request one for reproducibility?
+- Are rejected providers and fallback decisions observable?
+- What reusable compute lifecycle belongs in Aljabr, and what request/serving lifecycle belongs in AQLI?
+
+**Do not:** design AQLI request scheduling, deployment control planes or a new universal runtime framework.
+
+### Team B — Backend contract and kernel dispatch audit
+
+**Objective:** Determine the smallest coherent provider-neutral contract for backend capabilities, operation support and dispatch.
+
+**Inspect:** `ComputeBackend`, `aljabr-spi-compute`, CPU backend and kernel delegates, operation interfaces, capability descriptors, dispatch/fallback paths, device identity, allocation/copy responsibilities and backend tests.
+
+**Answer these questions:**
+- Which responsibilities are currently combined in `ComputeBackend`?
+- Are capability declarations precise enough for operation, dtype, shape, layout, precision, determinism, device and memory constraints?
+- How are unsupported operations handled? Is fallback explicit and semantically safe?
+- Which methods belong to compute submission, storage/allocation, host transfer or diagnostics?
+- Can an external backend implement the published contract without depending on Aljabr internals?
+
+**Do not:** split the interface or create new SPIs before producing a consumer map and coordinating with Teams D and E.
+
+### Team C — Graph and execution planning audit
+
+**Objective:** Map the current eager/lazy graph model and determine which planning responsibilities are general computation rather than neural-network-specific behavior.
+
+**Inspect:** `GraphExecutor`, `GraphNode`, `GraphOptimizer`, `LazyTensor`, `GraphMaterializationLease`, operation/backward-function registries, graph construction, materialization, fusion and graph-related tests.
+
+**Answer these questions:**
+- What triggers execution and materialization today?
+- How are dependencies, graph ownership, cached results and failure cleanup represented?
+- Which optimizations are implemented versus only represented by types or declarations?
+- Are graph semantics tied to NN/autograd, or can the graph represent general tensor/scientific computation?
+- What must the graph contract receive from backend submission and asynchronous completion?
+
+**Do not:** implement a new scheduler or graph compiler before Teams B and D have reviewed the execution/completion semantics.
+
+### Team D — Asynchronous execution and synchronization audit
+
+**Objective:** Define the missing or existing guarantees connecting operation submission, completion, synchronization and resource lifetime.
+
+**Inspect:** Async/future/queue APIs, backend command submission, native/FFM/GPU calls, host/device transfers, synchronization points, cancellation, exception propagation, shutdown and resource retain/release paths.
+
+**Answer these questions:**
+- Does a method return after submission or after completion? Is that distinction explicit?
+- What prevents storage from being released while an operation still uses it?
+- How are dependencies between operations and transfers represented?
+- What happens on partial submission failure, cancellation, device error and runtime shutdown?
+- What is the smallest provider-neutral completion abstraction needed, if any?
+
+**Do not:** assume reference counting alone protects in-flight operations; do not add a generic task framework without evidence from current providers.
+
+### Team E — Memory ownership and migration audit
+
+**Objective:** Establish one evidence-backed ownership and allocation model, including a safe migration path from legacy buffers.
+
+**Inspect:** `TensorStorage`, `TensorAllocator`, `HostAccessibleStorage`, `HostAccessibleStorageView`, `ArenaTensorStorage`, `ArenaTensorAllocator`, `CpuBuffer`, `Buffer`, `OffHeapBufferPool`, `LockFreeBufferPool`, `TensorFactory`, CPU output allocation and every relevant consumer. Inspect `InferenceSession` ownership and callers separately.
+
+**Answer these questions:**
+- Which allocation path is canonical in actual production call paths?
+- For each tensor/storage/view API, who owns, borrows, retains and releases the resource?
+- Are view/alias lifetimes safe when the source handle closes?
+- Do all pools track outstanding leases and close safely?
+- Which APIs are legacy, still required or unused—and what evidence supports that classification?
+- Which lifecycle belongs to generic compute, and which is inference-serving policy for AQLI?
+
+**Do not:** remove legacy classes or migrate every backend in one change. Coordinate the proposed ownership contract with Team D before implementation.
+
+### Team F — Tests, benchmarks and observability audit
+
+**Objective:** Provide an independent validation strategy for memory, execution, graph and provider contracts.
+
+**Inspect:** Existing tensor/backend tests and fixtures, conformance utilities, diagnostics, JMH benchmarks, concurrency tests and CI task wiring.
+
+**Answer these questions:**
+- Which ownership, aliasing, close, failure and concurrent-use behaviors are already tested?
+- Which tests use an independent numerical reference rather than comparing two paths that may share the same defect?
+- How can CPU and future device providers share capability-specific conformance tests?
+- Which measurements distinguish allocation, transfer, submission, synchronization and kernel time?
+- What diagnostics are needed to explain provider selection, fallback, copies and resource lifetime without exposing tensor contents or sensitive payloads?
+
+**Do not:** create benchmark claims from microbenchmarks alone or make hardware-specific tests mandatory for CPU-only consumers.
+
+### Coordinator checklist
+
+The architecture coordinator should:
+1. Assign one accountable owner to each team and record the inspected base commit.
+2. Ensure all teams use the shared instructions and report path convention.
+3. Collect audit reports before approving cross-cutting production changes.
+4. Resolve disagreements on ownership and execution semantics with a short decision record in the existing architecture documentation.
+5. Review the memory ownership and async completion proposals together; they are one coupled design problem.
+6. Approve a narrow CPU vertical-slice implementation only after those contracts are sufficiently clear.
+7. Keep the audit status explicit: proposed, implemented, tested, validated and optimized are different states.
+
+**Delegation status:** briefs are ready to assign. No team has been assigned by this document, and no implementation work is implied.
