@@ -733,3 +733,122 @@ Before implementation assignments are issued, the coordinator should confirm:
 6. **Reports coordinated:** report paths and handoff expectations are known before parallel work starts.
 
 **Readiness status:** repository configuration and CI workflows have been inspected, but no build/test was run and no team readiness has been demonstrated. The six audits can begin from the pinned source baseline. Cross-cutting implementation should wait for the contract gates in Sections 8–9. JDK 28 adoption remains a separate toolchain-readiness decision.
+
+## 11. Independent workstream G — JDK 28 toolchain readiness
+
+**Status:** ready for assignment as an independent audit. This workstream does not block Teams A–F from inspecting execution, backend, graph, memory, runtime or quality behavior. It does block changing JDK 28 into a required repository baseline until its evidence and policy decision are reviewed.
+
+### 11.1 Objective and scope
+
+Establish whether Aljabr can build, test, package and publish reliably with JDK 28, and determine the least disruptive supported-toolchain policy. The user's strategic direction is to target JDK 28 and use newer Java capabilities when they provide concrete value; repository configuration and toolchain compatibility must nevertheless be verified rather than assumed.
+
+Audit the complete build path, not only `JavaLanguageVersion`:
+
+1. **Java toolchain and compiler:** Gradle JVM versus Java toolchain, `sourceCompatibility`, `targetCompatibility`, `--release`, compiler options and preview-feature flags. Identify which settings are global and which are module-scoped.
+2. **Kotlin:** Kotlin Gradle plugin, Kotlin compiler and `jvmTarget` support. Reproduce and explain the previously observed fallback from requested target 28 to `JVM_25`; distinguish compiler target support from running Gradle on JDK 28.
+3. **Gradle:** wrapper 9.4.0 baseline, Gradle daemon/runtime compatibility, toolchain discovery/provisioning and any required Gradle upgrades.
+4. **Build plugins and processors:** annotation processors, code generators, Jandex, publishing/signing, test/reporting, formatting and static-analysis plugins. Record exact versions and compatibility evidence.
+5. **Tests and runtime libraries:** JUnit and other test frameworks, bytecode tools, coverage, mocking and test-runtime compatibility on JDK 28.
+6. **FFM and native paths:** native access flags, FFM API changes, JNI/Objective-C bridges, native toolchains and CPU/Metal provider builds. Separate compile compatibility from runtime/hardware validation.
+7. **CI and developer experience:** GitHub Actions setup, Temurin/vendor matrix, caches, container/dev environment, contributor documentation and reproducible local commands.
+8. **Modern Java feature policy:** evaluate preview features (including Valhalla/value objects and Vector API status) as optional, explicitly gated experiments unless their final status and compatibility are verified. Do not make preview APIs mandatory in stable public signatures merely because the target JDK supports them.
+
+### 11.2 Required audit method
+
+- Pin the inspected commit and record OS/architecture, JDK vendor/build, Gradle wrapper and relevant plugin versions.
+- Inspect root and module Gradle configuration, version catalogs, convention plugins, CI workflows, publishing configuration and native build scripts.
+- Reproduce the Kotlin warning with the exact task and configuration that produced it; capture the complete diagnostic and resolved compiler/plugin versions.
+- Test the existing JDK 25 baseline first, then test JDK 28 where a usable distribution is available. If JDK 28 cannot be obtained or a dependency does not yet support it, record that as an evidence-backed blocker rather than silently substituting another JDK.
+- Use a clean checkout/worktree for each JDK lane. Do not mix local build outputs or toolchain caches when comparing results.
+- Run representative focused tasks before the broad lifecycle: numerics/linear algebra, tensor+CPU, core memory providers, Kotlin-bearing modules, publication configuration and native/FFM compile or test tasks where available.
+- Distinguish: Gradle daemon runs on JDK X; Java compiler toolchain is JDK Y; Java release target is Z; Kotlin compiler runs on X and emits bytecode target Y. These are separate facts.
+
+### 11.3 Policy decision to prepare
+
+Compare three explicit options; do not assume the answer before compatibility evidence exists:
+
+| Option | Meaning | Trade-off |
+|---|---|---|
+| JDK 28 minimum | All supported builds and published artifacts require JDK 28 | Clean modern baseline, but raises contributor and downstream build requirements |
+| JDK 25 minimum, JDK 28 supported/CI-tested | Keep a compatibility floor while validating JDK 28 as an additional build/runtime lane | Broader compatibility and lower migration risk, with more CI/build complexity |
+| JDK 28 development target only | Permit experimentation on JDK 28 without promising it as a supported build baseline | Fast exploration, but must be clearly labeled and must not leak preview requirements into stable APIs |
+
+The report must recommend one option with concrete reasons, migration impact, release/versioning implications and a review date. Also specify whether preview features are prohibited, opt-in for selected modules, or allowed only in experiments.
+
+### 11.4 Required deliverables
+
+Create `docs/architecture/workstreams/WORKSTREAM-G-JDK28-TOOLCHAIN.md` containing:
+
+- Inspected commit and environment matrix.
+- Current Java, Kotlin, Gradle, plugin, processor, test, publishing and native-tool versions.
+- Reproduction and root cause of the Kotlin `JVM_25` fallback, or a clear statement of why it could not be reproduced.
+- Compatibility matrix with separate columns for Gradle runtime, Java toolchain, Java release target, Kotlin target, compile, test, package/publish and native/FFM validation.
+- Exact commands, exit codes and relevant diagnostic excerpts for every attempted lane.
+- Blockers and risks ranked by impact, with upstream compatibility references where applicable.
+- Recommended JDK policy and preview-feature policy.
+- Minimal proposed build/CI/docs changes, ordered by dependency and risk.
+- Rollback/compatibility strategy and acceptance criteria.
+
+### 11.5 Suggested starting commands
+
+These are a proposed test sequence, not commands already executed. Adapt task paths after inspecting the current build.
+
+```bash
+git status --short --branch
+git rev-parse HEAD
+java -version
+./gradlew --version
+./gradlew properties
+```
+
+Inspect toolchain and compiler configuration:
+
+```bash
+grep -RInE 'JavaLanguageVersion|jvmToolchain|jvmTarget|VERSION_25|VERSION_28|options.release|--release|enable-preview|kotlin\(' \
+  --include='*.gradle' --include='*.gradle.kts' --include='*.toml' .
+```
+
+Capture the resolved Kotlin plugin/compiler and reproduce the target warning using the actual Kotlin-bearing project/task identified by the audit. Do not invent a task path before inspecting project tasks.
+
+Run the focused baseline from Section 10 under JDK 25, then repeat under JDK 28 when available. Add the relevant Kotlin, publication and native tasks discovered in the repository. For every lane record:
+
+```text
+commit:
+OS / architecture:
+JDK vendor and version (Gradle runtime):
+Gradle wrapper:
+Java compiler toolchain:
+Java release target:
+Kotlin Gradle plugin / compiler:
+Kotlin jvmTarget:
+preview / native-access flags:
+task and exact command:
+exit code:
+result / diagnostic:
+```
+
+### 11.6 Boundaries and coordination
+
+- G owns the toolchain compatibility report and the JDK policy proposal; it does not own Aljabr memory, backend, graph or runtime contracts.
+- Teams A–F may continue source audits and isolated tests using the currently verified repository baseline. They must not independently change root toolchain, Kotlin target, wrapper or shared CI configuration.
+- G may inspect and propose build changes, but the audit phase must not modify production build configuration, wrapper, CI or public APIs.
+- Any implementation proposal affecting root Gradle conventions or CI is reviewed by the architecture coordinator and maintainers, then delivered as one coordinated change.
+- If JDK 28 compatibility requires module-specific exceptions, document the smallest scope and avoid global preview/native flags.
+- A successful Java compile alone is not acceptance: required evidence includes tests, publication metadata/configuration, and relevant native/FFM paths.
+
+### 11.7 Acceptance and exit gate
+
+Workstream G is complete when maintainers can answer, with reproducible evidence:
+
+1. Which JDK runs Gradle, and which JDK compiles Java and Kotlin?
+2. What is the minimum supported JDK and what is the tested JDK matrix?
+3. Why did Kotlin fall back to `JVM_25`, and is that limitation resolved by the selected versions/configuration?
+4. Which plugins, processors, test libraries and publishing tools block or constrain JDK 28?
+5. Which native/FFM paths have been validated, on which operating systems and hardware?
+6. Are preview features required, optional or excluded, and are they absent from stable public API contracts?
+7. What exact coordinated changes are required in Gradle, CI, docs and release policy?
+
+**Exit gate:** the coordinator and maintainers accept a documented JDK policy and migration plan. Until then, the verified JDK 25 configuration remains the repository baseline; JDK 28 remains the intended direction under compatibility evaluation.
+
+**Validation status:** this section is a delegation brief only. No JDK 28 build, Kotlin reproduction, Gradle task, test, publication or native/FFM validation was executed while preparing it.
+
