@@ -174,6 +174,67 @@ For parallel PRs:
 - Prefer additive, reviewable changes and explicit migration notes over broad rewrites.
 - Rebase or reconcile against current repository state without discarding other contributors' work.
 
+## Execution architecture and multi-team delegation
+
+This section operationalizes the roadmap's parallel-execution strategy for work on memory, backend execution, graph planning and runtime integration. It is a coordination guide, not a mandate to create all proposed abstractions or modules.
+
+### Workstreams that may start in parallel
+
+Run these as independent audits first. Each team must inspect current source, callers, tests and build wiring before proposing changes.
+
+| Workstream | Primary ownership | Audit scope | Initial output |
+|---|---|---|---|
+| A. Execution runtime | Runtime team | Compute-runtime lifecycle, provider discovery, backend selection, sessions, initialization/shutdown and the Aljabr/AQLI boundary | Runtime flow and ownership map; lifecycle gaps; minimal integration proposal |
+| B. Backend contracts and dispatch | Backend team | `ComputeBackend`, `aljabr-spi-compute`, CPU backend, capability declarations, operation support, dispatch and fallback | Contract/dependency map; dispatch flow; capability and conformance gaps |
+| C. Graph and planning | Graph team | `GraphExecutor`, graph nodes/optimizer, lazy tensors, materialization, fusion, scheduling and graph lifecycle | Graph execution flow; general-compute versus NN-specific responsibilities; planner gaps |
+| D. Async execution and synchronization | Execution-semantics team | Queues, completion/futures, dependencies, cancellation, errors, shutdown, host/device synchronization and in-flight resource use | Execution completion model; synchronization and failure-path requirements |
+| E. Memory ownership migration | Memory team | `TensorStorage`, `TensorAllocator`, `CpuBuffer`, arena storage, pools, views/aliases and all relevant consumers | Ownership/lifetime matrix; migration map; compatibility and test plan |
+| F. Tests, benchmarks and observability | Quality/performance team | Cross-backend correctness, lifecycle/concurrency tests, dispatch benchmarks, diagnostics and tracing | Coverage matrix; independent reference strategy; reproducible benchmark plan |
+
+The audits in A–F can proceed concurrently. Teams may prepare isolated prototypes and tests, but must not independently publish competing shared contracts.
+
+### Required dependency order for production changes
+
+The implementation path is dependency-aware:
+
+1. **Memory ownership contract:** define owned, borrowed, retained-view and copied resources, including release and failure behavior.
+2. **Execution lifetime contract:** define how queued/in-flight work retains resources until completion, and how synchronization, cancellation and shutdown interact with ownership.
+3. **Backend execution contract:** define provider-neutral operation submission, capability checks, completion/error reporting and explicit fallback behavior.
+4. **Graph planning contract:** define graph materialization, dependencies, scheduling and optimization against the agreed execution semantics.
+5. **Runtime integration:** integrate provider discovery, selection and lifecycle without importing AQLI serving responsibilities into Aljabr.
+6. **Conformance and performance validation:** run correctness, lifecycle, concurrency and representative benchmarks against independent references.
+
+These are merge/integration gates, not barriers to investigation. For example, graph and runtime teams can map current behavior while memory and async teams design the lower-level contracts. Production changes that depend on an unsettled contract must remain isolated prototypes or be explicitly marked provisional.
+
+### Cross-team coordination rules
+
+- Appoint one architecture coordinator to maintain the shared decision log, resolve ownership conflicts and review cross-cutting contracts. The coordinator should not become the sole implementer.
+- Each workstream has one accountable owner. Shared API/SPI files have one designated change owner at a time.
+- Start with an audit PR or written findings before broad implementation. Separate **observed facts**, **risks**, **proposals** and **implemented changes**.
+- Every proposal identifies source paths, current consumers, dependency direction, compatibility impact, migration steps and tests.
+- Do not create a universal execution framework, plugin registry, scheduler or abstraction layer unless concrete current consumers require it.
+- Keep Aljabr's execution model general-purpose. AQLI owns inference request scheduling, serving lifecycle, deployment and serving orchestration; Tafkir owns training workflow orchestration.
+- Preserve the pure-Java CPU/reference path as a correctness baseline. Accelerated providers must conform to the same semantics; benchmarks alone do not establish correctness.
+- Keep persistent storage/database concerns separate from tensor allocation and execution memory.
+- Do not treat tensor ownership lifetime as sufficient protection for asynchronous device work. In-flight operations need an explicit completion/resource-lifetime guarantee.
+- Use focused PRs. State the workstream, upstream dependencies, contract/gate satisfied, compatibility notes and exact validation performed. Avoid simultaneous edits to shared contracts; rebase/reconcile rather than overwrite another team's work.
+- Do not claim tests, hardware validation, performance gains or completed migrations unless they were actually run and recorded.
+
+### Workstream acceptance criteria
+
+Before an audit is considered complete, it must provide:
+
+1. A source-backed map of the current implementation and its consumers.
+2. A dependency/lifecycle diagram or equivalent concise explanation.
+3. Confirmed defects and gaps, each distinguished from unverified hypotheses.
+4. A minimal target contract and explicit non-goals.
+5. A migration sequence that preserves working behavior and identifies compatibility risks.
+6. Deterministic tests, failure-path tests and independent correctness references where applicable.
+7. A list of parallelizable follow-up tasks and the dependencies that must be sequenced.
+8. A recommendation: retain, consolidate, move to another project, deprecate or remove—with evidence and consumer analysis.
+
+For the first execution increment, prioritize completing the six audits and agreeing on memory ownership plus asynchronous execution lifetime. Do not begin a broad `ComputeBackend` rewrite or graph-runtime redesign before those contracts are reviewed.
+
 ## Engineering principles
 
 - Inspect the owning module, its callers, tests, and existing conventions before changing code.
