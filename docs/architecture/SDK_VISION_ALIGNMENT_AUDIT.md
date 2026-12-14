@@ -148,3 +148,75 @@ This is the best first implementation increment because memory safety and lifecy
 - Make scientific math/statistics/data capabilities independently consumable.
 - Do not equate source presence, module inclusion, provider declaration or model catalogue entries with validated support.
 - Do not claim zero-copy, deterministic execution, backend parity, tree-shaking or minimal packaging without executable evidence.
+
+
+## 6. Execution architecture and multi-team work plan
+
+**Status:** planning guidance based on the targeted source inspection summarized below. This section does not claim that the proposed contracts or migrations have been implemented or validated by a build.
+
+### 6.1 Memory and execution findings
+
+The inspected tensor stack already separates several useful concerns:
+
+- `TensorStorage` expresses backend-neutral capacity and explicit retain/release ownership.
+- `TensorAllocator` separates allocation policy from compute execution.
+- `HostAccessibleStorage` distinguishes host-readable storage from generic/device storage.
+- `TensorLayout` describes shape, strides and storage offsets without owning memory.
+- `ArenaTensorStorage` and `HostAccessibleStorageView` provide FFM-backed storage and retained zero-copy views.
+- CPU layout access has a contiguous fast path and a strided/offset fallback; the inspected path is currently F32-focused.
+- `TensorFactory` uses explicit backend and allocator selection; the CPU backend still has a legacy `CpuBuffer`/pool allocation path in its default output allocator.
+- `ComputeBackend` currently combines allocation, host copy/access, validation, device identity and a broad tensor-operation surface. Its default allocation methods retain a legacy `CpuBuffer` path.
+- The lazy graph stack includes graph execution, nodes, optimization, lazy tensors and materialization leases.
+
+These are targeted observations, not a complete audit of every implementation or consumer. In particular, a full call-site inventory and runtime test pass are still required before deprecating legacy APIs or changing shared contracts.
+
+### 6.2 Architectural risks to resolve
+
+1. **Two allocation paths:** reconcile canonical `TensorAllocator`/storage allocation with legacy `CpuBuffer` and pool-based allocation.
+2. **Overlapping ownership abstractions:** compare legacy buffer views and new retained storage views; consolidate only after behavior and consumers are mapped.
+3. **Execution versus ownership lifetime:** reference counting alone does not prove that queued GPU/native work has finished using a buffer. Define completion-bound resource retention.
+4. **Backend contract breadth:** split or delegate responsibilities only after mapping callers and establishing the minimal provider-neutral submission/completion contract.
+5. **Inference-specific lifecycle:** review `InferenceSession` in the tensor memory area; serving/request lifecycle belongs to AQLI, while reusable compute resource/session contracts may remain in Aljabr.
+6. **Persistent storage separation:** database/key-value persistence is not tensor allocation or execution memory; keep those lifecycles and APIs distinct.
+
+### 6.3 Parallel audit assignments
+
+The following six audits may run concurrently:
+
+| Team | Scope | Required deliverable |
+|---|---|---|
+| A — Runtime | Compute runtime, provider discovery/selection, sessions, lifecycle, Aljabr/AQLI boundary | Runtime flow, ownership map, integration proposal |
+| B — Backend | `ComputeBackend`, compute SPI, CPU kernels, capabilities, dispatch and fallback | Contract map, dispatch flow, conformance gaps |
+| C — Graph | Graph executor/nodes/optimizer, lazy graph, materialization, fusion and scheduling | Graph flow, general-compute boundary, planner proposal |
+| D — Async | Queues, completion, synchronization, cancellation, errors and shutdown | Completion and in-flight resource-lifetime contract |
+| E — Memory | Storage/allocator, legacy buffers/pools, arena storage, views and consumers | Ownership matrix, migration and compatibility plan |
+| F — Quality | Cross-backend tests, lifecycle/concurrency, diagnostics and benchmarks | Test matrix, reference strategy and benchmark plan |
+
+Each team audits first and distinguishes facts from hypotheses. Shared contracts must have a single coordinator/owner; teams should not independently modify the same public API/SPI files.
+
+### 6.4 Sequencing and integration gates
+
+The implementation dependency chain is:
+
+**Memory ownership → asynchronous execution lifetime → backend execution contract → graph planning/scheduling → runtime integration → cross-backend conformance.**
+
+This is not a requirement to delay all work: runtime, graph, backend and quality teams can inspect current behavior and prepare isolated tests/prototypes in parallel. Production implementations that depend on unsettled contracts should wait or remain explicitly provisional.
+
+Before integration, require:
+
+- A documented ownership classification for owned values, borrowed handles, retained views/aliases and copies.
+- A guarantee that in-flight work retains resources until completion, including error/cancellation/shutdown paths.
+- Provider-neutral operation capability and submission/completion/error semantics.
+- Graph dependency/materialization behavior consistent with those semantics.
+- Runtime lifecycle and selection diagnostics that do not introduce AQLI serving policy into Aljabr.
+- Independent CPU/reference correctness tests, lifecycle/concurrency tests and reproducible performance measurements.
+
+### 6.5 Immediate next increment
+
+1. Complete the six source-backed audits and consumer inventories.
+2. Agree on memory ownership and asynchronous execution lifetime before broad refactoring.
+3. Select one narrow vertical slice—allocation, operation submission, completion and cleanup—and validate it end to end on the CPU reference backend.
+4. Migrate additional operations/providers incrementally, preserving compatibility where required.
+5. Only then decide whether `ComputeBackend` needs decomposition and which graph/runtime abstractions are justified.
+
+**Validation status:** source inspection only for this addendum. No Gradle build, test suite, benchmark or hardware validation was run as part of this documentation update.
