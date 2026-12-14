@@ -458,3 +458,169 @@ Do not pre-judge these decisions before the audits. The first review should prep
 These are candidate decision topics, not decisions already made. The coordinator should create an ADR only after the relevant evidence and options are available.
 
 **Process acceptance:** a decision is ready when its owner, scope, rationale, compatibility impact, dependencies and acceptance evidence are clear. Keep the process lightweight: one short ADR per meaningful cross-cutting decision, not one document per code change.
+
+
+## 9. Cross-team contract handoff matrix
+
+**Purpose:** make the six parallel audits converge on compatible contracts and implementation increments. Each team produces its own report, but cross-team outputs must be handed off in the order below. This matrix defines dependencies; it does not pre-approve a design.
+
+### 9.1 Contract handoff overview
+
+| Producing team | Required handoff | Primary consumers | Unblocks |
+|---|---|---|---|
+| E — Memory | Ownership vocabulary, allocation/storage map, owned/borrowed/view/copy matrix, migration constraints | D, B, C, A, F | Safe resource retention and release |
+| D — Async | Submission/completion lifecycle, in-flight retention requirements, failure/cancel/shutdown semantics | B, C, A, F, E | Backend execution contract and safe graph execution |
+| B — Backend | Provider capability model, operation dispatch map, submission contract proposal, fallback/error semantics | C, A, F, E, D | Backend conformance and graph/runtime integration |
+| C — Graph | Graph ownership/dependency/materialization model, optimizer boundaries, execution requirements | B, D, A, F | Graph implementation aligned with backend completion |
+| A — Runtime | Provider discovery/selection/lifecycle map, Aljabr/AQLI boundary, diagnostics and shutdown flow | B, C, D, F | Runtime integration and public entry-point decisions |
+| F — Quality | Independent reference strategy, lifecycle/concurrency test matrix, observability and benchmark plan | All teams | Acceptance criteria and validation gates |
+
+The handoff is a reviewable artifact, not an informal verbal agreement. Teams should link the relevant report section and identify open questions explicitly.
+
+### 9.2 Required handoff packages
+
+**E → D (ownership foundation)**
+
+Deliver:
+- Canonical terms for storage, allocation, tensor handle, ownership, borrow, retain, view/alias and materialized copy.
+- A per-API ownership matrix covering the important tensor/storage operations and failure paths.
+- Current allocator and buffer/pool call-site map, including outstanding compatibility dependencies.
+- Proposed rules for retaining resources beyond the caller's scope.
+
+D must respond with the additional lifetime requirements imposed by queued or asynchronous work. E and D jointly own the resulting ownership-plus-completion proposal; neither report alone is sufficient to approve it.
+
+**D → B (execution lifecycle)**
+
+Deliver:
+- Clear distinction between operation submission, completion, synchronization and result availability.
+- Required completion/error observation and cancellation/shutdown behavior.
+- Resource-retention obligations from submission until the provider can no longer access the resource.
+- Requirements for partial submission failure and cleanup.
+
+B uses this to shape provider-neutral backend submission semantics. B must not assume synchronous completion simply because the CPU reference implementation completes inline.
+
+**B → C and A (provider contract)**
+
+Deliver:
+- Operation and capability declaration map, including dtype/layout/device constraints where currently represented.
+- Provider dispatch and unsupported-operation behavior.
+- Proposed minimal submission/result/completion/error contract, with ownership obligations.
+- Explicit boundary between provider execution, allocation/transfer and runtime policy.
+
+C uses the contract to define graph execution and materialization. A uses it to define provider initialization, selection and lifecycle integration. These are consumers of the contract, not separate owners of competing backend APIs.
+
+**C → B and A (graph contract)**
+
+Deliver:
+- Graph dependency and materialization semantics.
+- Ownership rules for graph nodes, cached/materialized values and failure cleanup.
+- Which optimizations are real, which are planned, and what provider capabilities they require.
+- Required backend operations and completion behavior.
+
+B checks that the proposed graph can be implemented by providers without hidden assumptions. A checks how graph execution is created, observed and shut down without importing inference-serving policy into Aljabr.
+
+**A → all (runtime integration contract)**
+
+Deliver:
+- Provider discovery, explicit selection, initialization, failure and shutdown flow.
+- Ownership of runtime/session resources and their relationship to backend/provider lifecycles.
+- Diagnostics required for selection, fallback and initialization failures.
+- Clear list of responsibilities that remain in AQLI (request serving, deployment, API/CLI orchestration and serving policy).
+
+This handoff prevents teams from putting request-level inference lifecycle into tensor memory or generic compute runtime APIs.
+
+**F → all (validation contract)**
+
+Deliver:
+- Independent numerical/reference test strategy and CPU baseline.
+- Ownership, aliasing, in-flight lifetime, failure, cancellation and shutdown test matrix.
+- Provider capability and graph conformance matrix.
+- Benchmarks that separate allocation, transfer, submission, wait/synchronization and kernel execution.
+- Diagnostics/trace requirements that avoid capturing tensor contents or sensitive user payloads.
+
+F reviews proposed contracts early and reports gaps; it does not need to wait until all implementation is complete to prepare test fixtures or independent reference cases.
+
+### 9.3 Dependency and parallelism matrix
+
+| Work | May start immediately? | Must wait for | Safe parallel output |
+|---|---|---|---|
+| A runtime audit | Yes | None for inspection | Current lifecycle and AQLI boundary map |
+| B backend audit | Yes | None for inspection | Existing contract/call-site and capability map |
+| C graph audit | Yes | None for inspection | Current graph semantics and optimizer inventory |
+| D async audit | Yes | None for inspection | Current submission/completion and lifetime map |
+| E memory audit | Yes | None for inspection | Current ownership and allocation map |
+| F quality audit | Yes | None for inspection | Existing test/benchmark inventory and proposed test matrix |
+| E+D shared ownership/completion proposal | After initial findings are exchanged | E ownership map and D async lifecycle map | One joint contract proposal |
+| B backend contract proposal | After initial findings | E+D shared constraints | One provider contract proposal |
+| C graph contract proposal | After initial findings | B+D execution semantics; may prepare current-state analysis earlier | Graph contract aligned with submission/completion |
+| A runtime integration proposal | After initial findings | B provider contract; E+D lifecycle constraints | Runtime lifecycle aligned with backend/resource contracts |
+| CPU vertical-slice implementation | No | E+D decision, B contract, focused F acceptance tests | One end-to-end implementation |
+| Broader provider/graph migration | No | CPU slice validated and relevant contracts accepted | Incremental provider/operation migrations |
+
+"May start immediately" means source inspection, tests against existing behavior and isolated prototypes. It does not authorize conflicting changes to shared public contracts.
+
+### 9.4 Integration gates and exit criteria
+
+**Gate 0 — Audit complete**
+- Each team submits a source-backed report with inspected commit, consumers and tests.
+- Findings distinguish confirmed behavior, risks and open questions.
+- No shared contract is changed independently.
+
+**Gate 1 — Ownership and completion aligned**
+- E and D agree on ownership vocabulary and in-flight resource lifetime.
+- Normal completion, failure, cancellation and shutdown are covered.
+- The coordinator records the decision or explicitly lists unresolved issues.
+
+**Gate 2 — Backend contract aligned**
+- B maps the existing API to the proposed provider contract.
+- Allocation, transfer, operation submission and completion responsibilities are unambiguous.
+- Unsupported operations and fallback behavior are explicit.
+
+**Gate 3 — Graph and runtime aligned**
+- C maps graph dependencies/materialization to the accepted execution semantics.
+- A maps provider/runtime lifecycle to the accepted resource and backend contracts.
+- Aljabr/AQLI responsibilities are documented without overlap.
+
+**Gate 4 — CPU vertical slice validated**
+- A narrow path covers allocation, operation submission, completion, result use and cleanup.
+- Tests include success and at least the relevant failure/lifetime paths.
+- Exact commands, JDK/Gradle versions and results are recorded.
+- Performance is measured against a reproducible baseline; no optimization claim is made without evidence.
+
+**Gate 5 — Incremental expansion**
+- Add operation families and providers in bounded increments.
+- Run shared conformance tests for each provider's declared capabilities.
+- Update ADRs and migration notes when accepted contracts change.
+
+### 9.5 Shared handoff record
+
+For each cross-team handoff, use this small record in the relevant workstream report or review:
+
+```markdown
+### Handoff: <producer> → <consumer>
+
+- Source report:
+- Inspected base commit:
+- Contract/artifact delivered:
+- Confirmed facts:
+- Proposed decisions (not yet accepted):
+- Consumer response: accepted / needs changes / blocked
+- Open questions:
+- Dependencies and affected public APIs:
+- Tests or evidence:
+- Coordinator decision / ADR:
+```
+
+A handoff is complete when the consumer has acknowledged the artifact or recorded specific blocking questions. Silence is not approval.
+
+### 9.6 First integration sequence
+
+1. All six teams perform their audits concurrently and publish reports.
+2. E and D exchange ownership/completion findings and prepare one joint proposal.
+3. B consumes that proposal and prepares the backend contract.
+4. C and A consume the backend/lifecycle proposals and prepare graph and runtime integration proposals in parallel.
+5. F reviews all proposals continuously and finalizes the CPU vertical-slice acceptance matrix.
+6. The coordinator records only the decisions needed for the vertical slice, then assigns one implementation owner and supporting reviewers.
+7. Validate the CPU slice before authorizing broader provider or graph migrations.
+
+**Handoff status:** this matrix is ready for team use. It does not mean reports have been submitted, decisions accepted, teams assigned or implementation started.
