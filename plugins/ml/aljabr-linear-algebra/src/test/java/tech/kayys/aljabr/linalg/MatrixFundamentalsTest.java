@@ -106,6 +106,21 @@ class MatrixFundamentalsTest {
     }
 
     @Test
+    void largeDiagonalDoesNotMaskOffDiagonalAsymmetry() {
+        Matrix nearlySymmetric = Matrix.of(new double[][]{
+                {1.0e9, 1.0},
+                {1.001, 1.0e9}
+        });
+        Tolerance tolerance = new Tolerance(1.0e-12, 1.0e-6);
+
+        assertFalse(nearlySymmetric.isSymmetric(tolerance));
+        assertTrue(Matrix.of(new double[][]{
+                {1.0e9, 1.0},
+                {1.0000005, 1.0e9}
+        }).isSymmetric(tolerance));
+    }
+
+    @Test
     void powerOfFibonacciMatrixProducesExactFibonacciNumbers() {
         Matrix fibonacci = Matrix.of(new double[][]{{1, 1}, {1, 0}});
         double previous = 0.0;

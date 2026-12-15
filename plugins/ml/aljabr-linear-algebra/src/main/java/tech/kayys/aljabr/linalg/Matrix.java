@@ -158,17 +158,16 @@ public final class Matrix {
 
     /**
      * Returns whether this matrix is square and symmetric within {@code tolerance}.
-     * Two mirrored entries match when their difference does not exceed
-     * {@code tolerance.absolute() + tolerance.relative() * normInfinity()},
-     * the same scale-aware rule used by the symmetric factorizations.
+     * Each mirrored pair is compared using {@link Tolerance#isClose(double, double)}.
+     * Large diagonal entries therefore do not loosen the comparison of unrelated
+     * off-diagonal entries.
      */
     public boolean isSymmetric(Tolerance tolerance) {
         Objects.requireNonNull(tolerance, "tolerance");
         if (rows != columns) return false;
-        double threshold = tolerance.absolute() + scaledNormInfinity(tolerance.relative());
         for (int row = 1; row < rows; row++)
             for (int column = 0; column < row; column++)
-                if (Math.abs(values[row][column] - values[column][row]) > threshold) return false;
+                if (!tolerance.isClose(values[row][column], values[column][row])) return false;
         return true;
     }
 
