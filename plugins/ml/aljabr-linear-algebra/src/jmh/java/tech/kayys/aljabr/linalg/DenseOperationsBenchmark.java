@@ -74,6 +74,36 @@ public class DenseOperationsBenchmark {
     }
 
     @Benchmark
+    public Vector vectorAdd() {
+        return leftVector.add(rightVector);
+    }
+
+    @Benchmark
+    public Vector vectorSubtract() {
+        return leftVector.subtract(rightVector);
+    }
+
+    @Benchmark
+    public Vector vectorScale() {
+        return leftVector.scale(0.75);
+    }
+
+    @Benchmark
+    public Matrix matrixAdd() {
+        return leftMatrix.add(rightMatrix);
+    }
+
+    @Benchmark
+    public Matrix matrixSubtract() {
+        return leftMatrix.subtract(rightMatrix);
+    }
+
+    @Benchmark
+    public Matrix matrixScale() {
+        return leftMatrix.scale(0.75);
+    }
+
+    @Benchmark
     public Vector matrixVectorMultiply() {
         return leftMatrix.multiply(rightVector);
     }
