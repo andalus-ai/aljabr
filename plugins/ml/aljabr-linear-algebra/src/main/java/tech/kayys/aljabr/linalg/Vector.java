@@ -2,6 +2,7 @@ package tech.kayys.aljabr.linalg;
 
 import java.util.Arrays;
 import java.util.Objects;
+import tech.kayys.aljabr.numerics.CompensatedSum;
 import tech.kayys.aljabr.numerics.NumericalChecks;
 import tech.kayys.aljabr.numerics.StableNorm;
 
@@ -46,9 +47,9 @@ public final class Vector {
 
     public double dot(Vector other) {
         requireSameSize(other);
-        double sum = 0.0;
-        for (int i = 0; i < size(); i++) sum = Math.fma(values[i], other.values[i], sum);
-        return NumericalChecks.requireFinite(sum, "dot product");
+        CompensatedSum sum = new CompensatedSum();
+        for (int i = 0; i < size(); i++) sum.addProduct(values[i], other.values[i]);
+        return sum.value();
     }
 
     /** Sum of absolute values. Infinite if the sum overflows. */
