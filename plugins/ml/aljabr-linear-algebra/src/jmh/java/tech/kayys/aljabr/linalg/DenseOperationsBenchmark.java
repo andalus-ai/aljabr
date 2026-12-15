@@ -74,35 +74,17 @@ public class DenseOperationsBenchmark {
     }
 
     @Benchmark
-    public double matrixVectorMultiply() {
-        return checksum(leftMatrix.multiply(rightVector));
+    public Vector matrixVectorMultiply() {
+        return leftMatrix.multiply(rightVector);
     }
 
     @Benchmark
-    public double matrixMultiply() {
-        return checksum(leftMatrix.multiply(rightMatrix));
+    public Matrix matrixMultiply() {
+        return leftMatrix.multiply(rightMatrix);
     }
 
     @Benchmark
-    public double matrixTranspose() {
-        return checksum(leftMatrix.transpose());
-    }
-
-    private static double checksum(Vector vector) {
-        double result = 0.0;
-        for (int i = 0; i < vector.size(); i++) {
-            result = Math.fma(i + 1.0, vector.get(i), result);
-        }
-        return result;
-    }
-
-    private static double checksum(Matrix matrix) {
-        double result = 0.0;
-        for (int row = 0; row < matrix.rows(); row++) {
-            for (int column = 0; column < matrix.columns(); column++) {
-                result = Math.fma(row + column + 1.0, matrix.get(row, column), result);
-            }
-        }
-        return result;
+    public Matrix matrixTranspose() {
+        return leftMatrix.transpose();
     }
 }
