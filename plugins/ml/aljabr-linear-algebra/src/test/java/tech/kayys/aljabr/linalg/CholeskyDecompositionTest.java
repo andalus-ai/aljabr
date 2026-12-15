@@ -19,6 +19,29 @@ class CholeskyDecompositionTest {
         assertEquals(Math.log(8.0), cholesky.logDeterminant(), 1e-12);
     }
 
+    @Test
+    void symmetryToleranceIsAppliedToEachMirroredPair() {
+        Matrix asymmetric = Matrix.of(new double[][]{
+                {1.0e308, 1.0},
+                {1.0 + 1.0e-8, 1.0e308}
+        });
+        Tolerance tolerance = new Tolerance(0.0, 1.0e-12);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> CholeskyDecomposition.factor(asymmetric, tolerance));
+    }
+
+    @Test
+    void acceptsMirroredPairsWithinConfiguredTolerance() {
+        Matrix nearlySymmetric = Matrix.of(new double[][]{
+                {4.0, 2.0},
+                {2.0 + 1.0e-13, 3.0}
+        });
+
+        assertDoesNotThrow(() -> CholeskyDecomposition.factor(
+                nearlySymmetric, new Tolerance(0.0, 1.0e-12)));
+    }
+
     @Test void rejectsNonsymmetricAndNonPositiveDefiniteMatrices() {
         assertThrows(IllegalArgumentException.class,
                 () -> CholeskyDecomposition.factor(Matrix.of(new double[][]{{1, 2}, {0, 1}})));
