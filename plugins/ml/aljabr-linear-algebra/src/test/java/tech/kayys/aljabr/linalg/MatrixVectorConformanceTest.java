@@ -61,6 +61,24 @@ class MatrixVectorConformanceTest {
     }
 
     @Test
+    void dotProductRetainsLowOrderTermsDuringCancellation() {
+        Vector left = Vector.of(1.0e16, 1.0, -1.0e16);
+        Vector right = Vector.of(1.0, 1.0, 1.0);
+
+        assertEquals(1.0, left.dot(right));
+    }
+
+    @Test
+    void matrixVectorAndMatrixProductsRetainLowOrderTermsDuringCancellation() {
+        Matrix matrix = Matrix.of(new double[][]{{1.0e16, 1.0, -1.0e16}});
+        Vector vector = Vector.of(1.0, 1.0, 1.0);
+        assertEquals(1.0, matrix.multiply(vector).get(0));
+
+        Matrix right = Matrix.of(new double[][]{{1.0}, {1.0}, {1.0}});
+        assertEquals(1.0, matrix.multiply(right).get(0, 0));
+    }
+
+    @Test
     void euclideanNormsRemainStableAtExtremeScales() {
         Vector large = Vector.of(3.0e200, 4.0e200);
         Vector small = Vector.of(3.0e-200, 4.0e-200);
