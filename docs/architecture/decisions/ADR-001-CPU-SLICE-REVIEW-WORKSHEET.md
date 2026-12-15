@@ -238,3 +238,104 @@ Do not fill this section until all required reviews are received.
 - **Decision date / commit:** Pending
 
 The coordinator must update this section from actual team responses, not from this template's existence.
+
+## 11. Focused contract decisions for the joint E/D review
+
+The following issues must be resolved explicitly. They are deliberately phrased as decision questions rather than assumed design answers.
+
+### 11.1 Aliased resources and duplicate retention
+
+- What is the canonical identity of a storage resource when multiple tensor handles or views alias it?
+- Must an execution retain each unique storage resource once, or may multiple independently acquired leases be valid?
+- If deduplicating, where is deduplication performed and how is identity compared safely?
+- How are overlapping views represented for data-dependency purposes? Do not confuse storage lifetime with concurrent read/write safety.
+
+**Required evidence:** storage identity implementation, view construction, retain/release call paths, and at least one aliasing test or a clearly recorded test gap.
+
+**Decision:** TBD  
+**Evidence / source paths:** TBD  
+**Owner:** E + D  
+**Status:** Unverified
+
+### 11.2 Atomic retain versus close
+
+- Can execution acquire a retention while another thread closes the final owner?
+- What synchronization makes the operation atomic with respect to reclamation?
+- If the current API cannot guarantee this, what minimal contract change is needed?
+- What happens when retention loses the race: a defined rejection/failure, never a partially retained resource?
+
+**Required evidence:** implementation of retain/release/close, arena reclamation path, concurrency tests, and any documented caller-thread restrictions.
+
+**Decision:** TBD  
+**Evidence / source paths:** TBD  
+**Owner:** E  
+**Status:** Unverified
+
+### 11.3 Submission ownership handoff
+
+- When are provisional resource references acquired: before backend preparation, during preparation, or at another precisely defined point?
+- What exact event means the backend has accepted responsibility for eventual completion?
+- Who releases provisional references if validation or submission fails before acceptance?
+- How is the race handled if completion occurs inline before the submit call returns?
+- Can the backend report rejection without creating an accepted-work obligation?
+
+**Required evidence:** actual CPU submission call path and existing backend/provider contracts. If the current CPU path is purely synchronous, document that fact and distinguish it from the test-only delayed fixture.
+
+**Decision:** TBD  
+**Evidence / source paths:** TBD  
+**Owner:** D + B  
+**Status:** Unverified
+
+### 11.4 Terminal completion and cleanup
+
+- What observable event proves that the operation can no longer access any retained resource?
+- Are success, execution failure, confirmed cancellation and backend/device failure all represented as terminal outcomes?
+- How is exactly-once release enforced when completion callbacks, exception paths and shutdown race?
+- If device loss makes completion uncertain, what safe reclamation policy applies? Do not release merely because cancellation was requested or a host-side future was cancelled.
+
+**Required evidence:** completion/event/queue implementation, error and shutdown paths, and deterministic tests for competing terminal paths.
+
+**Decision:** TBD  
+**Evidence / source paths:** TBD  
+**Owner:** D + B + F  
+**Status:** Unverified
+
+### 11.5 Output allocation and ownership before acceptance
+
+- Who owns newly allocated output and scratch storage before submission is accepted?
+- If allocation succeeds but preparation or submission fails, which scope releases each resource?
+- After acceptance, does the execution scope retain output storage until writes are complete?
+- When and how is output ownership transferred to the caller?
+- How are partially initialized outputs handled after an accepted execution failure?
+
+**Required evidence:** output allocator path, operation implementation, failure cleanup, and public API ownership conventions.
+
+**Decision:** TBD  
+**Evidence / source paths:** TBD  
+**Owner:** E + D + B  
+**Status:** Unverified
+
+### 11.6 Required joint outcome
+
+The E/D reconciliation is incomplete until each topic above has one of these explicit outcomes:
+
+- **Agreed:** supported by source evidence and suitable for ADR wording.
+- **Agreed with condition:** accepted only with a named prerequisite or constraint.
+- **Experiment required:** source inspection cannot resolve the behavior; define a minimal experiment and expected observation.
+- **Deferred:** not required for the first slice; name the owner and follow-up gate.
+- **Disputed:** E and D disagree; record both positions and escalate to the coordinator.
+
+Do not mark a topic Agreed based only on the proposed architecture documents. Record current behavior separately from the target contract.
+
+### 11.7 Coordinator decision summary
+
+| Topic | E position | D position | B/F review | Coordinator outcome |
+|---|---|---|---|---|
+| Aliased resource identity | TBD | TBD | TBD | Pending |
+| Atomic retain versus close | TBD | TBD | TBD | Pending |
+| Submission ownership handoff | TBD | TBD | TBD | Pending |
+| Terminal completion and cleanup | TBD | TBD | TBD | Pending |
+| Output ownership before/after acceptance | TBD | TBD | TBD | Pending |
+
+**ADR-001 remains Proposed until the required reviews and coordinator decision are recorded. Implementation authorization remains Not granted.**
+
