@@ -329,7 +329,7 @@ Rationale:
 
 ### 10.2 Important caution from the current tree
 
-The repository also contains `MetalCommandQueueManager`, an older queue-management implementation whose source describes asynchronous command submission, but its `synchronize` method is currently only a logging placeholder and its command worker catches and logs task exceptions. It must not be treated as proof of a production-safe native completion contract or used as the basis for this slice without a separate audit. The current `MetalComputeBackend` and native bridge require their own focused completion/lifetime review before claiming Metal satisfies ADR-001.
+The repository also contains `MetalCommandQueueManager`, an older queue-management implementation whose source describes asynchronous command submission, but its `synchronize` method is currently only a logging placeholder and its command worker catches and logs task exceptions. It must not be treated as proof of a production-safe native completion contract or used as the basis for this slice. The current `MetalComputeBackend` and native bridge have now received a separate source inspection; see Section 11 for the synchronous-completion finding and remaining input-lifetime gap.
 
 ### 10.3 Proposed coordinator decision record
 
