@@ -615,13 +615,21 @@ class CpuBackendStorageTest {
         }
         assertEquals(0, storage.references());
 
-        HostStorage integerStorage = new HostStorage(1f);
+        HostStorage integerStorage = new HostStorage(1f, 2f);
         DefaultTensor integerTensor = new DefaultTensor(
-                new Shape(1), DType.I32, DeviceType.CPU, (TensorStorage) integerStorage, backend);
+                new Shape(2), DType.I32, DeviceType.CPU, (TensorStorage) integerStorage, backend);
+        Tensor integerSlice = null;
         try {
-            assertThrows(UnsupportedOperationException.class,
-                    () -> backend.slice(integerTensor, new long[] { 0 }, new long[] { 1 }));
+            integerSlice = backend.slice(integerTensor, new long[] { 1 }, new long[] { 1 });
+
+            assertEquals(DType.I32, integerSlice.dtype());
+            assertEquals(new Shape(1), integerSlice.shape());
+            assertEquals(2, integerStorage.references(),
+                    "a slice view must retain its backing storage");
         } finally {
+            if (integerSlice != null) {
+                integerSlice.release();
+            }
             integerTensor.release();
         }
         assertEquals(0, integerStorage.references());
