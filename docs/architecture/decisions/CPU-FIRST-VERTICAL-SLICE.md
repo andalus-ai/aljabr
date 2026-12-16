@@ -247,3 +247,57 @@ The immediate task is for E, D, B and F to review Sections 2–8 and return:
 - evidence needed for acceptance.
 
 The coordinator should authorize the first code change only after that review and ADR-001 acceptance.
+
+## 9. Existing implementation baseline (source inspection, 2026-12-16)
+
+A read-only inspection of the current `main` source tree found that several behaviors required by this slice already have concrete implementations. The first implementation task should therefore be an integration and gap-validation exercise, not a second resource-lease or execution-handle framework.
+
+### 9.1 Existing production contracts
+
+| Concern | Existing implementation | Initial assessment |
+|---|---|---|
+| Storage ownership | `plugins/ml/aljabr-tensor/.../core/memory/TensorStorage.java` | Explicit retain/release contract; borrowed storage access is documented. |
+| FFM storage | `.../ArenaTensorStorage.java` | Atomic reference count; closes its shared arena on final release. |
+| Allocation | `.../TensorAllocator.java` | Allocation transfers one ownership reference to the caller. |
+| Retained host views | `.../HostAccessibleStorageView.java` | Retains parent storage and releases it after the view's final reference. |
+| Per-operation retention | `spi/aljabr-spi-compute/.../OperationResourceLease.java` | Retains distinct storage objects by identity, rolls back partial acquisition, and closes idempotently. |
+| Execution lifecycle | `spi/aljabr-spi-compute/.../ExecutionHandle.java` | Provides submission, completion, failure, cancellation, dependencies and lease cleanup. |
+| CPU integration adapter | `backend/cpu/aljabr-backend-cpu/.../CpuExecutionQueue.java` | Delegates to the provider-neutral `ExecutionHandle`; does not own the supplied executor. |
+
+### 9.2 Existing test coverage
+
+The inspected CPU tests already exercise meaningful parts of the proposed slice:
+
+- `CpuExecutionQueueTest`: retain-before-enqueue, release-before-completion publication, task failure, executor rejection, repeated storage arguments, queued cancellation and cooperative cancellation while running.
+- `CpuExecutionDependencyTest`: dependencies across executors, dependency failure/cancellation, executor rejection after dependency completion and cancellation while waiting.
+- `CpuDerivedViewStorageLifetimeTest`: split, transpose and chained views remain valid after ancestor handles are released.
+- `CpuBackendStorageTest` and `CpuBackendStorageTest`-related storage contract tests: CPU tensor storage, layouts and ownership behavior.
+
+These are source-inspection findings only. No Gradle task or test was executed during this audit.
+
+### 9.3 Revised scope: validate and integrate, do not duplicate
+
+Before adding production classes, the reviewers should answer:
+
+1. Can the existing `ExecutionHandle` and `OperationResourceLease` satisfy the agreed ADR-001 invariants without changing their fundamental model?
+2. Is `CpuExecutionQueue` intended as the reusable CPU reference adapter for the provider-neutral lifecycle, or is it currently only an isolated submission utility?
+3. Which existing CPU operation should exercise the queue and the same production lease path end to end? Do not create a second fake execution contract just to satisfy the earlier fixture wording.
+4. Does the current contract need to retain only `TensorStorage`, or must it also represent non-storage resources such as backend command buffers, events, staging allocations or other provider-owned objects?
+5. What is the exact shutdown/termination policy when an executor or device can no longer establish whether accepted work has stopped accessing resources?
+6. Are the existing tests deterministic and sufficient for concurrent retain/close, inline executor completion, lease-acquisition rollback, cleanup failure and output ownership transfer? Add only missing cases.
+
+### 9.4 Current gaps and cautions
+
+- `ExecutionHandle` is a real lifecycle implementation, but its resource lease currently accepts `TensorStorage` objects. Workstream B/D must decide whether this is sufficient for all backends or whether a narrowly scoped additional resource-retention contract is required.
+- `CpuExecutionQueue` wraps an injected `Executor` and explicitly does not own its shutdown. The lifecycle of the executor and outstanding work therefore remains an integration responsibility; do not silently add executor ownership to this adapter.
+- The ordinary `ComputeBackend` operation API remains predominantly synchronous in the inspected CPU implementation. The existence of `CpuExecutionQueue` does not by itself prove that existing tensor operations are submitted through it.
+- `CpuBuffer` and `ArenaTensorStorage` remain parallel storage implementations. This vertical slice must use the selected canonical `TensorStorage` path and must not broaden into legacy-buffer removal.
+- A cancellation request is not terminal completion. Existing tests explicitly preserve the lease until queued work is skipped or running work exits; retain this behavior.
+- The source tree contains additional lifecycle and storage tests beyond the initial proposed test list. Review and reuse them before adding overlapping test fixtures.
+
+### 9.5 Recommended next implementation gate
+
+The next deliverable is a **source-backed gap report**, jointly reconciled by E and D and checked by B and F. It should name the exact existing classes and tests to reuse, list only uncovered invariants, select one CPU operation, and state whether the current `ExecutionHandle` resource model is sufficient.
+
+Do not create a replacement `ExecutionLease`, `ExecutionHandle`, queue abstraction or general scheduler unless the report demonstrates a concrete unmet requirement. ADR-001 remains Proposed, and this section does not grant implementation authorization.
+
