@@ -1961,4 +1961,69 @@ class CpuBackendStorageTest {
         assertEquals(0, storage.references());
     }
 
+
+    @Test
+    void contiguousMaterializesStridedF32InputInLogicalOrderWithIndependentStorage() {
+        HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 88f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 2), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 2), new long[] {1, 2}, 1));
+        Tensor contiguous = null;
+        try {
+            contiguous = backend.contiguous(input);
+
+            assertArrayEquals(new long[] {2, 2}, contiguous.shape().dims());
+            assertEquals(DType.F32, contiguous.dtype());
+            assertArrayEquals(new long[] {2, 1}, contiguous.layout().strides());
+            assertEquals(0, contiguous.layout().storageOffset());
+            assertTrue(contiguous.layout().isContiguous());
+            assertArrayEquals(new float[] {1f, 3f, 2f, 4f}, contiguous.toFloatArray(), 0f);
+            assertNotSame(storage, contiguous.storage());
+            assertEquals(1, storage.references());
+
+            // Materialized output remains valid independently of its source.
+            input.release();
+            assertArrayEquals(new float[] {1f, 3f, 2f, 4f}, contiguous.toFloatArray(), 0f);
+        } finally {
+            if (contiguous != null) contiguous.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+    void contiguousPreservesI32DtypeAndMaterializesStridedOffsetInput() {
+        CpuBuffer storage = new CpuBuffer(6L * Integer.BYTES);
+        int[] physicalValues = {99, 1, 2, 3, 4, 88};
+        for (int i = 0; i < physicalValues.length; i++) {
+            storage.segment().set(
+                    java.lang.foreign.ValueLayout.JAVA_INT,
+                    (long) i * Integer.BYTES,
+                    physicalValues[i]);
+        }
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 2), DType.I32, DeviceType.CPU, storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 2), new long[] {1, 2}, 1));
+        Tensor contiguous = null;
+        try {
+            contiguous = backend.contiguous(input);
+
+            assertArrayEquals(new long[] {2, 2}, contiguous.shape().dims());
+            assertEquals(DType.I32, contiguous.dtype());
+            assertArrayEquals(new long[] {2, 1}, contiguous.layout().strides());
+            assertEquals(0, contiguous.layout().storageOffset());
+            assertTrue(contiguous.layout().isContiguous());
+            assertArrayEquals(new int[] {1, 3, 2, 4}, contiguous.toIntArray());
+            assertNotSame(storage, contiguous.storage());
+
+            input.release();
+            assertArrayEquals(new int[] {1, 3, 2, 4}, contiguous.toIntArray());
+        } finally {
+            if (contiguous != null) contiguous.release();
+            input.release();
+        }
+    }
+
 }
