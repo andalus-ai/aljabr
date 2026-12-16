@@ -602,7 +602,7 @@ class CpuBackendStorageTest {
     }
 
     @Test
-    void sliceRejectsInvalidBoundsAndNonF32DtypesBeforeMemoryAccess() {
+    void sliceRejectsInvalidBoundsAndPreservesNonF32ViewDtype() {
         HostStorage storage = new HostStorage(1f, 2f, 3f, 4f);
         DefaultTensor input = tensor(storage, 2, 2);
         try {
