@@ -73,6 +73,41 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void flattenMaterializesTransposedViewInLogicalOrderWithIndependentStorage() {
+        HostStorage storage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor input = tensor(storage, 2, 3);
+        Tensor transposed = null;
+        Tensor flattened = null;
+        try {
+            transposed = backend.transpose(input, 0, 1);
+            flattened = backend.flatten(transposed);
+
+            assertArrayEquals(new long[] {6}, flattened.shape().dims());
+            assertArrayEquals(new long[] {1}, flattened.layout().strides());
+            assertEquals(0L, flattened.layout().storageOffset());
+            assertArrayEquals(
+                    new float[] {1f, 4f, 2f, 5f, 3f, 6f},
+                    flattened.toFloatArray(), 0f);
+            assertNotSame(storage, flattened.storage(),
+                    "flattening a transposed layout must materialize logical row-major values");
+            assertEquals(2, storage.references(),
+                    "the source and transposed view retain the original allocation");
+            assertEquals(1, ((HostStorage) flattened.storage()).references(),
+                    "the flattened result owns an independent allocation");
+
+            input.release();
+            assertArrayEquals(
+                    new float[] {1f, 4f, 2f, 5f, 3f, 6f},
+                    flattened.toFloatArray(), 0f);
+        } finally {
+            if (flattened != null) flattened.release();
+            if (transposed != null) transposed.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
     void flattenPreservesLogicalValuesAndStorageOwnershipForRegularScalarAndEmptyTensors() {
         HostStorage storage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
         DefaultTensor input = tensor(storage, 2, 3);
