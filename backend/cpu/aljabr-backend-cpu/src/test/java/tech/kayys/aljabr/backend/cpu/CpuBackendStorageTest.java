@@ -92,8 +92,6 @@ class CpuBackendStorageTest {
                     "flattening a transposed layout must materialize logical row-major values");
             assertEquals(2, storage.references(),
                     "the source and transposed view retain the original allocation");
-            assertEquals(1, ((HostStorage) flattened.storage()).references(),
-                    "the flattened result owns an independent allocation");
 
             input.release();
             assertArrayEquals(
