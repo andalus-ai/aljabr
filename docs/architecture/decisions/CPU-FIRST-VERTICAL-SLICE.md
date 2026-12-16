@@ -341,3 +341,55 @@ The repository also contains `MetalCommandQueueManager`, an older queue-manageme
 
 This recommendation narrows the first implementation rather than expanding it. It does not change ADR-001 status or authorize production-code changes.
 
+
+## 11. Current Metal path: synchronous completion and input-lifetime gap
+
+A read-only source inspection of the current `main` tree on 2026-12-16 examined `MetalComputeBackend`, `MetalBinding`, the Objective-C buffer/runtime/elementwise/matmul/attention implementations, and the Metal output-ownership and native-provider smoke tests.
+
+### 11.1 Observed production call path
+
+- `MetalComputeBackend` obtains host-addressable `MemorySegment` values from `HostAccessibleStorage`; opaque device-local tensor storage is explicitly rejected by the current FFM bridge.
+- `MetalBinding` binds native functions through Java FFM downcalls. The exposed operation methods return integer status codes; the inspected API does not expose a Metal command-buffer handle, completion token or asynchronous future.
+- Inspected native compute paths create an `MTLCommandBuffer`, encode work, call `commit`, then call `waitUntilCompleted` before returning status. This is visible in the elementwise kernels, MPS matrix multiplication helper, attention paths and matvec dispatch paths.
+- `aljabr_metal_wrap_ptr` creates dispatch-scoped wrappers for ordinary tensor pointers. Its source comment explicitly relies on command buffers being committed and waited before returning, so the wrapper does not outlive the Java FFM-backed memory it references.
+- Model-weight wrappers and retained KV-cache buffers have separate, longer-lived ownership paths. They must not be conflated with ordinary dispatch-scoped tensor wrappers.
+- `MetalExecutionEvent` reports an execution route, not GPU completion. Its `METAL_NATIVE` event is emitted after the synchronous FFM call returns; it is not a fence or completion callback.
+- `MetalComputeBackendOutputOwnershipTest` checks output cleanup on native failure/exception and ownership transfer on success. The inspected test does not cover input storage being concurrently released during native dispatch.
+
+### 11.2 Consequence for ADR-001
+
+The current Metal compute calls are synchronous at the Java/native boundary. For the inspected paths, the native call does not return while its command buffer is still executing. Therefore:
+
+1. Do not introduce an asynchronous Metal completion API solely to make the current synchronous bridge fit the CPU vertical slice.
+2. Keep native command buffers and their completion state backend-private. They do not need to cross the execution SPI while dispatch remains synchronous.
+3. Preserve the synchronous completion guarantee for every native entry point that uses dispatch-scoped host pointers. Any new native entry point must either wait for completion before returning or introduce an explicit asynchronous submission contract with backend-owned resource retention.
+4. Do not treat `MetalExecutionEvent` as proof of asynchronous completion or as a resource-lifetime signal.
+
+### 11.3 Concrete gap: input storage during a synchronous downcall
+
+Synchronous native completion protects the input pointer after the native call returns, but it does not by itself protect that storage from a concurrent owner close while the downcall is in progress.
+
+The inspected `MetalComputeBackend` obtains input segments and dispatches native calls, but does not visibly acquire an `OperationResourceLease` for those input storages around each call. The existing output helper owns a newly allocated output until dispatch success/failure, but does not retain input storage.
+
+Workstream B/D/E should therefore decide and test one of these explicit contracts before declaring Metal lifecycle-safe:
+
+- **Preferred:** acquire a short-lived `OperationResourceLease` for all tensor storages read or written by the native operation before obtaining/using their segments; close the lease only after the synchronous native call has returned and its status has been handled.
+- **Alternative:** formally require callers to keep every input handle open and unmodified for the full duration of a synchronous backend method call, and enforce/document that contract consistently across all backends. This is less robust when tensor handles can be closed concurrently.
+
+The preferred lease must cover every input, output and tensor-backed scratch allocation touched by the operation. It must be acquired before the first native access, and it must close on success, native error, thrown downcall, fallback and result-construction failure. Avoid duplicating or nesting ownership of the output allocation incorrectly: the local output owner and returned tensor ownership transfer still need exactly-once semantics.
+
+### 11.4 Remaining validation before Metal conformance
+
+This was source inspection only; no macOS Metal hardware test or Gradle task was run. Before claiming Metal conforms to ADR-001, B/D/F should:
+
+- audit every native entry point reachable from `MetalComputeBackend` and the GGUF/native decode path, not just the inspected representative kernels;
+- confirm every dispatch-scoped pointer path waits for completion before returning, including all fallback/error branches;
+- inspect shared scratch buffers and cached model/KV resources for concurrent-operation and shutdown behavior;
+- add a deterministic test for concurrent input-handle close versus an in-progress synchronous dispatch, using a controllable binding seam if necessary;
+- run the opt-in native Metal tests on supported Apple Silicon CI/hardware and record exact commands/results.
+
+### 11.5 Updated coordinator recommendation
+
+For the current Metal backend, the correct near-term model is **synchronous FFM dispatch + backend-private native completion + explicit input-storage retention for the duration of the call**. Do not retrofit the older `MetalCommandQueueManager` into this path; it is not the command queue used by the inspected `MetalComputeBackend` native dispatch route.
+
+This is a source-backed recommendation, not an accepted decision. ADR-001 remains Proposed; no implementation authorization is granted.
