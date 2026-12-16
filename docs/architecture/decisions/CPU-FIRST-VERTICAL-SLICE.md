@@ -301,3 +301,43 @@ The next deliverable is a **source-backed gap report**, jointly reconciled by E 
 
 Do not create a replacement `ExecutionLease`, `ExecutionHandle`, queue abstraction or general scheduler unless the report demonstrates a concrete unmet requirement. ADR-001 remains Proposed, and this section does not grant implementation authorization.
 
+## 10. Coordinator recommendation: keep the first lease storage-specific
+
+Based on the source contracts inspected on 2026-12-16, the recommended answer to the resource-scope question is:
+
+**Keep `OperationResourceLease` storage-specific for the first vertical slice. Do not generalize it to arbitrary `AutoCloseable` or introduce a universal execution-resource framework now.**
+
+Rationale:
+
+1. `TensorStorage` is already explicitly backend-neutral. Its contract does not assume heap, host address, `MemorySegment` or device-local memory. An opaque device allocation can therefore be retained through the same contract without exposing GPU implementation details.
+2. `OperationResourceLease` retains each distinct `TensorStorage` by object identity, rolls back partial acquisition, and releases in reverse order. This is a focused and understandable contract for tensor data allocations.
+3. Backend command buffers, queue events and native completion objects are normally implementation details of the backend submission. Their lifetime should be owned by that submission/queue and cleaned up when the backend establishes terminal completion; they do not need to be inserted into the tensor-storage lease merely because they participate in execution.
+4. Host staging allocations or scratch buffers that are represented as tensor storage should be included in the storage lease. If a backend has a separately managed allocation that is not a `TensorStorage`, its owning backend execution scope must keep it alive until safe completion.
+5. Only if a concrete backend needs a non-storage resource to cross the provider-neutral execution boundary should B/D propose a minimal additional retention protocol. The proposal must show the actual resource type, owner, retain/release or close semantics, and why backend-local ownership is insufficient. Do not choose `AutoCloseable` as a shortcut: it does not define retainability, shared ownership, identity/deduplication, or safe terminal completion.
+
+### 10.1 Boundary to validate
+
+| Resource | Recommended lifetime owner | Included in current storage lease? |
+|---|---|---|
+| Tensor input/output allocation | Tensor owner plus accepted operation | Yes |
+| Opaque device-local tensor allocation implementing `TensorStorage` | Tensor owner plus accepted operation | Yes |
+| Tensor-backed staging/scratch allocation | Backend operation plus storage contract | Yes |
+| Backend command buffer | Backend submission/queue | No, backend-private |
+| Native completion event/fence | Backend submission/queue | No, backend-private |
+| Queue/executor itself | Backend/runtime lifecycle | No, separate lifecycle |
+| Non-storage provider allocation | Backend execution scope initially | No; escalate only if cross-layer retention is demonstrated |
+
+### 10.2 Important caution from the current tree
+
+The repository also contains `MetalCommandQueueManager`, an older queue-management implementation whose source describes asynchronous command submission, but its `synchronize` method is currently only a logging placeholder and its command worker catches and logs task exceptions. It must not be treated as proof of a production-safe native completion contract or used as the basis for this slice without a separate audit. The current `MetalComputeBackend` and native bridge require their own focused completion/lifetime review before claiming Metal satisfies ADR-001.
+
+### 10.3 Proposed coordinator decision record
+
+- **Decision topic:** Scope of operation resource retention.
+- **Recommendation:** Keep `OperationResourceLease` typed to `TensorStorage` for the first CPU slice.
+- **Condition:** B/D must document backend-private resource cleanup and identify any concrete resource that genuinely must cross the execution SPI.
+- **Revisit trigger:** A real backend cannot safely retain a required non-storage resource within its own accepted submission lifecycle.
+- **Status:** Proposed recommendation only; pending E/D/B/F review and coordinator acceptance.
+
+This recommendation narrows the first implementation rather than expanding it. It does not change ADR-001 status or authorize production-code changes.
+
