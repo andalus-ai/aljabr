@@ -88,7 +88,7 @@ public record SvgCssAnimation(Map<String, String> declarations) {
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             if (quote != 0) {
-                if (c == '\\\\') i++;
+                if (c == 92) i++;
                 else if (c == quote) quote = 0;
             } else if (c == '\'' || c == '"') quote = c;
             else if (c == '(') depth++;
@@ -108,7 +108,7 @@ public record SvgCssAnimation(Map<String, String> declarations) {
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             if (quote != 0) {
-                if (c == '\\\\') i++;
+                if (c == 92) i++;
                 else if (c == quote) quote = 0;
             } else if (c == '\'' || c == '"') quote = c;
             else if (c == '(') depth++;
