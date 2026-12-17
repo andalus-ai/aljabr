@@ -53,6 +53,51 @@ class MetalFallbackPolicyTest {
 
     @Test
     @ResourceLock("system-properties")
+    void whereUsesObservableCpuFallbackAndIsReportedAsDelegated() {
+        String previous = System.getProperty("aljabr.kernel.force.cpu");
+        System.setProperty("aljabr.kernel.force.cpu", "true");
+        java.util.List<MetalExecutionEvent> events = new java.util.ArrayList<>();
+        try (MetalComputeBackend backend = new MetalComputeBackend(
+                    null, MetalRuntimePolicy.ALLOW_CPU_FALLBACK,
+                    MetalFallbackPolicy.ALLOW_CPU_FALLBACK, events::add);
+                Tensor condition = TensorFactory.of(new byte[] {1, 0}, backend, DType.I8, 2);
+                Tensor selected = TensorFactory.of(new float[] {10f, 20f}, backend, 2);
+                Tensor otherwise = TensorFactory.of(new float[] {1f, 2f}, backend, 2);
+                Tensor output = backend.where(condition, selected, otherwise)) {
+            assertArrayEquals(new float[] {10f, 2f}, output.toFloatArray(), 0f);
+            assertEquals(backend, output.backend());
+            assertEquals(tech.kayys.aljabr.spi.provider.OperationSupport.DELEGATED,
+                    backend.operationSupport("tensor.where", java.util.Map.of("dtype", "f32")).support());
+            assertEquals(MetalExecutionEvent.ExecutionPath.CPU_FALLBACK, events.get(0).executionPath());
+        } finally {
+            if (previous == null) System.clearProperty("aljabr.kernel.force.cpu");
+            else System.setProperty("aljabr.kernel.force.cpu", previous);
+        }
+    }
+
+    @Test
+    @ResourceLock("system-properties")
+    void strictPolicyRejectsWhereWithoutNativeKernel() {
+        String previous = System.getProperty("aljabr.kernel.force.cpu");
+        System.setProperty("aljabr.kernel.force.cpu", "true");
+        try (MetalComputeBackend backend = new MetalComputeBackend(
+                    null, MetalRuntimePolicy.ALLOW_CPU_FALLBACK,
+                    MetalFallbackPolicy.FAIL_IF_UNSUPPORTED);
+                Tensor condition = TensorFactory.of(new byte[] {1}, backend, DType.I8, 1);
+                Tensor selected = TensorFactory.of(new float[] {2f}, backend, 1);
+                Tensor otherwise = TensorFactory.of(new float[] {3f}, backend, 1)) {
+            assertThrows(UnsupportedOperationException.class,
+                    () -> backend.where(condition, selected, otherwise));
+            assertEquals(tech.kayys.aljabr.spi.provider.OperationSupport.UNSUPPORTED,
+                    backend.operationSupport("tensor.where", java.util.Map.of("dtype", "f32")).support());
+        } finally {
+            if (previous == null) System.clearProperty("aljabr.kernel.force.cpu");
+            else System.setProperty("aljabr.kernel.force.cpu", previous);
+        }
+    }
+
+    @Test
+    @ResourceLock("system-properties")
     void strictPolicyRejectsOperationsWhenCpuModeIsForced() {
         String previous = System.getProperty("aljabr.kernel.force.cpu");
         System.setProperty("aljabr.kernel.force.cpu", "true");
