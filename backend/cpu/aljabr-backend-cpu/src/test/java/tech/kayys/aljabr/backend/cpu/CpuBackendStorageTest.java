@@ -1808,6 +1808,32 @@ class CpuBackendStorageTest {
 
 
     @Test
+    void batchedMatmulBroadcastsAcrossStridedMatrixViews() {
+        HostStorage leftStorage = new HostStorage(99f, 1f, 3f, 2f, 4f, 5f, 7f, 6f, 8f);
+        HostStorage rightStorage = new HostStorage(1f, 0f, 0f, 1f);
+        DefaultTensor left = new DefaultTensor(
+                new Shape(2, 2, 2), DType.F32, DeviceType.CPU, (TensorStorage) leftStorage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 2, 2), new long[] {4, 1, 2}, 1));
+        DefaultTensor right = tensor(rightStorage, 1, 2, 2);
+        Tensor result = null;
+        try {
+            result = backend.matmul(left, right);
+            assertArrayEquals(new long[] {2, 2, 2}, result.shape().dims());
+            assertArrayEquals(new float[] {
+                    1f, 2f, 3f, 4f,
+                    5f, 6f, 7f, 8f
+            }, result.toFloatArray(), 0f);
+        } finally {
+            if (result != null) result.release();
+            right.release();
+            left.release();
+        }
+        assertEquals(0, leftStorage.references());
+        assertEquals(0, rightStorage.references());
+    }
+
+    @Test
     void batchedMatmulBroadcastsLeadingBatchDimensionsWithDifferentRanks() {
         HostStorage leftStorage = new HostStorage(
                 1f, 0f, 0f, 1f,
