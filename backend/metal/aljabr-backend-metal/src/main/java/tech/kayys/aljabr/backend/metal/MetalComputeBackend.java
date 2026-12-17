@@ -390,8 +390,8 @@ public class MetalComputeBackend implements ComputeBackend {
                 && (condition.dtype() == DType.I8 || condition.dtype() == DType.INT8)
                 && selected.dtype() == DType.F32 && otherwise.dtype() == DType.F32
                 && condition.backend() == this && selected.backend() == this && otherwise.backend() == this
-                && condition.layout().rank() <= 16 && selected.layout().rank() <= 16
-                && otherwise.layout().rank() <= 16
+                && condition.shape().rank() <= 16 && selected.shape().rank() <= 16
+                && otherwise.shape().rank() <= 16
                 && condition.storage() instanceof HostAccessibleStorage
                 && selected.storage() instanceof HostAccessibleStorage
                 && otherwise.storage() instanceof HostAccessibleStorage
