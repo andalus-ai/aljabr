@@ -207,4 +207,53 @@ class TensorBlendAutogradTest {
         }
     }
 
+
+    @Test
+    void lowPrecisionBlendBackpropagatesF32GradientsForF16AndBFloat16() {
+        CpuBackend backend = new CpuBackend();
+        Tensor alphaBase = TensorFactory.of(new float[] { 0.0f, 0.5f, 1.0f }, backend, 3);
+        Tensor editedBase = TensorFactory.of(
+                new float[] { 10, 20, 30, 40, 50, 60 }, backend, 2, 3);
+        Tensor originalBase = TensorFactory.of(
+                new float[] { 1, 2, 3, 4, 5, 6 }, backend, 2, 3);
+        try {
+            for (DType dtype : new DType[] { DType.F16, DType.BF16 }) {
+                Tensor alpha = alphaBase.cast(dtype);
+                Tensor edited = editedBase.cast(dtype);
+                Tensor original = originalBase.cast(dtype);
+                alpha.setRequiresGrad(true);
+                edited.setRequiresGrad(true);
+                original.setRequiresGrad(true);
+                try {
+                    Tensor blended = TensorOps.blend(alpha, edited, original);
+                    Tensor seed = TensorFactory.ones(backend, 2, 3);
+                    try {
+                        blended.backward(seed);
+                        assertEquals(DType.F32, alpha.grad().dtype());
+                        assertEquals(DType.F32, edited.grad().dtype());
+                        assertEquals(DType.F32, original.grad().dtype());
+                        assertArrayEquals(new float[] { 45, 63, 81 },
+                                alpha.grad().toFloatArray(), 0.3f);
+                        assertArrayEquals(new float[] { 0, 0.5f, 1, 0, 0.5f, 1 },
+                                edited.grad().toFloatArray(), 0.01f);
+                        assertArrayEquals(new float[] { 1, 0.5f, 0, 1, 0.5f, 0 },
+                                original.grad().toFloatArray(), 0.01f);
+                    } finally {
+                        seed.release();
+                        blended.release();
+                    }
+                } finally {
+                    alpha.release();
+                    edited.release();
+                    original.release();
+                }
+            }
+        } finally {
+            alphaBase.release();
+            editedBase.release();
+            originalBase.release();
+            backend.close();
+        }
+    }
+
 }
