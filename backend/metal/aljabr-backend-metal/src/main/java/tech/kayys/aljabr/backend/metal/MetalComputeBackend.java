@@ -389,10 +389,12 @@ public class MetalComputeBackend implements ComputeBackend {
         boolean nativeEligible = isNative && outputElements > 0 && outputElements <= Integer.MAX_VALUE
                 && (condition.dtype() == DType.I8 || condition.dtype() == DType.INT8)
                 && selected.dtype() == DType.F32 && otherwise.dtype() == DType.F32
-                && condition.layout().isContiguous() && condition.layout().storageOffset() == 0
-                && selected.layout().isContiguous() && selected.layout().storageOffset() == 0
-                && otherwise.layout().isContiguous() && otherwise.layout().storageOffset() == 0
                 && condition.backend() == this && selected.backend() == this && otherwise.backend() == this
+                && condition.layout().rank() <= 16 && selected.layout().rank() <= 16
+                && otherwise.layout().rank() <= 16
+                && condition.storage() instanceof HostAccessibleStorage
+                && selected.storage() instanceof HostAccessibleStorage
+                && otherwise.storage() instanceof HostAccessibleStorage
                 && metalBinding.supportsNativeOperation("where");
         if (!nativeEligible) {
             return fallback("where", () -> wrap(cpuFallback.where(condition, selected, otherwise)));
@@ -400,35 +402,71 @@ public class MetalComputeBackend implements ComputeBackend {
 
         int n = Math.toIntExact(outputElements);
         MemorySegment conditionSource = segment(condition);
-        int conditionElements = Math.toIntExact(condition.shape().numel());
-        for (int i = 0; i < conditionElements; i++) {
-            byte value = conditionSource.getAtIndex(java.lang.foreign.ValueLayout.JAVA_BYTE, i);
-            if (value != 0 && value != 1) {
-                throw new IllegalArgumentException("where condition values must be exactly 0 or 1; found "
-                        + value + " at logical index " + i);
-            }
-        }
-
-        /*
-         * The first broadcast-capable Metal kernel deliberately stages expanded
-         * contiguous operands. This keeps the native ABI small and makes the
-         * semantics independent of input rank/strides. Strided and offset views
-         * remain on the CPU reference path until the native stride ABI lands.
-         */
+        validateBinaryMask(condition, conditionSource);
+        long[] metadata = whereMetadata(outputShape, condition, selected, otherwise);
         try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
-            MemorySegment mask = arena.allocate(n, 1);
-            MemorySegment selectedValues = arena.allocate(Math.multiplyExact((long) n, Float.BYTES), Float.BYTES);
-            MemorySegment otherwiseValues = arena.allocate(Math.multiplyExact((long) n, Float.BYTES), Float.BYTES);
-            stageBroadcast(conditionSource, condition.shape(), outputShape, mask, true);
-            stageBroadcast(segment(selected), selected.shape(), outputShape, selectedValues, false);
-            stageBroadcast(segment(otherwise), otherwise.shape(), outputShape, otherwiseValues, false);
-
+            MemorySegment metadataSegment = arena.allocate(
+                    Math.multiplyExact((long) metadata.length, Long.BYTES), Long.BYTES);
+            for (int i = 0; i < metadata.length; i++) {
+                metadataSegment.setAtIndex(java.lang.foreign.ValueLayout.JAVA_LONG, i, metadata[i]);
+            }
             HostAccessibleStorage output = allocateHostStorage(Math.multiplyExact((long) n, Float.BYTES));
             return dispatchOutputObserved("where", output,
-                    () -> metalBinding.whereF32(output.segment(), mask, selectedValues, otherwiseValues, n),
+                    () -> metalBinding.whereF32(output.segment(), conditionSource, segment(selected),
+                            segment(otherwise), metadataSegment, outputShape.rank(), n),
                     () -> fallback("where", () -> wrap(cpuFallback.where(condition, selected, otherwise))),
                     storage -> new DefaultTensor(outputShape, DType.F32, selected.device(), storage, this));
         }
+    }
+
+    private static void validateBinaryMask(Tensor condition, MemorySegment source) {
+        long[] dims = condition.shape().dims();
+        long[] strides = condition.layout().strides();
+        long base = condition.layout().storageOffset();
+        long count = condition.shape().numel();
+        for (long logical = 0; logical < count; logical++) {
+            long remainder = logical;
+            long physical = base;
+            for (int axis = dims.length - 1; axis >= 0; axis--) {
+                long coordinate = remainder % dims[axis];
+                remainder /= dims[axis];
+                physical += coordinate * strides[axis];
+            }
+            byte value = source.getAtIndex(java.lang.foreign.ValueLayout.JAVA_BYTE, physical);
+            if (value != 0 && value != 1) {
+                throw new IllegalArgumentException("where condition values must be exactly 0 or 1; found "
+                        + value + " at logical index " + logical);
+            }
+        }
+    }
+
+    /*
+     * Native ABI metadata: output dimensions, then each input's effective
+     * broadcast strides, followed by each input's storage offset. All offsets
+     * and strides are measured in elements, not bytes.
+     */
+    private static long[] whereMetadata(Shape outputShape, Tensor condition, Tensor selected, Tensor otherwise) {
+        int rank = outputShape.rank();
+        long[] metadata = new long[rank * 5 + 3];
+        long[] outputDims = outputShape.dims();
+        System.arraycopy(outputDims, 0, metadata, 0, rank);
+        Tensor[] inputs = {condition, selected, otherwise};
+        for (int input = 0; input < inputs.length; input++) {
+            Tensor tensor = inputs[input];
+            long[] dims = tensor.shape().dims();
+            long[] strides = tensor.layout().strides();
+            int leading = rank - dims.length;
+            for (int axis = 0; axis < rank; axis++) {
+                long effective = 0L;
+                int inputAxis = axis - leading;
+                if (inputAxis >= 0 && dims[inputAxis] != 1L) {
+                    effective = strides[inputAxis];
+                }
+                metadata[rank + input * rank + axis] = effective;
+            }
+            metadata[rank * 4 + input] = tensor.layout().storageOffset();
+        }
+        return metadata;
     }
 
     private static Shape broadcastShape(Shape... shapes) {
@@ -449,39 +487,6 @@ public class MetalComputeBackend implements ComputeBackend {
             }
         }
         return new Shape(result);
-    }
-
-    private static void stageBroadcast(MemorySegment source, Shape inputShape, Shape outputShape,
-                                       MemorySegment destination, boolean byteValues) {
-        long[] inputDims = inputShape.dims();
-        long[] outputDims = outputShape.dims();
-        long elements = outputShape.numel();
-        long[] inputStrides = new long[inputDims.length];
-        long stride = 1L;
-        for (int i = inputDims.length - 1; i >= 0; i--) {
-            inputStrides[i] = stride;
-            stride = Math.multiplyExact(stride, inputDims[i]);
-        }
-        int inputOffset = outputDims.length - inputDims.length;
-        for (long outputIndex = 0; outputIndex < elements; outputIndex++) {
-            long remainder = outputIndex;
-            long sourceIndex = 0L;
-            for (int axis = outputDims.length - 1; axis >= 0; axis--) {
-                long coordinate = remainder % outputDims[axis];
-                remainder /= outputDims[axis];
-                int inputAxis = axis - inputOffset;
-                if (inputAxis >= 0 && inputDims[inputAxis] != 1L) {
-                    sourceIndex += coordinate * inputStrides[inputAxis];
-                }
-            }
-            if (byteValues) {
-                destination.setAtIndex(java.lang.foreign.ValueLayout.JAVA_BYTE, outputIndex,
-                        source.getAtIndex(java.lang.foreign.ValueLayout.JAVA_BYTE, sourceIndex));
-            } else {
-                destination.setAtIndex(java.lang.foreign.ValueLayout.JAVA_FLOAT, outputIndex,
-                        source.getAtIndex(java.lang.foreign.ValueLayout.JAVA_FLOAT, sourceIndex));
-            }
-        }
     }
 
     @Override
