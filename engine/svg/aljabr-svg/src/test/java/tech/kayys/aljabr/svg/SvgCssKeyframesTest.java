@@ -54,4 +54,37 @@ class SvgCssKeyframesTest {
         assertTrue(SvgCssKeyframes.parse(".x { opacity: 1; }").isEmpty());
         assertTrue(SvgCssKeyframes.parse("@keyframes broken { from { opacity: 0; }").isEmpty());
     }
+    @Test
+    void exposesTypedFromToAndPercentageSelectors() {
+        String css = "@keyframes pulse { from, 25%, 75% { opacity: 0; } to { opacity: 1; } }";
+        var frames = SvgCssKeyframes.parse(css).getFirst().frames();
+
+        var selectors = frames.getFirst().selectors();
+        assertEquals(3, selectors.size());
+        assertEquals(SvgCssKeyframeSelector.Kind.FROM, selectors.get(0).kind());
+        assertEquals(new java.math.BigDecimal("25"), selectors.get(1).percentage());
+        assertEquals(new java.math.BigDecimal("75"), selectors.get(2).percentage());
+        assertEquals("from, 25%, 75%", frames.getFirst().selector());
+        assertEquals(SvgCssKeyframeSelector.Kind.TO, frames.get(1).selectors().getFirst().kind());
+    }
+
+    @Test
+    void preservesUnsupportedAndOutOfRangeSelectorsAsUnresolved() {
+        String css = "@keyframes edge { -1% { opacity: 0; } 101% { opacity: 1; } weird { opacity: .5; } }";
+        var frames = SvgCssKeyframes.parse(css).getFirst().frames();
+
+        assertEquals(SvgCssKeyframeSelector.Kind.UNRESOLVED, frames.get(0).selectors().getFirst().kind());
+        assertEquals("-1%", frames.get(0).selectors().getFirst().source());
+        assertEquals(SvgCssKeyframeSelector.Kind.UNRESOLVED, frames.get(1).selectors().getFirst().kind());
+        assertEquals(SvgCssKeyframeSelector.Kind.UNRESOLVED, frames.get(2).selectors().getFirst().kind());
+    }
+
+    @Test
+    void parsesDecimalAndScientificPercentageSelectors() {
+        assertEquals(new java.math.BigDecimal("12.5"),
+                SvgCssKeyframeSelector.parse("12.5%").percentage());
+        assertEquals(new java.math.BigDecimal("1E+2"),
+                SvgCssKeyframeSelector.parse("1e2%").percentage());
+    }
+
 }
