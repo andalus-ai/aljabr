@@ -1861,6 +1861,27 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void batchedMatmulBroadcastsSingletonLeftBatchDimensionToZero() {
+        HostStorage singletonBatchStorage = new HostStorage(1f, 0f, 0f, 1f);
+        HostStorage emptyBatchStorage = new HostStorage();
+        DefaultTensor singletonBatch = tensor(singletonBatchStorage, 1, 2, 2);
+        DefaultTensor emptyBatch = tensor(emptyBatchStorage, 0, 2, 2);
+        Tensor result = null;
+        try {
+            result = backend.matmul(singletonBatch, emptyBatch);
+            assertArrayEquals(new long[] {0, 2, 2}, result.shape().dims());
+            assertEquals(0, result.numel());
+            assertArrayEquals(new float[0], result.toFloatArray(), 0f);
+        } finally {
+            if (result != null) result.release();
+            emptyBatch.release();
+            singletonBatch.release();
+        }
+        assertEquals(0, singletonBatchStorage.references());
+        assertEquals(0, emptyBatchStorage.references());
+    }
+
+    @Test
     void matmulSupportsZeroRowsAndColumns() {
         HostStorage emptyRowsStorage = new HostStorage();
         HostStorage rightStorage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
