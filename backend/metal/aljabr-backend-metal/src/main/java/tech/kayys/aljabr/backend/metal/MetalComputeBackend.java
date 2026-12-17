@@ -445,7 +445,7 @@ public class MetalComputeBackend implements ComputeBackend {
                     throw new IllegalArgumentException("where operands are not broadcast-compatible: "
                             + java.util.Arrays.toString(shapes));
                 }
-                result[offset + i] = Math.max(current, dimension);
+                result[offset + i] = current == 1L ? dimension : current;
             }
         }
         return new Shape(result);
