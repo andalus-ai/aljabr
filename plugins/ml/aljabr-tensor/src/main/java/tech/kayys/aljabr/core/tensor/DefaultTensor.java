@@ -281,6 +281,14 @@ public final class DefaultTensor implements Tensor {
     }
 
     @Override
+    public Tensor blend(Tensor edited, Tensor original) {
+        Objects.requireNonNull(edited, "edited tensor must not be null");
+        Objects.requireNonNull(original, "original tensor must not be null");
+        return record(OpType.BLEND, new Tensor[] { this, edited, original }, new Object[0],
+                backend.blend(this, edited, original));
+    }
+
+    @Override
     public Tensor mul(float scalar) {
         return record(OpType.MUL_SCALAR, new Tensor[] { this }, new Object[] { scalar }, backend.mul(this, scalar));
     }

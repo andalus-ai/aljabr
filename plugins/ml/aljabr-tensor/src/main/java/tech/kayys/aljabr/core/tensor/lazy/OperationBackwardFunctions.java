@@ -26,6 +26,7 @@ public final class OperationBackwardFunctions {
             case ADD -> OperationBackwardFunctions::add;
             case SUB -> OperationBackwardFunctions::subtract;
             case MUL -> OperationBackwardFunctions::multiply;
+            case BLEND -> OperationBackwardFunctions::blend;
             case DIV -> OperationBackwardFunctions::divide;
             case ADD_SCALAR -> OperationBackwardFunctions::addScalar;
             case MUL_SCALAR -> OperationBackwardFunctions::multiplyScalar;
@@ -446,6 +447,29 @@ public final class OperationBackwardFunctions {
         } finally {
             leftFull.release();
             if (rightFull != null) rightFull.release();
+        }
+    }
+
+    private static Tensor[] blend(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor alpha = inputs.get(0), edited = inputs.get(1), original = inputs.get(2);
+        Tensor editedFull = gradient.mul(alpha);
+        Tensor oneMinusAlpha = null, originalFull = null, difference = null, alphaFull = null;
+        try {
+            oneMinusAlpha = alpha.mul(-1.0f).add(1.0f);
+            originalFull = gradient.mul(oneMinusAlpha);
+            difference = edited.sub(original);
+            alphaFull = gradient.mul(difference);
+            return new Tensor[] {
+                    reduceToInputShape(alphaFull, alpha),
+                    reduceToInputShape(editedFull, edited),
+                    reduceToInputShape(originalFull, original)
+            };
+        } finally {
+            editedFull.release();
+            if (oneMinusAlpha != null) oneMinusAlpha.release();
+            if (originalFull != null) originalFull.release();
+            if (difference != null) difference.release();
+            if (alphaFull != null) alphaFull.release();
         }
     }
 
