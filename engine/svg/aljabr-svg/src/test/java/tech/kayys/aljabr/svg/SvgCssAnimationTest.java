@@ -38,6 +38,8 @@ class SvgCssAnimationTest {
                 "animation-duration: calc(1s + 2ms); animation-iteration-count: var(--count);"
                         + " animation-direction: sideways; animation-fill-mode: none");
         assertEquals(SvgTimeValue.Kind.UNRESOLVED_EXPRESSION, css.durations().get(0).kind());
+        assertEquals(SvgTimeValue.Kind.UNRESOLVED_EXPRESSION,
+                SvgCssAnimation.parse("animation-duration: -1s").durations().getFirst().kind());
         assertEquals(SvgCssAnimation.IterationCount.Kind.UNRESOLVED, css.iterationCounts().get(0).kind());
         assertEquals(SvgCssAnimation.Keyword.Kind.UNRESOLVED, css.directions().get(0).kind());
         assertEquals("calc(1s + 2ms)", css.declarations().get("animation-duration"));
