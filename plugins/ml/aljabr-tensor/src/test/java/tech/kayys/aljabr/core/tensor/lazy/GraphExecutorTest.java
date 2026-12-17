@@ -27,7 +27,7 @@ class GraphExecutorTest {
     void everyOperationHasAnExplicitVjpCapabilityDecision() {
         Set<OpType> supported = EnumSet.of(
                 OpType.CONTIGUOUS,
-                OpType.ADD, OpType.SUB, OpType.MUL, OpType.BLEND, OpType.DIV,
+                OpType.ADD, OpType.SUB, OpType.MUL, OpType.BLEND, OpType.WHERE, OpType.DIV,
                 OpType.ADD_SCALAR, OpType.MUL_SCALAR, OpType.DIV_SCALAR,
                 OpType.MATMUL,
                 OpType.RESHAPE, OpType.SLICE, OpType.INDEX_SELECT, OpType.INDEX_ADD,

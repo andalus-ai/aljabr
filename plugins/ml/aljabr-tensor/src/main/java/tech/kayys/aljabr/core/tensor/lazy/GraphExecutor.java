@@ -405,6 +405,10 @@ public class GraphExecutor {
             case ADD -> backend.add(inputs.get(0).getMaterializedData(), inputs.get(1).getMaterializedData());
             case SUB -> backend.sub(inputs.get(0).getMaterializedData(), inputs.get(1).getMaterializedData());
             case MUL -> backend.mul(inputs.get(0).getMaterializedData(), inputs.get(1).getMaterializedData());
+            case BLEND -> backend.blend(inputs.get(0).getMaterializedData(),
+                    inputs.get(1).getMaterializedData(), inputs.get(2).getMaterializedData());
+            case WHERE -> backend.where(inputs.get(0).getMaterializedData(),
+                    inputs.get(1).getMaterializedData(), inputs.get(2).getMaterializedData());
             case DIV -> backend.div(inputs.get(0).getMaterializedData(), inputs.get(1).getMaterializedData());
             case ADD_SCALAR -> backend.addScalar(inputs.get(0).getMaterializedData(), (float) args[0]);
             case MUL_SCALAR -> backend.mul(inputs.get(0).getMaterializedData(), (float) args[0]);
