@@ -60,7 +60,7 @@ NSString *aljabr_metal_runtime_kernel_source(void) {
          @"    device const char* condition [[buffer(1)]],\n"
          @"    device const float* selected [[buffer(2)]],\n"
          @"    device const float* otherwise [[buffer(3)]],\n"
-         @"    device const ulong* metadata [[buffer(4)]],\n"
+         @"    constant ulong* metadata [[buffer(4)]],\n"
          @"    constant uint& rank [[buffer(5)]],\n"
          @"    constant uint& N [[buffer(6)]],\n"
          @"    uint gid [[thread_position_in_grid]]) {\n"
