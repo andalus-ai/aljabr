@@ -43,7 +43,16 @@ public record SvgCssAnimation(Map<String, String> declarations) {
     public List<String> names() { return list("animation-name"); }
 
     public List<SvgTimeValue> durations() {
-        return list("animation-duration").stream().map(SvgTimeValue::parseCss).toList();
+        return list("animation-duration").stream().map(SvgCssAnimation::parseNonNegativeTime).toList();
+    }
+
+    private static SvgTimeValue parseNonNegativeTime(String source) {
+        SvgTimeValue parsed = SvgTimeValue.parseCss(source);
+        if (parsed.seconds() != null && parsed.seconds().signum() < 0) {
+            return new SvgTimeValue(SvgTimeValue.Grammar.CSS,
+                    SvgTimeValue.Kind.UNRESOLVED_EXPRESSION, source, null);
+        }
+        return parsed;
     }
 
     public List<SvgTimeValue> delays() {
