@@ -106,18 +106,22 @@ class MetalFallbackPolicyTest {
         System.setProperty("aljabr.metal.enable_elementwise_kernels", "true");
         java.util.List<MetalExecutionEvent> events = new java.util.ArrayList<>();
         try (MetalComputeBackend backend = new MetalComputeBackend(
-                    null, MetalRuntimePolicy.REQUIRE_NATIVE,
-                    MetalFallbackPolicy.FAIL_IF_UNSUPPORTED, events::add);
-                Tensor condition = TensorFactory.of(new byte[] {1, 0, 1, 0}, backend, DType.I8, 4);
-                Tensor selected = TensorFactory.of(new float[] {10f, 20f, 30f, 40f}, backend, 4);
-                Tensor otherwise = TensorFactory.of(new float[] {1f, 2f, 3f, 4f}, backend, 4);
-                Tensor output = backend.where(condition, selected, otherwise)) {
-            assertArrayEquals(new float[] {10f, 2f, 30f, 4f}, output.toFloatArray(), 0f);
-            assertEquals(backend, output.backend());
-            assertEquals(MetalExecutionEvent.ExecutionPath.METAL_NATIVE, events.get(0).executionPath());
-            assertEquals(tech.kayys.aljabr.spi.provider.OperationSupport.NATIVE,
-                    backend.operationSupport("tensor.where",
-                            java.util.Map.of("dtype", "f32", "maskDtype", "i8")).support());
+                    null, MetalRuntimePolicy.ALLOW_CPU_FALLBACK,
+                    MetalFallbackPolicy.FAIL_IF_UNSUPPORTED, events::add)) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(
+                    backend.deviceType() == tech.kayys.aljabr.core.backend.DeviceType.METAL,
+                    "Native Metal device is required for this test");
+            try (Tensor condition = TensorFactory.of(new byte[] {1, 0, 1, 0}, backend, DType.I8, 4);
+                    Tensor selected = TensorFactory.of(new float[] {10f, 20f, 30f, 40f}, backend, 4);
+                    Tensor otherwise = TensorFactory.of(new float[] {1f, 2f, 3f, 4f}, backend, 4);
+                    Tensor output = backend.where(condition, selected, otherwise)) {
+                assertArrayEquals(new float[] {10f, 2f, 30f, 4f}, output.toFloatArray(), 0f);
+                assertEquals(backend, output.backend());
+                assertEquals(MetalExecutionEvent.ExecutionPath.METAL_NATIVE, events.get(0).executionPath());
+                assertEquals(tech.kayys.aljabr.spi.provider.OperationSupport.NATIVE,
+                        backend.operationSupport("tensor.where",
+                                java.util.Map.of("dtype", "f32", "maskDtype", "i8")).support());
+            }
         } finally {
             if (previousCpu == null) System.clearProperty("aljabr.kernel.force.cpu");
             else System.setProperty("aljabr.kernel.force.cpu", previousCpu);
@@ -134,13 +138,17 @@ class MetalFallbackPolicyTest {
         System.clearProperty("aljabr.kernel.force.cpu");
         System.setProperty("aljabr.metal.enable_elementwise_kernels", "true");
         try (MetalComputeBackend backend = new MetalComputeBackend(
-                    null, MetalRuntimePolicy.REQUIRE_NATIVE,
-                    MetalFallbackPolicy.FAIL_IF_UNSUPPORTED);
-                Tensor condition = TensorFactory.of(new byte[] {1, 2}, backend, DType.I8, 2);
-                Tensor selected = TensorFactory.of(new float[] {10f, 20f}, backend, 2);
-                Tensor otherwise = TensorFactory.of(new float[] {1f, 2f}, backend, 2)) {
-            assertThrows(IllegalArgumentException.class,
-                    () -> backend.where(condition, selected, otherwise));
+                    null, MetalRuntimePolicy.ALLOW_CPU_FALLBACK,
+                    MetalFallbackPolicy.FAIL_IF_UNSUPPORTED)) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(
+                    backend.deviceType() == tech.kayys.aljabr.core.backend.DeviceType.METAL,
+                    "Native Metal device is required for this test");
+            try (Tensor condition = TensorFactory.of(new byte[] {1, 2}, backend, DType.I8, 2);
+                    Tensor selected = TensorFactory.of(new float[] {10f, 20f}, backend, 2);
+                    Tensor otherwise = TensorFactory.of(new float[] {1f, 2f}, backend, 2)) {
+                assertThrows(IllegalArgumentException.class,
+                        () -> backend.where(condition, selected, otherwise));
+            }
         } finally {
             if (previousCpu == null) System.clearProperty("aljabr.kernel.force.cpu");
             else System.setProperty("aljabr.kernel.force.cpu", previousCpu);
