@@ -109,7 +109,7 @@ class MetalFallbackPolicyTest {
                     null, MetalRuntimePolicy.ALLOW_CPU_FALLBACK,
                     MetalFallbackPolicy.FAIL_IF_UNSUPPORTED, events::add)) {
             org.junit.jupiter.api.Assumptions.assumeTrue(
-                    backend.deviceType() == tech.kayys.aljabr.core.backend.DeviceType.METAL,
+                    backend.deviceType() == tech.kayys.aljabr.core.tensor.DeviceType.METAL,
                     "Native Metal device is required for this test");
             try (Tensor condition = TensorFactory.of(new byte[] {1, 0, 1, 0}, backend, DType.I8, 4);
                     Tensor selected = TensorFactory.of(new float[] {10f, 20f, 30f, 40f}, backend, 4);
@@ -141,7 +141,7 @@ class MetalFallbackPolicyTest {
                     null, MetalRuntimePolicy.ALLOW_CPU_FALLBACK,
                     MetalFallbackPolicy.FAIL_IF_UNSUPPORTED)) {
             org.junit.jupiter.api.Assumptions.assumeTrue(
-                    backend.deviceType() == tech.kayys.aljabr.core.backend.DeviceType.METAL,
+                    backend.deviceType() == tech.kayys.aljabr.core.tensor.DeviceType.METAL,
                     "Native Metal device is required for this test");
             try (Tensor condition = TensorFactory.of(new byte[] {1, 2}, backend, DType.I8, 2);
                     Tensor selected = TensorFactory.of(new float[] {10f, 20f}, backend, 2);
