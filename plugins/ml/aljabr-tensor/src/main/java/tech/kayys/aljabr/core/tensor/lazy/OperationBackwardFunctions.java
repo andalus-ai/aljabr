@@ -454,14 +454,15 @@ public final class OperationBackwardFunctions {
         Tensor alphaInput = inputs.get(0), editedInput = inputs.get(1), originalInput = inputs.get(2);
         // Keep backward arithmetic and accumulated gradients in F32 even when the
         // forward blend used F16/BF16 storage.
-        Tensor alpha = asFloat32(alphaInput);
-        Tensor edited = asFloat32(editedInput);
-        Tensor original = asFloat32(originalInput);
+        Tensor alpha = null, edited = null, original = null;
         Tensor editedFull = null;
         Tensor negativeAlpha = null, oneMinusAlpha = null, originalFull = null;
         Tensor difference = null, alphaFull = null;
         Tensor alphaGradient = null, editedGradient = null, originalGradient = null;
         try {
+            alpha = asFloat32(alphaInput);
+            edited = asFloat32(editedInput);
+            original = asFloat32(originalInput);
             editedFull = gradient.mul(alpha);
             negativeAlpha = alpha.mul(-1.0f);
             oneMinusAlpha = negativeAlpha.add(1.0f);
@@ -477,9 +478,9 @@ public final class OperationBackwardFunctions {
             originalGradient = null;
             return result;
         } finally {
-            if (alpha != alphaInput) alpha.release();
-            if (edited != editedInput) edited.release();
-            if (original != originalInput) original.release();
+            if (alpha != null) alpha.release();
+            if (edited != null) edited.release();
+            if (original != null) original.release();
             if (editedFull != null) editedFull.release();
             if (negativeAlpha != null) negativeAlpha.release();
             if (oneMinusAlpha != null) oneMinusAlpha.release();
