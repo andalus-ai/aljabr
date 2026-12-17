@@ -74,35 +74,47 @@ public class DenseOperationsBenchmark {
     }
 
     @Benchmark
-    public double matrixVectorMultiply() {
-        return checksum(leftMatrix.multiply(rightVector));
+    public Vector vectorAdd() {
+        return leftVector.add(rightVector);
     }
 
     @Benchmark
-    public double matrixMultiply() {
-        return checksum(leftMatrix.multiply(rightMatrix));
+    public Vector vectorSubtract() {
+        return leftVector.subtract(rightVector);
     }
 
     @Benchmark
-    public double matrixTranspose() {
-        return checksum(leftMatrix.transpose());
+    public Vector vectorScale() {
+        return leftVector.scale(0.75);
     }
 
-    private static double checksum(Vector vector) {
-        double result = 0.0;
-        for (int i = 0; i < vector.size(); i++) {
-            result = Math.fma(i + 1.0, vector.get(i), result);
-        }
-        return result;
+    @Benchmark
+    public Matrix matrixAdd() {
+        return leftMatrix.add(rightMatrix);
     }
 
-    private static double checksum(Matrix matrix) {
-        double result = 0.0;
-        for (int row = 0; row < matrix.rows(); row++) {
-            for (int column = 0; column < matrix.columns(); column++) {
-                result = Math.fma(row + column + 1.0, matrix.get(row, column), result);
-            }
-        }
-        return result;
+    @Benchmark
+    public Matrix matrixSubtract() {
+        return leftMatrix.subtract(rightMatrix);
+    }
+
+    @Benchmark
+    public Matrix matrixScale() {
+        return leftMatrix.scale(0.75);
+    }
+
+    @Benchmark
+    public Vector matrixVectorMultiply() {
+        return leftMatrix.multiply(rightVector);
+    }
+
+    @Benchmark
+    public Matrix matrixMultiply() {
+        return leftMatrix.multiply(rightMatrix);
+    }
+
+    @Benchmark
+    public Matrix matrixTranspose() {
+        return leftMatrix.transpose();
     }
 }
