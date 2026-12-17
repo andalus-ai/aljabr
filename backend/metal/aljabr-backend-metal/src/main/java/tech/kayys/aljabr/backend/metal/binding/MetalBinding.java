@@ -282,7 +282,7 @@ public class MetalBinding {
             return false;
         }
         return switch (operationId) {
-            case "where" -> handles.containsKey(FN_WHERE_F32);
+            case "where" -> handles.containsKey(FN_WHERE_F32) && nativeElementwiseKernelsAvailable();
             case "matmul" -> handles.containsKey(FN_MATMUL);
             case "matmul.q4_k" -> handles.containsKey(FN_MATVEC_TB_Q4_K);
             case "matmul.q8_0" -> handles.containsKey(FN_MATVEC_TB_Q8_0);
