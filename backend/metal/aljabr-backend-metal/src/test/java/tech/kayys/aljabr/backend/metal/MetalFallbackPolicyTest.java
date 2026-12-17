@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import tech.kayys.aljabr.core.tensor.Tensor;
+import tech.kayys.aljabr.core.tensor.DType;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
 import tech.kayys.aljabr.backend.testkit.AxisMaxBackendContract;
 import tech.kayys.aljabr.core.backend.ComputeBackend;
