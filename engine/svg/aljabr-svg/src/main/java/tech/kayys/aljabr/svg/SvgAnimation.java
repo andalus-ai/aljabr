@@ -46,6 +46,20 @@ public record SvgAnimation(
         return svgTimeAttribute("dur");
     }
 
+    /**
+     * Returns typed argument metadata for an SVG {@code animateTransform} element.
+     * The raw {@code type}, {@code from}, {@code to}, {@code by}, and
+     * {@code values} attributes remain available through {@link #attributes()}.
+     * No interpolation or transform application is performed.
+     */
+    public Optional<SvgAnimatedTransform> animatedTransform() {
+        if (kind != Kind.SVG_ANIMATION_ELEMENT
+                || !"animateTransform".equalsIgnoreCase(elementName)) {
+            return Optional.empty();
+        }
+        return Optional.of(SvgAnimatedTransform.parse(attributes));
+    }
+
     /** Returns the parsed repeat count; unsupported values remain unresolved. */
     public Optional<SvgRepeatCount> repeatCount() {
         if (kind != Kind.SVG_ANIMATION_ELEMENT) return Optional.empty();
