@@ -45,6 +45,34 @@ class TensorBlendAutogradTest {
     }
 
     @Test
+    void cpuBlendReadsNonContiguousAndOffsetViewsLogically() {
+        CpuBackend backend = new CpuBackend();
+        Tensor editedBase = TensorFactory.of(
+                new float[] { 1, 2, 3, 4, 5, 6 }, backend, 2, 3);
+        Tensor edited = editedBase.transpose(0, 1);
+        Tensor originalBase = TensorFactory.of(
+                new float[] { 10, 11, 12, 20, 21, 22, 30, 31, 32 }, backend, 3, 3);
+        Tensor original = originalBase.slice(new long[] { 0, 1 }, new long[] { 3, 2 });
+        Tensor alpha = TensorFactory.of(new float[] { 0, 0.5f, 1 }, backend, 3, 1);
+        try {
+            Tensor blended = TensorOps.blend(alpha, edited, original);
+            try {
+                assertArrayEquals(new float[] { 11, 12, 11.5f, 13.5f, 3, 6 },
+                        blended.toFloatArray(), 1.0e-6f);
+            } finally {
+                blended.release();
+            }
+        } finally {
+            alpha.release();
+            original.release();
+            originalBase.release();
+            edited.release();
+            editedBase.release();
+            backend.close();
+        }
+    }
+
+    @Test
     void cpuBlendRejectsNonFiniteAndOutOfRangeAlpha() {
         CpuBackend backend = new CpuBackend();
         Tensor edited = TensorFactory.of(new float[] { 2, 4 }, backend, 2);
