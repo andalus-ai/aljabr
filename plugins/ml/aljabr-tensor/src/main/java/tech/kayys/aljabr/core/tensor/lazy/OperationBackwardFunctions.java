@@ -26,6 +26,7 @@ public final class OperationBackwardFunctions {
             case ADD -> OperationBackwardFunctions::add;
             case SUB -> OperationBackwardFunctions::subtract;
             case MUL -> OperationBackwardFunctions::multiply;
+            case BLEND -> OperationBackwardFunctions::blend;
             case DIV -> OperationBackwardFunctions::divide;
             case ADD_SCALAR -> OperationBackwardFunctions::addScalar;
             case MUL_SCALAR -> OperationBackwardFunctions::multiplyScalar;
@@ -446,6 +447,39 @@ public final class OperationBackwardFunctions {
         } finally {
             leftFull.release();
             if (rightFull != null) rightFull.release();
+        }
+    }
+
+    private static Tensor[] blend(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor alpha = inputs.get(0), edited = inputs.get(1), original = inputs.get(2);
+        Tensor editedFull = gradient.mul(alpha);
+        Tensor negativeAlpha = null, oneMinusAlpha = null, originalFull = null;
+        Tensor difference = null, alphaFull = null;
+        Tensor alphaGradient = null, editedGradient = null, originalGradient = null;
+        try {
+            negativeAlpha = alpha.mul(-1.0f);
+            oneMinusAlpha = negativeAlpha.add(1.0f);
+            originalFull = gradient.mul(oneMinusAlpha);
+            difference = edited.sub(original);
+            alphaFull = gradient.mul(difference);
+            alphaGradient = reduceToInputShape(alphaFull, alpha);
+            editedGradient = reduceToInputShape(editedFull, edited);
+            originalGradient = reduceToInputShape(originalFull, original);
+            Tensor[] result = { alphaGradient, editedGradient, originalGradient };
+            alphaGradient = null;
+            editedGradient = null;
+            originalGradient = null;
+            return result;
+        } finally {
+            editedFull.release();
+            if (negativeAlpha != null) negativeAlpha.release();
+            if (oneMinusAlpha != null) oneMinusAlpha.release();
+            if (originalFull != null) originalFull.release();
+            if (difference != null) difference.release();
+            if (alphaFull != null) alphaFull.release();
+            if (alphaGradient != null) alphaGradient.release();
+            if (editedGradient != null) editedGradient.release();
+            if (originalGradient != null) originalGradient.release();
         }
     }
 

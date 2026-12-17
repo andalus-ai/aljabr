@@ -187,6 +187,11 @@ public interface ComputeBackend extends AutoCloseable {
     }
 
     // ── Element-wise binary ───────────────────────────────────────────
+    /** Fused soft blend: alpha * edited + (1 - alpha) * original. */
+    default Tensor blend(Tensor alpha, Tensor edited, Tensor original) {
+        throw new UnsupportedOperationException("Soft blending is not supported by backend " + getClass().getName());
+    }
+
     Tensor add(Tensor a, Tensor b);
 
     Tensor sub(Tensor a, Tensor b);
