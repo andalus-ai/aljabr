@@ -1678,7 +1678,8 @@ public class MetalBinding {
                         MemorySegment selected, MemorySegment otherwise,
                         MemorySegment metadata, int rank, int N) {
         if (useCpuFallback() || !handles.containsKey(FN_WHERE_F32)) return -1;
-        return (int) invoke(FN_WHERE_F32, out, condition, selected, otherwise, metadata, rank, N);
+        return (int) invoke(FN_WHERE_F32, out, condition, selected, otherwise, metadata,
+                condition.byteSize(), selected.byteSize(), otherwise.byteSize(), rank, N);
     }
 
     public int add(MemorySegment C, MemorySegment A, MemorySegment B, int N) {
@@ -2226,7 +2227,9 @@ public class MetalBinding {
 
         bind(FN_WHERE_F32, FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
-                ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
+                ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_LONG,
+                ValueLayout.JAVA_LONG, ValueLayout.JAVA_LONG,
+                ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
 
         bind(FN_ADD, binaryDesc);
         bind(FN_SUB, binaryDesc);
