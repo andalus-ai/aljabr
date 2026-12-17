@@ -14,6 +14,7 @@ public enum OpType {
     ADD,
     SUB,
     MUL,
+    BLEND,
     DIV,
     ADD_SCALAR,
     MUL_SCALAR,

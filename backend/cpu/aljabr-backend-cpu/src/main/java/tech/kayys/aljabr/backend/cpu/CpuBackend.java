@@ -149,6 +149,93 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     // ── Arithmetic ────────────────────────────────────────────────────────────
 
     @Override
+    public Tensor blend(Tensor alpha, Tensor edited, Tensor original) {
+        Objects.requireNonNull(alpha, "alpha");
+        Objects.requireNonNull(edited, "edited");
+        Objects.requireNonNull(original, "original");
+        if (alpha.backend() != this || edited.backend() != this || original.backend() != this) {
+            throw new IllegalArgumentException("blend operands must use this CPU backend instance");
+        }
+        if (alpha.dtype() != DType.F32 || edited.dtype() != DType.F32 || original.dtype() != DType.F32) {
+            throw new UnsupportedOperationException("CPU blend currently supports F32 operands only");
+        }
+
+        long[] outputDims = TensorOperationValidator.validateBroadcast(alpha.shape(), edited.shape()).outputDimensions();
+        outputDims = TensorOperationValidator.validateBroadcast(new Shape(outputDims), original.shape()).outputDimensions();
+        Shape outputShape = new Shape(outputDims);
+        long outputElements = outputShape.numel();
+        if (outputElements == 0) {
+            return TensorFactory.zeros(this, outputDims);
+        }
+
+        MemorySegment alphaSegment = requireHostSegment(alpha, "blend alpha");
+        MemorySegment editedSegment = requireHostSegment(edited, "blend edited input");
+        MemorySegment originalSegment = requireHostSegment(original, "blend original input");
+        TensorLayout alphaLayout = alpha.layout();
+        TensorLayout editedLayout = edited.layout();
+        TensorLayout originalLayout = original.layout();
+        long[] alphaDims = alpha.shape().dims();
+        long[] editedDims = edited.shape().dims();
+        long[] originalDims = original.shape().dims();
+        long[] alphaStrides = alphaLayout.strides();
+        long[] editedStrides = editedLayout.strides();
+        long[] originalStrides = originalLayout.strides();
+
+        HostAccessibleStorage output = allocateOutput(Math.multiplyExact(outputElements, Float.BYTES));
+        try {
+            MemorySegment destination = output.segment();
+            for (long i = 0; i < outputElements; i++) {
+                float weight = readBroadcast(alphaSegment, alphaLayout.storageOffset(), alphaDims,
+                        alphaStrides, outputDims, i);
+                if (!Float.isFinite(weight) || weight < 0.0f || weight > 1.0f) {
+                    throw new IllegalArgumentException(
+                            "blend alpha values must be finite and within [0, 1]; invalid logical index " + i);
+                }
+                float editedValue = readBroadcast(editedSegment, editedLayout.storageOffset(), editedDims,
+                        editedStrides, outputDims, i);
+                float originalValue = readBroadcast(originalSegment, originalLayout.storageOffset(), originalDims,
+                        originalStrides, outputDims, i);
+                destination.set(ValueLayout.JAVA_FLOAT, Math.multiplyExact(i, Float.BYTES),
+                        weight * editedValue + (1.0f - weight) * originalValue);
+            }
+            return out(outputShape, output);
+        } catch (RuntimeException | Error failure) {
+            output.release();
+            throw failure;
+        }
+    }
+
+    private static MemorySegment requireHostSegment(Tensor tensor, String operation) {
+        if (!(tensor.storage() instanceof HostAccessibleStorage hostStorage)) {
+            throw new UnsupportedOperationException(operation + " requires host-accessible CPU storage");
+        }
+        return Objects.requireNonNull(hostStorage.segment(),
+                "HostAccessibleStorage.segment() must not return null");
+    }
+
+    private static float readBroadcast(
+            MemorySegment source,
+            long storageOffset,
+            long[] inputDims,
+            long[] inputStrides,
+            long[] outputDims,
+            long outputLinearIndex) {
+        long remainder = outputLinearIndex;
+        long elementOffset = storageOffset;
+        int rankOffset = outputDims.length - inputDims.length;
+        for (int axis = outputDims.length - 1; axis >= 0; axis--) {
+            long coordinate = remainder % outputDims[axis];
+            remainder /= outputDims[axis];
+            int inputAxis = axis - rankOffset;
+            if (inputAxis >= 0 && inputDims[inputAxis] != 1) {
+                elementOffset = Math.addExact(elementOffset,
+                        Math.multiplyExact(coordinate, inputStrides[inputAxis]));
+            }
+        }
+        return source.get(ValueLayout.JAVA_FLOAT, Math.multiplyExact(elementOffset, Float.BYTES));
+    }
+
+    @Override
     public Tensor add(Tensor a, Tensor b) {
         if (!a.shape().equals(b.shape()))
             return broadcastOp(a, b, 0);
