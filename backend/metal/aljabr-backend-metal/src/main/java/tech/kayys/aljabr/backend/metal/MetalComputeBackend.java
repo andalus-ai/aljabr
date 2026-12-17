@@ -384,12 +384,11 @@ public class MetalComputeBackend implements ComputeBackend {
         Objects.requireNonNull(selected, "selected");
         Objects.requireNonNull(otherwise, "otherwise");
 
-        boolean nativeEligible = isNative
+        Shape outputShape = broadcastShape(condition.shape(), selected.shape(), otherwise.shape());
+        long outputElements = outputShape.numel();
+        boolean nativeEligible = isNative && outputElements > 0 && outputElements <= Integer.MAX_VALUE
                 && (condition.dtype() == DType.I8 || condition.dtype() == DType.INT8)
                 && selected.dtype() == DType.F32 && otherwise.dtype() == DType.F32
-                && condition.shape().equals(selected.shape())
-                && condition.shape().equals(otherwise.shape())
-                && condition.shape().numel() <= Integer.MAX_VALUE
                 && condition.layout().isContiguous() && condition.layout().storageOffset() == 0
                 && selected.layout().isContiguous() && selected.layout().storageOffset() == 0
                 && otherwise.layout().isContiguous() && otherwise.layout().storageOffset() == 0
@@ -399,22 +398,90 @@ public class MetalComputeBackend implements ComputeBackend {
             return fallback("where", () -> wrap(cpuFallback.where(condition, selected, otherwise)));
         }
 
-        int n = Math.toIntExact(condition.shape().numel());
-        MemorySegment mask = segment(condition);
-        for (int i = 0; i < n; i++) {
-            byte value = mask.getAtIndex(java.lang.foreign.ValueLayout.JAVA_BYTE, i);
+        int n = Math.toIntExact(outputElements);
+        MemorySegment conditionSource = segment(condition);
+        int conditionElements = Math.toIntExact(condition.shape().numel());
+        for (int i = 0; i < conditionElements; i++) {
+            byte value = conditionSource.getAtIndex(java.lang.foreign.ValueLayout.JAVA_BYTE, i);
             if (value != 0 && value != 1) {
                 throw new IllegalArgumentException("where condition values must be exactly 0 or 1; found "
                         + value + " at logical index " + i);
             }
         }
 
-        HostAccessibleStorage output = allocateHostStorage(Math.multiplyExact((long) n, Float.BYTES));
-        Shape shape = selected.shape();
-        return dispatchOutputObserved("where", output,
-                () -> metalBinding.whereF32(output.segment(), mask, segment(selected), segment(otherwise), n),
-                () -> fallback("where", () -> wrap(cpuFallback.where(condition, selected, otherwise))),
-                storage -> new DefaultTensor(shape, DType.F32, selected.device(), storage, this));
+        /*
+         * The first broadcast-capable Metal kernel deliberately stages expanded
+         * contiguous operands. This keeps the native ABI small and makes the
+         * semantics independent of input rank/strides. Strided and offset views
+         * remain on the CPU reference path until the native stride ABI lands.
+         */
+        try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
+            MemorySegment mask = arena.allocate(n, 1);
+            MemorySegment selectedValues = arena.allocate(Math.multiplyExact((long) n, Float.BYTES), Float.BYTES);
+            MemorySegment otherwiseValues = arena.allocate(Math.multiplyExact((long) n, Float.BYTES), Float.BYTES);
+            stageBroadcast(conditionSource, condition.shape(), outputShape, mask, true);
+            stageBroadcast(segment(selected), selected.shape(), outputShape, selectedValues, false);
+            stageBroadcast(segment(otherwise), otherwise.shape(), outputShape, otherwiseValues, false);
+
+            HostAccessibleStorage output = allocateHostStorage(Math.multiplyExact((long) n, Float.BYTES));
+            return dispatchOutputObserved("where", output,
+                    () -> metalBinding.whereF32(output.segment(), mask, selectedValues, otherwiseValues, n),
+                    () -> fallback("where", () -> wrap(cpuFallback.where(condition, selected, otherwise))),
+                    storage -> new DefaultTensor(outputShape, DType.F32, selected.device(), storage, this));
+        }
+    }
+
+    private static Shape broadcastShape(Shape... shapes) {
+        int rank = 0;
+        for (Shape shape : shapes) rank = Math.max(rank, shape.rank());
+        long[] result = new long[rank];
+        java.util.Arrays.fill(result, 1L);
+        for (Shape shape : shapes) {
+            int offset = rank - shape.rank();
+            for (int i = 0; i < shape.rank(); i++) {
+                long dimension = shape.dim(i);
+                long current = result[offset + i];
+                if (current != dimension && current != 1L && dimension != 1L) {
+                    throw new IllegalArgumentException("where operands are not broadcast-compatible: "
+                            + java.util.Arrays.toString(shapes));
+                }
+                result[offset + i] = Math.max(current, dimension);
+            }
+        }
+        return new Shape(result);
+    }
+
+    private static void stageBroadcast(MemorySegment source, Shape inputShape, Shape outputShape,
+                                       MemorySegment destination, boolean byteValues) {
+        long[] inputDims = inputShape.dims();
+        long[] outputDims = outputShape.dims();
+        long elements = outputShape.numel();
+        long[] inputStrides = new long[inputDims.length];
+        long stride = 1L;
+        for (int i = inputDims.length - 1; i >= 0; i--) {
+            inputStrides[i] = stride;
+            stride = Math.multiplyExact(stride, inputDims[i]);
+        }
+        int inputOffset = outputDims.length - inputDims.length;
+        for (long outputIndex = 0; outputIndex < elements; outputIndex++) {
+            long remainder = outputIndex;
+            long sourceIndex = 0L;
+            for (int axis = outputDims.length - 1; axis >= 0; axis--) {
+                long coordinate = remainder % outputDims[axis];
+                remainder /= outputDims[axis];
+                int inputAxis = axis - inputOffset;
+                if (inputAxis >= 0 && inputDims[inputAxis] != 1L) {
+                    sourceIndex += coordinate * inputStrides[inputAxis];
+                }
+            }
+            if (byteValues) {
+                destination.setAtIndex(java.lang.foreign.ValueLayout.JAVA_BYTE, outputIndex,
+                        source.getAtIndex(java.lang.foreign.ValueLayout.JAVA_BYTE, sourceIndex));
+            } else {
+                destination.setAtIndex(java.lang.foreign.ValueLayout.JAVA_FLOAT, outputIndex,
+                        source.getAtIndex(java.lang.foreign.ValueLayout.JAVA_FLOAT, sourceIndex));
+            }
+        }
     }
 
     @Override
