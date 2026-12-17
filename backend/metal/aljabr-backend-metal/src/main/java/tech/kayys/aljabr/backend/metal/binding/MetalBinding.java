@@ -143,6 +143,7 @@ public class MetalBinding {
     // Basic Math Operations
     private static final String FN_ADD = "aljabr_metal_add";
     private static final String FN_WHERE_F32 = "aljabr_metal_where_f32";
+    private static final String FN_SET_ELEMENTWISE_ENABLED = "aljabr_metal_set_elementwise_enabled";
     private static final String FN_SUB = "aljabr_metal_sub";
     private static final String FN_MUL = "aljabr_metal_mul";
     private static final String FN_DIV = "aljabr_metal_div";
@@ -322,6 +323,9 @@ public class MetalBinding {
             return 0;
         }
         runtimeInitialized = true;
+        if (handles.containsKey(FN_SET_ELEMENTWISE_ENABLED)) {
+            invoke(FN_SET_ELEMENTWISE_ENABLED, nativeElementwiseKernelsRequested() ? 1 : 0);
+        }
         configureMpsMatvecFromProperties();
         return 0;
     }
@@ -1804,6 +1808,8 @@ public class MetalBinding {
     private void bindAll() {
         // int aljabr_metal_init()
         bind(FN_INIT, FunctionDescriptor.of(ValueLayout.JAVA_INT));
+        bind(FN_SET_ELEMENTWISE_ENABLED, FunctionDescriptor.of(
+                ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
 
         // long aljabr_metal_available_memory()
         bind(FN_AVAIL_MEM, FunctionDescriptor.of(ValueLayout.JAVA_LONG));
