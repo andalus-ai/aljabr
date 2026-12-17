@@ -8,6 +8,8 @@
 #import "aljabr_metal_pipelines.h"
 #import "aljabr_metal_support.h"
 
+#include <string.h>
+
 static BOOL g_elementwise_enabled = NO;
 
 void aljabr_metal_elementwise_set_enabled(BOOL enabled) {
@@ -59,7 +61,15 @@ int aljabr_metal_where_f32(void *out, const void *condition,
     [enc endEncoding];
     [cmd commit];
     [cmd waitUntilCompleted];
-    return cmd.error == nil ? 0 : -5;
+    if (cmd.error != nil)
+      return -5;
+    /*
+     * wrap_ptr may need a copied MTLBuffer when the FFM allocation does not
+     * satisfy Metal's no-copy alignment requirements. Copy the completed
+     * result back so both wrapped and copied buffers have identical semantics.
+     */
+    memcpy(out, [bufOut contents], (size_t)N * sizeof(float));
+    return 0;
   }
 }
 
