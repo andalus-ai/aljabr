@@ -386,7 +386,8 @@ public class MetalComputeBackend implements ComputeBackend {
 
         Shape outputShape = broadcastShape(condition.shape(), selected.shape(), otherwise.shape());
         long outputElements = outputShape.numel();
-        boolean nativeEligible = isNative && outputElements > 0 && outputElements <= Integer.MAX_VALUE
+        boolean nativeEligible = isNative && outputShape.rank() > 0 && outputElements > 0
+                && outputElements <= Integer.MAX_VALUE
                 && (condition.dtype() == DType.I8 || condition.dtype() == DType.INT8)
                 && selected.dtype() == DType.F32 && otherwise.dtype() == DType.F32
                 && condition.backend() == this && selected.backend() == this && otherwise.backend() == this
