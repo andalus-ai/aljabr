@@ -447,7 +447,7 @@ public class MetalComputeBackend implements ComputeBackend {
      */
     private static long[] whereMetadata(Shape outputShape, Tensor condition, Tensor selected, Tensor otherwise) {
         int rank = outputShape.rank();
-        long[] metadata = new long[rank * 5 + 3];
+        long[] metadata = new long[rank * 4 + 3];
         long[] outputDims = outputShape.dims();
         System.arraycopy(outputDims, 0, metadata, 0, rank);
         Tensor[] inputs = {condition, selected, otherwise};
