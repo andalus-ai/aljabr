@@ -338,6 +338,7 @@ void aljabr_metal_compile_runtime_pipelines(
   }
 
   pipelines->add = compile_pipeline(library, @"aljabr_add_kernel");
+  pipelines->where_f32 = compile_pipeline(library, @"aljabr_where_f32_kernel");
   pipelines->silu_ffn =
       compile_pipeline(library, @"aljabr_silu_ffn_kernel");
   pipelines->gelu_ffn =
