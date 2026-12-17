@@ -2,6 +2,7 @@ package tech.kayys.aljabr.svg;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.Test;
 
@@ -50,11 +51,64 @@ class SvgInspectorTest {
         assertEquals(SvgAnimation.Kind.SVG_ANIMATION_ELEMENT, svgAnimation.kind());
         assertEquals("box", svgAnimation.targetElementId());
         assertEquals("1s", svgAnimation.attributes().get("begin"));
+        var animatedTransform = svgAnimation.animatedTransform().orElseThrow();
+        assertEquals(SvgAnimatedTransform.Type.TRANSLATE, animatedTransform.type());
+        assertEquals(new java.math.BigDecimal("0"),
+                animatedTransform.from().orElseThrow().arguments().getFirst());
+        assertEquals(new java.math.BigDecimal("100"),
+                animatedTransform.to().orElseThrow().arguments().getFirst());
+        assertTrue(animatedTransform.by().isEmpty());
+        assertEquals("0 0", svgAnimation.attributes().get("from"));
         assertEquals(SvgAnimation.Kind.CSS_KEYFRAMES_STYLESHEET, result.animations().get(1).kind());
         assertTrue(result.animations().get(1).declaration().contains("@keyframes pulse"));
         assertEquals(SvgAnimation.Kind.INLINE_CSS_ANIMATION, result.animations().get(2).kind());
         assertEquals("dot", result.animations().get(2).targetElementId());
         assertTrue(result.isSafeForRestrictedRendering());
+    }
+
+
+    @Test
+    void exposesTypedAnimateTransformValuesWithoutEvaluatingTimeline() {
+        String svg = """
+                <svg xmlns="http://www.w3.org/2000/svg">
+                  <rect id="shape">
+                    <animateTransform attributeName="transform" type="rotate"
+                        from="0 10 20" to="90 10 20" by="5"
+                        values="0 10 20;45 10 20;90 10 20" dur="2s"/>
+                  </rect>
+                  <animate attributeName="opacity" from="0" to="1"/>
+                </svg>
+                """;
+        SvgInspection result = inspector.inspect(svg.getBytes(StandardCharsets.UTF_8));
+        SvgAnimation rotate = result.animations().getFirst();
+        var metadata = rotate.animatedTransform().orElseThrow();
+
+        assertEquals(SvgAnimatedTransform.Type.ROTATE, metadata.type());
+        assertEquals(3, metadata.from().orElseThrow().arguments().size());
+        assertEquals(new BigDecimal("90"), metadata.to().orElseThrow().arguments().getFirst());
+        assertEquals(new BigDecimal("5"), metadata.by().orElseThrow().arguments().getFirst());
+        assertEquals(3, metadata.values().size());
+        assertEquals("90 10 20", rotate.attributes().get("to"));
+        assertTrue(result.animations().get(1).animatedTransform().isEmpty());
+    }
+
+    @Test
+    void preservesUnsupportedAnimateTransformTypeAndMalformedValues() {
+        String svg = """
+                <svg xmlns="http://www.w3.org/2000/svg">
+                  <g><animateTransform type="matrix" from="1 2" to="1 0 0 1 0 0"/></g>
+                  <g><animateTransform type="futureTransform" from="1 2"/></g>
+                </svg>
+                """;
+        SvgInspection result = inspector.inspect(svg.getBytes(StandardCharsets.UTF_8));
+        var malformed = result.animations().getFirst().animatedTransform().orElseThrow();
+        assertFalse(malformed.from().orElseThrow().isResolved());
+        assertTrue(malformed.to().orElseThrow().isResolved());
+
+        var unknown = result.animations().get(1).animatedTransform().orElseThrow();
+        assertEquals(SvgAnimatedTransform.Type.UNKNOWN, unknown.type());
+        assertFalse(unknown.from().orElseThrow().isResolved());
+        assertEquals("1 2", result.animations().get(1).attributes().get("from"));
     }
 
     @Test
