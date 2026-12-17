@@ -73,6 +73,66 @@ class TensorBlendAutogradTest {
     }
 
     @Test
+    void cpuCastsF32ToFloat16AndBackWithExpectedPrecision() {
+        CpuBackend backend = new CpuBackend();
+        Tensor source = TensorFactory.of(
+                new float[] { 1.0f, -2.5f, 0.33325195f, 0.00006103515625f, 0.000000059604645f },
+                backend, 5);
+        try {
+            Tensor lowPrecision = source.cast(DType.F16);
+            try {
+                assertEquals(DType.F16, lowPrecision.dtype());
+                Tensor restored = lowPrecision.cast(DType.F32);
+                try {
+                    float[] actual = restored.toFloatArray();
+                    float[] expected = source.toFloatArray();
+                    for (int i = 0; i < expected.length; i++) {
+                        assertEquals(expected[i], actual[i], Math.max(1.0e-7f, Math.abs(expected[i]) * 0.001f));
+                    }
+                } finally {
+                    restored.release();
+                }
+            } finally {
+                lowPrecision.release();
+            }
+        } finally {
+            source.release();
+            backend.close();
+        }
+    }
+
+    @Test
+    void cpuCastsF32ToBFloat16AndBackWithExpectedPrecision() {
+        CpuBackend backend = new CpuBackend();
+        Tensor source = TensorFactory.of(
+                new float[] { 1.0f, -2.5f, 0.33325195f, 123.75f, Float.POSITIVE_INFINITY, Float.NaN },
+                backend, 6);
+        try {
+            Tensor lowPrecision = source.cast(DType.BF16);
+            try {
+                assertEquals(DType.BF16, lowPrecision.dtype());
+                Tensor restored = lowPrecision.cast(DType.F32);
+                try {
+                    float[] actual = restored.toFloatArray();
+                    float[] expected = source.toFloatArray();
+                    for (int i = 0; i < 4; i++) {
+                        assertEquals(expected[i], actual[i], Math.max(0.01f, Math.abs(expected[i]) * 0.01f));
+                    }
+                    assertEquals(Float.POSITIVE_INFINITY, actual[4]);
+                    org.junit.jupiter.api.Assertions.assertTrue(Float.isNaN(actual[5]));
+                } finally {
+                    restored.release();
+                }
+            } finally {
+                lowPrecision.release();
+            }
+        } finally {
+            source.release();
+            backend.close();
+        }
+    }
+
+    @Test
     void cpuBlendRejectsNonFiniteAndOutOfRangeAlpha() {
         CpuBackend backend = new CpuBackend();
         Tensor edited = TensorFactory.of(new float[] { 2, 4 }, backend, 2);
