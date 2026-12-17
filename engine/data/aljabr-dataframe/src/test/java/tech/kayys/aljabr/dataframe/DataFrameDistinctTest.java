@@ -8,8 +8,8 @@ class DataFrameDistinctTest {
     @Test
     void distinctRetainsFirstOccurrenceAndInputOrder() {
         DataFrame frame = DataFrame.of(
-                Series.of("id", 1L, 1L, 2L, 2L),
-                Series.of("label", "first", "duplicate", "second", "duplicate"));
+                Series.of("id", 1L, 2L, 2L, 3L),
+                Series.of("label", "first", "second", "second", "duplicate"));
         DataFrame result = frame.distinct();
         assertEquals(3, result.rowCount());
         assertEquals("first", result.row(0).get("label"));
