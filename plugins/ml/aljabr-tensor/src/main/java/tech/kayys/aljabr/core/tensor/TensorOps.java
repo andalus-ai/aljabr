@@ -23,6 +23,15 @@ public final class TensorOps {
     }
 
     /**
+     * Selects values using a strict binary I8/INT8 mask: 1 selects {@code selected},
+     * and 0 selects {@code otherwise}. Masks are not differentiable.
+     */
+    public static Tensor where(Tensor condition, Tensor selected, Tensor otherwise) {
+        Objects.requireNonNull(condition, "condition mask must not be null");
+        return condition.where(selected, otherwise);
+    }
+
+    /**
      * Fused soft interpolation of edited and original values. Alpha must be
      * finite and within [0, 1]; the CPU reference currently supports F32.
      */
