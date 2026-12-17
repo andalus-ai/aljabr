@@ -42,6 +42,15 @@ int aljabr_metal_init(void) {
   return 0;
 }
 
+int aljabr_metal_set_elementwise_enabled(int enabled) {
+  if (!g_initialized)
+    return -1;
+  BOOL explicitly_disabled =
+      aljabr_metal_env_truthy("ALJABR_METAL_DISABLE_ELEMENTWISE_KERNELS");
+  aljabr_metal_elementwise_set_enabled(enabled != 0 && !explicitly_disabled);
+  return 0;
+}
+
 long aljabr_metal_available_memory(void) {
   if (!g_device)
     return 0;
