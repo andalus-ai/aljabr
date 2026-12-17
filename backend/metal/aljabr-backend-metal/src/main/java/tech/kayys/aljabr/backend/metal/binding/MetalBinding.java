@@ -313,16 +313,16 @@ public class MetalBinding {
     public int init() {
         if (!nativeAvailable || runtimeCpuFallback)
             return 0; // CPU fallback — nothing to init
-        if (runtimeInitialized)
-            return 0;
-        int rc = (int) invoke(FN_INIT);
-        if (rc != 0) {
-            runtimeInitialized = false;
-            runtimeCpuFallback = true;
-            LOG.warnf("MetalBinding: init failed with code %d — CPU fallback active", rc);
-            return 0;
+        if (!runtimeInitialized) {
+            int rc = (int) invoke(FN_INIT);
+            if (rc != 0) {
+                runtimeInitialized = false;
+                runtimeCpuFallback = true;
+                LOG.warnf("MetalBinding: init failed with code %d — CPU fallback active", rc);
+                return 0;
+            }
+            runtimeInitialized = true;
         }
-        runtimeInitialized = true;
         if (handles.containsKey(FN_SET_ELEMENTWISE_ENABLED)) {
             invoke(FN_SET_ELEMENTWISE_ENABLED, nativeElementwiseKernelsRequested() ? 1 : 0);
         }
