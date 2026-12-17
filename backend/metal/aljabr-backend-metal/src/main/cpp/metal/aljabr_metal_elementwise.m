@@ -8,6 +8,8 @@
 #import "aljabr_metal_pipelines.h"
 #import "aljabr_metal_support.h"
 
+#include <string.h>
+
 static BOOL g_elementwise_enabled = NO;
 
 void aljabr_metal_elementwise_set_enabled(BOOL enabled) {
@@ -25,6 +27,50 @@ static int cpu_rmsnorm_rows(void *out, const void *x, const void *weight,
       return rc;
   }
   return 0;
+}
+
+int aljabr_metal_where_f32(void *out, const void *condition,
+                           const void *selected, const void *otherwise, int N) {
+  AljabrMetalPipelines *pipelines = aljabr_metal_pipelines();
+  if (!g_initialized || N <= 0 || !g_elementwise_enabled ||
+      pipelines->where_f32 == nil) {
+    return -1;
+  }
+
+  @autoreleasepool {
+    id<MTLBuffer> bufOut = wrap_ptr(out, (size_t)N * sizeof(float));
+    id<MTLBuffer> bufCondition = wrap_ptr((void *)condition, (size_t)N);
+    id<MTLBuffer> bufSelected = wrap_ptr((void *)selected, (size_t)N * sizeof(float));
+    id<MTLBuffer> bufOtherwise = wrap_ptr((void *)otherwise, (size_t)N * sizeof(float));
+    if (bufOut == nil || bufCondition == nil || bufSelected == nil || bufOtherwise == nil)
+      return -1;
+
+    unsigned int n = (unsigned int)N;
+    id<MTLCommandBuffer> cmd = [g_queue commandBuffer];
+    id<MTLComputeCommandEncoder> enc = [cmd computeCommandEncoder];
+    [enc setComputePipelineState:pipelines->where_f32];
+    [enc setBuffer:bufOut offset:0 atIndex:0];
+    [enc setBuffer:bufCondition offset:0 atIndex:1];
+    [enc setBuffer:bufSelected offset:0 atIndex:2];
+    [enc setBuffer:bufOtherwise offset:0 atIndex:3];
+    [enc setBytes:&n length:sizeof(n) atIndex:4];
+    NSUInteger threads = MIN((NSUInteger)256,
+                             pipelines->where_f32.maxTotalThreadsPerThreadgroup);
+    [enc dispatchThreads:MTLSizeMake((NSUInteger)N, 1, 1)
+        threadsPerThreadgroup:MTLSizeMake(threads, 1, 1)];
+    [enc endEncoding];
+    [cmd commit];
+    [cmd waitUntilCompleted];
+    if (cmd.error != nil)
+      return -5;
+    /*
+     * wrap_ptr may need a copied MTLBuffer when the FFM allocation does not
+     * satisfy Metal's no-copy alignment requirements. Copy the completed
+     * result back so both wrapped and copied buffers have identical semantics.
+     */
+    memcpy(out, [bufOut contents], (size_t)N * sizeof(float));
+    return 0;
+  }
 }
 
 int aljabr_metal_add(void *C, const void *A, const void *B, int N) {
