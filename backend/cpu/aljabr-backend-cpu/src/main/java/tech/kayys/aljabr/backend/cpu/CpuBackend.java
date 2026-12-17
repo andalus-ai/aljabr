@@ -169,7 +169,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         Shape outputShape = new Shape(outputDims);
         long outputElements = outputShape.numel();
         if (outputElements == 0) {
-            return TensorFactory.zeros(this, dtype, outputDims);
+            return out(outputShape, dtype, allocateOutput(dtype.memoryFootprintBytes(0)));
         }
 
         MemorySegment alphaSegment = requireHostSegment(alpha, "blend alpha");
