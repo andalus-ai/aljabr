@@ -10,5 +10,7 @@
 void aljabr_metal_elementwise_set_enabled(BOOL enabled);
 int aljabr_metal_sin(void *out, const void *x, int N);
 int aljabr_metal_cos(void *out, const void *x, int N);
+int aljabr_metal_where_f32(void *out, const void *condition,
+                           const void *selected, const void *otherwise, int N);
 
 #endif

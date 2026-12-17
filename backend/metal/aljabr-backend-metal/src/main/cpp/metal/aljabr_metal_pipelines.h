@@ -63,6 +63,7 @@ typedef struct {
   __strong id<MTLComputePipelineState> matvec_half_gated_pair_128;
   __strong id<MTLComputePipelineState> matvec_bf16_gated_pair_128;
   __strong id<MTLComputePipelineState> add;
+  __strong id<MTLComputePipelineState> where_f32;
   __strong id<MTLComputePipelineState> silu_ffn;
   __strong id<MTLComputePipelineState> gelu_ffn;
   __strong id<MTLComputePipelineState> rope;

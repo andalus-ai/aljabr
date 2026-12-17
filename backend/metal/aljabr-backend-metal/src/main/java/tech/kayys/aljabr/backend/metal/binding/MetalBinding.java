@@ -142,6 +142,8 @@ public class MetalBinding {
 
     // Basic Math Operations
     private static final String FN_ADD = "aljabr_metal_add";
+    private static final String FN_WHERE_F32 = "aljabr_metal_where_f32";
+    private static final String FN_SET_ELEMENTWISE_ENABLED = "aljabr_metal_set_elementwise_enabled";
     private static final String FN_SUB = "aljabr_metal_sub";
     private static final String FN_MUL = "aljabr_metal_mul";
     private static final String FN_DIV = "aljabr_metal_div";
@@ -281,6 +283,7 @@ public class MetalBinding {
             return false;
         }
         return switch (operationId) {
+            case "where" -> handles.containsKey(FN_WHERE_F32) && nativeElementwiseKernelsAvailable();
             case "matmul" -> handles.containsKey(FN_MATMUL);
             case "matmul.q4_k" -> handles.containsKey(FN_MATVEC_TB_Q4_K);
             case "matmul.q8_0" -> handles.containsKey(FN_MATVEC_TB_Q8_0);
@@ -310,16 +313,19 @@ public class MetalBinding {
     public int init() {
         if (!nativeAvailable || runtimeCpuFallback)
             return 0; // CPU fallback — nothing to init
-        if (runtimeInitialized)
-            return 0;
-        int rc = (int) invoke(FN_INIT);
-        if (rc != 0) {
-            runtimeInitialized = false;
-            runtimeCpuFallback = true;
-            LOG.warnf("MetalBinding: init failed with code %d — CPU fallback active", rc);
-            return 0;
+        if (!runtimeInitialized) {
+            int rc = (int) invoke(FN_INIT);
+            if (rc != 0) {
+                runtimeInitialized = false;
+                runtimeCpuFallback = true;
+                LOG.warnf("MetalBinding: init failed with code %d — CPU fallback active", rc);
+                return 0;
+            }
+            runtimeInitialized = true;
         }
-        runtimeInitialized = true;
+        if (handles.containsKey(FN_SET_ELEMENTWISE_ENABLED)) {
+            invoke(FN_SET_ELEMENTWISE_ENABLED, nativeElementwiseKernelsRequested() ? 1 : 0);
+        }
         configureMpsMatvecFromProperties();
         return 0;
     }
@@ -1668,6 +1674,12 @@ public class MetalBinding {
 
     // ── Basic Math API ────────────────────────────────────────────────────────
 
+    public int whereF32(MemorySegment out, MemorySegment condition,
+                        MemorySegment selected, MemorySegment otherwise, int N) {
+        if (useCpuFallback() || !handles.containsKey(FN_WHERE_F32)) return -1;
+        return (int) invoke(FN_WHERE_F32, out, condition, selected, otherwise, N);
+    }
+
     public int add(MemorySegment C, MemorySegment A, MemorySegment B, int N) {
         if (!nativeAvailable || !handles.containsKey(FN_ADD))
             return MetalCpuFallback.add(C, A, B, N);
@@ -1796,6 +1808,8 @@ public class MetalBinding {
     private void bindAll() {
         // int aljabr_metal_init()
         bind(FN_INIT, FunctionDescriptor.of(ValueLayout.JAVA_INT));
+        bind(FN_SET_ELEMENTWISE_ENABLED, FunctionDescriptor.of(
+                ValueLayout.JAVA_INT, ValueLayout.JAVA_INT));
 
         // long aljabr_metal_available_memory()
         bind(FN_AVAIL_MEM, FunctionDescriptor.of(ValueLayout.JAVA_LONG));
@@ -2208,6 +2222,10 @@ public class MetalBinding {
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT);
         FunctionDescriptor unaryDesc = FunctionDescriptor.of(ValueLayout.JAVA_INT,
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.JAVA_INT);
+
+        bind(FN_WHERE_F32, FunctionDescriptor.of(ValueLayout.JAVA_INT,
+                ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+                ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
 
         bind(FN_ADD, binaryDesc);
         bind(FN_SUB, binaryDesc);
