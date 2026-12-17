@@ -149,6 +149,51 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     // ── Arithmetic ────────────────────────────────────────────────────────────
 
     @Override
+    public Tensor blend(Tensor alpha, Tensor edited, Tensor original) {
+        Objects.requireNonNull(alpha, "alpha");
+        Objects.requireNonNull(edited, "edited");
+        Objects.requireNonNull(original, "original");
+        if (alpha.backend() != this || edited.backend() != this || original.backend() != this) {
+            throw new IllegalArgumentException("blend operands must use this CPU backend instance");
+        }
+        if (alpha.dtype() != DType.F32 || edited.dtype() != DType.F32 || original.dtype() != DType.F32) {
+            throw new UnsupportedOperationException("CPU blend currently supports F32 operands only");
+        }
+        long[] outputDims = TensorOperationValidator.validateBroadcast(alpha.shape(), edited.shape()).outputDimensions();
+        outputDims = TensorOperationValidator.validateBroadcast(new Shape(outputDims), original.shape()).outputDimensions();
+        float[] a = alpha.toFloatArray(), e = edited.toFloatArray(), o = original.toFloatArray();
+        long outputElements = new Shape(outputDims).numel();
+        if (outputElements > Integer.MAX_VALUE) throw new IllegalArgumentException("blend output is too large for the CPU reference kernel");
+        float[] result = new float[Math.toIntExact(outputElements)];
+        for (int i = 0; i < result.length; i++) {
+            int ai = broadcastIndex(i, outputDims, alpha.shape().dims());
+            int ei = broadcastIndex(i, outputDims, edited.shape().dims());
+            int oi = broadcastIndex(i, outputDims, original.shape().dims());
+            float weight = a[ai];
+            if (!Float.isFinite(weight) || weight < 0.0f || weight > 1.0f) {
+                throw new IllegalArgumentException("blend alpha values must be finite and within [0, 1]; invalid value at logical index " + ai);
+            }
+            result[i] = weight * e[ei] + (1.0f - weight) * o[oi];
+        }
+        return TensorFactory.of(result, this, outputDims);
+    }
+
+    private static int broadcastIndex(int outputIndex, long[] outputDims, long[] inputDims) {
+        long remainder = outputIndex, inputOffset = 0, inputStride = 1;
+        for (int axis = outputDims.length - 1; axis >= 0; axis--) {
+            long coordinate = remainder % outputDims[axis];
+            remainder /= outputDims[axis];
+            int inputAxis = axis - (outputDims.length - inputDims.length);
+            if (inputAxis >= 0) {
+                long dimension = inputDims[inputAxis];
+                if (dimension != 1) inputOffset += coordinate * inputStride;
+                inputStride *= dimension;
+            }
+        }
+        return Math.toIntExact(inputOffset);
+    }
+
+    @Override
     public Tensor add(Tensor a, Tensor b) {
         if (!a.shape().equals(b.shape()))
             return broadcastOp(a, b, 0);
