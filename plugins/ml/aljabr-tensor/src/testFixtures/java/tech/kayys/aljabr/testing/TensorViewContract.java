@@ -148,4 +148,40 @@ public abstract class TensorViewContract {
         }
     }
 
+
+    @Test
+    public final void transposePreservesStridesOffsetAndIndependentViewOwnership() {
+        ComputeBackend backend = createBackend();
+        Tensor source = TensorFactory.of(
+                new float[] {0, 1, 2, 3, 4, 5}, backend, 2, 3);
+        Tensor slice = null;
+        Tensor transposed = null;
+        try {
+            TensorStorage sourceStorage = source.storage();
+            slice = source.slice(new long[] {0, 1}, new long[] {2, 2});
+            transposed = slice.transpose(0, 1);
+
+            assertEquals(new Shape(2, 2), transposed.shape());
+            assertArrayEquals(new long[] {1, 3}, transposed.layout().strides());
+            assertEquals(1L, transposed.layout().storageOffset());
+            assertSame(sourceStorage, transposed.storage());
+            assertArrayEquals(new float[] {1f, 4f, 2f, 5f}, transposed.toFloatArray());
+
+            // Both the slice and transpose own independent references to the
+            // same allocation; the transposed view remains usable after both
+            // upstream tensor handles are released.
+            source.release();
+            slice.release();
+            slice = null;
+
+            assertSame(sourceStorage, transposed.storage());
+            assertArrayEquals(new float[] {1f, 4f, 2f, 5f}, transposed.toFloatArray());
+        } finally {
+            if (transposed != null) transposed.release();
+            if (slice != null) slice.release();
+            source.release();
+            backend.close();
+        }
+    }
+
 }

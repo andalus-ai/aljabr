@@ -21,11 +21,9 @@ public final class CholeskyDecomposition {
             throw new IllegalArgumentException("Cholesky factorization requires a square matrix");
         int n = matrix.rows();
         double[][] l = new double[n][n];
-        double symmetryThreshold = tolerance.absolute() + matrix.scaledNormInfinity(tolerance.relative());
-
         for (int i = 0; i < n; i++) {
             for (int j = 0; j <= i; j++) {
-                if (Math.abs(matrix.get(i, j) - matrix.get(j, i)) > symmetryThreshold)
+                if (!tolerance.isClose(matrix.get(i, j), matrix.get(j, i)))
                     throw new IllegalArgumentException("matrix must be symmetric within the configured tolerance");
                 double sum = matrix.get(i, j);
                 for (int k = 0; k < j; k++) sum = Math.fma(-l[i][k], l[j][k], sum);

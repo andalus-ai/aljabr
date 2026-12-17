@@ -73,6 +73,39 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void flattenMaterializesTransposedViewInLogicalOrderWithIndependentStorage() {
+        HostStorage storage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor input = tensor(storage, 2, 3);
+        Tensor transposed = null;
+        Tensor flattened = null;
+        try {
+            transposed = backend.transpose(input, 0, 1);
+            flattened = backend.flatten(transposed);
+
+            assertArrayEquals(new long[] {6}, flattened.shape().dims());
+            assertArrayEquals(new long[] {1}, flattened.layout().strides());
+            assertEquals(0L, flattened.layout().storageOffset());
+            assertArrayEquals(
+                    new float[] {1f, 4f, 2f, 5f, 3f, 6f},
+                    flattened.toFloatArray(), 0f);
+            assertNotSame(storage, flattened.storage(),
+                    "flattening a transposed layout must materialize logical row-major values");
+            assertEquals(2, storage.references(),
+                    "the source and transposed view retain the original allocation");
+
+            input.release();
+            assertArrayEquals(
+                    new float[] {1f, 4f, 2f, 5f, 3f, 6f},
+                    flattened.toFloatArray(), 0f);
+        } finally {
+            if (flattened != null) flattened.release();
+            if (transposed != null) transposed.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
     void flattenPreservesLogicalValuesAndStorageOwnershipForRegularScalarAndEmptyTensors() {
         HostStorage storage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
         DefaultTensor input = tensor(storage, 2, 3);
@@ -602,7 +635,7 @@ class CpuBackendStorageTest {
     }
 
     @Test
-    void sliceRejectsInvalidBoundsAndNonF32DtypesBeforeMemoryAccess() {
+    void sliceRejectsInvalidBoundsAndPreservesNonF32ViewDtype() {
         HostStorage storage = new HostStorage(1f, 2f, 3f, 4f);
         DefaultTensor input = tensor(storage, 2, 2);
         try {
@@ -615,13 +648,21 @@ class CpuBackendStorageTest {
         }
         assertEquals(0, storage.references());
 
-        HostStorage integerStorage = new HostStorage(1f);
+        HostStorage integerStorage = new HostStorage(1f, 2f);
         DefaultTensor integerTensor = new DefaultTensor(
-                new Shape(1), DType.I32, DeviceType.CPU, (TensorStorage) integerStorage, backend);
+                new Shape(2), DType.I32, DeviceType.CPU, (TensorStorage) integerStorage, backend);
+        Tensor integerSlice = null;
         try {
-            assertThrows(UnsupportedOperationException.class,
-                    () -> backend.slice(integerTensor, new long[] { 0 }, new long[] { 1 }));
+            integerSlice = backend.slice(integerTensor, new long[] { 1 }, new long[] { 1 });
+
+            assertEquals(DType.I32, integerSlice.dtype());
+            assertEquals(new Shape(1), integerSlice.shape());
+            assertEquals(2, integerStorage.references(),
+                    "a slice view must retain its backing storage");
         } finally {
+            if (integerSlice != null) {
+                integerSlice.release();
+            }
             integerTensor.release();
         }
         assertEquals(0, integerStorage.references());
@@ -1951,6 +1992,71 @@ class CpuBackendStorageTest {
             input.release();
         }
         assertEquals(0, storage.references());
+    }
+
+
+    @Test
+    void contiguousMaterializesStridedF32InputInLogicalOrderWithIndependentStorage() {
+        HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 88f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 2), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 2), new long[] {1, 2}, 1));
+        Tensor contiguous = null;
+        try {
+            contiguous = backend.contiguous(input);
+
+            assertArrayEquals(new long[] {2, 2}, contiguous.shape().dims());
+            assertEquals(DType.F32, contiguous.dtype());
+            assertArrayEquals(new long[] {2, 1}, contiguous.layout().strides());
+            assertEquals(0, contiguous.layout().storageOffset());
+            assertTrue(contiguous.layout().isContiguous());
+            assertArrayEquals(new float[] {1f, 3f, 2f, 4f}, contiguous.toFloatArray(), 0f);
+            assertNotSame(storage, contiguous.storage());
+            assertEquals(1, storage.references());
+
+            // Materialized output remains valid independently of its source.
+            input.release();
+            assertArrayEquals(new float[] {1f, 3f, 2f, 4f}, contiguous.toFloatArray(), 0f);
+        } finally {
+            if (contiguous != null) contiguous.release();
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+    void contiguousPreservesI32DtypeAndMaterializesStridedOffsetInput() {
+        CpuBuffer storage = new CpuBuffer(6L * Integer.BYTES);
+        int[] physicalValues = {99, 1, 2, 3, 4, 88};
+        for (int i = 0; i < physicalValues.length; i++) {
+            storage.segment().set(
+                    java.lang.foreign.ValueLayout.JAVA_INT,
+                    (long) i * Integer.BYTES,
+                    physicalValues[i]);
+        }
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 2), DType.I32, DeviceType.CPU, storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 2), new long[] {1, 2}, 1));
+        Tensor contiguous = null;
+        try {
+            contiguous = backend.contiguous(input);
+
+            assertArrayEquals(new long[] {2, 2}, contiguous.shape().dims());
+            assertEquals(DType.I32, contiguous.dtype());
+            assertArrayEquals(new long[] {2, 1}, contiguous.layout().strides());
+            assertEquals(0, contiguous.layout().storageOffset());
+            assertTrue(contiguous.layout().isContiguous());
+            assertArrayEquals(new int[] {1, 3, 2, 4}, contiguous.toIntArray());
+            assertNotSame(storage, contiguous.storage());
+
+            input.release();
+            assertArrayEquals(new int[] {1, 3, 2, 4}, contiguous.toIntArray());
+        } finally {
+            if (contiguous != null) contiguous.release();
+            input.release();
+        }
     }
 
 }

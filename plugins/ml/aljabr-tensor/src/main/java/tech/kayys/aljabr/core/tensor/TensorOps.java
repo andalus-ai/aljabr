@@ -23,6 +23,15 @@ public final class TensorOps {
     }
 
     /**
+     * Fused soft interpolation of edited and original values. Alpha must be
+     * finite and within [0, 1]; the CPU reference currently supports F32.
+     */
+    public static Tensor blend(Tensor alpha, Tensor edited, Tensor original) {
+        Objects.requireNonNull(alpha, "alpha must not be null");
+        return alpha.blend(edited, original);
+    }
+
+    /**
      * Computes Einstein summation for F32 CPU tensors using an explicit equation.
      *
      * <p>The reference implementation supports single-letter ASCII labels,
