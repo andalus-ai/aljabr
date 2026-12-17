@@ -152,4 +152,59 @@ class TensorBlendAutogradTest {
             backend.close();
         }
     }
+
+    @Test
+    void cpuBlendSupportsF16AndBFloat16WithF32Accumulation() {
+        CpuBackend backend = new CpuBackend();
+        Tensor alphaF32 = TensorFactory.of(new float[] { 0.0f, 0.5f, 1.0f }, backend, 3);
+        Tensor editedF32 = TensorFactory.of(new float[] { 10, 20, 30, 40, 50, 60 }, backend, 2, 3);
+        Tensor originalF32 = TensorFactory.of(new float[] { 1, 2, 3, 4, 5, 6 }, backend, 2, 3);
+        Tensor alphaF16 = alphaF32.cast(DType.F16);
+        Tensor editedF16 = editedF32.cast(DType.F16);
+        Tensor originalF16 = originalF32.cast(DType.F16);
+        Tensor alphaBF16 = alphaF32.cast(DType.BF16);
+        Tensor editedBF16 = editedF32.cast(DType.BF16);
+        Tensor originalBF16 = originalF32.cast(DType.BF16);
+        try {
+            Tensor blendedF16 = TensorOps.blend(alphaF16, editedF16, originalF16);
+            try {
+                assertEquals(DType.F16, blendedF16.dtype());
+                Tensor restored = blendedF16.cast(DType.F32);
+                try {
+                    assertArrayEquals(new float[] { 1, 11, 30, 4, 27.5f, 60 },
+                            restored.toFloatArray(), 0.02f);
+                } finally {
+                    restored.release();
+                }
+            } finally {
+                blendedF16.release();
+            }
+
+            Tensor blendedBF16 = TensorOps.blend(alphaBF16, editedBF16, originalBF16);
+            try {
+                assertEquals(DType.BF16, blendedBF16.dtype());
+                Tensor restored = blendedBF16.cast(DType.F32);
+                try {
+                    assertArrayEquals(new float[] { 1, 11, 30, 4, 27.5f, 60 },
+                            restored.toFloatArray(), 0.2f);
+                } finally {
+                    restored.release();
+                }
+            } finally {
+                blendedBF16.release();
+            }
+        } finally {
+            alphaF32.release();
+            editedF32.release();
+            originalF32.release();
+            alphaF16.release();
+            editedF16.release();
+            originalF16.release();
+            alphaBF16.release();
+            editedBF16.release();
+            originalBF16.release();
+            backend.close();
+        }
+    }
+
 }
