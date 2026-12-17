@@ -453,23 +453,33 @@ public final class OperationBackwardFunctions {
     private static Tensor[] blend(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
         Tensor alpha = inputs.get(0), edited = inputs.get(1), original = inputs.get(2);
         Tensor editedFull = gradient.mul(alpha);
-        Tensor oneMinusAlpha = null, originalFull = null, difference = null, alphaFull = null;
+        Tensor negativeAlpha = null, oneMinusAlpha = null, originalFull = null;
+        Tensor difference = null, alphaFull = null;
+        Tensor alphaGradient = null, editedGradient = null, originalGradient = null;
         try {
-            oneMinusAlpha = alpha.mul(-1.0f).add(1.0f);
+            negativeAlpha = alpha.mul(-1.0f);
+            oneMinusAlpha = negativeAlpha.add(1.0f);
             originalFull = gradient.mul(oneMinusAlpha);
             difference = edited.sub(original);
             alphaFull = gradient.mul(difference);
-            return new Tensor[] {
-                    reduceToInputShape(alphaFull, alpha),
-                    reduceToInputShape(editedFull, edited),
-                    reduceToInputShape(originalFull, original)
-            };
+            alphaGradient = reduceToInputShape(alphaFull, alpha);
+            editedGradient = reduceToInputShape(editedFull, edited);
+            originalGradient = reduceToInputShape(originalFull, original);
+            Tensor[] result = { alphaGradient, editedGradient, originalGradient };
+            alphaGradient = null;
+            editedGradient = null;
+            originalGradient = null;
+            return result;
         } finally {
             editedFull.release();
+            if (negativeAlpha != null) negativeAlpha.release();
             if (oneMinusAlpha != null) oneMinusAlpha.release();
             if (originalFull != null) originalFull.release();
             if (difference != null) difference.release();
             if (alphaFull != null) alphaFull.release();
+            if (alphaGradient != null) alphaGradient.release();
+            if (editedGradient != null) editedGradient.release();
+            if (originalGradient != null) originalGradient.release();
         }
     }
 
