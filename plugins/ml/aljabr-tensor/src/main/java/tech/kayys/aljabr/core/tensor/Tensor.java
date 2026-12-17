@@ -107,6 +107,11 @@ public interface Tensor extends AutoCloseable {
 
     Tensor mul(Tensor other);
 
+    /** Selects {@code selected} where this I8/INT8 mask is 1, otherwise {@code otherwise}. */
+    default Tensor where(Tensor selected, Tensor otherwise) {
+        return backend().where(this, selected, otherwise);
+    }
+
     /** Returns alpha * edited + (1 - alpha) * original using a fused backend operation. */
     default Tensor blend(Tensor edited, Tensor original) {
         return backend().blend(this, edited, original);

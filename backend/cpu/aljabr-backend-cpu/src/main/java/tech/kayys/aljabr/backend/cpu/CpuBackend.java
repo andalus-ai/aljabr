@@ -149,6 +149,98 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     // ── Arithmetic ────────────────────────────────────────────────────────────
 
     @Override
+    public Tensor where(Tensor condition, Tensor selected, Tensor otherwise) {
+        Objects.requireNonNull(condition, "condition");
+        Objects.requireNonNull(selected, "selected");
+        Objects.requireNonNull(otherwise, "otherwise");
+        if (condition.backend() != this || selected.backend() != this || otherwise.backend() != this) {
+            throw new IllegalArgumentException("where operands must use this CPU backend instance");
+        }
+        if (condition.requiresGrad()) {
+            throw new IllegalArgumentException("where condition masks cannot require gradients");
+        }
+        if (condition.dtype() != DType.I8 && condition.dtype() != DType.INT8) {
+            throw new IllegalArgumentException("where condition mask must use I8 or INT8; actual dtype=" + condition.dtype());
+        }
+        DType dtype = selected.dtype();
+        if (dtype != DType.F32 && dtype != DType.F16 && dtype != DType.BF16) {
+            throw new UnsupportedOperationException("CPU where supports F32, F16, and BF16 values only");
+        }
+        if (otherwise.dtype() != dtype) {
+            throw new IllegalArgumentException("where selected and otherwise tensors must have the same dtype");
+        }
+
+        long[] outputDims = TensorOperationValidator.validateBroadcast(condition.shape(), selected.shape()).outputDimensions();
+        outputDims = TensorOperationValidator.validateBroadcast(new Shape(outputDims), otherwise.shape()).outputDimensions();
+        Shape outputShape = new Shape(outputDims);
+        long outputElements = outputShape.numel();
+        if (outputElements == 0) {
+            return out(outputShape, dtype, allocateOutput(dtype.memoryFootprintBytes(0)));
+        }
+
+        MemorySegment conditionSegment = requireHostSegment(condition, "where condition mask");
+        MemorySegment selectedSegment = requireHostSegment(selected, "where selected input");
+        MemorySegment otherwiseSegment = requireHostSegment(otherwise, "where otherwise input");
+        TensorLayout conditionLayout = condition.layout();
+        TensorLayout selectedLayout = selected.layout();
+        TensorLayout otherwiseLayout = otherwise.layout();
+        long[] conditionDims = condition.shape().dims();
+        long[] selectedDims = selected.shape().dims();
+        long[] otherwiseDims = otherwise.shape().dims();
+        long[] conditionStrides = conditionLayout.strides();
+        long[] selectedStrides = selectedLayout.strides();
+        long[] otherwiseStrides = otherwiseLayout.strides();
+        int elementBytes = dtype == DType.F32 ? Float.BYTES : Short.BYTES;
+
+        HostAccessibleStorage output = allocateOutput(Math.multiplyExact(outputElements, elementBytes));
+        try {
+            MemorySegment destination = output.segment();
+            for (long i = 0; i < outputElements; i++) {
+                byte mask = readBroadcastMask(conditionSegment, conditionLayout.storageOffset(), conditionDims,
+                        conditionStrides, outputDims, i);
+                if (mask != 0 && mask != 1) {
+                    throw new IllegalArgumentException("where mask values must be exactly 0 or 1; invalid logical index " + i);
+                }
+                float value = mask == 1
+                        ? readBroadcast(selectedSegment, dtype, selectedLayout.storageOffset(), selectedDims,
+                                selectedStrides, outputDims, i)
+                        : readBroadcast(otherwiseSegment, dtype, otherwiseLayout.storageOffset(), otherwiseDims,
+                                otherwiseStrides, outputDims, i);
+                if (dtype == DType.F32) {
+                    destination.set(ValueLayout.JAVA_FLOAT, Math.multiplyExact(i, Float.BYTES), value);
+                } else {
+                    short encoded = dtype == DType.F16
+                            ? tech.kayys.aljabr.backend.cpu.ops.CpuFloatingPointConversions.toFloat16(value)
+                            : tech.kayys.aljabr.backend.cpu.ops.CpuFloatingPointConversions.toBFloat16(value);
+                    destination.set(ValueLayout.JAVA_SHORT, Math.multiplyExact(i, Short.BYTES), encoded);
+                }
+            }
+            return out(outputShape, dtype, output);
+        } catch (RuntimeException | Error failure) {
+            output.release();
+            throw failure;
+        }
+    }
+
+    private static byte readBroadcastMask(
+            MemorySegment source, long storageOffset, long[] inputDims, long[] inputStrides,
+            long[] outputDims, long outputLinearIndex) {
+        long remainder = outputLinearIndex;
+        long elementOffset = storageOffset;
+        int rankOffset = outputDims.length - inputDims.length;
+        for (int axis = outputDims.length - 1; axis >= 0; axis--) {
+            long coordinate = remainder % outputDims[axis];
+            remainder /= outputDims[axis];
+            int inputAxis = axis - rankOffset;
+            if (inputAxis >= 0 && inputDims[inputAxis] != 1) {
+                elementOffset = Math.addExact(elementOffset,
+                        Math.multiplyExact(coordinate, inputStrides[inputAxis]));
+            }
+        }
+        return source.get(ValueLayout.JAVA_BYTE, elementOffset);
+    }
+
+    @Override
     public Tensor blend(Tensor alpha, Tensor edited, Tensor original) {
         Objects.requireNonNull(alpha, "alpha");
         Objects.requireNonNull(edited, "edited");
