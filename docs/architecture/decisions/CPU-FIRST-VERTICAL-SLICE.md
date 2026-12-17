@@ -247,3 +247,149 @@ The immediate task is for E, D, B and F to review Sections 2–8 and return:
 - evidence needed for acceptance.
 
 The coordinator should authorize the first code change only after that review and ADR-001 acceptance.
+
+## 9. Existing implementation baseline (source inspection, 2026-12-16)
+
+A read-only inspection of the current `main` source tree found that several behaviors required by this slice already have concrete implementations. The first implementation task should therefore be an integration and gap-validation exercise, not a second resource-lease or execution-handle framework.
+
+### 9.1 Existing production contracts
+
+| Concern | Existing implementation | Initial assessment |
+|---|---|---|
+| Storage ownership | `plugins/ml/aljabr-tensor/.../core/memory/TensorStorage.java` | Explicit retain/release contract; borrowed storage access is documented. |
+| FFM storage | `.../ArenaTensorStorage.java` | Atomic reference count; closes its shared arena on final release. |
+| Allocation | `.../TensorAllocator.java` | Allocation transfers one ownership reference to the caller. |
+| Retained host views | `.../HostAccessibleStorageView.java` | Retains parent storage and releases it after the view's final reference. |
+| Per-operation retention | `spi/aljabr-spi-compute/.../OperationResourceLease.java` | Retains distinct storage objects by identity, rolls back partial acquisition, and closes idempotently. |
+| Execution lifecycle | `spi/aljabr-spi-compute/.../ExecutionHandle.java` | Provides submission, completion, failure, cancellation, dependencies and lease cleanup. |
+| CPU integration adapter | `backend/cpu/aljabr-backend-cpu/.../CpuExecutionQueue.java` | Delegates to the provider-neutral `ExecutionHandle`; does not own the supplied executor. |
+
+### 9.2 Existing test coverage
+
+The inspected CPU tests already exercise meaningful parts of the proposed slice:
+
+- `CpuExecutionQueueTest`: retain-before-enqueue, release-before-completion publication, task failure, executor rejection, repeated storage arguments, queued cancellation and cooperative cancellation while running.
+- `CpuExecutionDependencyTest`: dependencies across executors, dependency failure/cancellation, executor rejection after dependency completion and cancellation while waiting.
+- `CpuDerivedViewStorageLifetimeTest`: split, transpose and chained views remain valid after ancestor handles are released.
+- `CpuBackendStorageTest` and `CpuBackendStorageTest`-related storage contract tests: CPU tensor storage, layouts and ownership behavior.
+
+These are source-inspection findings only. No Gradle task or test was executed during this audit.
+
+### 9.3 Revised scope: validate and integrate, do not duplicate
+
+Before adding production classes, the reviewers should answer:
+
+1. Can the existing `ExecutionHandle` and `OperationResourceLease` satisfy the agreed ADR-001 invariants without changing their fundamental model?
+2. Is `CpuExecutionQueue` intended as the reusable CPU reference adapter for the provider-neutral lifecycle, or is it currently only an isolated submission utility?
+3. Which existing CPU operation should exercise the queue and the same production lease path end to end? Do not create a second fake execution contract just to satisfy the earlier fixture wording.
+4. Does the current contract need to retain only `TensorStorage`, or must it also represent non-storage resources such as backend command buffers, events, staging allocations or other provider-owned objects?
+5. What is the exact shutdown/termination policy when an executor or device can no longer establish whether accepted work has stopped accessing resources?
+6. Are the existing tests deterministic and sufficient for concurrent retain/close, inline executor completion, lease-acquisition rollback, cleanup failure and output ownership transfer? Add only missing cases.
+
+### 9.4 Current gaps and cautions
+
+- `ExecutionHandle` is a real lifecycle implementation, but its resource lease currently accepts `TensorStorage` objects. Workstream B/D must decide whether this is sufficient for all backends or whether a narrowly scoped additional resource-retention contract is required.
+- `CpuExecutionQueue` wraps an injected `Executor` and explicitly does not own its shutdown. The lifecycle of the executor and outstanding work therefore remains an integration responsibility; do not silently add executor ownership to this adapter.
+- The ordinary `ComputeBackend` operation API remains predominantly synchronous in the inspected CPU implementation. The existence of `CpuExecutionQueue` does not by itself prove that existing tensor operations are submitted through it.
+- `CpuBuffer` and `ArenaTensorStorage` remain parallel storage implementations. This vertical slice must use the selected canonical `TensorStorage` path and must not broaden into legacy-buffer removal.
+- A cancellation request is not terminal completion. Existing tests explicitly preserve the lease until queued work is skipped or running work exits; retain this behavior.
+- The source tree contains additional lifecycle and storage tests beyond the initial proposed test list. Review and reuse them before adding overlapping test fixtures.
+
+### 9.5 Recommended next implementation gate
+
+The next deliverable is a **source-backed gap report**, jointly reconciled by E and D and checked by B and F. It should name the exact existing classes and tests to reuse, list only uncovered invariants, select one CPU operation, and state whether the current `ExecutionHandle` resource model is sufficient.
+
+Do not create a replacement `ExecutionLease`, `ExecutionHandle`, queue abstraction or general scheduler unless the report demonstrates a concrete unmet requirement. ADR-001 remains Proposed, and this section does not grant implementation authorization.
+
+## 10. Coordinator recommendation: keep the first lease storage-specific
+
+Based on the source contracts inspected on 2026-12-16, the recommended answer to the resource-scope question is:
+
+**Keep `OperationResourceLease` storage-specific for the first vertical slice. Do not generalize it to arbitrary `AutoCloseable` or introduce a universal execution-resource framework now.**
+
+Rationale:
+
+1. `TensorStorage` is already explicitly backend-neutral. Its contract does not assume heap, host address, `MemorySegment` or device-local memory. An opaque device allocation can therefore be retained through the same contract without exposing GPU implementation details.
+2. `OperationResourceLease` retains each distinct `TensorStorage` by object identity, rolls back partial acquisition, and releases in reverse order. This is a focused and understandable contract for tensor data allocations.
+3. Backend command buffers, queue events and native completion objects are normally implementation details of the backend submission. Their lifetime should be owned by that submission/queue and cleaned up when the backend establishes terminal completion; they do not need to be inserted into the tensor-storage lease merely because they participate in execution.
+4. Host staging allocations or scratch buffers that are represented as tensor storage should be included in the storage lease. If a backend has a separately managed allocation that is not a `TensorStorage`, its owning backend execution scope must keep it alive until safe completion.
+5. Only if a concrete backend needs a non-storage resource to cross the provider-neutral execution boundary should B/D propose a minimal additional retention protocol. The proposal must show the actual resource type, owner, retain/release or close semantics, and why backend-local ownership is insufficient. Do not choose `AutoCloseable` as a shortcut: it does not define retainability, shared ownership, identity/deduplication, or safe terminal completion.
+
+### 10.1 Boundary to validate
+
+| Resource | Recommended lifetime owner | Included in current storage lease? |
+|---|---|---|
+| Tensor input/output allocation | Tensor owner plus accepted operation | Yes |
+| Opaque device-local tensor allocation implementing `TensorStorage` | Tensor owner plus accepted operation | Yes |
+| Tensor-backed staging/scratch allocation | Backend operation plus storage contract | Yes |
+| Backend command buffer | Backend submission/queue | No, backend-private |
+| Native completion event/fence | Backend submission/queue | No, backend-private |
+| Queue/executor itself | Backend/runtime lifecycle | No, separate lifecycle |
+| Non-storage provider allocation | Backend execution scope initially | No; escalate only if cross-layer retention is demonstrated |
+
+### 10.2 Important caution from the current tree
+
+The repository also contains `MetalCommandQueueManager`, an older queue-management implementation whose source describes asynchronous command submission, but its `synchronize` method is currently only a logging placeholder and its command worker catches and logs task exceptions. It must not be treated as proof of a production-safe native completion contract or used as the basis for this slice. The current `MetalComputeBackend` and native bridge have now received a separate source inspection; see Section 11 for the synchronous-completion finding and remaining input-lifetime gap.
+
+### 10.3 Proposed coordinator decision record
+
+- **Decision topic:** Scope of operation resource retention.
+- **Recommendation:** Keep `OperationResourceLease` typed to `TensorStorage` for the first CPU slice.
+- **Condition:** B/D must document backend-private resource cleanup and identify any concrete resource that genuinely must cross the execution SPI.
+- **Revisit trigger:** A real backend cannot safely retain a required non-storage resource within its own accepted submission lifecycle.
+- **Status:** Proposed recommendation only; pending E/D/B/F review and coordinator acceptance.
+
+This recommendation narrows the first implementation rather than expanding it. It does not change ADR-001 status or authorize production-code changes.
+
+
+## 11. Current Metal path: synchronous completion and input-lifetime gap
+
+A read-only source inspection of the current `main` tree on 2026-12-16 examined `MetalComputeBackend`, `MetalBinding`, the Objective-C buffer/runtime/elementwise/matmul/attention implementations, and the Metal output-ownership and native-provider smoke tests.
+
+### 11.1 Observed production call path
+
+- `MetalComputeBackend` obtains host-addressable `MemorySegment` values from `HostAccessibleStorage`; opaque device-local tensor storage is explicitly rejected by the current FFM bridge.
+- `MetalBinding` binds native functions through Java FFM downcalls. The exposed operation methods return integer status codes; the inspected API does not expose a Metal command-buffer handle, completion token or asynchronous future.
+- Inspected native compute paths create an `MTLCommandBuffer`, encode work, call `commit`, then call `waitUntilCompleted` before returning status. This is visible in the elementwise kernels, MPS matrix multiplication helper, attention paths and matvec dispatch paths.
+- `aljabr_metal_wrap_ptr` creates dispatch-scoped wrappers for ordinary tensor pointers. Its source comment explicitly relies on command buffers being committed and waited before returning, so the wrapper does not outlive the Java FFM-backed memory it references.
+- Model-weight wrappers and retained KV-cache buffers have separate, longer-lived ownership paths. They must not be conflated with ordinary dispatch-scoped tensor wrappers.
+- `MetalExecutionEvent` reports an execution route, not GPU completion. Its `METAL_NATIVE` event is emitted after the synchronous FFM call returns; it is not a fence or completion callback.
+- `MetalComputeBackendOutputOwnershipTest` checks output cleanup on native failure/exception and ownership transfer on success. The inspected test does not cover input storage being concurrently released during native dispatch.
+
+### 11.2 Consequence for ADR-001
+
+The current Metal compute calls are synchronous at the Java/native boundary. For the inspected paths, the native call does not return while its command buffer is still executing. Therefore:
+
+1. Do not introduce an asynchronous Metal completion API solely to make the current synchronous bridge fit the CPU vertical slice.
+2. Keep native command buffers and their completion state backend-private. They do not need to cross the execution SPI while dispatch remains synchronous.
+3. Preserve the synchronous completion guarantee for every native entry point that uses dispatch-scoped host pointers. Any new native entry point must either wait for completion before returning or introduce an explicit asynchronous submission contract with backend-owned resource retention.
+4. Do not treat `MetalExecutionEvent` as proof of asynchronous completion or as a resource-lifetime signal.
+
+### 11.3 Concrete gap: input storage during a synchronous downcall
+
+Synchronous native completion protects the input pointer after the native call returns, but it does not by itself protect that storage from a concurrent owner close while the downcall is in progress.
+
+The inspected `MetalComputeBackend` obtains input segments and dispatches native calls, but does not visibly acquire an `OperationResourceLease` for those input storages around each call. The existing output helper owns a newly allocated output until dispatch success/failure, but does not retain input storage.
+
+Workstream B/D/E should therefore decide and test one of these explicit contracts before declaring Metal lifecycle-safe:
+
+- **Preferred:** acquire a short-lived `OperationResourceLease` for all tensor storages read or written by the native operation before obtaining/using their segments; close the lease only after the synchronous native call has returned and its status has been handled.
+- **Alternative:** formally require callers to keep every input handle open and unmodified for the full duration of a synchronous backend method call, and enforce/document that contract consistently across all backends. This is less robust when tensor handles can be closed concurrently.
+
+The preferred lease must cover every input, output and tensor-backed scratch allocation touched by the operation. It must be acquired before the first native access, and it must close on success, native error, thrown downcall, fallback and result-construction failure. Avoid duplicating or nesting ownership of the output allocation incorrectly: the local output owner and returned tensor ownership transfer still need exactly-once semantics.
+
+### 11.4 Remaining validation before Metal conformance
+
+This was source inspection only; no macOS Metal hardware test or Gradle task was run. Before claiming Metal conforms to ADR-001, B/D/F should:
+
+- audit every native entry point reachable from `MetalComputeBackend` and the GGUF/native decode path, not just the inspected representative kernels;
+- confirm every dispatch-scoped pointer path waits for completion before returning, including all fallback/error branches;
+- inspect shared scratch buffers and cached model/KV resources for concurrent-operation and shutdown behavior;
+- add a deterministic test for concurrent input-handle close versus an in-progress synchronous dispatch, using a controllable binding seam if necessary;
+- run the opt-in native Metal tests on supported Apple Silicon CI/hardware and record exact commands/results.
+
+### 11.5 Updated coordinator recommendation
+
+For the current Metal backend, the correct near-term model is **synchronous FFM dispatch + backend-private native completion + explicit input-storage retention for the duration of the call**. Do not retrofit the older `MetalCommandQueueManager` into this path; it is not the command queue used by the inspected `MetalComputeBackend` native dispatch route.
+
+This is a source-backed recommendation, not an accepted decision. ADR-001 remains Proposed; no implementation authorization is granted.

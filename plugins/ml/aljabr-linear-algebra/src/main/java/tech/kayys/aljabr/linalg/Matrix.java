@@ -2,6 +2,7 @@ package tech.kayys.aljabr.linalg;
 
 import java.util.Arrays;
 import java.util.Objects;
+import tech.kayys.aljabr.numerics.CompensatedSum;
 import tech.kayys.aljabr.numerics.NumericalChecks;
 import tech.kayys.aljabr.numerics.StableNorm;
 import tech.kayys.aljabr.numerics.Tolerance;
@@ -210,10 +211,11 @@ public final class Matrix {
         if (columns != other.rows) throw new IllegalArgumentException("matrix dimensions do not conform for multiplication");
         double[][] result = new double[rows][other.columns];
         for (int row = 0; row < rows; row++) {
-            for (int k = 0; k < columns; k++) {
-                double left = values[row][k];
-                for (int column = 0; column < other.columns; column++)
-                    result[row][column] = Math.fma(left, other.values[k][column], result[row][column]);
+            for (int column = 0; column < other.columns; column++) {
+                CompensatedSum sum = new CompensatedSum();
+                for (int k = 0; k < columns; k++)
+                    sum.addProduct(values[row][k], other.values[k][column]);
+                result[row][column] = sum.value();
             }
         }
         return new Matrix(result, rows, other.columns);
@@ -223,9 +225,12 @@ public final class Matrix {
         Objects.requireNonNull(vector, "vector");
         if (columns != vector.size()) throw new IllegalArgumentException("matrix columns must equal vector size");
         double[] result = new double[rows];
-        for (int row = 0; row < rows; row++)
+        for (int row = 0; row < rows; row++) {
+            CompensatedSum sum = new CompensatedSum();
             for (int column = 0; column < columns; column++)
-                result[row] = Math.fma(values[row][column], vector.get(column), result[row]);
+                sum.addProduct(values[row][column], vector.get(column));
+            result[row] = sum.value();
+        }
         return Vector.of(result);
     }
 
