@@ -3,7 +3,6 @@ package tech.kayys.aljabr.svg;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -89,15 +88,28 @@ public final class SvgTransformList {
             }
             cursor = matcher.end();
         }
-        if (values.isEmpty() || !validSeparator(source.substring(cursor), false)) return null;
+        if (values.isEmpty() || !validTrailingSeparator(source.substring(cursor))) return null;
         return List.copyOf(values);
     }
 
     private static boolean validSeparator(String gap, boolean first) {
         if (gap.isEmpty()) return !first;
+        boolean commaSeen = false;
         for (int i = 0; i < gap.length(); i++) {
             char c = gap.charAt(i);
-            if (!Character.isWhitespace(c) && c != ',') return false;
+            if (c == ',') {
+                if (first || commaSeen) return false;
+                commaSeen = true;
+            } else if (!Character.isWhitespace(c)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean validTrailingSeparator(String gap) {
+        for (int i = 0; i < gap.length(); i++) {
+            if (!Character.isWhitespace(gap.charAt(i))) return false;
         }
         return true;
     }
@@ -113,13 +125,13 @@ public final class SvgTransformList {
     }
 
     private static SvgTransform.Kind kind(String name) {
-        return switch (name.toLowerCase(Locale.ROOT)) {
+        return switch (name) {
             case "matrix" -> SvgTransform.Kind.MATRIX;
             case "translate" -> SvgTransform.Kind.TRANSLATE;
             case "scale" -> SvgTransform.Kind.SCALE;
             case "rotate" -> SvgTransform.Kind.ROTATE;
-            case "skewx" -> SvgTransform.Kind.SKEW_X;
-            case "skewy" -> SvgTransform.Kind.SKEW_Y;
+            case "skewX" -> SvgTransform.Kind.SKEW_X;
+            case "skewY" -> SvgTransform.Kind.SKEW_Y;
             default -> SvgTransform.Kind.UNRESOLVED;
         };
     }
