@@ -27,6 +27,7 @@ public final class OperationBackwardFunctions {
             case SUB -> OperationBackwardFunctions::subtract;
             case MUL -> OperationBackwardFunctions::multiply;
             case BLEND -> OperationBackwardFunctions::blend;
+            case WHERE -> OperationBackwardFunctions::where;
             case DIV -> OperationBackwardFunctions::divide;
             case ADD_SCALAR -> OperationBackwardFunctions::addScalar;
             case MUL_SCALAR -> OperationBackwardFunctions::multiplyScalar;
@@ -447,6 +448,29 @@ public final class OperationBackwardFunctions {
         } finally {
             leftFull.release();
             if (rightFull != null) rightFull.release();
+        }
+    }
+
+    private static Tensor[] where(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor condition = inputs.get(0);
+        Tensor zeros = null, selectedFull = null, otherwiseFull = null;
+        Tensor selectedGradient = null, otherwiseGradient = null;
+        try {
+            zeros = gradient.zerosLike();
+            selectedFull = tech.kayys.aljabr.core.tensor.TensorOps.where(condition, gradient, zeros);
+            otherwiseFull = tech.kayys.aljabr.core.tensor.TensorOps.where(condition, zeros, gradient);
+            selectedGradient = reduceToInputShape(selectedFull, inputs.get(1));
+            otherwiseGradient = reduceToInputShape(otherwiseFull, inputs.get(2));
+            Tensor[] result = { null, selectedGradient, otherwiseGradient };
+            selectedGradient = null;
+            otherwiseGradient = null;
+            return result;
+        } finally {
+            if (zeros != null) zeros.release();
+            if (selectedFull != null) selectedFull.release();
+            if (otherwiseFull != null) otherwiseFull.release();
+            if (selectedGradient != null) selectedGradient.release();
+            if (otherwiseGradient != null) otherwiseGradient.release();
         }
     }
 
