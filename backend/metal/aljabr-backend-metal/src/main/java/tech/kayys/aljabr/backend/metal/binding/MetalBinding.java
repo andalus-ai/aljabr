@@ -2221,6 +2221,10 @@ public class MetalBinding {
                 ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
                 ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
 
+        bind(FN_WHERE_F32, FunctionDescriptor.of(ValueLayout.JAVA_INT,
+                ValueLayout.ADDRESS, ValueLayout.ADDRESS, ValueLayout.ADDRESS,
+                ValueLayout.ADDRESS, ValueLayout.JAVA_INT));
+
         bind(FN_ADD, binaryDesc);
         bind(FN_SUB, binaryDesc);
         bind(FN_MUL, binaryDesc);
