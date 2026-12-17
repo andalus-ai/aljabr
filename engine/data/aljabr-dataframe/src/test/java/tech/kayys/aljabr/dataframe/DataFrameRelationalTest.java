@@ -90,7 +90,11 @@ class DataFrameRelationalTest {
 
     @Test
     void nullJoinKeysDoNotMatch() {
-        DataFrame left = DataFrame.of(Series.of("id", 1L, 0L), new Series("label", StringColumn.of("a", null)));
+        BitSet nullKeys = new BitSet();
+        nullKeys.set(1);
+        DataFrame left = DataFrame.of(
+                new Series("id", LongColumn.nullable(new long[]{1L, 0L}, nullKeys)),
+                Series.of("label", "a", "b"));
         DataFrame right = DataFrame.of(Series.of("id", 0L), Series.of("value", "x"));
 
         DataFrame result = left.join(right, JoinType.LEFT, "id");
