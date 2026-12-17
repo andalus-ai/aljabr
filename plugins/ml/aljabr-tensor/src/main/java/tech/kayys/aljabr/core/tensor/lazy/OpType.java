@@ -15,6 +15,7 @@ public enum OpType {
     SUB,
     MUL,
     BLEND,
+    WHERE,
     DIV,
     ADD_SCALAR,
     MUL_SCALAR,
