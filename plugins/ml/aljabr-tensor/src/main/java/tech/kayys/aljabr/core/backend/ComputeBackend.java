@@ -187,6 +187,11 @@ public interface ComputeBackend extends AutoCloseable {
     }
 
     // ── Element-wise binary ───────────────────────────────────────────
+    /** Selects {@code selected} where an I8/INT8 mask is 1, otherwise {@code otherwise}. */
+    default Tensor where(Tensor condition, Tensor selected, Tensor otherwise) {
+        throw new UnsupportedOperationException("Binary selection is not supported by backend " + getClass().getName());
+    }
+
     /** Fused soft blend: alpha * edited + (1 - alpha) * original. */
     default Tensor blend(Tensor alpha, Tensor edited, Tensor original) {
         throw new UnsupportedOperationException("Soft blending is not supported by backend " + getClass().getName());
