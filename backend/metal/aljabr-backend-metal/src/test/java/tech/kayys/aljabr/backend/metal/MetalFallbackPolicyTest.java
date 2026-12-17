@@ -132,6 +132,37 @@ class MetalFallbackPolicyTest {
 
     @Test
     @ResourceLock("system-properties")
+    void nativeWhereSupportsThreeWayBroadcasting() {
+        String previousCpu = System.getProperty("aljabr.kernel.force.cpu");
+        String previousKernels = System.getProperty("aljabr.metal.enable_elementwise_kernels");
+        System.clearProperty("aljabr.kernel.force.cpu");
+        System.setProperty("aljabr.metal.enable_elementwise_kernels", "true");
+        java.util.List<MetalExecutionEvent> events = new java.util.ArrayList<>();
+        try (MetalComputeBackend backend = new MetalComputeBackend(
+                    null, MetalRuntimePolicy.ALLOW_CPU_FALLBACK,
+                    MetalFallbackPolicy.FAIL_IF_UNSUPPORTED, events::add)) {
+            org.junit.jupiter.api.Assumptions.assumeTrue(
+                    backend.deviceType() == tech.kayys.aljabr.core.tensor.DeviceType.METAL,
+                    "Native Metal device is required for this test");
+            try (Tensor condition = TensorFactory.of(new byte[] {1, 0}, backend, DType.I8, 2, 1);
+                    Tensor selected = TensorFactory.of(new float[] {10f, 20f, 30f}, backend, 1, 3);
+                    Tensor otherwise = TensorFactory.of(new float[] {1f, 2f, 3f, 4f, 5f, 6f}, backend, 2, 3);
+                    Tensor output = backend.where(condition, selected, otherwise)) {
+                assertEquals(new tech.kayys.aljabr.core.tensor.Shape(2, 3), output.shape());
+                assertArrayEquals(new float[] {10f, 20f, 30f, 4f, 5f, 6f}, output.toFloatArray(), 0f);
+                assertEquals(backend, output.backend());
+                assertEquals(MetalExecutionEvent.ExecutionPath.METAL_NATIVE, events.get(0).executionPath());
+            }
+        } finally {
+            if (previousCpu == null) System.clearProperty("aljabr.kernel.force.cpu");
+            else System.setProperty("aljabr.kernel.force.cpu", previousCpu);
+            if (previousKernels == null) System.clearProperty("aljabr.metal.enable_elementwise_kernels");
+            else System.setProperty("aljabr.metal.enable_elementwise_kernels", previousKernels);
+        }
+    }
+
+    @Test
+    @ResourceLock("system-properties")
     void nativeWhereRejectsNonBinaryMaskValues() {
         String previousCpu = System.getProperty("aljabr.kernel.force.cpu");
         String previousKernels = System.getProperty("aljabr.metal.enable_elementwise_kernels");
