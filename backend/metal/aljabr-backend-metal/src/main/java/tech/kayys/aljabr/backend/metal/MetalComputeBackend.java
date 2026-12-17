@@ -389,6 +389,7 @@ public class MetalComputeBackend implements ComputeBackend {
                 && selected.dtype() == DType.F32 && otherwise.dtype() == DType.F32
                 && condition.shape().equals(selected.shape())
                 && condition.shape().equals(otherwise.shape())
+                && condition.shape().numel() <= Integer.MAX_VALUE
                 && condition.layout().isContiguous() && condition.layout().storageOffset() == 0
                 && selected.layout().isContiguous() && selected.layout().storageOffset() == 0
                 && otherwise.layout().isContiguous() && otherwise.layout().storageOffset() == 0
