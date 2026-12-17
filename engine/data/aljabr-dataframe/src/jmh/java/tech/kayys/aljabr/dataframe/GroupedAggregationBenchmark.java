@@ -15,6 +15,7 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 import org.openjdk.jmh.annotations.Warmup;
+import org.openjdk.jmh.infra.Blackhole;
 
 /**
  * Compares the combined grouped scalar aggregation path with equivalent
@@ -70,22 +71,20 @@ public class GroupedAggregationBenchmark {
 
     /** One traversal for row count, non-null count, sum, and mean. */
     @Benchmark
-    public DataFrame combinedScalarAggregations() {
-        return grouped.aggregate(
+    public void combinedScalarAggregations(Blackhole blackhole) {
+        blackhole.consume(grouped.aggregate(
                 Aggregation.countRows(),
                 Aggregation.count("value"),
                 Aggregation.sum("value"),
-                Aggregation.mean("value"));
+                Aggregation.mean("value")));
     }
 
     /** Four independent operations over the same precomputed group membership. */
     @Benchmark
-    public DataFrame[] individualScalarAggregations() {
-        return new DataFrame[] {
-                grouped.countRows(),
-                grouped.count("value"),
-                grouped.sum("value"),
-                grouped.mean("value")
-        };
+    public void individualScalarAggregations(Blackhole blackhole) {
+        blackhole.consume(grouped.countRows());
+        blackhole.consume(grouped.count("value"));
+        blackhole.consume(grouped.sum("value"));
+        blackhole.consume(grouped.mean("value"));
     }
 }
