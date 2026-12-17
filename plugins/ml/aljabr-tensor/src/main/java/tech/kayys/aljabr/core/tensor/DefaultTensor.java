@@ -281,6 +281,17 @@ public final class DefaultTensor implements Tensor {
     }
 
     @Override
+    public Tensor where(Tensor selected, Tensor otherwise) {
+        Objects.requireNonNull(selected, "selected tensor must not be null");
+        Objects.requireNonNull(otherwise, "otherwise tensor must not be null");
+        if (requiresGrad()) {
+            throw new IllegalArgumentException("where condition masks cannot require gradients");
+        }
+        return record(OpType.WHERE, new Tensor[] { this, selected, otherwise }, new Object[0],
+                backend.where(this, selected, otherwise));
+    }
+
+    @Override
     public Tensor blend(Tensor edited, Tensor original) {
         Objects.requireNonNull(edited, "edited tensor must not be null");
         Objects.requireNonNull(original, "original tensor must not be null");
