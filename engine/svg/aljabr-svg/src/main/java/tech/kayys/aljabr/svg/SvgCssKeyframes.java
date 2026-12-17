@@ -230,6 +230,17 @@ public record SvgCssKeyframes(String name, List<Frame> frames, String source) {
             Objects.requireNonNull(selector, "selector");
             declarations = List.copyOf(declarations);
         }
+
+        /**
+         * Returns parsed selector tokens while preserving the original selector
+         * list in {@link #selector()}. Unsupported selectors remain unresolved.
+         */
+        public List<SvgCssKeyframeSelector> selectors() {
+            return splitTopLevel(selector, ',').stream()
+                    .map(String::trim)
+                    .map(SvgCssKeyframeSelector::parse)
+                    .toList();
+        }
     }
 
     public record Declaration(String property, String value) {
