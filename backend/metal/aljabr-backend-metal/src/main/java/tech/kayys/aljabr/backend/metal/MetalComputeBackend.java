@@ -312,6 +312,11 @@ public class MetalComputeBackend implements ComputeBackend {
 
         String dtype = constraints.getOrDefault("dtype", "").trim().toLowerCase();
         String supportKernel = switch (operation) {
+            case "tensor.where" -> {
+                String maskDtype = constraints.getOrDefault("maskDtype", "").trim().toLowerCase();
+                yield "f32".equals(dtype) && ("i8".equals(maskDtype) || "int8".equals(maskDtype))
+                        ? "where" : null;
+            }
             case "tensor.matmul" -> {
                 String inputDtype = constraints.getOrDefault("inputDtype", dtype).trim().toLowerCase();
                 String weightDtype = constraints.getOrDefault("weightDtype", dtype).trim().toLowerCase();
@@ -378,7 +383,37 @@ public class MetalComputeBackend implements ComputeBackend {
         Objects.requireNonNull(condition, "condition");
         Objects.requireNonNull(selected, "selected");
         Objects.requireNonNull(otherwise, "otherwise");
-        return fallback("where", () -> wrap(cpuFallback.where(condition, selected, otherwise)));
+
+        boolean nativeEligible = isNative
+                && (condition.dtype() == DType.I8 || condition.dtype() == DType.INT8)
+                && selected.dtype() == DType.F32 && otherwise.dtype() == DType.F32
+                && condition.shape().equals(selected.shape())
+                && condition.shape().equals(otherwise.shape())
+                && condition.layout().isContiguous() && condition.layout().storageOffset() == 0
+                && selected.layout().isContiguous() && selected.layout().storageOffset() == 0
+                && otherwise.layout().isContiguous() && otherwise.layout().storageOffset() == 0
+                && condition.backend() == this && selected.backend() == this && otherwise.backend() == this
+                && metalBinding.supportsNativeOperation("where");
+        if (!nativeEligible) {
+            return fallback("where", () -> wrap(cpuFallback.where(condition, selected, otherwise)));
+        }
+
+        int n = Math.toIntExact(condition.shape().numel());
+        MemorySegment mask = segment(condition);
+        for (int i = 0; i < n; i++) {
+            byte value = mask.getAtIndex(java.lang.foreign.ValueLayout.JAVA_BYTE, i);
+            if (value != 0 && value != 1) {
+                throw new IllegalArgumentException("where condition values must be exactly 0 or 1; found "
+                        + value + " at logical index " + i);
+            }
+        }
+
+        HostAccessibleStorage output = allocateHostStorage(Math.multiplyExact((long) n, Float.BYTES));
+        Shape shape = selected.shape();
+        return dispatchOutputObserved("where", output,
+                () -> metalBinding.whereF32(output.segment(), mask, segment(selected), segment(otherwise), n),
+                () -> fallback("where", () -> wrap(cpuFallback.where(condition, selected, otherwise))),
+                storage -> new DefaultTensor(shape, DType.F32, selected.device(), storage, this));
     }
 
     @Override
