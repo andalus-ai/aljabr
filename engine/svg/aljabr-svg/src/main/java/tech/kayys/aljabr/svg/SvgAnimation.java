@@ -84,6 +84,15 @@ public record SvgAnimation(
         return SvgCssKeyframes.parse(declaration);
     }
 
+    /**
+     * Returns typed CSS animation longhands for an inline style declaration.
+     * CSS shorthand declarations and stylesheet cascade are intentionally not evaluated.
+     */
+    public Optional<SvgCssAnimation> cssAnimation() {
+        if (kind != Kind.INLINE_CSS_ANIMATION || declaration == null) return Optional.empty();
+        return Optional.of(SvgCssAnimation.parse(declaration));
+    }
+
     public enum Kind {
         SVG_ANIMATION_ELEMENT,
         INLINE_CSS_ANIMATION,
