@@ -153,8 +153,8 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         Objects.requireNonNull(condition, "condition");
         Objects.requireNonNull(selected, "selected");
         Objects.requireNonNull(otherwise, "otherwise");
-        if (condition.backend() != this || selected.backend() != this || otherwise.backend() != this) {
-            throw new IllegalArgumentException("where operands must use this CPU backend instance");
+        if (condition.backend() != selected.backend() || condition.backend() != otherwise.backend()) {
+            throw new IllegalArgumentException("where operands must use the same backend instance");
         }
         if (condition.requiresGrad()) {
             throw new IllegalArgumentException("where condition masks cannot require gradients");
