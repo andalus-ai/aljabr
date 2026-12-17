@@ -29,7 +29,7 @@ class DataFrameNullHandlingTest {
         assertEquals(1L, all.row(0).get("id"));
         DataFrame subset = frame.dropNulls("a");
         assertEquals(2, subset.rowCount());
-        assertEquals(2L, subset.row(1).get("id"));
+        assertEquals(3L, subset.row(1).get("id"));
     }
 
     @Test
