@@ -107,6 +107,11 @@ public interface Tensor extends AutoCloseable {
 
     Tensor mul(Tensor other);
 
+    /** Returns alpha * edited + (1 - alpha) * original using a fused backend operation. */
+    default Tensor blend(Tensor edited, Tensor original) {
+        return backend().blend(this, edited, original);
+    }
+
     Tensor mul(float scalar);
 
     Tensor div(float scalar);
