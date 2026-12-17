@@ -1199,6 +1199,38 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
                 destination.set(ValueLayout.JAVA_FLOAT,
                         Math.multiplyExact(index, Float.BYTES), value);
             }
+        } else if (a.dtype() == DType.F32 && (dtype == DType.F16 || dtype == DType.BF16)) {
+            MemorySegment source = seg(a);
+            MemorySegment destination = outBuf.segment();
+            long[] dimensions = a.shape().dims();
+            TensorLayout layout = a.layout();
+            for (long index = 0; index < n; index++) {
+                long elementOffset = CpuTensorLayoutAccess.logicalElementOffset(
+                        dimensions, layout, index);
+                float value = source.get(ValueLayout.JAVA_FLOAT,
+                        Math.multiplyExact(elementOffset, Float.BYTES));
+                short encoded = dtype == DType.F16
+                        ? tech.kayys.aljabr.backend.cpu.ops.CpuFloatingPointConversions.toFloat16(value)
+                        : tech.kayys.aljabr.backend.cpu.ops.CpuFloatingPointConversions.toBFloat16(value);
+                destination.set(ValueLayout.JAVA_SHORT,
+                        Math.multiplyExact(index, Short.BYTES), encoded);
+            }
+        } else if ((a.dtype() == DType.F16 || a.dtype() == DType.BF16) && dtype == DType.F32) {
+            MemorySegment source = seg(a);
+            MemorySegment destination = outBuf.segment();
+            long[] dimensions = a.shape().dims();
+            TensorLayout layout = a.layout();
+            for (long index = 0; index < n; index++) {
+                long elementOffset = CpuTensorLayoutAccess.logicalElementOffset(
+                        dimensions, layout, index);
+                short encoded = source.get(ValueLayout.JAVA_SHORT,
+                        Math.multiplyExact(elementOffset, Short.BYTES));
+                float value = a.dtype() == DType.F16
+                        ? tech.kayys.aljabr.backend.cpu.ops.CpuFloatingPointConversions.fromFloat16(encoded)
+                        : tech.kayys.aljabr.backend.cpu.ops.CpuFloatingPointConversions.fromBFloat16(encoded);
+                destination.set(ValueLayout.JAVA_FLOAT,
+                        Math.multiplyExact(index, Float.BYTES), value);
+            }
         } else {
             outBuf.release();
             throw new UnsupportedOperationException("cast from " + a.dtype() + " to " + dtype + " not supported yet");
