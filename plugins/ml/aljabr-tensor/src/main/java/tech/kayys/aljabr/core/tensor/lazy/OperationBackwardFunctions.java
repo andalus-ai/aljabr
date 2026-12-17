@@ -451,12 +451,19 @@ public final class OperationBackwardFunctions {
     }
 
     private static Tensor[] blend(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
-        Tensor alpha = inputs.get(0), edited = inputs.get(1), original = inputs.get(2);
-        Tensor editedFull = gradient.mul(alpha);
+        Tensor alphaInput = inputs.get(0), editedInput = inputs.get(1), originalInput = inputs.get(2);
+        // Keep backward arithmetic and accumulated gradients in F32 even when the
+        // forward blend used F16/BF16 storage.
+        Tensor alpha = null, edited = null, original = null;
+        Tensor editedFull = null;
         Tensor negativeAlpha = null, oneMinusAlpha = null, originalFull = null;
         Tensor difference = null, alphaFull = null;
         Tensor alphaGradient = null, editedGradient = null, originalGradient = null;
         try {
+            alpha = asFloat32(alphaInput);
+            edited = asFloat32(editedInput);
+            original = asFloat32(originalInput);
+            editedFull = gradient.mul(alpha);
             negativeAlpha = alpha.mul(-1.0f);
             oneMinusAlpha = negativeAlpha.add(1.0f);
             originalFull = gradient.mul(oneMinusAlpha);
@@ -471,7 +478,10 @@ public final class OperationBackwardFunctions {
             originalGradient = null;
             return result;
         } finally {
-            editedFull.release();
+            if (alpha != null) alpha.release();
+            if (edited != null) edited.release();
+            if (original != null) original.release();
+            if (editedFull != null) editedFull.release();
             if (negativeAlpha != null) negativeAlpha.release();
             if (oneMinusAlpha != null) oneMinusAlpha.release();
             if (originalFull != null) originalFull.release();
@@ -481,6 +491,12 @@ public final class OperationBackwardFunctions {
             if (editedGradient != null) editedGradient.release();
             if (originalGradient != null) originalGradient.release();
         }
+    }
+
+    private static Tensor asFloat32(Tensor tensor) {
+        return tensor.dtype() == tech.kayys.aljabr.core.tensor.DType.F32
+                ? tensor.add(0.0f)
+                : tensor.cast(tech.kayys.aljabr.core.tensor.DType.F32);
     }
 
     private static Tensor[] divide(Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
