@@ -355,7 +355,7 @@ public class MetalComputeBackend implements ComputeBackend {
 
     private static boolean isKnownOperation(String operation) {
         return Set.of(
-                "tensor.add", "tensor.sub", "tensor.mul", "tensor.div", "tensor.add_scalar",
+                "tensor.add", "tensor.sub", "tensor.mul", "tensor.div", "tensor.add_scalar", "tensor.where",
                 "tensor.matmul", "tensor.reshape", "tensor.attention", "tensor.softmax",
                 "tensor.slice", "tensor.split", "tensor.pow", "tensor.mean", "tensor.abs",
                 "tensor.cross_entropy", "tensor.binary_cross_entropy", "tensor.cast", "tensor.to",
@@ -371,6 +371,14 @@ public class MetalComputeBackend implements ComputeBackend {
     @Override
     public DeviceType deviceType() {
         return isNative ? DeviceType.METAL : DeviceType.CPU;
+    }
+
+    @Override
+    public Tensor where(Tensor condition, Tensor selected, Tensor otherwise) {
+        Objects.requireNonNull(condition, "condition");
+        Objects.requireNonNull(selected, "selected");
+        Objects.requireNonNull(otherwise, "otherwise");
+        return fallback("where", () -> wrap(cpuFallback.where(condition, selected, otherwise)));
     }
 
     @Override
