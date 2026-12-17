@@ -156,8 +156,12 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         if (alpha.backend() != this || edited.backend() != this || original.backend() != this) {
             throw new IllegalArgumentException("blend operands must use this CPU backend instance");
         }
-        if (alpha.dtype() != DType.F32 || edited.dtype() != DType.F32 || original.dtype() != DType.F32) {
-            throw new UnsupportedOperationException("CPU blend currently supports F32 operands only");
+        DType dtype = edited.dtype();
+        if (dtype != DType.F32 && dtype != DType.F16 && dtype != DType.BF16) {
+            throw new UnsupportedOperationException("CPU blend supports F32, F16, and BF16 values only");
+        }
+        if (alpha.dtype() != dtype || original.dtype() != dtype) {
+            throw new IllegalArgumentException("blend alpha, edited, and original tensors must have the same dtype");
         }
 
         long[] outputDims = TensorOperationValidator.validateBroadcast(alpha.shape(), edited.shape()).outputDimensions();
@@ -165,7 +169,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         Shape outputShape = new Shape(outputDims);
         long outputElements = outputShape.numel();
         if (outputElements == 0) {
-            return TensorFactory.zeros(this, outputDims);
+            return TensorFactory.zeros(this, dtype, outputDims);
         }
 
         MemorySegment alphaSegment = requireHostSegment(alpha, "blend alpha");
@@ -180,25 +184,34 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         long[] alphaStrides = alphaLayout.strides();
         long[] editedStrides = editedLayout.strides();
         long[] originalStrides = originalLayout.strides();
+        int elementBytes = dtype == DType.F32 ? Float.BYTES : Short.BYTES;
 
-        HostAccessibleStorage output = allocateOutput(Math.multiplyExact(outputElements, Float.BYTES));
+        HostAccessibleStorage output = allocateOutput(Math.multiplyExact(outputElements, elementBytes));
         try {
             MemorySegment destination = output.segment();
             for (long i = 0; i < outputElements; i++) {
-                float weight = readBroadcast(alphaSegment, alphaLayout.storageOffset(), alphaDims,
+                float weight = readBroadcast(alphaSegment, dtype, alphaLayout.storageOffset(), alphaDims,
                         alphaStrides, outputDims, i);
                 if (!Float.isFinite(weight) || weight < 0.0f || weight > 1.0f) {
                     throw new IllegalArgumentException(
                             "blend alpha values must be finite and within [0, 1]; invalid logical index " + i);
                 }
-                float editedValue = readBroadcast(editedSegment, editedLayout.storageOffset(), editedDims,
+                float editedValue = readBroadcast(editedSegment, dtype, editedLayout.storageOffset(), editedDims,
                         editedStrides, outputDims, i);
-                float originalValue = readBroadcast(originalSegment, originalLayout.storageOffset(), originalDims,
-                        originalStrides, outputDims, i);
-                destination.set(ValueLayout.JAVA_FLOAT, Math.multiplyExact(i, Float.BYTES),
-                        weight * editedValue + (1.0f - weight) * originalValue);
+                float originalValue = readBroadcast(originalSegment, dtype, originalLayout.storageOffset(),
+                        originalDims, originalStrides, outputDims, i);
+                // All arithmetic is performed in F32; only the final result is rounded to the input dtype.
+                float blended = weight * editedValue + (1.0f - weight) * originalValue;
+                if (dtype == DType.F32) {
+                    destination.set(ValueLayout.JAVA_FLOAT, Math.multiplyExact(i, Float.BYTES), blended);
+                } else {
+                    short encoded = dtype == DType.F16
+                            ? tech.kayys.aljabr.backend.cpu.ops.CpuFloatingPointConversions.toFloat16(blended)
+                            : tech.kayys.aljabr.backend.cpu.ops.CpuFloatingPointConversions.toBFloat16(blended);
+                    destination.set(ValueLayout.JAVA_SHORT, Math.multiplyExact(i, Short.BYTES), encoded);
+                }
             }
-            return out(outputShape, output);
+            return out(outputShape, dtype, output);
         } catch (RuntimeException | Error failure) {
             output.release();
             throw failure;
@@ -215,6 +228,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
 
     private static float readBroadcast(
             MemorySegment source,
+            DType dtype,
             long storageOffset,
             long[] inputDims,
             long[] inputStrides,
@@ -232,7 +246,13 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
                         Math.multiplyExact(coordinate, inputStrides[inputAxis]));
             }
         }
-        return source.get(ValueLayout.JAVA_FLOAT, Math.multiplyExact(elementOffset, Float.BYTES));
+        if (dtype == DType.F32) {
+            return source.get(ValueLayout.JAVA_FLOAT, Math.multiplyExact(elementOffset, Float.BYTES));
+        }
+        short encoded = source.get(ValueLayout.JAVA_SHORT, Math.multiplyExact(elementOffset, Short.BYTES));
+        return dtype == DType.F16
+                ? tech.kayys.aljabr.backend.cpu.ops.CpuFloatingPointConversions.fromFloat16(encoded)
+                : tech.kayys.aljabr.backend.cpu.ops.CpuFloatingPointConversions.fromBFloat16(encoded);
     }
 
     @Override
