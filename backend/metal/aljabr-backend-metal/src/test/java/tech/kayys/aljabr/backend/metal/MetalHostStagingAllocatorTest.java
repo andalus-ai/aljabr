@@ -54,13 +54,34 @@ class MetalHostStagingAllocatorTest {
         input.release();
     }
 
+
+    @Test
+    void rejectsAndReleasesUndersizedHostStagingStorage() {
+        AtomicInteger releases = new AtomicInteger();
+        MetalComputeBackend backend = new MetalComputeBackend(
+                size -> new TrackingHostStorage(size - 1, releases));
+        Tensor input = new tech.kayys.aljabr.core.tensor.DefaultTensor(
+                new Shape(1), DType.F32, DeviceType.CPU,
+                new TrackingHostStorage(Float.BYTES), backend);
+
+        assertThrows(IllegalStateException.class, () -> backend.zerosLike(input));
+        assertEquals(1, releases.get());
+        input.release();
+    }
+
     private static final class TrackingHostStorage implements HostAccessibleStorage {
         private final Arena arena = Arena.ofShared();
         private final MemorySegment segment;
         private int references = 1;
+        private final AtomicInteger releaseCounter;
 
         private TrackingHostStorage(long sizeBytes) {
+            this(sizeBytes, null);
+        }
+
+        private TrackingHostStorage(long sizeBytes, AtomicInteger releaseCounter) {
             segment = arena.allocate(sizeBytes);
+            this.releaseCounter = releaseCounter;
         }
 
         @Override public MemorySegment segment() { return segment; }
@@ -71,7 +92,10 @@ class MetalHostStagingAllocatorTest {
         }
         @Override public synchronized void release() {
             if (references <= 0) throw new IllegalStateException("released");
-            if (--references == 0) arena.close();
+            if (--references == 0) {
+                if (releaseCounter != null) releaseCounter.incrementAndGet();
+                arena.close();
+            }
         }
     }
 }
