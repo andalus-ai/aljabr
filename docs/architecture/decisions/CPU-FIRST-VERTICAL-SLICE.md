@@ -538,3 +538,14 @@ The repository contains a concrete path from the legacy buffer into a tensor:
 This changes the reachability conclusion: `ByteBufferBackedBuffer` is not an unused class. It is used by a public adapter to construct tensors, so its ownership contract must be fixed or the adapter must be constrained to a documented safe lifecycle. The immediate remediation should preserve the intended callback behavior and make retain/release safe; it must not assume that closing the wrapper's auxiliary arena owns or frees the external cache page.
 
 Before declaring the path safe, test a genuinely pin-counted cache fixture with these cases: tensor retains storage for an operation; caller releases the tensor while the operation is blocked; the page remains pinned until the operation lease closes; final storage release invokes unpin exactly once; duplicate release and retain-after-final-release fail; and cache shutdown/eviction cannot invalidate a live borrowed segment. The current minimal `PagedKVCache` is not sufficient evidence for those pinning guarantees.
+
+
+### 13.6 Adapter construction failure also needs ownership cleanup
+
+The ownership contract in `DefaultTensor` is explicit: it adopts the supplied storage reference only after successful validation; if construction fails, ownership remains with the caller. `KVCacheTensorAdapter.tensorFromCache(...)` creates `ByteBufferBackedBuffer` and then constructs `DefaultTensor`, but its catch path only wraps/rethrows the failure. It does not release the buffer when tensor construction fails.
+
+That leaves the adapter-created storage reference outstanding and can skip the `onRelease` callback that invokes the external cache's `unpin(key)`. This is a second, independent lifecycle defect in the same adapter path.
+
+The adapter should use an explicit ownership-transfer pattern: after creating the buffer, keep local ownership until `DefaultTensor` construction succeeds; on any construction failure, release the buffer exactly once; after success, transfer ownership to the tensor and do not release it in the adapter. Add a test that forces tensor validation to fail (for example, insufficient buffer capacity for the requested shape/dtype) and asserts the cache unpin callback runs exactly once. Also cover failures during buffer wrapping if the cache's `pin` succeeds but segment adaptation/copy fails.
+
+This is consistent with the constructor contract and avoids changing `DefaultTensor` semantics. The fix belongs in the adapter and buffer lifecycle implementation, not in a broader tensor ownership redesign.
