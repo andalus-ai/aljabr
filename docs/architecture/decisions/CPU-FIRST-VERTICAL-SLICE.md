@@ -549,3 +549,82 @@ That leaves the adapter-created storage reference outstanding and can skip the `
 The adapter should use an explicit ownership-transfer pattern: after creating the buffer, keep local ownership until `DefaultTensor` construction succeeds; on any construction failure, release the buffer exactly once; after success, transfer ownership to the tensor and do not release it in the adapter. Add a test that forces tensor validation to fail (for example, insufficient buffer capacity for the requested shape/dtype) and asserts the cache unpin callback runs exactly once. Also cover failures during buffer wrapping if the cache's `pin` succeeds but segment adaptation/copy fails.
 
 This is consistent with the constructor contract and avoids changing `DefaultTensor` semantics. The fix belongs in the adapter and buffer lifecycle implementation, not in a broader tensor ownership redesign.
+
+
+## 14. Metal native input read-set and lease placement audit
+
+A complete pass over the current `MetalComputeBackend` native call sites confirms that output ownership is centralized in `dispatchOutputObserved`, while input storage ownership is not. The following inventory is based on the current source and is not a claim that tests were executed.
+
+| Native operation | Input storage that must be retained | Earliest borrowed access / special note |
+|---|---|---|
+| `where` | condition, selected, otherwise | `segment(condition)` is called and validated before output dispatch begins; acquire all three leases before this access |
+| regular `matmul` | a, b | Segment lookup occurs inside the dispatch lambda |
+| quantized `matmul` | a, db | Multiple row dispatches read the same input pair; one operation lease must cover the entire loop and fallback |
+| `attention` / GQA | Q, K, V | Segment lookup occurs inside native dispatch; temporary context metadata is separate arena-owned scratch |
+| `softmax` | a | Segment lookup occurs inside dispatch |
+| `sin` / `cos` | a | Shared unary-trig path |
+| `silu` | a | Segment lookup occurs inside dispatch |
+| `gelu` | a | Segment lookup occurs inside dispatch |
+| row-wise `softmax` | a | Only last-dimension native path |
+| `layerNorm` | input, optional weight, optional bias | Optional tensors are read by `optionalSegment`; null values must be omitted from the lease set |
+| `rmsNorm` | input, weight | Weight is mandatory in the current native path |
+| `applyRoPE` | input | Current native path is restricted to rank-2 input |
+
+The native operations not listed above currently use CPU fallback or non-native paths and do not enter a Metal native read set in this class. The inventory should be rechecked whenever another direct native binding call is added.
+
+### 14.1 Required helper placement
+
+A narrow helper should accept the complete set of input tensors and wrap the *whole operation*, not only the native lambda. It must:
+
+1. Validate non-null inputs according to each operation's existing API.
+2. Resolve each tensor's `TensorStorage` and acquire one `OperationResourceLease` before any `segment()`, `optionalSegment()`, or other borrowed host-memory access.
+3. Hold the lease across native dispatch, native failure handling, CPU fallback, and result construction.
+4. Close the lease in a `finally`/try-with-resources path after the synchronous operation has returned or thrown.
+5. Preserve existing output handling in `dispatchOutputObserved`; input retention must not absorb or duplicate output ownership.
+6. Propagate retain failure before native access. Do not interpret a failed retain as a reason to run CPU fallback with the same invalid input.
+7. Deduplicate aliased storage by identity using the existing `OperationResourceLease`; do not infer that this provides read/write synchronization.
+
+The helper must begin before the first segment lookup. In particular, wrapping only the `dispatchOutputObserved` callback is insufficient for `where`, because `conditionSource` is obtained and validated before that callback. A helper that accepts the tensor arguments at the public operation boundary is the simplest safe placement.
+
+A conceptual shape is:
+
+```java
+private <T> T withInputLease(
+        Collection<? extends Tensor> inputs,
+        Supplier<T> operation) {
+    // Resolve TensorStorage inputs and acquire OperationResourceLease
+    // before operation.get() can borrow any segment.
+    // Close the lease only after operation.get() returns or throws.
+}
+```
+
+This is illustrative, not a proposed public API. Keep it private to the Metal backend unless another concrete backend requires the same contract.
+
+### 14.2 Existing output helper remains separate
+
+`dispatchOutput` owns only the temporary output buffer: it releases on native failure/exception or result-construction failure, and transfers ownership to the result factory on success. `dispatchOutputObserved` adds execution-path reporting. Neither helper currently retains the operation's input tensors.
+
+Do not merge input retention into output ownership. The minimal implementation should compose the two scopes:
+
+- outer input lease: all source tensors, acquired before borrowed access and held through fallback/result construction;
+- inner output lifecycle: allocate output, dispatch, release or transfer exactly once;
+- native bridge: remains synchronous; no new queue, future, fence, or asynchronous execution API is needed for this fix.
+
+### 14.3 Deterministic Metal test seam
+
+The current output ownership tests exercise output cleanup only. They do not block dispatch while another thread releases an input. Add a package-private seam around the synchronous native dispatch boundary (or a focused helper test) that can block on latches:
+
+- test thread enters dispatch after the production input lease is acquired;
+- a second thread releases the caller's tensor handle;
+- assert the underlying storage remains live while dispatch is blocked;
+- release the dispatch latch and assert the operation completes and the final storage reference is released exactly once;
+- repeat with native status failure and CPU fallback, native exception, and result-factory exception;
+- include two tensor handles aliasing the same storage and assert the lease does not double-retain the same storage identity.
+
+Use latches/barriers, not sleeps. The fake seam must exercise the exact production lease helper; a test-only extra retain would not prove the implementation.
+
+### 14.4 Current scope boundary
+
+The current native bridge is synchronous and waits for native command-buffer completion before returning. This audit therefore does not justify introducing asynchronous Metal execution handles. It identifies a caller-release race during the synchronous call, which is addressed by the input lease. If the bridge later becomes asynchronous, the lease must move to the actual terminal-completion boundary rather than close when submission returns.
+
+**Status:** source-backed implementation guidance only. No production code or tests changed; ADR-001 remains Proposed and the separate implementation gate remains pending.
