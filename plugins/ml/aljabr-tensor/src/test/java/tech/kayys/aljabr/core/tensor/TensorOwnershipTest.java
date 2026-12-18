@@ -85,7 +85,7 @@ class TensorOwnershipTest {
         assertEquals(1, storage.referenceCount());
         assertSame(storage, retained.storage());
 
-        retained.release();
+        retained.close();
         assertEquals(0, storage.referenceCount());
     }
 
