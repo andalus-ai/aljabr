@@ -2,7 +2,7 @@
 
 ## Status
 
-Implementation design and compatibility contract. This document does not claim that desktop LiteRT accelerators are executable from Java yet.
+Implementation design and compatibility contract. This document does not claim that Aljabr has an executable LiteRT provider yet.
 
 ## Goals
 
@@ -28,7 +28,7 @@ Responsibilities:
 - Artifact inspection and compatibility validation.
 - Runtime adapter and session lifecycle.
 - Backend/provider discovery and diagnostics.
-- Translation between Aljabr model/session contracts and the supported LiteRT Java/native API.
+- Translation between Aljabr model/session contracts and the supported LiteRT-LM JVM API.
 
 Non-responsibilities:
 
@@ -36,17 +36,34 @@ Non-responsibilities:
 - Request scheduling, serving policy, HTTP/gRPC, CLI or deployment; those remain AQLI responsibilities.
 - Downloading arbitrary model artifacts implicitly.
 
+## Confirmed upstream API surface
+
+Google documents the Maven artifact `com.google.ai.edge.litertlm:litertlm-jvm` for JVM desktop applications on Linux, macOS and Windows. The SDK is Kotlin-first but runs on the JVM and exposes Engine, Conversation and lower-level Session APIs. The documented lifecycle is initialize engine, create/close conversation or session, then close engine.
+
+The JVM API documents:
+
+- CPU, GPU and NPU backend selections.
+- Separate vision and audio backend selections.
+- Synchronous message generation and callback-based streaming.
+- Lower-level prefill/decode session operations and stream cancellation.
+- Multimodal content types including image and audio where the model supports them.
+- Optional MTP/speculative decoding controls.
+
+Aljabr should first validate Java source interoperability against the published JVM artifact. Do not add a Kotlin source-set merely because the upstream SDK is implemented in Kotlin. If a small Kotlin coroutine bridge proves unavoidable for a required API, isolate it in an optional adapter and keep the public Aljabr API Java-first.
+
 ## Runtime and accelerator policy
 
-The portable LiteRT API is the preferred integration surface. Provider implementations are optional and independently packaged:
+The portable LiteRT-LM JVM API is the first runtime integration candidate. Provider implementations remain optional and independently packaged:
 
-| Provider | Initial target | Requirements |
+| Provider | Initial target | Requirements / caveats |
 |---|---|---|
-| XNNPACK | CPU baseline | Supported LiteRT desktop runtime |
-| ML Drift | GPU baseline | Supported desktop GPU runtime |
-| TensorRT RTX | NVIDIA RTX | Supported native/runtime distribution; Windows/Linux |
-| Core AI | Apple Neural Engine | Supported Apple platform/runtime distribution |
-| OpenVINO | Intel NPU | Supported OpenVINO and device/runtime combination |
+| CPU / XNNPACK | Desktop baseline | Supported LiteRT-LM JVM distribution and model |
+| GPU / ML Drift | Desktop GPU | Supported GPU runtime and model artifact |
+| NVIDIA TensorRT RTX | NVIDIA RTX | Upstream currently documents a vendor SDK package distributed through Python packaging; a Python-free Java distribution path must be proven before claiming support |
+| Apple Core AI | Apple Neural Engine | Verify native provider distribution and macOS compatibility |
+| OpenVINO | Intel NPU | Verify native provider distribution and device/runtime compatibility |
+
+Important: upstream uses the generic `NPU` backend selector for some vendor accelerators. In particular, NVIDIA TensorRT-RTX is selected through `Backend.NPU` despite targeting an RTX GPU. Therefore, never equate the SDK enum name with the physical device class. Expose both the requested runtime backend and the resolved provider/device identity.
 
 Provider selection must be capability-based. A provider is usable only when the runtime, OS, architecture, device, model artifact and required operators are compatible. Do not infer availability from the presence of a GPU/NPU alone.
 
@@ -70,7 +87,7 @@ Initial Gemma 4 validation matrix:
 - 26B-A4B: MoE execution, expert routing and quantized-weight compatibility.
 - MTP: separate optional drafter capability; do not imply it is active merely because the base model loads.
 
-Google's December 17, 2026 desktop announcement reports distinct provider-specific paths: TensorRT RTX for RTX long-context Gemma 4 26B-A4B, Core AI for Gemma 4 E2B on Apple Neural Engine, and OpenVINO for Gemma 4 12B on Intel NPU. It also describes JIT compilation/cache behavior, shared weight storage and CUDA MoE/attention kernels, blocked attention on Core AI, and context-length graph selection for OpenVINO. These are validation targets, not assumptions about a generic Java API.
+Google's December 17, 2026 desktop announcement reports distinct provider-specific paths: TensorRT RTX for RTX long-context Gemma 4 26B-A4B, Core AI for Gemma 4 E2B on Apple Neural Engine, and OpenVINO for Gemma 4 12B on Intel NPU. It also describes JIT compilation/cache behavior, shared weight storage and CUDA MoE/attention kernels, blocked attention on Core AI, and context-length graph selection for OpenVINO. These are validation targets, not assumptions about a generic Java API. The announced NVIDIA performance comparison explicitly excludes MTP; MTP must be benchmarked separately.
 
 ## Long-context and memory requirements
 
@@ -82,18 +99,19 @@ Google's December 17, 2026 desktop announcement reports distinct provider-specif
 
 ## Java/native policy
 
-- First verify whether the official desktop LiteRT and LiteRT-LM surfaces expose a supported Java API for each platform.
-- Prefer an official Java API when available; otherwise isolate a documented native ABI behind FFM in an optional provider.
+- Use the official JVM artifact as the first candidate; validate direct Java interoperability and exact published versions before wiring it into a module.
+- Prefer official supported provider libraries. If a provider is only distributed through a Python environment, do not treat it as satisfying the Python-free runtime requirement.
+- Use FFM only for a documented stable native ABI where the official JVM API does not cover the needed capability.
 - Do not invent JNI bindings, vendor ABI calls, symbols or native library names.
 - Do not invoke Python packages, subprocesses or Python-based conversion as a runtime bridge.
 - Keep native access opt-in and preserve the repository's current JDK 25 baseline until an explicit JDK migration is completed.
 
 ## Delivery sequence
 
-1. Audit official LiteRT and LiteRT-LM Java/native APIs, release versions, artifact formats and platform support.
-2. Add the dependency-free Aljabr integration contracts and artifact compatibility tests.
-3. Add a CPU reference provider and prove end-to-end Gemma 4 text inference with an official pre-converted artifact.
-4. Add GPU/NPU providers independently, each behind optional dependencies and hardware-gated tests.
+1. Validate the official JVM artifact from Java: dependency resolution, public API access, lifecycle, synchronous inference, callback streaming and native cleanup.
+2. Add the smallest optional integration module and Aljabr adapter contracts; keep the upstream SDK behind the adapter.
+3. Prove end-to-end Gemma 4 text inference on CPU using an official pre-converted artifact.
+4. Add GPU and NPU providers independently, each with a proven Python-free native distribution and hardware-gated tests.
 5. Validate multimodal paths, MoE, long context and MTP separately.
 6. Expose the resulting capability metadata to AQLI without moving serving policy into Aljabr.
 
@@ -103,7 +121,7 @@ Google's December 17, 2026 desktop announcement reports distinct provider-specif
 - A missing accelerator fails or falls back only according to explicit policy.
 - The reported provider is the provider actually executing the model.
 - Model artifact, tokenizer/template and modality compatibility are checked before execution.
-- CPU baseline tests run without accelerator hardware.
+- CPU tests run without accelerator hardware.
 - Native resource lifetime and close/failure behavior are tested.
 - Performance claims include hardware, OS, runtime/provider version, artifact/quantization, context, warm-up, prefill/decode split, memory and power methodology.
 - No model is marked executable based only on a descriptor, tokenizer, converter or artifact metadata.
