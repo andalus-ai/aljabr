@@ -73,6 +73,59 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void sliceTransposeFlattenPreservesLogicalOrderAndStorageOwnership() {
+        HostStorage storage = new HostStorage(
+                0f, 1f, 2f, 3f,
+                4f, 5f, 6f, 7f,
+                8f, 9f, 10f, 11f);
+        DefaultTensor input = tensor(storage, 3, 4);
+        Tensor sliced = null;
+        Tensor transposed = null;
+        Tensor flattened = null;
+        try {
+            sliced = backend.slice(input, new long[] {1, 1}, new long[] {2, 3});
+            transposed = backend.transpose(sliced, 0, 1);
+            flattened = backend.flatten(transposed);
+
+            assertArrayEquals(new long[] {2, 3}, sliced.shape().dims());
+            assertEquals(5L, sliced.layout().storageOffset());
+            assertArrayEquals(new float[] {5f, 6f, 7f, 9f, 10f, 11f},
+                    sliced.toFloatArray(), 0f);
+
+            assertArrayEquals(new long[] {3, 2}, transposed.shape().dims());
+            assertArrayEquals(new long[] {1, 4}, transposed.layout().strides());
+            assertEquals(5L, transposed.layout().storageOffset());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f, 7f, 11f},
+                    transposed.toFloatArray(), 0f);
+
+            assertArrayEquals(new long[] {6}, flattened.shape().dims());
+            assertArrayEquals(new long[] {1}, flattened.layout().strides());
+            assertEquals(0L, flattened.layout().storageOffset());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f, 7f, 11f},
+                    flattened.toFloatArray(), 0f);
+            assertNotSame(storage, flattened.storage());
+            assertEquals(3, storage.references(),
+                    "input, slice, and transpose each retain the original storage");
+
+            input.release();
+            sliced.release();
+            transposed.release();
+            assertEquals(0, storage.references());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f, 7f, 11f},
+                    flattened.toFloatArray(), 0f);
+        } finally {
+            if (flattened != null) flattened.release();
+            if (transposed != null && storage.references() > 0) {
+                // The normal path releases the view above; this branch is for assertion failures.
+                transposed.release();
+            }
+            if (sliced != null && storage.references() > 0) sliced.release();
+            if (storage.references() > 0) input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
     void flattenMaterializesTransposedViewInLogicalOrderWithIndependentStorage() {
         HostStorage storage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
         DefaultTensor input = tensor(storage, 2, 3);
