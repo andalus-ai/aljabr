@@ -186,7 +186,7 @@ class GroupedDataFrameTest {
         assertEquals(1L, result.row(0).get("label_count"));
         assertEquals(40L, result.row(0).get("revenue_sum"));
         assertEquals(3.0, (double) result.row(0).get("latency_mean"), 0.0);
-        assertEquals(20L, result.row(0).get("revenue_median"));
+        assertEquals(20.0, (double) result.row(0).get("revenue_median"), 0.0);
         assertEquals(3.5, (double) result.row(0).get("latency_quantile"), 0.0);
         assertEquals("east", result.row(1).get("region"));
     }
@@ -196,7 +196,7 @@ class GroupedDataFrameTest {
         BitSet nulls = new BitSet();
         nulls.set(1);
         DataFrame frame = DataFrame.of(
-                Series.of("group", "a", "a", "b"),
+                Series.of("group", "a", "a", "a"),
                 new Series("amount", LongColumn.nullable(new long[]{4L, 0L, 9L}, nulls)),
                 Series.of("ratio", 1.0e16, 1.0, -1.0e16));
 
@@ -204,13 +204,11 @@ class GroupedDataFrameTest {
                 Aggregation.count("amount"), Aggregation.sum("amount"), Aggregation.mean("amount"),
                 Aggregation.sum("ratio"), Aggregation.mean("ratio"));
 
-        assertEquals(1L, result.row(0).get("amount_count"));
-        assertEquals(4L, result.row(0).get("amount_sum"));
-        assertEquals(4.0, (double) result.row(0).get("amount_mean"), 0.0);
+        assertEquals(2L, result.row(0).get("amount_count"));
+        assertEquals(13L, result.row(0).get("amount_sum"));
+        assertEquals(6.5, (double) result.row(0).get("amount_mean"), 0.0);
         assertEquals(1.0, (double) result.row(0).get("ratio_sum"), 0.0);
         assertEquals(1.0 / 3.0, (double) result.row(0).get("ratio_mean"), 1e-15);
-        assertEquals(1L, result.row(1).get("amount_count"));
-        assertEquals(9L, result.row(1).get("amount_sum"));
     }
 
     @Test
