@@ -519,8 +519,22 @@ This is a concrete contract inconsistency, not merely missing test coverage. Bef
 
 ### 13.4 Scope of the evidence
 
-The five providers assessed as safe above have source-level retain/final-release arbitration, but this audit did not execute concurrency tests. It also did not establish which application paths construct `ByteBufferBackedBuffer` and pass it into a `Tensor`; repository code search did not return indexed usages. Workstream E should trace construction and wrapping call sites before deciding whether the defect is currently reachable from Metal or another compute backend.
+The five providers assessed as safe above have source-level retain/final-release arbitration, but this audit did not execute concurrency tests. A follow-up tree inspection did establish a concrete construction path for `ByteBufferBackedBuffer`: `KVCacheTensorAdapter.tensorFromCache(...)` wraps the result of a reflective cache `pin(key)` call in `DefaultTensor`. Therefore the defect is reachable through an existing tensor adapter, even though repository code search did not return indexed usages. The adapter's external cache contract and the exact production callers still need tracing before determining the runtime impact for each cache implementation.
 
 The Metal input-lease recommendation in Sections 12.2–12.5 remains unchanged: acquire the lease before the first borrowed storage or segment lookup, hold it through synchronous dispatch/fallback/result construction, and keep output ownership with the existing output helper. The immediate source-backed follow-up is to resolve the `ByteBufferBackedBuffer` contract and prove its reachability, then add deterministic concurrency tests for each provider actually supported on the tensor path.
 
 **Status:** audit finding and recommendation only. ADR-001 remains Proposed; this section does not authorize production-code changes.
+
+
+### 13.5 Confirmed adapter reachability
+
+The repository contains a concrete path from the legacy buffer into a tensor:
+
+- `plugins/ml/aljabr-tensor/src/main/java/tech/kayys/aljabr/integration/kv/KVCacheTensorAdapter.java` reflectively invokes a cache's `pin(long)`, wraps the returned `ByteBuffer` in `ByteBufferBackedBuffer`, and passes that buffer to `new DefaultTensor(...)`.
+- The adapter's release callback reflectively invokes `unpin(key)`. This is intended to tie the tensor's final storage release to the external cache's pin lifetime.
+- `plugins/ml/aljabr-tensor/src/test/java/tech/kayys/aljabr/integration/kv/KVCacheTensorIntegrationTest.java` exercises this adapter and expects tensor release to permit eviction.
+- The in-repository `core/aljabr-core/.../PagedKVCache.java` currently has a minimal implementation: `pin(key)` returns a duplicate view and `unpin(key)` is a no-op. It therefore does not demonstrate a real pin-counting cache implementation. Other reflective cache implementations may have materially different pin/unpin semantics.
+
+This changes the reachability conclusion: `ByteBufferBackedBuffer` is not an unused class. It is used by a public adapter to construct tensors, so its ownership contract must be fixed or the adapter must be constrained to a documented safe lifecycle. The immediate remediation should preserve the intended callback behavior and make retain/release safe; it must not assume that closing the wrapper's auxiliary arena owns or frees the external cache page.
+
+Before declaring the path safe, test a genuinely pin-counted cache fixture with these cases: tensor retains storage for an operation; caller releases the tensor while the operation is blocked; the page remains pinned until the operation lease closes; final storage release invokes unpin exactly once; duplicate release and retain-after-final-release fail; and cache shutdown/eviction cannot invalidate a live borrowed segment. The current minimal `PagedKVCache` is not sufficient evidence for those pinning guarantees.
