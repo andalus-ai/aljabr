@@ -481,3 +481,46 @@ A focused follow-up inspection checked the current host storage implementations 
 - The default Metal output allocator is currently `CpuBuffer::new`; this output allocation remains governed by the existing output ownership helper and is not evidence about the input providers' retain/release behavior.
 
 No concurrency test was executed. The implementation review should add deterministic retain-vs-final-release tests for each supported provider where such a test is not already present.
+
+
+## 13. Expanded host-storage provider audit
+
+A read-only follow-up on 2026-12-18 expanded the provider inventory beyond the two implementations noted in Section 12.7. This is source inspection only; no code or tests were changed or run.
+
+### 13.1 Provider inventory
+
+| Provider | Host-accessible | Retain/release implementation | Assessment for retain-before-segment |
+|---|---:|---|---|
+| `ArenaTensorStorage` | Yes | Atomic CAS reference count; final release closes its arena | Safe arbitration observed |
+| `HostAccessibleStorageView` | Yes | Synchronized view reference count; owns a retained parent reference | Safe arbitration observed |
+| `CpuBuffer` | Yes, through `Buffer` | Synchronized reference count; final release returns a pool lease, releases parent, or closes owned arena | Safe arbitration observed; caller must retain before borrowing the segment |
+| `SafetensorTensorStorage` | Yes | Atomic CAS reference count; final release closes the Safetensors session lease | Safe arbitration observed |
+| `OwnedHostStorage` | Yes | Synchronized reference count; final release closes its arena | Safe arbitration observed |
+| `ByteBufferBackedBuffer` | Yes, through `Buffer` | Atomic counter, but retain/release do not reject released state or guard overflow; segment access is unguarded | **Does not satisfy the same ownership contract** |
+| `LockFreeBufferPool` | No; returns raw `MemorySegment` leases | No per-lease reference count or active-lease accounting; `close()` closes the arena directly | Not a `TensorStorage`; unsafe to treat as a lifecycle-equivalent replacement for `OffHeapBufferPool` |
+
+### 13.2 Concrete defect: `ByteBufferBackedBuffer`
+
+The current implementation at `plugins/ml/aljabr-tensor/src/main/java/tech/kayys/aljabr/integration/kv/ByteBufferBackedBuffer.java` implements the legacy `Buffer` interface and therefore also implements `HostAccessibleStorage` and `TensorStorage`.
+
+Its current lifecycle has several defects relative to the documented `TensorStorage` contract:
+
+- `retain()` increments the counter without checking whether it is already zero or negative.
+- `release()` decrements without checking for underflow or duplicate release.
+- `segment()` and `sizeBytes()` do not check that the storage is still live.
+- The atomic counter prevents a torn update, but does not make retain-versus-final-release safe: a retain can succeed after the final release callback has run.
+- The class creates a shared arena even when the segment is a view of an externally owned direct `ByteBuffer`; in that path, closing the arena does not itself establish ownership of the external buffer's lifetime.
+
+This is a concrete contract inconsistency, not merely missing test coverage. Before this provider is allowed to back a tensor used by a backend, it should be corrected or explicitly excluded from the supported tensor-storage path. A correction should use a CAS lifecycle equivalent to `ArenaTensorStorage` or synchronized state equivalent to `CpuBuffer`, reject retain after final release, reject double release, and define the external ByteBuffer owner's lifetime contract. Do not silently change the external buffer ownership semantics while fixing the counter.
+
+### 13.3 Pool distinction
+
+`OffHeapBufferPool` tracks active segment leases and delays arena closure until outstanding leases are returned. `CpuBuffer` wraps such a lease and returns it on final release. `LockFreeBufferPool` does not track active leases and closes its arena directly. Keep the two pools distinct in the migration inventory; do not substitute the lock-free pool into a lifecycle-sensitive path without first adding and testing equivalent close/lease semantics.
+
+### 13.4 Scope of the evidence
+
+The five providers assessed as safe above have source-level retain/final-release arbitration, but this audit did not execute concurrency tests. It also did not establish which application paths construct `ByteBufferBackedBuffer` and pass it into a `Tensor`; repository code search did not return indexed usages. Workstream E should trace construction and wrapping call sites before deciding whether the defect is currently reachable from Metal or another compute backend.
+
+The Metal input-lease recommendation in Sections 12.2–12.5 remains unchanged: acquire the lease before the first borrowed storage or segment lookup, hold it through synchronous dispatch/fallback/result construction, and keep output ownership with the existing output helper. The immediate source-backed follow-up is to resolve the `ByteBufferBackedBuffer` contract and prove its reachability, then add deterministic concurrency tests for each provider actually supported on the tensor path.
+
+**Status:** audit finding and recommendation only. ADR-001 remains Proposed; this section does not authorize production-code changes.
