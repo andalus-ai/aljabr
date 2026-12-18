@@ -307,3 +307,20 @@ expert dispatch remain future optimization work.
 This component implements the feed-forward sub-block only. It does not yet
 compose Talker attention, residual/norm placement, token sampling, or
 autoregressive Talker generation.
+
+
+### Talker decoder layer
+
+`Qwen3OmniMoeTalkerDecoderLayer` now composes the mapped Talker attention
+and sparse feed-forward parameters into one pre-normalized decoder block.
+Its attention path applies input RMSNorm, Q/K/V projections, per-head Q/K
+RMSNorm, split-half RoPE, causal GQA, and the output projection. The block
+then applies the attention residual, post-attention RMSNorm, sparse MoE
+(including the gated shared expert), and the feed-forward residual.
+
+The layer accepts flattened `[tokens, hidden]` states and optional explicit
+position IDs. The default position sequence begins at zero. It deliberately
+does not provide a KV cache, incremental decoding, a Talker stack, or token
+sampling yet. The upstream Talker config default `norm_topk_prob=false` is
+used for routing; callers needing a non-default checkpoint setting should
+supply an explicit router configuration in a later config/API increment.
