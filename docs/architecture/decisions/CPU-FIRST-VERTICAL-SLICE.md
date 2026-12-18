@@ -628,3 +628,16 @@ Use latches/barriers, not sleeps. The fake seam must exercise the exact producti
 The current native bridge is synchronous and waits for native command-buffer completion before returning. This audit therefore does not justify introducing asynchronous Metal execution handles. It identifies a caller-release race during the synchronous call, which is addressed by the input lease. If the bridge later becomes asynchronous, the lease must move to the actual terminal-completion boundary rather than close when submission returns.
 
 **Status:** source-backed implementation guidance only. No production code or tests changed; ADR-001 remains Proposed and the separate implementation gate remains pending.
+
+
+### 14.5 No new Metal module dependency is required
+
+The current Gradle dependency graph already makes `OperationResourceLease` available to the Metal backend:
+
+- `backend/metal/aljabr-backend-metal` declares `api(project(":spi:aljabr-spi-compute"))`.
+- `spi/aljabr-spi-compute` declares `api(project(":plugins:ml:aljabr-tensor"))`.
+- `OperationResourceLease` is in the compute SPI artifact and accepts `Collection<? extends TensorStorage>`.
+
+Therefore the proposed private Metal helper can build its storage collection from each input tensor's `storage()` accessor and call `OperationResourceLease.acquire(...) ` without adding a new Gradle dependency or changing the SPI. The existing lease already performs identity-based deduplication and rolls back successfully acquired references if a later retain fails.
+
+This narrows the likely Metal implementation to backend-local orchestration and tests. It does not establish that the existing storage provider implementations are all safe; the `ByteBufferBackedBuffer` defect and KV adapter cleanup remain separate required fixes.
