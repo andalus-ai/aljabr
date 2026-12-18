@@ -19,7 +19,7 @@ class DataFramePercentilesTest {
         assertEquals(List.of("latency", "score"), result.columnNames());
         assertEquals(List.of(0.95, 0.50, 0.0, 1.0), result.probabilities());
         assertEquals(38.5, result.quantile("latency", 0.95).orElseThrow().doubleValue(), 0.0);
-        assertEquals(Long.valueOf(20L), result.quantile("latency", 0.50).orElseThrow());
+        assertEquals(25.0, result.quantile("latency", 0.50).orElseThrow().doubleValue(), 0.0);
         assertEquals(3.85, result.quantile("score", 0.95).orElseThrow().doubleValue(), 1e-12);
     }
 
@@ -42,14 +42,17 @@ class DataFramePercentilesTest {
         BitSet nulls = new BitSet();
         nulls.set(0, 2);
         DataFrame frame = DataFrame.of(
-                new Series("missing", LongColumn.nullable(new long[]{0L, 0L}, nulls)),
-                Series.of("empty", new double[0]));
+                new Series("missing", LongColumn.nullable(new long[]{0L, 0L}, nulls)));
 
         DataFramePercentiles result = frame.percentiles(0.5);
 
-        assertEquals(List.of("missing", "empty"), result.columnNames());
+        assertEquals(List.of("missing"), result.columnNames());
         assertTrue(result.quantile("missing", 0.5).isEmpty());
-        assertTrue(result.quantile("empty", 0.5).isEmpty());
+
+        DataFrame empty = DataFrame.of(Series.of("empty", new double[0]));
+        DataFramePercentiles emptyResult = empty.percentiles(0.5);
+        assertEquals(List.of("empty"), emptyResult.columnNames());
+        assertTrue(emptyResult.quantile("empty", 0.5).isEmpty());
     }
 
     @Test

@@ -72,7 +72,10 @@ public record SeriesStatistics(
         OptionalDouble sample = count > 1
                 ? OptionalDouble.of(squaredDeviations / (count - 1))
                 : OptionalDouble.empty();
-        return new SeriesStatistics(count, nullCount, Optional.of(sum), OptionalDouble.of(runningMean),
+        double mean = series.dataType() == DataType.FLOAT64
+                ? floatingSum.value() / count
+                : runningMean;
+        return new SeriesStatistics(count, nullCount, Optional.of(sum), OptionalDouble.of(mean),
                 Optional.of(minimum), Optional.of(maximum), population, sample);
     }
 

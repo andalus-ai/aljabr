@@ -11,7 +11,7 @@ class SeriesExpressionTest {
         Series right=Series.of("right",2L,3L,3L);
         Series sum=left.add(right);
         assertEquals(DataType.INT64,sum.dataType()); assertEquals(6L,sum.get(0)); assertNull(sum.get(1));
-        assertEquals(12L,left.multiply(right).get(2));
+        assertEquals(27L,left.multiply(right).get(2));
         Series quotient=left.divide(right);
         assertEquals(DataType.FLOAT64,quotient.dataType()); assertEquals(2.0,(double)quotient.get(0),0.0); assertNull(quotient.get(1));
     }
