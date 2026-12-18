@@ -469,3 +469,15 @@ Use latches/barriers rather than sleeps. The fake dispatch must execute inside t
 **Recommendation:** implement a synchronous, input-storage lease around the existing Metal dispatch boundary; preserve backend-private native completion and the current output ownership helper. Do not introduce a generic resource framework, Metal asynchronous queue, or CPU scheduler integration as part of this change.
 
 This is a focused source-backed gap report, not a code change or implementation authorization. ADR-001 remains Proposed. Before implementation, E should confirm retain-vs-final-release atomicity for the actual storage providers, B should confirm complete native call-site coverage, and F should agree on the deterministic test seam. No Gradle tests or Metal hardware tests were run for this report.
+
+
+### 12.7 Storage-provider concurrency evidence inspected
+
+A focused follow-up inspection checked the current host storage implementations relevant to the proposed retain-before-segment pattern:
+
+- `ArenaTensorStorage.retain()` and `release()` both use compare-and-set loops over one `AtomicInteger`. If retain wins before the final release, the reference count remains positive and the arena is not closed. If final release wins first and transitions the count to zero, a later retain observes a non-positive count and fails. This provides the required atomic arbitration for this provider.
+- `HostAccessibleStorageView.retain()` and its reference-count decrement are synchronized on the view. The view retains its parent when created and releases the parent only when the view's own final reference is released. This serializes retain versus final release for the view itself.
+- This evidence is specific to these inspected implementations. It does not prove that every `TensorStorage` provider used by Aljabr has the same concurrency guarantee. Workstream E must inventory the concrete storage types that can reach Metal's host-accessible path and verify each one.
+- The default Metal output allocator is currently `CpuBuffer::new`; this output allocation remains governed by the existing output ownership helper and is not evidence about the input providers' retain/release behavior.
+
+No concurrency test was executed. The implementation review should add deterministic retain-vs-final-release tests for each supported provider where such a test is not already present.
