@@ -393,3 +393,79 @@ This was source inspection only; no macOS Metal hardware test or Gradle task was
 For the current Metal backend, the correct near-term model is **synchronous FFM dispatch + backend-private native completion + explicit input-storage retention for the duration of the call**. Do not retrofit the older `MetalCommandQueueManager` into this path; it is not the command queue used by the inspected `MetalComputeBackend` native dispatch route.
 
 This is a source-backed recommendation, not an accepted decision. ADR-001 remains Proposed; no implementation authorization is granted.
+
+
+## 12. Metal input-retention integration gap report
+
+A second focused read-only inspection of the current `main` tree on 2026-12-18 traced the Java-side dispatch boundary, storage access helper, existing output-ownership tests, and the reusable compute lease implementation.
+
+### 12.1 Existing pieces to reuse
+
+| Existing component | Relevant behavior | Reuse decision |
+|---|---|---|
+| `OperationResourceLease.acquire(Collection<? extends TensorStorage>)` | Identity-deduplicates storage, retains each unique object, rolls back partial acquisition, closes idempotently | Reuse; no replacement lease |
+| `TensorStorage` | Backend-neutral retain/release ownership contract; tensor storage access is borrowed | Reuse; no Metal-specific ownership interface |
+| `MetalTensorStorageAccess.hostStorage/segment` | Resolves a tensor's borrowed storage and enforces the current host-accessible FFM requirement | Keep as representation check; call only after input retention is acquired |
+| `MetalComputeBackend.dispatchOutput` | Owns a new output allocation until successful result construction; releases it on dispatch/result failure or fallback | Preserve output transfer semantics |
+| `MetalComputeBackend.dispatchOutputObserved` | Centralizes output dispatch and observer reporting | Best narrow integration seam for an input lease |
+| `MetalComputeBackendOutputOwnershipTest` | Covers output release on native status failure, thrown dispatch, and result-construction failure; covers success transfer | Extend with input-retention lifecycle cases rather than duplicate output tests |
+
+### 12.2 Exact gap in the current dispatch shape
+
+The current native path generally has this shape:
+
+```text
+read tensor.storage()/segment()
+allocate output
+dispatchOutputObserved(output, native lambda, CPU fallback, result factory)
+```
+
+The helper retains no input storage. Several paths also obtain a segment before entering the helper (for example, `where` resolves and validates the condition segment before output dispatch). Consequently, adding a lease only inside the existing dispatch lambda would be too late for those paths and would leave some input access outside the retained interval.
+
+The lease must be acquired **before the first borrowed storage lookup or segment access**, and held through native dispatch, fallback selection, result construction, and all cleanup paths. The existing output allocation remains separately owned by `dispatchOutput`; it should not be added to the input lease unless ownership is deliberately redesigned, because the output helper already controls its exactly-once release/transfer.
+
+### 12.3 Recommended minimal integration
+
+Prefer a small helper in `MetalComputeBackend` that:
+
+1. Accepts the operation's input tensors (including optional inputs that are non-null).
+2. Resolves their borrowed `TensorStorage` references and acquires one `OperationResourceLease` (identity deduplication already handles aliases).
+3. Enters the existing output-dispatch helper only after retention succeeds.
+4. Closes the lease in a `finally`/try-with-resources boundary after the synchronous native call and any CPU fallback/result construction have returned.
+5. Leaves output allocation and ownership transfer entirely with `dispatchOutput`.
+
+All native-eligible operation call sites should pass their full read set: e.g. `where` condition/selected/otherwise; matmul left/right; attention Q/K/V; layer norm input plus optional weight/bias; RMS norm input/weight; unary kernels' input; RoPE input. The implementation must also check every other direct `metalBinding` call site in the class before declaring coverage complete.
+
+Move any pre-helper segment resolution inside the retained scope. In particular, `where` must not resolve `conditionSource` before the lease is acquired. Metadata allocated in a confined arena remains scoped around the synchronous native call as it is today.
+
+If lease acquisition fails because an owner has already closed storage, fail before any segment is obtained or native call is made. Do not silently switch to CPU fallback after a lifetime failure: fallback would access the same invalid input. Ordinary unsupported-operation fallback, by contrast, should preserve its current policy and execute while the input lease is held if it follows the same dispatch wrapper.
+
+### 12.4 Important concurrency and API conditions
+
+- `OperationResourceLease` assumes each storage implementation's `retain()` safely arbitrates against final `release()`. The interface documents the lifetime rule but does not itself specify a cross-implementation concurrency guarantee. Workstream E must verify the concrete storage providers used by Metal and document the guarantee relied upon.
+- The lease protects storage lifetime, not tensor mutation. Concurrent writes to aliased input storage remain outside this fix and need a separate mutation/data-race contract.
+- `MetalTensorStorageAccess` should remain backend-private. It should not become a general tensor-storage API.
+- Do not route synchronous Metal operations through `ExecutionHandle` just to obtain a lease. That handle introduces executor/submission semantics that are not needed for an inline FFM call.
+- The existing `CpuExecutionQueue` is an adapter over `ExecutionHandle`; the inspected `ComputeBackend` interface is predominantly synchronous. This report does not establish that ordinary CPU tensor operations use that queue. CPU parity should be a separately scoped audit, not bundled into the Metal fix.
+
+### 12.5 Proposed test additions
+
+Extend `MetalComputeBackendOutputOwnershipTest` or add a focused companion test with a controllable fake `TensorStorage` and injected dispatch seam:
+
+- input retain occurs before the dispatch callback can obtain/use its segment;
+- all distinct input storages are retained once, including when two tensor arguments alias the same storage;
+- lease release occurs after successful synchronous dispatch;
+- lease release occurs after native non-zero status and CPU fallback completion;
+- lease release occurs after native exception;
+- lease release occurs if result construction fails;
+- if retaining a later input fails, earlier retains are rolled back and no dispatch/fallback occurs;
+- output ownership remains unchanged: output is released on failure/fallback and transferred only on successful result construction;
+- closing the caller's input handle while the fake dispatch is blocked does not reclaim storage until dispatch exits.
+
+Use latches/barriers rather than sleeps. The fake dispatch must execute inside the same helper that production uses; a test that retains unrelated references itself would not prove the integration.
+
+### 12.6 Scope and status
+
+**Recommendation:** implement a synchronous, input-storage lease around the existing Metal dispatch boundary; preserve backend-private native completion and the current output ownership helper. Do not introduce a generic resource framework, Metal asynchronous queue, or CPU scheduler integration as part of this change.
+
+This is a focused source-backed gap report, not a code change or implementation authorization. ADR-001 remains Proposed. Before implementation, E should confirm retain-vs-final-release atomicity for the actual storage providers, B should confirm complete native call-site coverage, and F should agree on the deterministic test seam. No Gradle tests or Metal hardware tests were run for this report.
