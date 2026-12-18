@@ -44,6 +44,32 @@ class CpuIndexAddTest {
     }
 
     @Test
+    void readsNonZeroOffsetDestinationAndSourceInLogicalOrder() {
+        CpuBuffer destinationStorage = new CpuBuffer(8L * Float.BYTES);
+        MemorySegment destinationSegment = destinationStorage.segment();
+        float[] destinationValues = {99f, 1f, 2f, 3f, 99f, 4f, 5f, 6f};
+        for (int i = 0; i < destinationValues.length; i++) {
+            destinationSegment.set(ValueLayout.JAVA_FLOAT, (long) i * Float.BYTES, destinationValues[i]);
+        }
+        CpuBuffer sourceStorage = new CpuBuffer(7L * Float.BYTES);
+        MemorySegment sourceSegment = sourceStorage.segment();
+        float[] sourceValues = {99f, 10f, 20f, 99f, 30f, 40f, 99f};
+        for (int i = 0; i < sourceValues.length; i++) {
+            sourceSegment.set(ValueLayout.JAVA_FLOAT, (long) i * Float.BYTES, sourceValues[i]);
+        }
+        try (CpuBackend backend = new CpuBackend();
+                Tensor destination = new DefaultTensor(
+                        new Shape(2, 3), DType.F32, DeviceType.CPU, destinationStorage, backend,
+                        new TensorLayout(new Shape(2, 3), new long[] {4, 1}, 1));
+                Tensor indices = TensorFactory.of(new int[] {2, 0}, backend, 2);
+                Tensor source = new DefaultTensor(
+                        new Shape(2, 2), DType.F32, DeviceType.CPU, sourceStorage, backend,
+                        new TensorLayout(new Shape(2, 2), new long[] {3, 1}, 1));
+                Tensor result = destination.indexAdd(1, indices, source)) {
+            assertArrayEquals(new float[] {21f, 2f, 13f, 44f, 5f, 36f}, result.toFloatArray());
+        }
+    }
+    @Test
     void readsNonContiguousOffsetIndexVectorInLogicalOrder() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor destination = TensorFactory.of(new float[] {1, 2, 3, 4, 5, 6}, backend, 2, 3);
