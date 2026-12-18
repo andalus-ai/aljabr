@@ -184,4 +184,35 @@ public abstract class TensorViewContract {
         }
     }
 
+
+    @Test
+    public final void contiguousMaterializesTransposedViewInLogicalOrder() {
+        ComputeBackend backend = createBackend();
+        Tensor source = TensorFactory.of(
+                new float[] {0, 1, 2, 3, 4, 5}, backend, 2, 3);
+        Tensor transposed = null;
+        Tensor contiguous = null;
+        try {
+            transposed = source.transpose(0, 1);
+            contiguous = transposed.contiguous();
+
+            assertEquals(new Shape(3, 2), contiguous.shape());
+            assertArrayEquals(new long[] {2, 1}, contiguous.layout().strides());
+            assertEquals(0L, contiguous.layout().storageOffset());
+            assertTrue(contiguous.layout().isContiguous());
+            org.junit.jupiter.api.Assertions.assertNotSame(
+                    transposed.storage(), contiguous.storage(),
+                    "contiguous transpose materialization must own independent storage");
+            assertArrayEquals(new float[] {0f, 3f, 1f, 4f, 2f, 5f},
+                    contiguous.toFloatArray());
+            assertArrayEquals(new float[] {0f, 3f, 1f, 4f, 2f, 5f},
+                    transposed.toFloatArray());
+        } finally {
+            if (contiguous != null) contiguous.release();
+            if (transposed != null) transposed.release();
+            source.release();
+            backend.close();
+        }
+    }
+
 }
