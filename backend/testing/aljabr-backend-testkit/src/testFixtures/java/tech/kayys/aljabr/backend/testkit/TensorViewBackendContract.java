@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 import org.junit.jupiter.api.Assertions;
 
-import tech.kayys.aljabr.backend.cpu.CpuBackend;
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
@@ -13,16 +12,10 @@ import tech.kayys.aljabr.core.tensor.TensorFactory;
  * Backend-neutral logical-value contract for composed tensor views.
  *
  * <p>The contract checks observable tensor semantics independently of storage
- * representation. Backend ownership is configurable because hybrid backends
- * may intentionally return CPU-owned results for delegated operations.</p>
+ * representation. Result ownership is configurable because hybrid backends
+ * may intentionally return results owned by a delegated backend.</p>
  */
 public final class TensorViewBackendContract {
-
-    /** Expected owner of the result produced by the final reshape. */
-    public enum ResultOwnership {
-        SELECTED_BACKEND,
-        CPU_FALLBACK
-    }
 
     private TensorViewBackendContract() {
     }
@@ -32,17 +25,17 @@ public final class TensorViewBackendContract {
      * selected backend to own the final result.
      */
     public static void assertTransposeSliceReshapeContract(ComputeBackend backend) {
-        assertTransposeSliceReshapeContract(backend, ResultOwnership.SELECTED_BACKEND);
+        assertTransposeSliceReshapeContract(backend, backend.getClass());
     }
 
     /**
      * Verifies that transpose, slice, and reshape compose in logical
-     * row-major order even when the intermediate slice is non-contiguous.
+     * row-major order and that the final result has the expected owner type.
      */
     public static void assertTransposeSliceReshapeContract(
-            ComputeBackend backend, ResultOwnership resultOwnership) {
+            ComputeBackend backend, Class<? extends ComputeBackend> expectedOwnerType) {
         java.util.Objects.requireNonNull(backend, "backend");
-        java.util.Objects.requireNonNull(resultOwnership, "resultOwnership");
+        java.util.Objects.requireNonNull(expectedOwnerType, "expectedOwnerType");
         try (Tensor input = TensorFactory.of(new float[] {
                 0f, 1f, 2f, 3f,
                 4f, 5f, 6f, 7f,
@@ -69,9 +62,7 @@ public final class TensorViewBackendContract {
             assertArrayEquals(new float[] {5f, 9f, 6f, 10f},
                     reshaped.toFloatArray(), 0f);
 
-            Class<?> expectedOwner = resultOwnership == ResultOwnership.CPU_FALLBACK
-                    ? CpuBackend.class : backend.getClass();
-            Assertions.assertEquals(expectedOwner, reshaped.backend().getClass(),
+            Assertions.assertEquals(expectedOwnerType, reshaped.backend().getClass(),
                     "The final result must retain the ownership declared by the backend contract");
         }
     }

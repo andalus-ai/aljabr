@@ -2,6 +2,7 @@ package tech.kayys.aljabr.backend.hat;
 
 import org.junit.jupiter.api.Test;
 
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
 import tech.kayys.aljabr.backend.testkit.TensorViewBackendContract;
 
 /**
@@ -14,7 +15,7 @@ class HatTensorViewBackendContractTest {
     void transposeSliceAndReshapePreserveLogicalValuesWithCpuOwnership() {
         try (HatComputeBackend backend = new HatComputeBackend()) {
             TensorViewBackendContract.assertTransposeSliceReshapeContract(
-                    backend, TensorViewBackendContract.ResultOwnership.CPU_FALLBACK);
+                    backend, CpuBackend.class);
         }
     }
 }
