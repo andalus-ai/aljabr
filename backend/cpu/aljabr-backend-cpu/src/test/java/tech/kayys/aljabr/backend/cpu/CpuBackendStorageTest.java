@@ -126,6 +126,57 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void reshapeAfterTransposeAndSliceMaterializesLogicalOrderAndReleasesSourceViews() {
+        HostStorage storage = new HostStorage(
+                0f, 1f, 2f, 3f,
+                4f, 5f, 6f, 7f,
+                8f, 9f, 10f, 11f);
+        DefaultTensor input = tensor(storage, 3, 4);
+        Tensor transposed = null;
+        Tensor sliced = null;
+        Tensor reshaped = null;
+        boolean inputReleased = false;
+        boolean transposedReleased = false;
+        boolean slicedReleased = false;
+        try {
+            transposed = backend.transpose(input, 0, 1);
+            sliced = backend.slice(transposed, new long[] {1, 1}, new long[] {2, 2});
+            reshaped = backend.reshape(sliced, 4);
+
+            assertArrayEquals(new long[] {4, 3}, transposed.shape().dims());
+            assertArrayEquals(new long[] {1, 4}, transposed.layout().strides());
+            assertArrayEquals(new long[] {2, 2}, sliced.shape().dims());
+            assertArrayEquals(new long[] {1, 4}, sliced.layout().strides());
+            assertEquals(5L, sliced.layout().storageOffset());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f}, sliced.toFloatArray(), 0f);
+
+            assertArrayEquals(new long[] {4}, reshaped.shape().dims());
+            assertArrayEquals(new long[] {1}, reshaped.layout().strides());
+            assertEquals(0L, reshaped.layout().storageOffset());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f}, reshaped.toFloatArray(), 0f);
+            assertNotSame(storage, reshaped.storage(),
+                    "reshaping the non-contiguous slice must materialize logical row-major values");
+            assertEquals(3, storage.references(),
+                    "input, transposed view, and sliced view retain the original storage");
+
+            input.release();
+            inputReleased = true;
+            transposed.release();
+            transposedReleased = true;
+            sliced.release();
+            slicedReleased = true;
+            assertEquals(0, storage.references());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f}, reshaped.toFloatArray(), 0f);
+        } finally {
+            if (reshaped != null) reshaped.release();
+            if (sliced != null && !slicedReleased) sliced.release();
+            if (transposed != null && !transposedReleased) transposed.release();
+            if (!inputReleased) input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
     void flattenMaterializesTransposedViewInLogicalOrderWithIndependentStorage() {
         HostStorage storage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
         DefaultTensor input = tensor(storage, 2, 3);
