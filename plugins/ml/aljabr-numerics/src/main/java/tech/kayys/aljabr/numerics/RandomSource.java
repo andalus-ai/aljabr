@@ -4,8 +4,9 @@ package tech.kayys.aljabr.numerics;
  * Small deterministic random-source contract shared by numerical algorithms.
  *
  * <p>Implementations must document their generator and guarantee that equal
- * seeds produce equal sequences. This interface is not intended for
- * cryptographic use.</p>
+ * seeds produce equal sequences. Splitting must be deterministic for a given
+ * generator state; the exact child-stream derivation is implementation-specific.
+ * This interface is not intended for cryptographic use.</p>
  */
 public interface RandomSource {
     long nextLong();
@@ -33,6 +34,10 @@ public interface RandomSource {
         return (int) value;
     }
 
-    /** Creates an independent deterministic child stream. */
+    /**
+     * Creates a deterministic child stream derived from this source's current
+     * state. Calling this method advances the parent according to the concrete
+     * generator's documented splitting algorithm.
+     */
     RandomSource split();
 }
