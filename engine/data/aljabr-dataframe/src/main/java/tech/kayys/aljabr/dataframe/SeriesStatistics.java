@@ -8,7 +8,8 @@ import java.util.OptionalDouble;
  *
  * <p>Nulls are excluded. INT64 sums retain exact integer representation and
  * use checked overflow; FLOAT64 sums use compensated accumulation. Variance
- * uses a one-pass Welford accumulator and is reported as population and sample
+ * is computed in a second pass around the calculated mean with compensated
+ * squared-deviation accumulation, and is reported as population and sample
  * variance. Sample variance is absent when fewer than two values are present.</p>
  */
 public record SeriesStatistics(
@@ -39,7 +40,7 @@ public record SeriesStatistics(
         long integerSum = 0;
         CompensatedSum floatingSum = new CompensatedSum();
         Object minimum = null, maximum = null;
-        double runningMean = 0.0, squaredDeviations = 0.0;
+        double runningMean = 0.0;
 
         for (int i = 0; i < series.size(); i++) {
             if (series.isNull(i)) continue;
@@ -55,8 +56,6 @@ public record SeriesStatistics(
 
             double delta = numeric - runningMean;
             runningMean += delta / count;
-            double deltaAfter = numeric - runningMean;
-            squaredDeviations += delta * deltaAfter;
         }
 
         long nullCount = series.size() - count;
@@ -68,11 +67,23 @@ public record SeriesStatistics(
         Number sum;
         if (series.dataType() == DataType.INT64) sum = Long.valueOf(integerSum);
         else sum = Double.valueOf(floatingSum.value());
-        OptionalDouble population = OptionalDouble.of(squaredDeviations / count);
+        double mean = series.dataType() == DataType.FLOAT64
+                ? floatingSum.value() / count
+                : runningMean;
+        // A centered second pass avoids the large-offset cancellation that can
+        // affect the one-pass Welford update for either numeric representation.
+        CompensatedSum centeredSquares = new CompensatedSum();
+        for (int i = 0; i < series.size(); i++) {
+            if (series.isNull(i)) continue;
+            double delta = ((Number) series.get(i)).doubleValue() - mean;
+            centeredSquares.add(delta * delta);
+        }
+        double varianceNumerator = centeredSquares.value();
+        OptionalDouble population = OptionalDouble.of(varianceNumerator / count);
         OptionalDouble sample = count > 1
-                ? OptionalDouble.of(squaredDeviations / (count - 1))
+                ? OptionalDouble.of(varianceNumerator / (count - 1))
                 : OptionalDouble.empty();
-        return new SeriesStatistics(count, nullCount, Optional.of(sum), OptionalDouble.of(runningMean),
+        return new SeriesStatistics(count, nullCount, Optional.of(sum), OptionalDouble.of(mean),
                 Optional.of(minimum), Optional.of(maximum), population, sample);
     }
 

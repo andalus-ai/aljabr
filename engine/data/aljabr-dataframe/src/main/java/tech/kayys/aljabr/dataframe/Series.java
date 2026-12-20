@@ -40,7 +40,9 @@ public final class Series {
     /**
      * Returns the linearly interpolated quantile using the conventional
      * position p * (n - 1). Null values are excluded. Exact INT64 observations
-     * are returned as Long; interpolated values are returned as Double.
+     * are returned as Long; interpolated INT64 values are returned as BigDecimal
+     * to preserve integer precision, while interpolated FLOAT64 values are
+     * returned as Double.
      *
      * <p>FLOAT64 values use {@link Double#compare(double, double)} ordering,
      * which places NaN after positive infinity. An empty/all-null Series

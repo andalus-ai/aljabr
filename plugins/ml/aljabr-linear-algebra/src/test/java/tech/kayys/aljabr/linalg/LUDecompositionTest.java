@@ -1164,6 +1164,22 @@ class LUDecompositionTest {
     }
 
 
+    @Test void multiRightHandSideRefinementDiagnosticsValidateInputsAndControls() {
+        LUDecomposition decomposition = LUDecomposition.factor(Matrix.identity(2));
+        Matrix rightHandSides = Matrix.of(new double[][]{{1.0, 2.0}, {3.0, 4.0}});
+
+        assertThrows(NullPointerException.class,
+                () -> decomposition.solveRefinedWithDiagnostics((Matrix) null, 2, 1.0e-12));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveRefinedWithDiagnostics(Matrix.identity(3), 2, 1.0e-12));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveRefinedWithDiagnostics(rightHandSides, -1, 1.0e-12));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveRefinedWithDiagnostics(rightHandSides, 2, 0.0));
+        assertThrows(IllegalArgumentException.class,
+                () -> decomposition.solveRefinedWithDiagnostics(rightHandSides, 2, Double.NaN));
+    }
+
     @Test void multiRightHandSideRefinementDiagnosticsMatchIndependentColumns() {
         Matrix matrix = Matrix.of(new double[][]{
                 {4.0, 1.0, 0.0},

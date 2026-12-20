@@ -92,7 +92,7 @@ public record SvgCssKeyframes(String name, List<Frame> frames, String source) {
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             if (quote != 0) {
-                if (c == '\\\\') i++;
+                if (c == '\\') i++;
                 else if (c == quote) quote = 0;
             } else if (c == '\'' || c == '"') quote = c;
             else if (c == '(') depth++;
@@ -112,7 +112,7 @@ public record SvgCssKeyframes(String name, List<Frame> frames, String source) {
         for (int i = 0; i < value.length(); i++) {
             char c = value.charAt(i);
             if (quote != 0) {
-                if (c == '\\\\') i++;
+                if (c == '\\') i++;
                 else if (c == quote) quote = 0;
             } else if (c == '\'' || c == '"') quote = c;
             else if (c == '(') depth++;
@@ -127,7 +127,7 @@ public record SvgCssKeyframes(String name, List<Frame> frames, String source) {
         for (int i = start; i < value.length(); i++) {
             char c = value.charAt(i);
             if (quote != 0) {
-                if (c == '\\\\') i++;
+                if (c == '\\') i++;
                 else if (c == quote) quote = 0;
             } else if (c == '\'' || c == '"') quote = c;
             else if (c == '{') return i;
@@ -150,7 +150,7 @@ public record SvgCssKeyframes(String name, List<Frame> frames, String source) {
                 continue;
             }
             if (quote != 0) {
-                if (c == '\\\\') i++;
+                if (c == '\\') i++;
                 else if (c == quote) quote = 0;
             } else if (c == '/' && i + 1 < value.length() && value.charAt(i + 1) == '*') {
                 comment = true;
@@ -180,7 +180,7 @@ public record SvgCssKeyframes(String name, List<Frame> frames, String source) {
         for (int i = start; i < value.length(); i++) {
             char c = value.charAt(i);
             if (quote != 0) {
-                if (c == '\\\\') i++;
+                if (c == '\\') i++;
                 else if (c == quote) quote = 0;
                 continue;
             }

@@ -393,3 +393,251 @@ This was source inspection only; no macOS Metal hardware test or Gradle task was
 For the current Metal backend, the correct near-term model is **synchronous FFM dispatch + backend-private native completion + explicit input-storage retention for the duration of the call**. Do not retrofit the older `MetalCommandQueueManager` into this path; it is not the command queue used by the inspected `MetalComputeBackend` native dispatch route.
 
 This is a source-backed recommendation, not an accepted decision. ADR-001 remains Proposed; no implementation authorization is granted.
+
+
+## 12. Metal input-retention integration gap report
+
+A second focused read-only inspection of the current `main` tree on 2026-12-18 traced the Java-side dispatch boundary, storage access helper, existing output-ownership tests, and the reusable compute lease implementation.
+
+### 12.1 Existing pieces to reuse
+
+| Existing component | Relevant behavior | Reuse decision |
+|---|---|---|
+| `OperationResourceLease.acquire(Collection<? extends TensorStorage>)` | Identity-deduplicates storage, retains each unique object, rolls back partial acquisition, closes idempotently | Reuse; no replacement lease |
+| `TensorStorage` | Backend-neutral retain/release ownership contract; tensor storage access is borrowed | Reuse; no Metal-specific ownership interface |
+| `MetalTensorStorageAccess.hostStorage/segment` | Resolves a tensor's borrowed storage and enforces the current host-accessible FFM requirement | Keep as representation check; call only after input retention is acquired |
+| `MetalComputeBackend.dispatchOutput` | Owns a new output allocation until successful result construction; releases it on dispatch/result failure or fallback | Preserve output transfer semantics |
+| `MetalComputeBackend.dispatchOutputObserved` | Centralizes output dispatch and observer reporting | Best narrow integration seam for an input lease |
+| `MetalComputeBackendOutputOwnershipTest` | Covers output release on native status failure, thrown dispatch, and result-construction failure; covers success transfer | Extend with input-retention lifecycle cases rather than duplicate output tests |
+
+### 12.2 Exact gap in the current dispatch shape
+
+The current native path generally has this shape:
+
+```text
+read tensor.storage()/segment()
+allocate output
+dispatchOutputObserved(output, native lambda, CPU fallback, result factory)
+```
+
+The helper retains no input storage. Several paths also obtain a segment before entering the helper (for example, `where` resolves and validates the condition segment before output dispatch). Consequently, adding a lease only inside the existing dispatch lambda would be too late for those paths and would leave some input access outside the retained interval.
+
+The lease must be acquired **before the first borrowed storage lookup or segment access**, and held through native dispatch, fallback selection, result construction, and all cleanup paths. The existing output allocation remains separately owned by `dispatchOutput`; it should not be added to the input lease unless ownership is deliberately redesigned, because the output helper already controls its exactly-once release/transfer.
+
+### 12.3 Recommended minimal integration
+
+Prefer a small helper in `MetalComputeBackend` that:
+
+1. Accepts the operation's input tensors (including optional inputs that are non-null).
+2. Resolves their borrowed `TensorStorage` references and acquires one `OperationResourceLease` (identity deduplication already handles aliases).
+3. Enters the existing output-dispatch helper only after retention succeeds.
+4. Closes the lease in a `finally`/try-with-resources boundary after the synchronous native call and any CPU fallback/result construction have returned.
+5. Leaves output allocation and ownership transfer entirely with `dispatchOutput`.
+
+All native-eligible operation call sites should pass their full read set: e.g. `where` condition/selected/otherwise; matmul left/right; attention Q/K/V; layer norm input plus optional weight/bias; RMS norm input/weight; unary kernels' input; RoPE input. The implementation must also check every other direct `metalBinding` call site in the class before declaring coverage complete.
+
+Move any pre-helper segment resolution inside the retained scope. In particular, `where` must not resolve `conditionSource` before the lease is acquired. Metadata allocated in a confined arena remains scoped around the synchronous native call as it is today.
+
+If lease acquisition fails because an owner has already closed storage, fail before any segment is obtained or native call is made. Do not silently switch to CPU fallback after a lifetime failure: fallback would access the same invalid input. Ordinary unsupported-operation fallback, by contrast, should preserve its current policy and execute while the input lease is held if it follows the same dispatch wrapper.
+
+### 12.4 Important concurrency and API conditions
+
+- `OperationResourceLease` assumes each storage implementation's `retain()` safely arbitrates against final `release()`. The interface documents the lifetime rule but does not itself specify a cross-implementation concurrency guarantee. Workstream E must verify the concrete storage providers used by Metal and document the guarantee relied upon.
+- The lease protects storage lifetime, not tensor mutation. Concurrent writes to aliased input storage remain outside this fix and need a separate mutation/data-race contract.
+- `MetalTensorStorageAccess` should remain backend-private. It should not become a general tensor-storage API.
+- Do not route synchronous Metal operations through `ExecutionHandle` just to obtain a lease. That handle introduces executor/submission semantics that are not needed for an inline FFM call.
+- The existing `CpuExecutionQueue` is an adapter over `ExecutionHandle`; the inspected `ComputeBackend` interface is predominantly synchronous. This report does not establish that ordinary CPU tensor operations use that queue. CPU parity should be a separately scoped audit, not bundled into the Metal fix.
+
+### 12.5 Proposed test additions
+
+Extend `MetalComputeBackendOutputOwnershipTest` or add a focused companion test with a controllable fake `TensorStorage` and injected dispatch seam:
+
+- input retain occurs before the dispatch callback can obtain/use its segment;
+- all distinct input storages are retained once, including when two tensor arguments alias the same storage;
+- lease release occurs after successful synchronous dispatch;
+- lease release occurs after native non-zero status and CPU fallback completion;
+- lease release occurs after native exception;
+- lease release occurs if result construction fails;
+- if retaining a later input fails, earlier retains are rolled back and no dispatch/fallback occurs;
+- output ownership remains unchanged: output is released on failure/fallback and transferred only on successful result construction;
+- closing the caller's input handle while the fake dispatch is blocked does not reclaim storage until dispatch exits.
+
+Use latches/barriers rather than sleeps. The fake dispatch must execute inside the same helper that production uses; a test that retains unrelated references itself would not prove the integration.
+
+### 12.6 Scope and status
+
+**Recommendation:** implement a synchronous, input-storage lease around the existing Metal dispatch boundary; preserve backend-private native completion and the current output ownership helper. Do not introduce a generic resource framework, Metal asynchronous queue, or CPU scheduler integration as part of this change.
+
+This is a focused source-backed gap report, not a code change or implementation authorization. ADR-001 remains Proposed. Before implementation, E should confirm retain-vs-final-release atomicity for the actual storage providers, B should confirm complete native call-site coverage, and F should agree on the deterministic test seam. No Gradle tests or Metal hardware tests were run for this report.
+
+
+### 12.7 Storage-provider concurrency evidence inspected
+
+A focused follow-up inspection checked the current host storage implementations relevant to the proposed retain-before-segment pattern:
+
+- `ArenaTensorStorage.retain()` and `release()` both use compare-and-set loops over one `AtomicInteger`. If retain wins before the final release, the reference count remains positive and the arena is not closed. If final release wins first and transitions the count to zero, a later retain observes a non-positive count and fails. This provides the required atomic arbitration for this provider.
+- `HostAccessibleStorageView.retain()` and its reference-count decrement are synchronized on the view. The view retains its parent when created and releases the parent only when the view's own final reference is released. This serializes retain versus final release for the view itself.
+- This evidence is specific to these inspected implementations. It does not prove that every `TensorStorage` provider used by Aljabr has the same concurrency guarantee. Workstream E must inventory the concrete storage types that can reach Metal's host-accessible path and verify each one.
+- The default Metal output allocator is currently `CpuBuffer::new`; this output allocation remains governed by the existing output ownership helper and is not evidence about the input providers' retain/release behavior.
+
+No concurrency test was executed. The implementation review should add deterministic retain-vs-final-release tests for each supported provider where such a test is not already present.
+
+
+## 13. Expanded host-storage provider audit
+
+A read-only follow-up on 2026-12-18 expanded the provider inventory beyond the two implementations noted in Section 12.7. This is source inspection only; no code or tests were changed or run.
+
+### 13.1 Provider inventory
+
+| Provider | Host-accessible | Retain/release implementation | Assessment for retain-before-segment |
+|---|---:|---|---|
+| `ArenaTensorStorage` | Yes | Atomic CAS reference count; final release closes its arena | Safe arbitration observed |
+| `HostAccessibleStorageView` | Yes | Synchronized view reference count; owns a retained parent reference | Safe arbitration observed |
+| `CpuBuffer` | Yes, through `Buffer` | Synchronized reference count; final release returns a pool lease, releases parent, or closes owned arena | Safe arbitration observed; caller must retain before borrowing the segment |
+| `SafetensorTensorStorage` | Yes | Atomic CAS reference count; final release closes the Safetensors session lease | Safe arbitration observed |
+| `OwnedHostStorage` | Yes | Synchronized reference count; final release closes its arena | Safe arbitration observed |
+| `ByteBufferBackedBuffer` | Yes, through `Buffer` | Atomic counter, but retain/release do not reject released state or guard overflow; segment access is unguarded | **Does not satisfy the same ownership contract** |
+| `LockFreeBufferPool` | No; returns raw `MemorySegment` leases | No per-lease reference count or active-lease accounting; `close()` closes the arena directly | Not a `TensorStorage`; unsafe to treat as a lifecycle-equivalent replacement for `OffHeapBufferPool` |
+
+### 13.2 Concrete defect: `ByteBufferBackedBuffer`
+
+The current implementation at `plugins/ml/aljabr-tensor/src/main/java/tech/kayys/aljabr/integration/kv/ByteBufferBackedBuffer.java` implements the legacy `Buffer` interface and therefore also implements `HostAccessibleStorage` and `TensorStorage`.
+
+Its current lifecycle has several defects relative to the documented `TensorStorage` contract:
+
+- `retain()` increments the counter without checking whether it is already zero or negative.
+- `release()` decrements without checking for underflow or duplicate release.
+- `segment()` and `sizeBytes()` do not check that the storage is still live.
+- The atomic counter prevents a torn update, but does not make retain-versus-final-release safe: a retain can succeed after the final release callback has run.
+- The class creates a shared arena even when the segment is a view of an externally owned direct `ByteBuffer`; in that path, closing the arena does not itself establish ownership of the external buffer's lifetime.
+
+This is a concrete contract inconsistency, not merely missing test coverage. Before this provider is allowed to back a tensor used by a backend, it should be corrected or explicitly excluded from the supported tensor-storage path. A correction should use a CAS lifecycle equivalent to `ArenaTensorStorage` or synchronized state equivalent to `CpuBuffer`, reject retain after final release, reject double release, and define the external ByteBuffer owner's lifetime contract. Do not silently change the external buffer ownership semantics while fixing the counter.
+
+### 13.3 Pool distinction
+
+`OffHeapBufferPool` tracks active segment leases and delays arena closure until outstanding leases are returned. `CpuBuffer` wraps such a lease and returns it on final release. `LockFreeBufferPool` does not track active leases and closes its arena directly. Keep the two pools distinct in the migration inventory; do not substitute the lock-free pool into a lifecycle-sensitive path without first adding and testing equivalent close/lease semantics.
+
+### 13.4 Scope of the evidence
+
+The five providers assessed as safe above have source-level retain/final-release arbitration, but this audit did not execute concurrency tests. A follow-up tree inspection did establish a concrete construction path for `ByteBufferBackedBuffer`: `KVCacheTensorAdapter.tensorFromCache(...)` wraps the result of a reflective cache `pin(key)` call in `DefaultTensor`. Therefore the defect is reachable through an existing tensor adapter, even though repository code search did not return indexed usages. The adapter's external cache contract and the exact production callers still need tracing before determining the runtime impact for each cache implementation.
+
+The Metal input-lease recommendation in Sections 12.2–12.5 remains unchanged: acquire the lease before the first borrowed storage or segment lookup, hold it through synchronous dispatch/fallback/result construction, and keep output ownership with the existing output helper. The immediate source-backed follow-up is to resolve the `ByteBufferBackedBuffer` contract and prove its reachability, then add deterministic concurrency tests for each provider actually supported on the tensor path.
+
+**Status:** audit finding and recommendation only. ADR-001 remains Proposed; this section does not authorize production-code changes.
+
+
+### 13.5 Confirmed adapter reachability
+
+The repository contains a concrete path from the legacy buffer into a tensor:
+
+- `plugins/ml/aljabr-tensor/src/main/java/tech/kayys/aljabr/integration/kv/KVCacheTensorAdapter.java` reflectively invokes a cache's `pin(long)`, wraps the returned `ByteBuffer` in `ByteBufferBackedBuffer`, and passes that buffer to `new DefaultTensor(...)`.
+- The adapter's release callback reflectively invokes `unpin(key)`. This is intended to tie the tensor's final storage release to the external cache's pin lifetime.
+- `plugins/ml/aljabr-tensor/src/test/java/tech/kayys/aljabr/integration/kv/KVCacheTensorIntegrationTest.java` exercises this adapter and expects tensor release to permit eviction.
+- The in-repository `core/aljabr-core/.../PagedKVCache.java` currently has a minimal implementation: `pin(key)` returns a duplicate view and `unpin(key)` is a no-op. It therefore does not demonstrate a real pin-counting cache implementation. Other reflective cache implementations may have materially different pin/unpin semantics.
+
+This changes the reachability conclusion: `ByteBufferBackedBuffer` is not an unused class. It is used by a public adapter to construct tensors, so its ownership contract must be fixed or the adapter must be constrained to a documented safe lifecycle. The immediate remediation should preserve the intended callback behavior and make retain/release safe; it must not assume that closing the wrapper's auxiliary arena owns or frees the external cache page.
+
+Before declaring the path safe, test a genuinely pin-counted cache fixture with these cases: tensor retains storage for an operation; caller releases the tensor while the operation is blocked; the page remains pinned until the operation lease closes; final storage release invokes unpin exactly once; duplicate release and retain-after-final-release fail; and cache shutdown/eviction cannot invalidate a live borrowed segment. The current minimal `PagedKVCache` is not sufficient evidence for those pinning guarantees.
+
+
+### 13.6 Adapter construction failure also needs ownership cleanup
+
+The ownership contract in `DefaultTensor` is explicit: it adopts the supplied storage reference only after successful validation; if construction fails, ownership remains with the caller. `KVCacheTensorAdapter.tensorFromCache(...)` creates `ByteBufferBackedBuffer` and then constructs `DefaultTensor`, but its catch path only wraps/rethrows the failure. It does not release the buffer when tensor construction fails.
+
+That leaves the adapter-created storage reference outstanding and can skip the `onRelease` callback that invokes the external cache's `unpin(key)`. This is a second, independent lifecycle defect in the same adapter path.
+
+The adapter should use an explicit ownership-transfer pattern: after creating the buffer, keep local ownership until `DefaultTensor` construction succeeds; on any construction failure, release the buffer exactly once; after success, transfer ownership to the tensor and do not release it in the adapter. Add a test that forces tensor validation to fail (for example, insufficient buffer capacity for the requested shape/dtype) and asserts the cache unpin callback runs exactly once. Also cover failures during buffer wrapping if the cache's `pin` succeeds but segment adaptation/copy fails.
+
+This is consistent with the constructor contract and avoids changing `DefaultTensor` semantics. The fix belongs in the adapter and buffer lifecycle implementation, not in a broader tensor ownership redesign.
+
+
+## 14. Metal native input read-set and lease placement audit
+
+A complete pass over the current `MetalComputeBackend` native call sites confirms that output ownership is centralized in `dispatchOutputObserved`, while input storage ownership is not. The following inventory is based on the current source and is not a claim that tests were executed.
+
+| Native operation | Input storage that must be retained | Earliest borrowed access / special note |
+|---|---|---|
+| `where` | condition, selected, otherwise | `segment(condition)` is called and validated before output dispatch begins; acquire all three leases before this access |
+| regular `matmul` | a, b | Segment lookup occurs inside the dispatch lambda |
+| quantized `matmul` | a, db | Multiple row dispatches read the same input pair; one operation lease must cover the entire loop and fallback |
+| `attention` / GQA | Q, K, V | Segment lookup occurs inside native dispatch; temporary context metadata is separate arena-owned scratch |
+| `softmax` | a | Segment lookup occurs inside dispatch |
+| `sin` / `cos` | a | Shared unary-trig path |
+| `silu` | a | Segment lookup occurs inside dispatch |
+| `gelu` | a | Segment lookup occurs inside dispatch |
+| row-wise `softmax` | a | Only last-dimension native path |
+| `layerNorm` | input, optional weight, optional bias | Optional tensors are read by `optionalSegment`; null values must be omitted from the lease set |
+| `rmsNorm` | input, weight | Weight is mandatory in the current native path |
+| `applyRoPE` | input | Current native path is restricted to rank-2 input |
+
+The native operations not listed above currently use CPU fallback or non-native paths and do not enter a Metal native read set in this class. The inventory should be rechecked whenever another direct native binding call is added.
+
+### 14.1 Required helper placement
+
+A narrow helper should accept the complete set of input tensors and wrap the *whole operation*, not only the native lambda. It must:
+
+1. Validate non-null inputs according to each operation's existing API.
+2. Resolve each tensor's `TensorStorage` and acquire one `OperationResourceLease` before any `segment()`, `optionalSegment()`, or other borrowed host-memory access.
+3. Hold the lease across native dispatch, native failure handling, CPU fallback, and result construction.
+4. Close the lease in a `finally`/try-with-resources path after the synchronous operation has returned or thrown.
+5. Preserve existing output handling in `dispatchOutputObserved`; input retention must not absorb or duplicate output ownership.
+6. Propagate retain failure before native access. Do not interpret a failed retain as a reason to run CPU fallback with the same invalid input.
+7. Deduplicate aliased storage by identity using the existing `OperationResourceLease`; do not infer that this provides read/write synchronization.
+
+The helper must begin before the first segment lookup. In particular, wrapping only the `dispatchOutputObserved` callback is insufficient for `where`, because `conditionSource` is obtained and validated before that callback. A helper that accepts the tensor arguments at the public operation boundary is the simplest safe placement.
+
+A conceptual shape is:
+
+```java
+private <T> T withInputLease(
+        Collection<? extends Tensor> inputs,
+        Supplier<T> operation) {
+    // Resolve TensorStorage inputs and acquire OperationResourceLease
+    // before operation.get() can borrow any segment.
+    // Close the lease only after operation.get() returns or throws.
+}
+```
+
+This is illustrative, not a proposed public API. Keep it private to the Metal backend unless another concrete backend requires the same contract.
+
+### 14.2 Existing output helper remains separate
+
+`dispatchOutput` owns only the temporary output buffer: it releases on native failure/exception or result-construction failure, and transfers ownership to the result factory on success. `dispatchOutputObserved` adds execution-path reporting. Neither helper currently retains the operation's input tensors.
+
+Do not merge input retention into output ownership. The minimal implementation should compose the two scopes:
+
+- outer input lease: all source tensors, acquired before borrowed access and held through fallback/result construction;
+- inner output lifecycle: allocate output, dispatch, release or transfer exactly once;
+- native bridge: remains synchronous; no new queue, future, fence, or asynchronous execution API is needed for this fix.
+
+### 14.3 Deterministic Metal test seam
+
+The current output ownership tests exercise output cleanup only. They do not block dispatch while another thread releases an input. Add a package-private seam around the synchronous native dispatch boundary (or a focused helper test) that can block on latches:
+
+- test thread enters dispatch after the production input lease is acquired;
+- a second thread releases the caller's tensor handle;
+- assert the underlying storage remains live while dispatch is blocked;
+- release the dispatch latch and assert the operation completes and the final storage reference is released exactly once;
+- repeat with native status failure and CPU fallback, native exception, and result-factory exception;
+- include two tensor handles aliasing the same storage and assert the lease does not double-retain the same storage identity.
+
+Use latches/barriers, not sleeps. The fake seam must exercise the exact production lease helper; a test-only extra retain would not prove the implementation.
+
+### 14.4 Current scope boundary
+
+The current native bridge is synchronous and waits for native command-buffer completion before returning. This audit therefore does not justify introducing asynchronous Metal execution handles. It identifies a caller-release race during the synchronous call, which is addressed by the input lease. If the bridge later becomes asynchronous, the lease must move to the actual terminal-completion boundary rather than close when submission returns.
+
+**Status:** source-backed implementation guidance only. No production code or tests changed; ADR-001 remains Proposed and the separate implementation gate remains pending.
+
+
+### 14.5 No new Metal module dependency is required
+
+The current Gradle dependency graph already makes `OperationResourceLease` available to the Metal backend:
+
+- `backend/metal/aljabr-backend-metal` declares `api(project(":spi:aljabr-spi-compute"))`.
+- `spi/aljabr-spi-compute` declares `api(project(":plugins:ml:aljabr-tensor"))`.
+- `OperationResourceLease` is in the compute SPI artifact and accepts `Collection<? extends TensorStorage>`.
+
+Therefore the proposed private Metal helper can build its storage collection from each input tensor's `storage()` accessor and call `OperationResourceLease.acquire(...) ` without adding a new Gradle dependency or changing the SPI. The existing lease already performs identity-based deduplication and rolls back successfully acquired references if a later retain fails.
+
+This narrows the likely Metal implementation to backend-local orchestration and tests. It does not establish that the existing storage provider implementations are all safe; the `ByteBufferBackedBuffer` defect and KV adapter cleanup remain separate required fixes.

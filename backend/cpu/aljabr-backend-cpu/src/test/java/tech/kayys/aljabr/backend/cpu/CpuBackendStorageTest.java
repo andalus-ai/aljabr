@@ -73,6 +73,110 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void sliceTransposeFlattenPreservesLogicalOrderAndStorageOwnership() {
+        HostStorage storage = new HostStorage(
+                0f, 1f, 2f, 3f,
+                4f, 5f, 6f, 7f,
+                8f, 9f, 10f, 11f);
+        DefaultTensor input = tensor(storage, 3, 4);
+        Tensor sliced = null;
+        Tensor transposed = null;
+        Tensor flattened = null;
+        try {
+            sliced = backend.slice(input, new long[] {1, 1}, new long[] {2, 3});
+            transposed = backend.transpose(sliced, 0, 1);
+            flattened = backend.flatten(transposed);
+
+            assertArrayEquals(new long[] {2, 3}, sliced.shape().dims());
+            assertEquals(5L, sliced.layout().storageOffset());
+            assertArrayEquals(new float[] {5f, 6f, 7f, 9f, 10f, 11f},
+                    sliced.toFloatArray(), 0f);
+
+            assertArrayEquals(new long[] {3, 2}, transposed.shape().dims());
+            assertArrayEquals(new long[] {1, 4}, transposed.layout().strides());
+            assertEquals(5L, transposed.layout().storageOffset());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f, 7f, 11f},
+                    transposed.toFloatArray(), 0f);
+
+            assertArrayEquals(new long[] {6}, flattened.shape().dims());
+            assertArrayEquals(new long[] {1}, flattened.layout().strides());
+            assertEquals(0L, flattened.layout().storageOffset());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f, 7f, 11f},
+                    flattened.toFloatArray(), 0f);
+            assertNotSame(storage, flattened.storage());
+            assertEquals(3, storage.references(),
+                    "input, slice, and transpose each retain the original storage");
+
+            input.release();
+            sliced.release();
+            transposed.release();
+            assertEquals(0, storage.references());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f, 7f, 11f},
+                    flattened.toFloatArray(), 0f);
+        } finally {
+            if (flattened != null) flattened.release();
+            if (transposed != null && storage.references() > 0) {
+                // The normal path releases the view above; this branch is for assertion failures.
+                transposed.release();
+            }
+            if (sliced != null && storage.references() > 0) sliced.release();
+            if (storage.references() > 0) input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
+    void reshapeAfterTransposeAndSliceMaterializesLogicalOrderAndReleasesSourceViews() {
+        HostStorage storage = new HostStorage(
+                0f, 1f, 2f, 3f,
+                4f, 5f, 6f, 7f,
+                8f, 9f, 10f, 11f);
+        DefaultTensor input = tensor(storage, 3, 4);
+        Tensor transposed = null;
+        Tensor sliced = null;
+        Tensor reshaped = null;
+        boolean inputReleased = false;
+        boolean transposedReleased = false;
+        boolean slicedReleased = false;
+        try {
+            transposed = backend.transpose(input, 0, 1);
+            sliced = backend.slice(transposed, new long[] {1, 1}, new long[] {2, 2});
+            reshaped = backend.reshape(sliced, 4);
+
+            assertArrayEquals(new long[] {4, 3}, transposed.shape().dims());
+            assertArrayEquals(new long[] {1, 4}, transposed.layout().strides());
+            assertArrayEquals(new long[] {2, 2}, sliced.shape().dims());
+            assertArrayEquals(new long[] {1, 4}, sliced.layout().strides());
+            assertEquals(5L, sliced.layout().storageOffset());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f}, sliced.toFloatArray(), 0f);
+
+            assertArrayEquals(new long[] {4}, reshaped.shape().dims());
+            assertArrayEquals(new long[] {1}, reshaped.layout().strides());
+            assertEquals(0L, reshaped.layout().storageOffset());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f}, reshaped.toFloatArray(), 0f);
+            assertNotSame(storage, reshaped.storage(),
+                    "reshaping the non-contiguous slice must materialize logical row-major values");
+            assertEquals(3, storage.references(),
+                    "input, transposed view, and sliced view retain the original storage");
+
+            input.release();
+            inputReleased = true;
+            transposed.release();
+            transposedReleased = true;
+            sliced.release();
+            slicedReleased = true;
+            assertEquals(0, storage.references());
+            assertArrayEquals(new float[] {5f, 9f, 6f, 10f}, reshaped.toFloatArray(), 0f);
+        } finally {
+            if (reshaped != null) reshaped.release();
+            if (sliced != null && !slicedReleased) sliced.release();
+            if (transposed != null && !transposedReleased) transposed.release();
+            if (!inputReleased) input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
+    @Test
     void flattenMaterializesTransposedViewInLogicalOrderWithIndependentStorage() {
         HostStorage storage = new HostStorage(1f, 2f, 3f, 4f, 5f, 6f);
         DefaultTensor input = tensor(storage, 2, 3);
@@ -1834,6 +1938,35 @@ class CpuBackendStorageTest {
     }
 
     @Test
+    void batchedMatmulBroadcastsWithTransposedOffsetRightMatrixView() {
+        HostStorage leftStorage = new HostStorage(
+                1f, 0f, 0f, 1f,
+                2f, 1f, 0f, 1f);
+        HostStorage rightStorage = new HostStorage(99f, 1f, 3f, 2f, 4f);
+        DefaultTensor left = tensor(leftStorage, 2, 2, 2);
+        DefaultTensor right = new DefaultTensor(
+                new Shape(1, 2, 2), DType.F32, DeviceType.CPU,
+                (TensorStorage) rightStorage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(1, 2, 2), new long[] {4, 1, 2}, 1));
+        Tensor result = null;
+        try {
+            result = backend.matmul(left, right);
+            assertArrayEquals(new long[] {2, 2, 2}, result.shape().dims());
+            assertArrayEquals(new float[] {
+                    1f, 2f, 3f, 4f,
+                    5f, 8f, 3f, 4f
+            }, result.toFloatArray(), 0f);
+        } finally {
+            if (result != null) result.release();
+            right.release();
+            left.release();
+        }
+        assertEquals(0, leftStorage.references());
+        assertEquals(0, rightStorage.references());
+    }
+
+    @Test
     void batchedMatmulBroadcastsLeadingBatchDimensionsWithDifferentRanks() {
         HostStorage leftStorage = new HostStorage(
                 1f, 0f, 0f, 1f,
@@ -2146,6 +2279,41 @@ class CpuBackendStorageTest {
             if (contiguous != null) contiguous.release();
             input.release();
         }
+    }
+
+
+    @Test
+    void reshapeChangedShapePreservesOffsetContiguousViewStorageAndOwnership() {
+        HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 3), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 3), new long[] {3, 1}, 1));
+        Tensor reshaped = null;
+        try {
+            reshaped = backend.reshape(input, 3, 2);
+
+            assertArrayEquals(new long[] {3, 2}, reshaped.shape().dims());
+            assertArrayEquals(new long[] {2, 1}, reshaped.layout().strides());
+            assertEquals(1, reshaped.layout().storageOffset());
+            assertTrue(reshaped.layout().isContiguous());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f, 5f, 6f},
+                    reshaped.toFloatArray(), 0f);
+            assertSame(storage, reshaped.storage());
+            assertEquals(2, storage.references());
+
+            // The reshaped view owns its retained reference independently.
+            input.release();
+            assertEquals(1, storage.references());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f, 5f, 6f},
+                    reshaped.toFloatArray(), 0f);
+        } finally {
+            if (reshaped != null) {
+                reshaped.release();
+            }
+            input.release();
+        }
+        assertEquals(0, storage.references());
     }
 
 }

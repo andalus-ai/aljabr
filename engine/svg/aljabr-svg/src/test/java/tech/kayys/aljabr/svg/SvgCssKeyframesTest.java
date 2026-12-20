@@ -87,4 +87,18 @@ class SvgCssKeyframesTest {
                 SvgCssKeyframeSelector.parse("1e2%").percentage());
     }
 
+
+    @Test
+    void handlesEscapedQuotesAndBackslashesInDeclarationValues() {
+        String css = """
+                @keyframes escaped {
+                  to { content: "a\\\";b\\\\c"; opacity: 1; }
+                }
+                """;
+
+        var declarations = SvgCssKeyframes.parse(css).getFirst().frames().getFirst().declarations();
+        assertEquals(2, declarations.size());
+        assertEquals("content", declarations.getFirst().property());
+        assertEquals("opacity", declarations.getLast().property());
+    }
 }

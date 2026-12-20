@@ -43,7 +43,7 @@ double spread = stats.sampleVariance().orElseThrow();
 - Sum preserves INT64 or FLOAT64; INT64 overflow is checked and FLOAT64 uses compensated accumulation.
 - Mean, min, max, population variance, and sample variance are available. Min/max preserve the source boxed type.
 - Empty/all-null input has absent sum, mean, min, max, and variance; sample variance is absent for fewer than two observations.
-- Variance uses a one-pass Welford accumulator. The result distinguishes population variance (divide by N) from sample variance (divide by N-1).
+- Variance uses a centered second pass around the computed mean with compensated squared-deviation accumulation, reducing cancellation for large-offset, small-spread data. The result distinguishes population variance (divide by N) from sample variance (divide by N-1).
 
 ## Quantiles and median
 

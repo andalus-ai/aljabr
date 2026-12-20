@@ -87,6 +87,7 @@ Keep animation and text as structured document content:
 - retain timing, keyframes, transforms and CSS/SVG animation declarations;
 - expose enough parsed metadata for consumers to inspect timelines and edit individual elements;
 - provide a source-preserving typed parser for SVG transform lists (`matrix`, `translate`, `scale`, `rotate`, `skewX`, `skewY`), retaining unsupported or malformed functions as unresolved values without composing or applying matrices;
+- expose typed `animateTransform` metadata for its declared transform type and `from` / `to` / `by` / `values` argument lists, while retaining raw attributes and leaving interpolation and timeline evaluation downstream;\n- expose `animateMotion` path, rotate policy/angle, keyPoints, keyTimes and origin declarations as source-preserving metadata; do not parse or evaluate path geometry or motion timing;
 - preserve multilingual text and glyph outlines;
 - do not implement a second animation engine or typography/rendering stack in Aljabr.
 
@@ -146,6 +147,7 @@ The model plugin should declare structured SVG generation as an output capabilit
 - [x] Preserve raw repeat attributes and expose typed, non-evaluating `repeatCount` / `repeatDur` accessors; do not expand repeats or evaluate the timeline.
 - [x] Add typed `beginTimes()`, `endTimes()` and `duration()` accessors for SVG animation elements; CSS declarations remain raw source.
 - [x] Add an independent typed SVG transform-list parser for the six standard transform functions; preserve source text and leave matrix composition/evaluation to downstream renderers.
+- [x] Expose typed, non-evaluating `animateTransform` metadata for `type`, `from`, `to`, `by` and semicolon-separated `values`; malformed and unknown transform values remain unresolved and raw attributes are retained.\n- [x] Expose source-preserving `animateMotion` path, keyPoints, keyTimes and origin declarations plus typed `rotate` (`auto`, `auto-reverse`, numeric angle, unresolved); path parsing, sampling and timeline evaluation remain downstream.
 
 ### Phase A.2 — typed animation time tokens
 
@@ -209,7 +211,7 @@ The capability is not complete merely because a module or model descriptor exist
 | Generic multimodal document transport | Existing `DOCUMENT` + `MultimodalContent.ofDocument(...)` is sufficient for current source payloads; no duplicate contract added |
 | SVG structure inspection and restricted-profile checks | Implemented in optional `aljabr-svg`; tests added, execution pending |
 | Static Java2D SVG rendering | Optional JSVG 2.2.0 adapter added; tests added, execution pending |
-| CodeVideo animation declaration inspection | Implemented in optional `aljabr-svg`; typed SVG timing/repeat accessors, CSS keyframe selectors/longhands and source-preserving SVG transform values added; shorthand/cascade/timeline evaluation/playback remains downstream |
+| CodeVideo animation declaration inspection | Implemented in optional `aljabr-svg`; typed SVG timing/repeat accessors, CSS keyframe selectors/longhands and source-preserving SVG transform values, typed `animateTransform` values and `animateMotion` declaration metadata added; shorthand/cascade/path evaluation/interpolation/timeline evaluation/playback remains downstream |
 | CodeLanguage text/glyph inspection | Basic SVG text/path structure inspection only; no language-specific parser |
 | CodeAudio parser and immutable q9 data model | Implemented in optional Aljabr SVG module for documented q9 profile, sparse runs, group gains and band knots |
 | CodeAudio main-component synthesis | Scalar Java reference decoder implemented in Suling; tests added, execution and official golden-vector parity pending |
