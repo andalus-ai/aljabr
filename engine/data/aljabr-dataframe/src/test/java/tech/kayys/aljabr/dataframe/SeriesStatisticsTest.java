@@ -44,6 +44,15 @@ class SeriesStatisticsTest {
         assertTrue(allNull.statistics().min().isEmpty());
     }
 
+    @Test void floatingVarianceRemainsStableForLargeOffsetSmallSpreadValues() {
+        Series series = Series.of("value", 1.0e16, 1.0e16 + 2.0, 1.0e16 + 4.0);
+        SeriesStatistics stats = series.statistics();
+
+        assertEquals(1.0e16 + 2.0, stats.mean().orElseThrow(), 0.0);
+        assertEquals(8.0 / 3.0, stats.populationVariance().orElseThrow(), 1e-15);
+        assertEquals(4.0, stats.sampleVariance().orElseThrow(), 0.0);
+    }
+
     @Test void singleValueHasZeroPopulationVarianceAndNoSampleVariance() {
         SeriesStatistics stats = Series.of("one", 42.0).statistics();
         assertEquals(0.0, stats.populationVariance().orElseThrow(), 0.0);
