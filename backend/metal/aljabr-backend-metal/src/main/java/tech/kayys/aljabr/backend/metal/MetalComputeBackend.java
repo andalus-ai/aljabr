@@ -162,6 +162,23 @@ public class MetalComputeBackend implements ComputeBackend {
         }
     }
 
+    /**
+     * Converts a logical element count to the native bridge's 32-bit indexing range.
+     * Native kernels accept int element counts; never truncate a large tensor shape.
+     */
+    static int checkedNativeElementCount(Shape shape) {
+        Objects.requireNonNull(shape, "shape");
+        return Math.toIntExact(shape.numel());
+    }
+
+    /** Computes the host staging size for a native F32 output without overflow. */
+    static long checkedNativeFloatBufferSize(int elementCount) {
+        if (elementCount < 0) {
+            throw new IllegalArgumentException("elementCount must not be negative");
+        }
+        return Math.multiplyExact((long) elementCount, Float.BYTES);
+    }
+
     private long byteSize(DType dtype) {
         return switch (dtype) {
             case F32, I32 -> 4;
@@ -688,8 +705,8 @@ public class MetalComputeBackend implements ComputeBackend {
             return fallback("softmax", () -> wrap(cpuFallback.softmax(a)));
 
         Shape shape = a.shape();
-        int n = (int) shape.numel();
-        HostAccessibleStorage bufferOut = allocateHostStorage(n * 4);
+        int n = checkedNativeElementCount(shape);
+        HostAccessibleStorage bufferOut = allocateHostStorage(checkedNativeFloatBufferSize(n));
 
         return dispatchOutputObserved("softmax",
                 bufferOut,
@@ -815,8 +832,8 @@ public class MetalComputeBackend implements ComputeBackend {
             return fallback("silu", () -> wrap(cpuFallback.silu(a)));
 
         Shape shape = a.shape();
-        int n = (int) shape.numel();
-        HostAccessibleStorage bufferOut = allocateHostStorage(n * 4);
+        int n = checkedNativeElementCount(shape);
+        HostAccessibleStorage bufferOut = allocateHostStorage(checkedNativeFloatBufferSize(n));
 
         return dispatchOutputObserved("silu",
                 bufferOut,
