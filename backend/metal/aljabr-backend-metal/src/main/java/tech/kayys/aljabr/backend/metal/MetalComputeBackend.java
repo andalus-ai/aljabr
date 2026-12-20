@@ -527,21 +527,30 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor matmul(Tensor a, Tensor b) {
-        if (!isNative)
+        validateMatmulDimensions(a, b);
+
+        if (!isNative) {
             return fallback("matmul", () -> wrap(cpuFallback.matmul(a, b)));
+        }
 
-
-        if (b.dtype() == tech.kayys.aljabr.core.tensor.DType.Q4_K
-                || b.dtype() == tech.kayys.aljabr.core.tensor.DType.Q8_0) {
+        if (b.dtype() == DType.Q4_K || b.dtype() == DType.Q8_0) {
             return matmulQuantized(a, b);
         }
 
-        int M = (int) a.shape().dim(a.shape().rank() - 2);
-        int K = (int) a.shape().dim(a.shape().rank() - 1);
-        int N = (int) b.shape().dim(b.shape().rank() - 1);
+        // The current Metal entry point is a two-dimensional F32 kernel.
+        // Batched tensors and unsupported dtypes must use the validated CPU
+        // implementation rather than being interpreted as a single matrix.
+        if (a.dtype() != DType.F32 || b.dtype() != DType.F32
+                || a.shape().rank() != 2 || b.shape().rank() != 2) {
+            return fallback("matmul", () -> wrap(cpuFallback.matmul(a, b)));
+        }
+
+        int M = Math.toIntExact(a.shape().dim(0));
+        int K = Math.toIntExact(a.shape().dim(1));
+        int N = Math.toIntExact(b.shape().dim(1));
 
         Shape shapeC = new Shape(M, N);
-        long sizeBytes = shapeC.numel() * byteSize(a.dtype());
+        long sizeBytes = Math.multiplyExact(shapeC.numel(), (long) byteSize(a.dtype()));
 
         HostAccessibleStorage bufferC = allocateHostStorage(sizeBytes);
         return dispatchOutputObserved("matmul",
@@ -549,6 +558,37 @@ public class MetalComputeBackend implements ComputeBackend {
                 () -> metalBinding.matmul(bufferC.segment(), segment(a), segment(b), M, K, N, 1.0f, 0.0f),
                 () -> fallback("matmul", () -> wrap(cpuFallback.matmul(a, b))),
                 output -> new DefaultTensor(shapeC, a.dtype(), a.device(), output, this));
+    }
+
+    /**
+     * Validates dimensions before native output allocation or dispatch.
+     * Quantized right-hand weights use the transposed [N, K] layout consumed
+     * by the Metal matvec kernels; ordinary matrices use [..., K, N].
+     */
+    private static void validateMatmulDimensions(Tensor a, Tensor b) {
+        Objects.requireNonNull(a, "left matrix must not be null");
+        Objects.requireNonNull(b, "right matrix must not be null");
+
+        Shape left = a.shape();
+        Shape right = b.shape();
+        if (left.rank() < 2 || right.rank() < 2) {
+            throw new IllegalArgumentException("matmul requires at least 2D tensors");
+        }
+
+        boolean quantizedRight = b.dtype() == DType.Q4_K || b.dtype() == DType.Q8_0;
+        long leftInner = left.dim(left.rank() - 1);
+        long rightInner = quantizedRight
+                ? right.dim(right.rank() - 1)
+                : right.dim(right.rank() - 2);
+        if (leftInner != rightInner) {
+            throw new IllegalArgumentException(
+                    "matmul inner dimensions must match: " + leftInner + " != " + rightInner);
+        }
+
+        if (quantizedRight && (left.rank() != 2 || right.rank() != 2)) {
+            throw new IllegalArgumentException(
+                    "quantized Metal matmul requires rank-2 input and transposed rank-2 weights");
+        }
     }
 
     private Tensor matmulQuantized(Tensor a, Tensor db) {
