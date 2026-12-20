@@ -171,6 +171,60 @@ public class MetalComputeBackend implements ComputeBackend {
         return Math.toIntExact(shape.numel());
     }
 
+    /** Validates LayerNorm's trailing dimensions and returns native [rows, width]. */
+    static int[] checkedLayerNormDimensions(Shape shape, long[] normalizedShape) {
+        Objects.requireNonNull(shape, "shape");
+        Objects.requireNonNull(normalizedShape, "normalizedShape");
+        long[] dimensions = shape.dims();
+        if (normalizedShape.length == 0 || normalizedShape.length > dimensions.length) {
+            throw new IllegalArgumentException("normalizedShape must be a non-empty suffix of the input shape");
+        }
+        long width = 1;
+        for (int i = 0; i < normalizedShape.length; i++) {
+            long expected = normalizedShape[i];
+            long actual = dimensions[dimensions.length - normalizedShape.length + i];
+            if (expected <= 0 || expected != actual) {
+                throw new IllegalArgumentException("normalizedShape must match the trailing input dimensions");
+            }
+            width = Math.multiplyExact(width, expected);
+        }
+        long elements = shape.numel();
+        long rows = elements / width;
+        return new int[] { Math.toIntExact(rows), Math.toIntExact(width) };
+    }
+
+    /** Validates RMSNorm's final dimension and returns native [rows, width]. */
+    static int[] checkedRmsNormDimensions(Shape shape, Shape weightShape) {
+        Objects.requireNonNull(shape, "shape");
+        Objects.requireNonNull(weightShape, "weightShape");
+        if (shape.rank() == 0 || weightShape.rank() != 1) {
+            throw new IllegalArgumentException("RMSNorm expects a non-scalar input and rank-1 weight");
+        }
+        long width = weightShape.dim(0);
+        if (width <= 0 || shape.dim(shape.rank() - 1) != width) {
+            throw new IllegalArgumentException("RMSNorm weight length must match the input's final dimension");
+        }
+        long rows = shape.numel() / width;
+        return new int[] { Math.toIntExact(rows), Math.toIntExact(width) };
+    }
+
+    private static void validateNativeNormParameter(Tensor parameter, long expectedElements, String name) {
+        if (parameter == null) return;
+        if (parameter.dtype() != DType.F32 || parameter.numel() != expectedElements) {
+            throw new IllegalArgumentException(name + " must be an F32 tensor with " + expectedElements + " elements");
+        }
+        TensorLayout layout = parameter.layout();
+        if (!layout.isContiguous() || layout.storageOffset() != 0) {
+            throw new IllegalArgumentException(name + " must use contiguous zero-offset storage");
+        }
+    }
+
+    private static void validateNativeNormEpsilon(float eps) {
+        if (!Float.isFinite(eps) || eps < 0f) {
+            throw new IllegalArgumentException("Normalization epsilon must be finite and non-negative");
+        }
+    }
+
     /** Computes the host staging size for a native F32 output without overflow. */
     static long checkedNativeFloatBufferSize(int elementCount) {
         if (elementCount < 0) {
@@ -951,20 +1005,23 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor layerNorm(Tensor input, long[] normalizedShape, Tensor weight, Tensor bias, float eps) {
-        if (!isNative || input.dtype() != DType.F32)
+        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(normalizedShape, "normalizedShape");
+        validateNativeNormEpsilon(eps);
+        Shape shape = input.shape();
+        int[] dimensions = checkedLayerNormDimensions(shape, normalizedShape);
+        long normalizedWidth = dimensions[1];
+        validateNativeNormParameter(weight, normalizedWidth, "weight");
+        validateNativeNormParameter(bias, normalizedWidth, "bias");
+        TensorLayout inputLayout = input.layout();
+        if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0
+                || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0)
             return fallback("layerNorm", () -> wrap(cpuFallback.layerNorm(input, normalizedShape, weight, bias, eps)));
 
-        Shape shape = input.shape();
-        long sizeBytes = shape.numel() * byteSize(input.dtype());
+        long sizeBytes = checkedNativeFloatBufferSize(shape.numel());
         HostAccessibleStorage bufferOut = allocateHostStorage(sizeBytes);
-
-        int n = 1;
-        for (long s : normalizedShape) {
-            n *= s;
-        }
-        int rows = (int) (shape.numel() / n);
-        final int normalizedWidth = n;
-        final int rowCount = rows;
+        final int rowCount = dimensions[0];
+        final int normalizedWidth = dimensions[1];
 
         return dispatchOutputObserved("layerNorm",
                 bufferOut,
@@ -979,18 +1036,20 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor rmsNorm(Tensor input, Tensor weight, float eps) {
-        if (!isNative || input.dtype() != DType.F32)
+        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(weight, "weight");
+        validateNativeNormEpsilon(eps);
+        Shape shape = input.shape();
+        int[] dimensions = checkedRmsNormDimensions(shape, weight.shape());
+        validateNativeNormParameter(weight, dimensions[1], "weight");
+        TensorLayout inputLayout = input.layout();
+        if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0
+                || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0)
             return fallback("rmsNorm", () -> wrap(cpuFallback.rmsNorm(input, weight, eps)));
 
-        Shape shape = input.shape();
-        int n = (int) shape.dim(shape.rank() - 1);
-        int rows = 1;
-        for (int i = 0; i < shape.rank() - 1; i++) {
-            rows *= shape.dim(i);
-        }
-        final int normalizedWidth = n;
-        final int rowCount = rows;
-        HostAccessibleStorage bufferOut = allocateHostStorage((long) rowCount * normalizedWidth * 4);
+        final int rowCount = dimensions[0];
+        final int normalizedWidth = dimensions[1];
+        HostAccessibleStorage bufferOut = allocateHostStorage(checkedNativeFloatBufferSize(shape.numel()));
         return dispatchOutputObserved("rmsNorm",
                 bufferOut,
                 () -> rowCount == 1
