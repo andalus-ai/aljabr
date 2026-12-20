@@ -60,6 +60,19 @@ public record SvgAnimation(
         return Optional.of(SvgAnimatedTransform.parse(attributes));
     }
 
+    /**
+     * Returns typed, non-evaluating metadata for an SVG {@code animateMotion} element.
+     * Path, keyPoints and keyTimes remain source declarations; no motion path
+     * parsing, sampling, interpolation or target transformation is performed.
+     */
+    public Optional<SvgAnimatedMotion> animatedMotion() {
+        if (kind != Kind.SVG_ANIMATION_ELEMENT
+                || !"animateMotion".equalsIgnoreCase(elementName)) {
+            return Optional.empty();
+        }
+        return Optional.of(SvgAnimatedMotion.parse(attributes));
+    }
+
     /** Returns the parsed repeat count; unsupported values remain unresolved. */
     public Optional<SvgRepeatCount> repeatCount() {
         if (kind != Kind.SVG_ANIMATION_ELEMENT) return Optional.empty();
