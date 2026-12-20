@@ -9,6 +9,15 @@ import tech.kayys.aljabr.numerics.Tolerance;
 /**
  * Thin singular value decomposition using a one-sided Jacobi CPU algorithm.
  * Returns A = U * diag(s) * V^T with descending, non-negative singular values.
+ *
+ * <p>Convergence is measured by the maximum normalized correlation between
+ * distinct working columns. The stopping threshold is dimensionless and uses
+ * the relative component of the supplied tolerance (with a machine-safe
+ * minimum); the absolute component remains reserved for numerical-rank
+ * decisions. The implementation performs at most 100 Jacobi sweeps. If that
+ * budget is exhausted, {@link #factor(Matrix, Tolerance)} throws an
+ * {@link ArithmeticException} containing the final correlation and threshold;
+ * it never returns factors that have not met the convergence criterion.</p>
  */
 public final class SingularValueDecomposition {
     private static final int MAX_SWEEPS = 100;
@@ -38,6 +47,13 @@ public final class SingularValueDecomposition {
         return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
     }
 
+    /**
+     * Factors {@code matrix} using the supplied rank and convergence precision.
+     *
+     * @throws IllegalArgumentException if an input entry is non-finite
+     * @throws ArithmeticException if Jacobi iteration does not converge within
+     *         its sweep budget or a required singular value is not representable
+     */
     public static SingularValueDecomposition factor(Matrix matrix, Tolerance tolerance) {
         Objects.requireNonNull(matrix, "matrix");
         Objects.requireNonNull(tolerance, "tolerance");

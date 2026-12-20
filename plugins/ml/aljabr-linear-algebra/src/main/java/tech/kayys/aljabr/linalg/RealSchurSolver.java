@@ -9,7 +9,11 @@ import java.util.Objects;
  *
  * <p>The returned factors follow {@code A = Q*T*Q^T}. A converged {@code T}
  * is upper quasi-triangular, with 1x1 real blocks and 2x2 blocks for complex
- * conjugate pairs.</p>
+ * conjugate pairs. Unlike factorization routines that fail fast, this solver
+ * returns a partial {@link Result} when its iteration budget is exhausted;
+ * callers must check {@link Result#converged()} before consuming eigenvalues
+ * or constructing a {@link RealSchurForm}. Reconstruction and orthogonality
+ * diagnostics remain available for partial results.</p>
  */
 public final class RealSchurSolver {
     private static final double DEFAULT_RELATIVE_TOLERANCE = Math.ulp(1.0);
@@ -299,6 +303,12 @@ public final class RealSchurSolver {
             double residualNorm,
             double orthogonalityError) {
 
+        /**
+         * Creates a result, including a partial result when {@code converged}
+         * is false. Residual and orthogonality diagnostics describe the returned
+         * factors in either case; they do not imply convergence of the Schur
+         * iteration.
+         */
         public Result {
             Objects.requireNonNull(schur, "schur");
             Objects.requireNonNull(orthogonal, "orthogonal");
@@ -311,7 +321,11 @@ public final class RealSchurSolver {
             }
         }
 
-        /** Returns a validated real Schur form, or fails if iteration did not converge. */
+        /**
+         * Returns a validated real Schur form, or fails if iteration did not converge.
+         * A small reconstruction residual alone is not a substitute for the
+         * quasi-triangular convergence condition.
+         */
         public RealSchurForm asSchurForm() {
             if (!converged) {
                 throw new IllegalStateException("real Schur iteration did not converge");
