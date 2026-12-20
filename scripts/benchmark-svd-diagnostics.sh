@@ -61,6 +61,28 @@ METADATA="$OUTPUT_DIR/run-metadata.txt"
 } > "$METADATA"
 
 for spectrum in "${SPECTRA[@]}"; do
+  # Profile the production factor() benchmark separately from the diagnostic
+  # companion. JMH's GC profiler reports allocation/op and GC activity without
+  # mixing the auxiliary-counter benchmark into the allocation measurement.
+  gc_log="$OUTPUT_DIR/$spectrum-gc.log"
+  gc_result="$OUTPUT_DIR/$spectrum-gc.json"
+  echo
+  echo "==> SVD allocation profile: shape=$SHAPE dimension=$DIMENSION spectrum=$spectrum"
+  echo "    Log: $gc_log"
+  echo "    Result: $gc_result"
+
+  "$GRADLEW" :plugins:ml:aljabr-linear-algebra:jmh \
+    "-Pjmh.include=.*SingularValueDecompositionBenchmark.factor$" \
+    "-Pjmh.prof=gc" \
+    "-Pjmh.result=$gc_result" \
+    "-Pjmh.params=shape=$SHAPE,dimension=$DIMENSION,spectrum=$spectrum" \
+    2>&1 | tee "$gc_log"
+
+  if [[ ! -s "$gc_result" ]]; then
+    echo "ERROR: expected JMH GC result was not created: $gc_result" >&2
+    exit 1
+  fi
+
   log="$OUTPUT_DIR/$spectrum.log"
   echo
   echo "==> SVD diagnostics: shape=$SHAPE dimension=$DIMENSION spectrum=$spectrum"
