@@ -68,13 +68,25 @@ public record SeriesStatistics(
         Number sum;
         if (series.dataType() == DataType.INT64) sum = Long.valueOf(integerSum);
         else sum = Double.valueOf(floatingSum.value());
-        OptionalDouble population = OptionalDouble.of(squaredDeviations / count);
-        OptionalDouble sample = count > 1
-                ? OptionalDouble.of(squaredDeviations / (count - 1))
-                : OptionalDouble.empty();
         double mean = series.dataType() == DataType.FLOAT64
                 ? floatingSum.value() / count
                 : runningMean;
+        double varianceNumerator = squaredDeviations;
+        if (series.dataType() == DataType.FLOAT64) {
+            // A second pass around the compensated mean avoids cancellation in
+            // Welford's running mean for tightly clustered, large-magnitude values.
+            CompensatedSum centeredSquares = new CompensatedSum();
+            for (int i = 0; i < series.size(); i++) {
+                if (series.isNull(i)) continue;
+                double delta = ((Double) series.get(i)) - mean;
+                centeredSquares.add(delta * delta);
+            }
+            varianceNumerator = centeredSquares.value();
+        }
+        OptionalDouble population = OptionalDouble.of(varianceNumerator / count);
+        OptionalDouble sample = count > 1
+                ? OptionalDouble.of(varianceNumerator / (count - 1))
+                : OptionalDouble.empty();
         return new SeriesStatistics(count, nullCount, Optional.of(sum), OptionalDouble.of(mean),
                 Optional.of(minimum), Optional.of(maximum), population, sample);
     }
