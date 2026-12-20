@@ -873,8 +873,8 @@ public class MetalComputeBackend implements ComputeBackend {
             return fallback("gelu", () -> wrap(cpuFallback.gelu(a)));
 
         Shape shape = a.shape();
-        int n = (int) shape.numel();
-        HostAccessibleStorage bufferOut = allocateHostStorage(n * 4);
+        int n = checkedNativeElementCount(shape);
+        HostAccessibleStorage bufferOut = allocateHostStorage(checkedNativeFloatBufferSize(n));
 
         return dispatchOutputObserved("gelu",
                 bufferOut,
