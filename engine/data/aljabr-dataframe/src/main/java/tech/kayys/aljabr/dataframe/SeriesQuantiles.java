@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.dataframe;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -38,7 +39,13 @@ final class SeriesQuantiles {
             double fraction = position - lowerIndex;
             long lower = sorted[lowerIndex], upper = sorted[upperIndex];
             if (fraction == 0.0 || lower == upper) results.add(Optional.of(Long.valueOf(lower)));
-            else results.add(Optional.of(Double.valueOf(lower * (1.0 - fraction) + upper * fraction)));
+            else {
+                BigDecimal lowerValue = BigDecimal.valueOf(lower);
+                BigDecimal interpolated = lowerValue.add(
+                        BigDecimal.valueOf(upper).subtract(lowerValue)
+                                .multiply(BigDecimal.valueOf(fraction)));
+                results.add(Optional.of(interpolated));
+            }
         }
         return List.copyOf(results);
     }
