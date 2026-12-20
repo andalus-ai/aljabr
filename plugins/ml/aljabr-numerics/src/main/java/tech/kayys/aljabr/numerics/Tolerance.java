@@ -34,8 +34,17 @@ public record Tolerance(double absolute, double relative) {
         if (!Double.isFinite(a) || !Double.isFinite(b)) {
             return false;
         }
-        double difference = Math.abs(a - b);
+
         double scale = Math.max(Math.abs(a), Math.abs(b));
-        return difference <= Math.max(absolute, relative * scale);
+        double difference = Math.abs(a - b);
+        if (Double.isFinite(difference)) {
+            return difference <= Math.max(absolute, relative * scale);
+        }
+
+        // The subtraction overflowed (opposite-sign values near Double.MAX_VALUE).
+        // Normalize first so the relative comparison remains representable.
+        // The absolute-tolerance branch cannot match: the true difference exceeds
+        // Double.MAX_VALUE while absolute is finite.
+        return Math.abs(a / scale - b / scale) <= relative;
     }
 }

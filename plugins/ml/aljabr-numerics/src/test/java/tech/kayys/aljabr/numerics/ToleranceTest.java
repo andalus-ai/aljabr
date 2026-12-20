@@ -21,6 +21,15 @@ class ToleranceTest {
     }
 
     @Test
+    void avoidsOverflowForOppositeExtremeFiniteValues() {
+        double largest = Double.MAX_VALUE;
+
+        assertFalse(Tolerance.relativeOnly(1.0).isClose(largest, -largest));
+        assertTrue(Tolerance.relativeOnly(2.0).isClose(largest, -largest));
+        assertFalse(Tolerance.relativeOnly(0.5).isClose(largest, -largest));
+    }
+
+    @Test
     void rejectsInvalidTolerance() {
         assertThrows(IllegalArgumentException.class, () -> new Tolerance(-1.0, 0.0));
         assertThrows(IllegalArgumentException.class, () -> new Tolerance(0.0, Double.NaN));
