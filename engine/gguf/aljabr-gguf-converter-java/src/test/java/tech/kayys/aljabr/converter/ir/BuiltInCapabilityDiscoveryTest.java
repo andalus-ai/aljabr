@@ -52,7 +52,7 @@ class BuiltInCapabilityDiscoveryTest {
                 .map(format -> format.toLowerCase(java.util.Locale.ROOT))
                 .collect(java.util.stream.Collectors.toSet());
 
-        assertEquals(Set.of("gguf", "safetensors"), sourceFormats);
+        assertEquals(Set.of("gguf", "safetensors", "onnx"), sourceFormats);
 
         var routes = new java.util.HashSet<String>();
         for (String source : sourceFormats) {
@@ -71,7 +71,10 @@ class BuiltInCapabilityDiscoveryTest {
                 "gguf -> safetensors"), routes);
         assertTrue(tech.kayys.aljabr.spi.model.ir.ModelConversionExecutors
                 .find(executors, "onnx", "safetensors").isEmpty(),
-                "A target planner profile alone must not imply a runnable conversion route");
+                "An ONNX descriptor reader alone must not imply a runnable conversion route");
+        assertTrue(tech.kayys.aljabr.spi.model.ir.ModelConversionExecutors
+                .find(executors, "onnx", "gguf").isEmpty(),
+                "An ONNX descriptor reader alone must not imply a runnable conversion route");
     }
 
 }

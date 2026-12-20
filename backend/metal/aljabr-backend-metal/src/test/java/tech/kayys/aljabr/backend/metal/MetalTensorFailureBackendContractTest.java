@@ -5,15 +5,16 @@ import org.junit.jupiter.api.Test;
 import tech.kayys.aljabr.backend.testkit.TensorFailureBackendContract;
 
 /**
- * Applies shared invalid-input semantics to Metal, including its CPU fallback
- * path when an operation is delegated.
+ * Verifies invalid view inputs are rejected through Metal's CPU-delegated
+ * reshape and slice operations. Native matmul is intentionally not invoked
+ * with invalid dimensions by this test.
  */
 class MetalTensorFailureBackendContractTest {
 
     @Test
-    void metalBackendRejectsInvalidShapeOperations() {
+    void metalBackendRejectsInvalidViewOperations() {
         try (MetalComputeBackend backend = new MetalComputeBackend()) {
-            TensorFailureBackendContract.assertInvalidShapeOperationsRejected(backend);
+            TensorFailureBackendContract.assertInvalidViewOperationsRejected(backend);
         }
     }
 }

@@ -112,6 +112,46 @@ class SvgInspectorTest {
     }
 
     @Test
+    void exposesTypedAnimateMotionDeclarationsWithoutEvaluatingMotion() {
+        String svg = """
+                <svg xmlns="http://www.w3.org/2000/svg">
+                  <path id="route" d="M0 0 L100 100"/>
+                  <g id="vehicle">
+                    <animateMotion path="M0 0 C10 20 80 20 100 0"
+                        rotate="auto-reverse" keyPoints="0;0.5;1"
+                        keyTimes="0;0.25;1" origin="0 0" dur="2s"/>
+                  </g>
+                  <g><animateMotion path="M0 0 L1 1" rotate="45"/></g>
+                  <g><animate attributeName="opacity" from="0" to="1"/></g>
+                </svg>
+                """;
+        SvgInspection result = inspector.inspect(svg.getBytes(StandardCharsets.UTF_8));
+        var motion = result.animations().getFirst().animatedMotion().orElseThrow();
+
+        assertEquals("M0 0 C10 20 80 20 100 0", motion.path().orElseThrow());
+        assertEquals(SvgAnimatedMotion.Rotate.Kind.AUTO_REVERSE, motion.rotate().kind());
+        assertEquals(java.util.List.of("0", "0.5", "1"), motion.keyPoints());
+        assertEquals(java.util.List.of("0", "0.25", "1"), motion.keyTimes());
+        assertEquals("0 0", motion.origin().orElseThrow());
+        assertEquals(SvgAnimatedMotion.Rotate.Kind.ANGLE,
+                result.animations().get(1).animatedMotion().orElseThrow().rotate().kind());
+        assertTrue(result.animations().get(2).animatedMotion().isEmpty());
+    }
+
+    @Test
+    void preservesUnresolvedAnimateMotionRotateSource() {
+        String svg = """
+                <svg xmlns="http://www.w3.org/2000/svg">
+                  <g><animateMotion rotate="future-mode" path="M0 0 L2 2"/></g>
+                </svg>
+                """;
+        var motion = inspector.inspect(svg.getBytes(StandardCharsets.UTF_8))
+                .animations().getFirst().animatedMotion().orElseThrow();
+        assertEquals(SvgAnimatedMotion.Rotate.Kind.UNRESOLVED, motion.rotate().kind());
+        assertEquals("future-mode", motion.rotate().source());
+    }
+
+    @Test
     void reportsActiveContentAndExternalReferences() {
         String svg = """
                 <svg xmlns="http://www.w3.org/2000/svg">

@@ -10,6 +10,13 @@ public final class CholeskyDecomposition {
 
     private CholeskyDecomposition(Matrix lower) { this.lower = lower; }
 
+    private static void requireFinite(double value, String operation) {
+        if (!Double.isFinite(value)) {
+            throw new ArithmeticException(operation
+                    + " produced a non-finite value; the result is not representable in double precision");
+        }
+    }
+
     public static CholeskyDecomposition factor(Matrix matrix) {
         return factor(matrix, NumericalPrecision.FLOAT64.defaultFactorizationTolerance());
     }
@@ -164,7 +171,9 @@ public final class CholeskyDecomposition {
                 double value = solution[row][column];
                 for (int k = 0; k < row; k++)
                     value = Math.fma(-lower.get(row, k), solution[k][column], value);
-                solution[row][column] = value / lower.get(row, row);
+                value /= lower.get(row, row);
+                requireFinite(value, "Cholesky forward solve at (" + row + ", " + column + ")");
+                solution[row][column] = value;
             }
         }
 
@@ -174,7 +183,9 @@ public final class CholeskyDecomposition {
                 double value = solution[row][column];
                 for (int k = row + 1; k < n; k++)
                     value = Math.fma(-lower.get(k, row), solution[k][column], value);
-                solution[row][column] = value / lower.get(row, row);
+                value /= lower.get(row, row);
+                requireFinite(value, "Cholesky backward solve at (" + row + ", " + column + ")");
+                solution[row][column] = value;
             }
         }
         return Matrix.of(solution);
@@ -190,10 +201,12 @@ public final class CholeskyDecomposition {
         for (int i = 0; i < n; i++) {
             for (int j = 0; j < i; j++) x[i] = Math.fma(-lower.get(i, j), x[j], x[i]);
             x[i] /= lower.get(i, i);
+            requireFinite(x[i], "Cholesky forward solve at index " + i);
         }
         for (int i = n - 1; i >= 0; i--) {
             for (int j = i + 1; j < n; j++) x[i] = Math.fma(-lower.get(j, i), x[j], x[i]);
             x[i] /= lower.get(i, i);
+            requireFinite(x[i], "Cholesky backward solve at index " + i);
         }
         return Vector.of(x);
     }

@@ -2281,4 +2281,39 @@ class CpuBackendStorageTest {
         }
     }
 
+
+    @Test
+    void reshapeChangedShapePreservesOffsetContiguousViewStorageAndOwnership() {
+        HostStorage storage = new HostStorage(99f, 1f, 2f, 3f, 4f, 5f, 6f);
+        DefaultTensor input = new DefaultTensor(
+                new Shape(2, 3), DType.F32, DeviceType.CPU, (TensorStorage) storage, backend,
+                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                        new Shape(2, 3), new long[] {3, 1}, 1));
+        Tensor reshaped = null;
+        try {
+            reshaped = backend.reshape(input, 3, 2);
+
+            assertArrayEquals(new long[] {3, 2}, reshaped.shape().dims());
+            assertArrayEquals(new long[] {2, 1}, reshaped.layout().strides());
+            assertEquals(1, reshaped.layout().storageOffset());
+            assertTrue(reshaped.layout().isContiguous());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f, 5f, 6f},
+                    reshaped.toFloatArray(), 0f);
+            assertSame(storage, reshaped.storage());
+            assertEquals(2, storage.references());
+
+            // The reshaped view owns its retained reference independently.
+            input.release();
+            assertEquals(1, storage.references());
+            assertArrayEquals(new float[] {1f, 2f, 3f, 4f, 5f, 6f},
+                    reshaped.toFloatArray(), 0f);
+        } finally {
+            if (reshaped != null) {
+                reshaped.release();
+            }
+            input.release();
+        }
+        assertEquals(0, storage.references());
+    }
+
 }

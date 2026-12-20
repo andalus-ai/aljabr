@@ -38,6 +38,48 @@ public record LeastSquaresDiagnostics(
         return residualNorms.stream().mapToDouble(Double::doubleValue).max().orElse(0.0);
     }
 
+    /**
+     * Computes relative residual diagnostics against the supplied RHS norms.
+     * A zero RHS with a zero residual yields zero; a non-zero residual over a
+     * zero RHS yields positive infinity rather than NaN.
+     */
+    public List<NormalizedResidual> normalizedResiduals(List<Double> rightHandSideNorms) {
+        return normalizedResiduals(rightHandSideNorms, 0.0);
+    }
+
+    /**
+     * Computes relative residual diagnostics using an explicit denominator
+     * floor. This is useful when callers want to avoid magnifying residuals
+     * against very small RHS values. A positive floor changes the metric and
+     * is recorded on each returned diagnostic.
+     *
+     * @param rightHandSideNorms Euclidean norm for each original RHS
+     * @param denominatorFloor minimum denominator; zero means exact normalization
+     */
+    public List<NormalizedResidual> normalizedResiduals(
+            List<Double> rightHandSideNorms, double denominatorFloor) {
+        Objects.requireNonNull(rightHandSideNorms, "rightHandSideNorms");
+        if (!Double.isFinite(denominatorFloor) || denominatorFloor < 0.0)
+            throw new IllegalArgumentException("denominatorFloor must be finite and non-negative");
+        if (rightHandSideNorms.size() != residualNorms.size())
+            throw new IllegalArgumentException("one RHS norm is required per residual norm");
+
+        java.util.ArrayList<NormalizedResidual> result = new java.util.ArrayList<>(residualNorms.size());
+        for (int i = 0; i < residualNorms.size(); i++) {
+            double rhsNorm = Objects.requireNonNull(rightHandSideNorms.get(i), "rightHandSideNorms[" + i + "]");
+            if (!Double.isFinite(rhsNorm) || rhsNorm < 0.0)
+                throw new IllegalArgumentException("RHS norms must be finite and non-negative");
+            double residual = residualNorms.get(i);
+            double denominator = Math.max(rhsNorm, denominatorFloor);
+            boolean floorApplied = denominatorFloor > rhsNorm;
+            double normalized;
+            if (denominator == 0.0) normalized = residual == 0.0 ? 0.0 : Double.POSITIVE_INFINITY;
+            else normalized = residual / denominator;
+            result.add(new NormalizedResidual(residual, rhsNorm, denominator, normalized, floorApplied));
+        }
+        return List.copyOf(result);
+    }
+
     /** Whether every unknown dimension is retained by the numerical-rank decision. */
     public boolean isFullColumnRank() {
         return rank == dimension;

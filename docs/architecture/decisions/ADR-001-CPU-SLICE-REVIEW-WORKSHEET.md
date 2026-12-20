@@ -339,3 +339,84 @@ Do not mark a topic Agreed based only on the proposed architecture documents. Re
 
 **ADR-001 remains Proposed until the required reviews and coordinator decision are recorded. Implementation authorization remains Not granted.**
 
+
+
+## 12. Coordinator source-audit addendum — 2026-12-20
+
+This addendum records source inspections completed after the worksheet was prepared. It is **not** a substitute for signed-off Workstream D/E/B/F responses, and it does not change the review or implementation-authorization gates.
+
+### 12.1 Confirmed implementation facts
+
+| Topic | Source-backed finding | Review consequence |
+|---|---|---|
+| Storage retention primitive | `OperationResourceLease` identity-deduplicates supplied `TensorStorage` instances, retains each unique storage, rolls back partial acquisition on failure, and releases in reverse order on close. | Reuse this existing primitive; do not introduce a generic resource-lease framework for the slice. |
+| Execution handle | `ExecutionHandle` already owns a lease across accepted work and releases it before publishing terminal completion. | The proposed lifetime contract is partly implemented; review its exact acceptance and terminal-state semantics rather than designing a duplicate. |
+| CPU queue | `CpuExecutionQueue` delegates scheduling, dependencies, retention, completion and failure handling to `ExecutionHandle`; it does not own the supplied executor. | CPU delayed-work tests should exercise this production path or its exact lease mechanism, not a parallel test-only lifecycle. |
+| Storage providers | `ArenaTensorStorage`, `HostAccessibleStorageView`, `CpuBuffer`, `SafetensorTensorStorage`, and `OwnedHostStorage` have source-level atomic or synchronized retain/final-release arbitration. | This is source evidence only; concurrency tests were not run in this audit. |
+| KV adapter storage | `KVCacheTensorAdapter` constructs `DefaultTensor` over `ByteBufferBackedBuffer`; the latter permits retain-after-final-release and release underflow, and does not guard borrowed segment access. | Treat as a concrete ownership-contract defect on a reachable adapter path. |
+| KV adapter construction failure | If `DefaultTensor` validation fails, the adapter catch path does not release its newly created buffer, so the cache unpin callback may not run. | Fix ownership transfer in the adapter and add a forced-construction-failure regression test. |
+| Metal native dispatch | Current inspected native bridge is synchronous and waits for command-buffer completion before returning. | No async Metal execution handle is justified for the present path. |
+| Metal input lifetime | `MetalComputeBackend` centralizes output ownership but does not acquire a corresponding input lease before all borrowed segment access. | Add a backend-local input lease around the full synchronous operation, beginning before the earliest segment lookup. |
+| Metal dependencies | Metal already depends on compute SPI, which exposes `OperationResourceLease` and tensor storage types. | No new Gradle dependency or SPI change is required for the bounded Metal fix. |
+
+### 12.2 Bounded implementation candidates
+
+These are separate, source-backed remediation items; neither should be misrepresented as the approved CPU vertical slice:
+
+1. **KV adapter/storage correctness:** harden `ByteBufferBackedBuffer` lifecycle (reject retain after final release, reject duplicate release/underflow, define external ByteBuffer lifetime), and make `KVCacheTensorAdapter` release its locally owned buffer exactly once if tensor construction fails.
+2. **Metal input retention:** use a private backend helper that acquires `OperationResourceLease` for the complete input read set before any segment/optional-segment access, holds it through native dispatch, fallback and result construction, and closes it on every exit. Preserve `dispatchOutputObserved` as the independent output-ownership scope.
+
+For Metal, the audited native input sets are: `where` (condition/selected/otherwise), regular and quantized matmul (both operands), attention/GQA (Q/K/V), softmax and row-wise softmax, sin/cos, SiLU, GELU, layer norm (input plus optional weight/bias), RMS norm (input/weight), and RoPE (input). Re-audit when new native binding calls are added.
+
+### 12.3 Required tests before calling either path complete
+
+- KV buffer lifecycle: retain-vs-final-release arbitration, retain-after-release rejection, double-release rejection, live-segment checks, and exactly-once external unpin.
+- KV adapter ownership transfer: force tensor construction validation failure and assert unpin occurs exactly once; assert successful construction transfers ownership without premature release.
+- KV operation lifetime: use a genuinely pin-counted cache fixture; release the caller's tensor while an operation is deterministically blocked and verify the page remains pinned until the operation lease closes.
+- Metal input lifetime: latch-controlled dispatch seam using the production helper; release caller handles from another thread while dispatch is blocked; verify storage remains live until return. Cover aliases, native failure/fallback, native exception and result-construction failure.
+- Do not use sleeps for concurrency ordering. No concurrency test or Gradle test command was executed as part of this source audit.
+
+### 12.4 Review status and coordinator disposition
+
+- The findings above are **coordinator source-audit evidence**, not submitted Workstream D/E/B/F reports.
+- The CPU slice still needs the selected operation, exact public construction/output path, and proof that the delayed fixture exercises the same production retention path.
+- The five contract checklist decisions in Section 11 remain **Unverified/Pending** until D/E/B/F reconcile the actual submission and terminal semantics.
+- The Metal and KV findings should be tracked as bounded backend/adapter correctness fixes; they do not, by themselves, settle or require broad acceptance of ADR-001.
+- **ADR-001:** Proposed; no acceptance recorded.
+- **CPU vertical slice:** candidate and implementation gate pending.
+- **Implementation authorization:** Not granted by this addendum.
+
+
+
+## 13. CPU operation candidate assessment — 2026-12-20
+
+A focused source trace compared the existing pointwise `add` path with the lifecycle primitives already present. This is a candidate assessment, not a final selection or implementation authorization.
+
+### 13.1 Candidate: F32 elementwise add
+
+The smallest useful end-to-end candidate is `TensorFactory.of(float[], backend, ...)` followed by `CpuBackend.add(left, right)`.
+
+Source path:
+
+1. `TensorFactory.of(float[], ComputeBackend, ...)` allocates through `backend.allocateStorage`, copies host data through `backend.copyFromHost`, and transfers the storage reference to `DefaultTensor` after successful construction.
+2. `DefaultTensor.add(other)` delegates to `backend.add(this, other)` and records the autograd operation.
+3. `CpuBackend.add(a, b)` allocates output via `allocateOutput`, delegates reads and writes to `CpuTensorLayoutAccess.binary`, then wraps the output storage in a `DefaultTensor`.
+4. `CpuTensorLayoutAccess.binary` resolves both host segments and reads them either through the contiguous CPU kernel or the logical-stride gather path.
+5. `CpuBackendStorageTest.cpuKernelsReadHostAccessibleStorageWithoutLegacyBuffer` already verifies deterministic values using custom `HostAccessibleStorage`; `pointwiseArithmeticReadsNonZeroOffsetAndStridedLayouts` covers offset/strided access.
+
+This candidate is preferable to attention, matmul or graph execution for a first CPU slice: two input storages, one output allocation, deterministic values, no model loading, and an existing regression test.
+
+### 13.2 Important gap: direct synchronous CPU add does not retain its inputs
+
+The inspected `CpuBackend.add` implementation allocates output and passes inputs to `CpuTensorLayoutAccess.binary` without acquiring `OperationResourceLease`. The latter borrows the input segments and reads them after resolving storage. Therefore the direct synchronous `Tensor.add` path does not itself protect against a concurrent final release of either input while the kernel is running.
+
+This is distinct from the existing `CpuExecutionQueue` path: `ExecutionHandle.submit(...)` acquires a lease before executor submission, and `CpuExecutionQueueTest` already verifies retain-before-enqueue, release while queued/running, cleanup on failure/rejection, aliases and cancellation. Those tests establish the queue's lease behavior; they do not establish that ordinary direct `CpuBackend.add` calls use that queue.
+
+### 13.3 Recommendation and remaining decision
+
+- **Preferred operation candidate:** F32 elementwise add.
+- **Current direct API behavior:** synchronous CPU kernel; no operation lease visible in the `add` call path.
+- **Existing delayed-work mechanism:** `CpuExecutionQueue` / `ExecutionHandle`, already tested independently.
+- **Required design decision:** decide whether the first slice is (a) a bounded operation-scope lease for direct synchronous CPU kernels, (b) an explicit queued execution API that calls the backend kernel under `ExecutionHandle`, or (c) both in separate stages. Do not silently claim that the queue has integrated all ordinary tensor operations.
+- **Output ownership:** `allocateOutput` returns storage and `out` transfers it to the result tensor; add's exceptional cleanup should be reviewed when defining the lease scope.
+- **Status:** candidate selected for focused review only. Workstream D/E/B/F must confirm the intended contract and failure semantics before production changes. ADR-001 remains Proposed; implementation authorization remains Not granted.
