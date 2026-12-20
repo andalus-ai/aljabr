@@ -1010,9 +1010,9 @@ public class MetalComputeBackend implements ComputeBackend {
         validateNativeNormEpsilon(eps);
         Shape shape = input.shape();
         int[] dimensions = checkedLayerNormDimensions(shape, normalizedShape);
-        long normalizedElements = Math.multiplyExact((long) dimensions[0], dimensions[1]);
-        validateNativeNormParameter(weight, normalizedElements, "weight");
-        validateNativeNormParameter(bias, normalizedElements, "bias");
+        long normalizedWidth = dimensions[1];
+        validateNativeNormParameter(weight, normalizedWidth, "weight");
+        validateNativeNormParameter(bias, normalizedWidth, "bias");
         if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0)
             return fallback("layerNorm", () -> wrap(cpuFallback.layerNorm(input, normalizedShape, weight, bias, eps)));
 
