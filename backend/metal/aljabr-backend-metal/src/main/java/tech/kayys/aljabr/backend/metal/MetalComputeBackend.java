@@ -1013,7 +1013,9 @@ public class MetalComputeBackend implements ComputeBackend {
         long normalizedWidth = dimensions[1];
         validateNativeNormParameter(weight, normalizedWidth, "weight");
         validateNativeNormParameter(bias, normalizedWidth, "bias");
-        if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0)
+        TensorLayout inputLayout = input.layout();
+        if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0
+                || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0)
             return fallback("layerNorm", () -> wrap(cpuFallback.layerNorm(input, normalizedShape, weight, bias, eps)));
 
         long sizeBytes = checkedNativeFloatBufferSize(shape.numel());
@@ -1040,7 +1042,9 @@ public class MetalComputeBackend implements ComputeBackend {
         Shape shape = input.shape();
         int[] dimensions = checkedRmsNormDimensions(shape, weight.shape());
         validateNativeNormParameter(weight, dimensions[1], "weight");
-        if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0)
+        TensorLayout inputLayout = input.layout();
+        if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0
+                || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0)
             return fallback("rmsNorm", () -> wrap(cpuFallback.rmsNorm(input, weight, eps)));
 
         final int rowCount = dimensions[0];
