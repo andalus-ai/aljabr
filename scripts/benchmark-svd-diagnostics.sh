@@ -103,10 +103,19 @@ cat <<EOF
 
 SVD diagnostics complete.
 
-Raw JMH output:
+JMH GC-profiler JSON (production factor() benchmark):
+  $OUTPUT_DIR/random-gc.json
+  $OUTPUT_DIR/ill-conditioned-gc.json
+  $OUTPUT_DIR/rank-deficient-gc.json
+
+Diagnostic benchmark logs:
   $OUTPUT_DIR/random.log
   $OUTPUT_DIR/ill-conditioned.log
   $OUTPUT_DIR/rank-deficient.log
+
+Compare allocation profiles using gc.alloc.rate.norm (bytes/op), and retain
+gc.count / gc.time as supporting context. Compare these values only across
+runs with the same JDK, VM flags, hardware, shape, and dimension.
 
 Compare the auxiliary metrics for each spectrum:
   - factorization count
