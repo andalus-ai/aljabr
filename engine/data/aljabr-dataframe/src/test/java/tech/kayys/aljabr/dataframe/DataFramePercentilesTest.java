@@ -38,6 +38,16 @@ class DataFramePercentilesTest {
     }
 
     @Test
+    void interpolatesLargeInt64ValuesWithoutLosingIntegerPrecision() {
+        long lower = 9_223_372_036_854_775_000L;
+        long upper = lower + 2L;
+        DataFramePercentiles result = DataFrame.of(Series.of("value", lower, upper)).percentiles(0.5);
+
+        assertEquals(new java.math.BigDecimal("9223372036854775001.0"),
+                result.quantile("value", 0.5).orElseThrow());
+    }
+
+    @Test
     void excludesNullsAndRetainsEmptyAndAllNullColumns() {
         BitSet nulls = new BitSet();
         nulls.set(0, 2);
