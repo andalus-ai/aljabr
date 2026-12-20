@@ -386,3 +386,37 @@ For Metal, the audited native input sets are: `where` (condition/selected/otherw
 - **CPU vertical slice:** candidate and implementation gate pending.
 - **Implementation authorization:** Not granted by this addendum.
 
+
+
+## 13. CPU operation candidate assessment — 2026-12-20
+
+A focused source trace compared the existing pointwise `add` path with the lifecycle primitives already present. This is a candidate assessment, not a final selection or implementation authorization.
+
+### 13.1 Candidate: F32 elementwise add
+
+The smallest useful end-to-end candidate is `TensorFactory.of(float[], backend, ...)` followed by `CpuBackend.add(left, right)`.
+
+Source path:
+
+1. `TensorFactory.of(float[], ComputeBackend, ...)` allocates through `backend.allocateStorage`, copies host data through `backend.copyFromHost`, and transfers the storage reference to `DefaultTensor` after successful construction.
+2. `DefaultTensor.add(other)` delegates to `backend.add(this, other)` and records the autograd operation.
+3. `CpuBackend.add(a, b)` allocates output via `allocateOutput`, delegates reads and writes to `CpuTensorLayoutAccess.binary`, then wraps the output storage in a `DefaultTensor`.
+4. `CpuTensorLayoutAccess.binary` resolves both host segments and reads them either through the contiguous CPU kernel or the logical-stride gather path.
+5. `CpuBackendStorageTest.cpuKernelsReadHostAccessibleStorageWithoutLegacyBuffer` already verifies deterministic values using custom `HostAccessibleStorage`; `pointwiseArithmeticReadsNonZeroOffsetAndStridedLayouts` covers offset/strided access.
+
+This candidate is preferable to attention, matmul or graph execution for a first CPU slice: two input storages, one output allocation, deterministic values, no model loading, and an existing regression test.
+
+### 13.2 Important gap: direct synchronous CPU add does not retain its inputs
+
+The inspected `CpuBackend.add` implementation allocates output and passes inputs to `CpuTensorLayoutAccess.binary` without acquiring `OperationResourceLease`. The latter borrows the input segments and reads them after resolving storage. Therefore the direct synchronous `Tensor.add` path does not itself protect against a concurrent final release of either input while the kernel is running.
+
+This is distinct from the existing `CpuExecutionQueue` path: `ExecutionHandle.submit(...)` acquires a lease before executor submission, and `CpuExecutionQueueTest` already verifies retain-before-enqueue, release while queued/running, cleanup on failure/rejection, aliases and cancellation. Those tests establish the queue's lease behavior; they do not establish that ordinary direct `CpuBackend.add` calls use that queue.
+
+### 13.3 Recommendation and remaining decision
+
+- **Preferred operation candidate:** F32 elementwise add.
+- **Current direct API behavior:** synchronous CPU kernel; no operation lease visible in the `add` call path.
+- **Existing delayed-work mechanism:** `CpuExecutionQueue` / `ExecutionHandle`, already tested independently.
+- **Required design decision:** decide whether the first slice is (a) a bounded operation-scope lease for direct synchronous CPU kernels, (b) an explicit queued execution API that calls the backend kernel under `ExecutionHandle`, or (c) both in separate stages. Do not silently claim that the queue has integrated all ordinary tensor operations.
+- **Output ownership:** `allocateOutput` returns storage and `out` transfers it to the result tensor; add's exceptional cleanup should be reviewed when defining the lease scope.
+- **Status:** candidate selected for focused review only. Workstream D/E/B/F must confirm the intended contract and failure semantics before production changes. ADR-001 remains Proposed; implementation authorization remains Not granted.
