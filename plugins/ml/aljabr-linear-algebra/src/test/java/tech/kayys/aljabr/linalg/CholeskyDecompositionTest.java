@@ -157,4 +157,21 @@ class CholeskyDecompositionTest {
         assertTrue(Double.isFinite(decomposition.lower().get(1, 1)));
     }
 
+
+    @Test void vectorSolveRejectsUnrepresentableResults() {
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-300}}), new Tolerance(0.0, 0.0));
+
+        assertThrows(ArithmeticException.class,
+                () -> decomposition.solve(Vector.of(1.0e308)));
+    }
+
+    @Test void matrixSolveRejectsUnrepresentableResults() {
+        CholeskyDecomposition decomposition = CholeskyDecomposition.factor(
+                Matrix.of(new double[][]{{1.0e-300}}), new Tolerance(0.0, 0.0));
+
+        assertThrows(ArithmeticException.class,
+                () -> decomposition.solve(Matrix.of(new double[][]{{1.0e308, -1.0e308}})));
+    }
+
 }
