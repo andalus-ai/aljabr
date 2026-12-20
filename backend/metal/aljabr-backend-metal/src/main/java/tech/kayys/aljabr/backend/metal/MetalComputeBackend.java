@@ -162,6 +162,77 @@ public class MetalComputeBackend implements ComputeBackend {
         }
     }
 
+    /**
+     * Converts a logical element count to the native bridge's 32-bit indexing range.
+     * Native kernels accept int element counts; never truncate a large tensor shape.
+     */
+    static int checkedNativeElementCount(Shape shape) {
+        Objects.requireNonNull(shape, "shape");
+        return Math.toIntExact(shape.numel());
+    }
+
+    /** Validates LayerNorm's trailing dimensions and returns native [rows, width]. */
+    static int[] checkedLayerNormDimensions(Shape shape, long[] normalizedShape) {
+        Objects.requireNonNull(shape, "shape");
+        Objects.requireNonNull(normalizedShape, "normalizedShape");
+        long[] dimensions = shape.dims();
+        if (normalizedShape.length == 0 || normalizedShape.length > dimensions.length) {
+            throw new IllegalArgumentException("normalizedShape must be a non-empty suffix of the input shape");
+        }
+        long width = 1;
+        for (int i = 0; i < normalizedShape.length; i++) {
+            long expected = normalizedShape[i];
+            long actual = dimensions[dimensions.length - normalizedShape.length + i];
+            if (expected <= 0 || expected != actual) {
+                throw new IllegalArgumentException("normalizedShape must match the trailing input dimensions");
+            }
+            width = Math.multiplyExact(width, expected);
+        }
+        long elements = shape.numel();
+        long rows = elements / width;
+        return new int[] { Math.toIntExact(rows), Math.toIntExact(width) };
+    }
+
+    /** Validates RMSNorm's final dimension and returns native [rows, width]. */
+    static int[] checkedRmsNormDimensions(Shape shape, Shape weightShape) {
+        Objects.requireNonNull(shape, "shape");
+        Objects.requireNonNull(weightShape, "weightShape");
+        if (shape.rank() == 0 || weightShape.rank() != 1) {
+            throw new IllegalArgumentException("RMSNorm expects a non-scalar input and rank-1 weight");
+        }
+        long width = weightShape.dim(0);
+        if (width <= 0 || shape.dim(shape.rank() - 1) != width) {
+            throw new IllegalArgumentException("RMSNorm weight length must match the input's final dimension");
+        }
+        long rows = shape.numel() / width;
+        return new int[] { Math.toIntExact(rows), Math.toIntExact(width) };
+    }
+
+    private static void validateNativeNormParameter(Tensor parameter, long expectedElements, String name) {
+        if (parameter == null) return;
+        if (parameter.dtype() != DType.F32 || parameter.numel() != expectedElements) {
+            throw new IllegalArgumentException(name + " must be an F32 tensor with " + expectedElements + " elements");
+        }
+        TensorLayout layout = parameter.layout();
+        if (!layout.isContiguous() || layout.storageOffset() != 0) {
+            throw new IllegalArgumentException(name + " must use contiguous zero-offset storage");
+        }
+    }
+
+    private static void validateNativeNormEpsilon(float eps) {
+        if (!Float.isFinite(eps) || eps < 0f) {
+            throw new IllegalArgumentException("Normalization epsilon must be finite and non-negative");
+        }
+    }
+
+    /** Computes the host staging size for a native F32 output without overflow. */
+    static long checkedNativeFloatBufferSize(int elementCount) {
+        if (elementCount < 0) {
+            throw new IllegalArgumentException("elementCount must not be negative");
+        }
+        return Math.multiplyExact((long) elementCount, Float.BYTES);
+    }
+
     private long byteSize(DType dtype) {
         return switch (dtype) {
             case F32, I32 -> 4;
@@ -527,21 +598,30 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor matmul(Tensor a, Tensor b) {
-        if (!isNative)
+        validateMatmulDimensions(a, b);
+
+        if (!isNative) {
             return fallback("matmul", () -> wrap(cpuFallback.matmul(a, b)));
+        }
 
-
-        if (b.dtype() == tech.kayys.aljabr.core.tensor.DType.Q4_K
-                || b.dtype() == tech.kayys.aljabr.core.tensor.DType.Q8_0) {
+        if (b.dtype() == DType.Q4_K || b.dtype() == DType.Q8_0) {
             return matmulQuantized(a, b);
         }
 
-        int M = (int) a.shape().dim(a.shape().rank() - 2);
-        int K = (int) a.shape().dim(a.shape().rank() - 1);
-        int N = (int) b.shape().dim(b.shape().rank() - 1);
+        // The current Metal entry point is a two-dimensional F32 kernel.
+        // Batched tensors and unsupported dtypes must use the validated CPU
+        // implementation rather than being interpreted as a single matrix.
+        if (a.dtype() != DType.F32 || b.dtype() != DType.F32
+                || a.shape().rank() != 2 || b.shape().rank() != 2) {
+            return fallback("matmul", () -> wrap(cpuFallback.matmul(a, b)));
+        }
+
+        int M = Math.toIntExact(a.shape().dim(0));
+        int K = Math.toIntExact(a.shape().dim(1));
+        int N = Math.toIntExact(b.shape().dim(1));
 
         Shape shapeC = new Shape(M, N);
-        long sizeBytes = shapeC.numel() * byteSize(a.dtype());
+        long sizeBytes = Math.multiplyExact(shapeC.numel(), (long) byteSize(a.dtype()));
 
         HostAccessibleStorage bufferC = allocateHostStorage(sizeBytes);
         return dispatchOutputObserved("matmul",
@@ -549,6 +629,37 @@ public class MetalComputeBackend implements ComputeBackend {
                 () -> metalBinding.matmul(bufferC.segment(), segment(a), segment(b), M, K, N, 1.0f, 0.0f),
                 () -> fallback("matmul", () -> wrap(cpuFallback.matmul(a, b))),
                 output -> new DefaultTensor(shapeC, a.dtype(), a.device(), output, this));
+    }
+
+    /**
+     * Validates dimensions before native output allocation or dispatch.
+     * Quantized right-hand weights use the transposed [N, K] layout consumed
+     * by the Metal matvec kernels; ordinary matrices use [..., K, N].
+     */
+    private static void validateMatmulDimensions(Tensor a, Tensor b) {
+        Objects.requireNonNull(a, "left matrix must not be null");
+        Objects.requireNonNull(b, "right matrix must not be null");
+
+        Shape left = a.shape();
+        Shape right = b.shape();
+        if (left.rank() < 2 || right.rank() < 2) {
+            throw new IllegalArgumentException("matmul requires at least 2D tensors");
+        }
+
+        boolean quantizedRight = b.dtype() == DType.Q4_K || b.dtype() == DType.Q8_0;
+        long leftInner = left.dim(left.rank() - 1);
+        long rightInner = quantizedRight
+                ? right.dim(right.rank() - 1)
+                : right.dim(right.rank() - 2);
+        if (leftInner != rightInner) {
+            throw new IllegalArgumentException(
+                    "matmul inner dimensions must match: " + leftInner + " != " + rightInner);
+        }
+
+        if (quantizedRight && (left.rank() != 2 || right.rank() != 2)) {
+            throw new IllegalArgumentException(
+                    "quantized Metal matmul requires rank-2 input and transposed rank-2 weights");
+        }
     }
 
     private Tensor matmulQuantized(Tensor a, Tensor db) {
@@ -648,8 +759,8 @@ public class MetalComputeBackend implements ComputeBackend {
             return fallback("softmax", () -> wrap(cpuFallback.softmax(a)));
 
         Shape shape = a.shape();
-        int n = (int) shape.numel();
-        HostAccessibleStorage bufferOut = allocateHostStorage(n * 4);
+        int n = checkedNativeElementCount(shape);
+        HostAccessibleStorage bufferOut = allocateHostStorage(checkedNativeFloatBufferSize(n));
 
         return dispatchOutputObserved("softmax",
                 bufferOut,
@@ -775,8 +886,8 @@ public class MetalComputeBackend implements ComputeBackend {
             return fallback("silu", () -> wrap(cpuFallback.silu(a)));
 
         Shape shape = a.shape();
-        int n = (int) shape.numel();
-        HostAccessibleStorage bufferOut = allocateHostStorage(n * 4);
+        int n = checkedNativeElementCount(shape);
+        HostAccessibleStorage bufferOut = allocateHostStorage(checkedNativeFloatBufferSize(n));
 
         return dispatchOutputObserved("silu",
                 bufferOut,
@@ -816,8 +927,8 @@ public class MetalComputeBackend implements ComputeBackend {
             return fallback("gelu", () -> wrap(cpuFallback.gelu(a)));
 
         Shape shape = a.shape();
-        int n = (int) shape.numel();
-        HostAccessibleStorage bufferOut = allocateHostStorage(n * 4);
+        int n = checkedNativeElementCount(shape);
+        HostAccessibleStorage bufferOut = allocateHostStorage(checkedNativeFloatBufferSize(n));
 
         return dispatchOutputObserved("gelu",
                 bufferOut,
@@ -894,20 +1005,23 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor layerNorm(Tensor input, long[] normalizedShape, Tensor weight, Tensor bias, float eps) {
-        if (!isNative || input.dtype() != DType.F32)
+        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(normalizedShape, "normalizedShape");
+        validateNativeNormEpsilon(eps);
+        Shape shape = input.shape();
+        int[] dimensions = checkedLayerNormDimensions(shape, normalizedShape);
+        long normalizedWidth = dimensions[1];
+        validateNativeNormParameter(weight, normalizedWidth, "weight");
+        validateNativeNormParameter(bias, normalizedWidth, "bias");
+        TensorLayout inputLayout = input.layout();
+        if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0
+                || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0)
             return fallback("layerNorm", () -> wrap(cpuFallback.layerNorm(input, normalizedShape, weight, bias, eps)));
 
-        Shape shape = input.shape();
-        long sizeBytes = shape.numel() * byteSize(input.dtype());
+        long sizeBytes = checkedNativeFloatBufferSize(shape.numel());
         HostAccessibleStorage bufferOut = allocateHostStorage(sizeBytes);
-
-        int n = 1;
-        for (long s : normalizedShape) {
-            n *= s;
-        }
-        int rows = (int) (shape.numel() / n);
-        final int normalizedWidth = n;
-        final int rowCount = rows;
+        final int rowCount = dimensions[0];
+        final int normalizedWidth = dimensions[1];
 
         return dispatchOutputObserved("layerNorm",
                 bufferOut,
@@ -922,18 +1036,20 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor rmsNorm(Tensor input, Tensor weight, float eps) {
-        if (!isNative || input.dtype() != DType.F32)
+        Objects.requireNonNull(input, "input");
+        Objects.requireNonNull(weight, "weight");
+        validateNativeNormEpsilon(eps);
+        Shape shape = input.shape();
+        int[] dimensions = checkedRmsNormDimensions(shape, weight.shape());
+        validateNativeNormParameter(weight, dimensions[1], "weight");
+        TensorLayout inputLayout = input.layout();
+        if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0
+                || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0)
             return fallback("rmsNorm", () -> wrap(cpuFallback.rmsNorm(input, weight, eps)));
 
-        Shape shape = input.shape();
-        int n = (int) shape.dim(shape.rank() - 1);
-        int rows = 1;
-        for (int i = 0; i < shape.rank() - 1; i++) {
-            rows *= shape.dim(i);
-        }
-        final int normalizedWidth = n;
-        final int rowCount = rows;
-        HostAccessibleStorage bufferOut = allocateHostStorage((long) rowCount * normalizedWidth * 4);
+        final int rowCount = dimensions[0];
+        final int normalizedWidth = dimensions[1];
+        HostAccessibleStorage bufferOut = allocateHostStorage(checkedNativeFloatBufferSize(shape.numel()));
         return dispatchOutputObserved("rmsNorm",
                 bufferOut,
                 () -> rowCount == 1

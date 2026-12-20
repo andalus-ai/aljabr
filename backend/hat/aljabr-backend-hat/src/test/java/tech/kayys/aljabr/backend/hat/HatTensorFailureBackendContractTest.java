@@ -4,7 +4,10 @@ import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.backend.testkit.TensorFailureBackendContract;
 
-/** Verifies invalid tensor inputs are rejected by HAT and its CPU delegates. */
+/**
+ * Applies shared invalid-input semantics to HAT operations that delegate
+ * validation and execution to the CPU fallback.
+ */
 class HatTensorFailureBackendContractTest {
 
     @Test

@@ -46,6 +46,25 @@ class CpuIndexSelectTest {
     }
 
     @Test
+    void selectsFromNonZeroOffsetStridedInputInLogicalOrder() {
+        CpuBuffer inputStorage = new CpuBuffer(8L * Float.BYTES);
+        MemorySegment segment = inputStorage.segment();
+        float[] values = {99f, 1f, 2f, 3f, 99f, 4f, 5f, 6f};
+        for (int i = 0; i < values.length; i++) {
+            segment.set(ValueLayout.JAVA_FLOAT, (long) i * Float.BYTES, values[i]);
+        }
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = new DefaultTensor(
+                        new Shape(2, 3), DType.F32, DeviceType.CPU, inputStorage, backend,
+                        new TensorLayout(new Shape(2, 3), new long[] {4, 1}, 1));
+                Tensor indices = TensorFactory.of(new int[] {1, 0}, backend, 2);
+                Tensor selected = input.indexSelect(0, indices)) {
+            assertArrayEquals(new long[] {2, 3}, selected.shape().dims());
+            assertArrayEquals(new float[] {4, 5, 6, 1, 2, 3}, selected.toFloatArray());
+        }
+    }
+
+    @Test
     void readsNonContiguousOffsetIndexVectorWhenSelectingFromStridedInput() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4, 5, 6}, backend, 2, 3);

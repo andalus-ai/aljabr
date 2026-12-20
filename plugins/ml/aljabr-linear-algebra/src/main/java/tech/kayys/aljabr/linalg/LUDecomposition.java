@@ -693,8 +693,8 @@ public final class LUDecomposition {
      * factorization and returns diagnostics in matching column order.
      *
      * <p>Each column is an independent system with the same coefficient
-     * matrix. The returned list is immutable; an empty right-hand-side matrix
-     * produces an empty list.</p>
+     * matrix. The returned list is immutable and contains one outcome for
+     * every column in the supplied matrix.</p>
      *
      * @param rightHandSides matrix whose columns are right-hand-side vectors
      * @param maxIterations maximum correction attempts for each column

@@ -146,13 +146,13 @@ public final class Qwen3OmniMoeTalkerDecoderLayer extends NNModule {
              Tensor query = queryProjection.forward(normalized);
              Tensor key = keyProjection.forward(normalized);
              Tensor value = valueProjection.forward(normalized);
-             Tensor queryHeads = query.reshape(new long[]{1, tokens, queryHeads, headDimension}).transpose(1, 2);
-             Tensor keyHeads = key.reshape(new long[]{1, tokens, keyValueHeads, headDimension}).transpose(1, 2);
-             Tensor valueHeads = value.reshape(new long[]{1, tokens, keyValueHeads, headDimension}).transpose(1, 2);
-             Tensor normalizedQuery = queryNorm.forward(queryHeads);
-             Tensor normalizedKey = keyNorm.forward(keyHeads);
+             Tensor queryHeadTensor = query.reshape(new long[]{1, tokens, this.queryHeads, headDimension}).transpose(1, 2);
+             Tensor keyHeadTensor = key.reshape(new long[]{1, tokens, keyValueHeads, headDimension}).transpose(1, 2);
+             Tensor valueHeadTensor = value.reshape(new long[]{1, tokens, keyValueHeads, headDimension}).transpose(1, 2);
+             Tensor normalizedQuery = queryNorm.forward(queryHeadTensor);
+             Tensor normalizedKey = keyNorm.forward(keyHeadTensor);
              Tensor attended = attention.forward(
-                     normalizedQuery, normalizedKey, valueHeads, null, true,
+                     normalizedQuery, normalizedKey, valueHeadTensor, null, true,
                      rotaryEmbedding, positionIds);
              Tensor mergedHeads = attended.transpose(1, 2);
              Tensor merged = mergedHeads.reshape(new long[]{tokens, queryWidth});
