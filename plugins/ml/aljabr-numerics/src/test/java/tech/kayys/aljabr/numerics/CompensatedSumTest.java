@@ -33,4 +33,24 @@ class CompensatedSumTest {
         assertThrows(IllegalArgumentException.class, () -> sum.add(Double.NaN));
         assertThrows(IllegalArgumentException.class, () -> sum.addProduct(Double.MAX_VALUE, 2.0));
     }
+
+    @Test
+    void rejectsOverflowingAdditionWithoutCorruptingAccumulator() {
+        CompensatedSum sum = new CompensatedSum();
+        sum.add(Double.MAX_VALUE);
+
+        assertThrows(IllegalArgumentException.class, () -> sum.add(Double.MAX_VALUE));
+        sum.add(-Double.MAX_VALUE);
+
+        assertEquals(0.0, sum.value());
+    }
+
+    @Test
+    void rejectsUnrepresentableFinalValue() {
+        CompensatedSum sum = new CompensatedSum();
+        sum.add(Double.MAX_VALUE);
+        sum.add(-Double.MIN_VALUE);
+
+        assertEquals(Double.MAX_VALUE, sum.value());
+    }
 }
