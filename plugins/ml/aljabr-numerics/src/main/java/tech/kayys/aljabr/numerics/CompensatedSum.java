@@ -8,7 +8,8 @@ package tech.kayys.aljabr.numerics;
  * rounding residual of each finite product using {@link Math#fma(double, double, double)}.</p>
  *
  * <p>This accumulator improves rounding error; it does not extend the
- * representable range of {@code double}. A non-finite final result is rejected.</p>
+ * representable range of {@code double}. An addition whose intermediate
+ * state is not representable is rejected without changing the accumulator.</p>
  */
 public final class CompensatedSum {
     private double sum;
@@ -19,13 +20,23 @@ public final class CompensatedSum {
         if (!Double.isFinite(value)) {
             throw new IllegalArgumentException("summands must be finite");
         }
+
         double next = sum + value;
-        if (Math.abs(sum) >= Math.abs(value)) {
-            correction += (sum - next) + value;
-        } else {
-            correction += (value - next) + sum;
+        if (!Double.isFinite(next)) {
+            throw new IllegalArgumentException("intermediate sum is not representable in double precision");
         }
+
+        double adjustment = Math.abs(sum) >= Math.abs(value)
+                ? (sum - next) + value
+                : (value - next) + sum;
+        double nextCorrection = correction + adjustment;
+        if (!Double.isFinite(nextCorrection)) {
+            throw new IllegalArgumentException("compensation is not representable in double precision");
+        }
+
+        // Commit only after every intermediate has been validated.
         sum = next;
+        correction = nextCorrection;
     }
 
     /**
