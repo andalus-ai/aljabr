@@ -201,12 +201,12 @@ public final class CholeskyDecomposition {
         for (int i = 0; i < n; i++) {
             for (int j = 0; j < i; j++) x[i] = Math.fma(-lower.get(i, j), x[j], x[i]);
             x[i] /= lower.get(i, i);
-            requireFinite(x[i], "Cholesky backward solve at index " + i);
             requireFinite(x[i], "Cholesky forward solve at index " + i);
         }
         for (int i = n - 1; i >= 0; i--) {
             for (int j = i + 1; j < n; j++) x[i] = Math.fma(-lower.get(j, i), x[j], x[i]);
             x[i] /= lower.get(i, i);
+            requireFinite(x[i], "Cholesky backward solve at index " + i);
         }
         return Vector.of(x);
     }
