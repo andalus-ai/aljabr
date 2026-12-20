@@ -35,7 +35,7 @@ int aljabr_metal_where_f32(void *out, const void *condition,
                            uint64_t selectedBytes, uint64_t otherwiseBytes,
                            int rank, int N) {
   AljabrMetalPipelines *pipelines = aljabr_metal_pipelines();
-  if (!g_initialized || N <= 0 || rank <= 0 || rank > 16 ||
+  if (!g_initialized || N <= 0 || rank < 0 || rank > 16 ||
       !g_elementwise_enabled || pipelines->where_f32 == nil || metadata == NULL) {
     return -1;
   }
