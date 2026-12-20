@@ -24,6 +24,26 @@ Keep these boundaries explicit:
 
 Do not turn Aljabr into a mandatory all-in-one runtime. Keep the foundational core small; domain modules independently consumable; execution providers optional; and convenience bundles opt-in. A statistics-only application must not require deep-learning, GPU, native, distributed, CDI, or serving infrastructure.
 
+## Extension and adapter model
+
+Aljabr recognizes only two first-class categories for optional ecosystem capabilities:
+
+- **Extension:** adds reusable computational capability on top of Aljabr's public APIs and supported contracts.
+- **Adapter:** connects Aljabr to an external library, runtime, format, storage system, or data representation.
+
+Do not introduce a separate first-class plugin architecture. The word "plugin" may remain in legacy package, artifact, or migration names while those implementations are being ported; it does not authorize a new universal plugin registry, lifecycle, marketplace, dependency-injection framework, or plugin-specific public API.
+
+Backend providers are implementations of Aljabr's provider/backend contracts. They are not a third extension category. A backend implementation may be distributed as an optional extension. Use Java `ServiceLoader` or explicit registration only where provider discovery is useful; discovery is an implementation mechanism, not a separate product concept.
+
+Placement rules:
+- Keep broadly reusable mathematical, numerical, tensor, memory, and execution semantics in the canonical Aljabr foundation.
+- Keep optional but reusable computational capabilities as extensions. Small cohesive capabilities may remain modules in this repository; use a separate repository only when independent lifecycle, ownership, dependency, or specialization justifies it.
+- Use adapters for boundary translation and interoperability. Adapters must not establish competing tensor, dtype, shape, memory-ownership, or execution semantics.
+- Keep domain-specific workflows, model-specific specializations, and application capabilities outside the foundational repository unless they are broadly reusable primitives.
+- Do not split a module or repository merely because it can be split. Prefer cohesive ownership and a unified release/BOM experience over excessive fragmentation.
+
+Every extension and adapter must consume documented public APIs or supported SPIs. Internal implementation classes are not extension contracts. The Aljabr BOM aligns versions but must not pull optional capabilities transitively. Minimal consumers must remain able to select only the modules they need.
+
 ## Architecture and dependency principles
 
 - Keep one stable public Aljabr API independent of implementation libraries and execution providers.
@@ -40,7 +60,7 @@ Do not turn Aljabr into a mandatory all-in-one runtime. Keep the foundational co
 - Preserve modular Gradle consumption. A BOM aligns versions; it must not pull every module transitively. Curated bundles/starters are optional convenience layers.
 - Avoid circular dependencies. Domain APIs depend on stable lower-level contracts; provider implementations depend on the relevant SPI and API, never the reverse.
 - Introduce domain-specific SPIs only when the corresponding capability contract is sufficiently understood. Do not create speculative SPI modules for every future domain.
-- Prefer Java `ServiceLoader` and explicit registration for provider discovery. Avoid mandatory heavyweight plugin frameworks, automatic executable-plugin downloads, and reflection-heavy discovery in minimal deployments.
+- Prefer Java `ServiceLoader` and explicit registration for provider discovery. Avoid mandatory heavyweight plugin frameworks, automatic executable-extension downloads, and reflection-heavy discovery in minimal deployments.
 - External providers must be publishable and usable from repositories outside Aljabr through documented, versioned Aljabr APIs/SPIs.
 - Do not assume an external provider is trusted. Define clear ownership and cleanup for resources, classloaders, initialization failures, and shutdown. Use process isolation for untrusted or operationally isolated providers where appropriate; do not claim in-process plugin loading is a security sandbox.
 - Keep provider selection explainable. Never silently violate requested precision, determinism, device, compatibility, or resource constraints during fallback.
@@ -70,7 +90,7 @@ Treat this roadmap as the shared architectural direction. It is a sequence of de
 - Maintain `docs/architecture/SDK_VISION_ALIGNMENT_AUDIT.md` as the current targeted audit of SDK vision alignment, evidence-backed gaps and the next lifecycle/ownership conformance increment. Refresh it when module paths, public contracts or build inclusion materially change.
 
 - Inventory actual Gradle projects/modules, source sets, public APIs, implementations, tests, dependencies, and build conventions.
-- Map existing tensors, arrays, operators, numerical kernels, model abstractions, execution backends, provider/plugin mechanisms, and native integrations.
+- Map existing tensors, arrays, operators, numerical kernels, model abstractions, execution backends, provider and legacy-plugin mechanisms, and native integrations.
 - Identify duplicate abstractions, circular dependencies, API leaks, compatibility constraints, incomplete implementations, and missing tests.
 - Produce an evidence-based module map, dependency graph, gap analysis, and prioritized migration backlog.
 - Inspect the repository before adopting proposed module names or creating new module boundaries. Architecture sketches are targets, not evidence that a module already exists or is needed.
