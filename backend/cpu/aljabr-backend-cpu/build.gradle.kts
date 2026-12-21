@@ -35,7 +35,12 @@ tasks.register<JavaExec>("jmh") {
     dependsOn(jmh.classesTaskName)
     classpath = jmh.runtimeClasspath
     mainClass.set("org.openjdk.jmh.Main")
-    args("-f", "2", "-wi", "5", "-i", "8", "-w", "1s", "-r", "1s")
+    val configuredArgs = providers.gradleProperty("jmhArgs").orNull
+    if (configuredArgs.isNullOrBlank()) {
+        args("-f", "2", "-wi", "5", "-i", "8", "-w", "1s", "-r", "1s")
+    } else {
+        args(configuredArgs.trim().split(Regex("\\s+")).filter(String::isNotBlank))
+    }
 }
 
 tasks.named("check") {
