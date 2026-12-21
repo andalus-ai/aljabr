@@ -120,7 +120,7 @@ final class CpuAttentionExecution {
      * infinity (masked key), but not NaN or positive infinity. Causal queries
      * use bottom-right alignment when query and key lengths differ.
      */
-        public Tensor attentionGqa(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
+    public Tensor attentionGqa(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
         if (Q == null || K == null || V == null) {
             throw new IllegalArgumentException("attention Q, K, and V must not be null");
         }
@@ -160,7 +160,7 @@ final class CpuAttentionExecution {
                 || (additiveMask.shape().rank() == 3
                     && (additiveMask.shape().dim(0) != batch
                         || additiveMask.shape().dim(1) != queryLength
-                        || additiveMask.shape().dim(2) != keyLength))) {
+                        || additiveMask.shape().dim(2) != keyLength)))) {
             throw new IllegalArgumentException(
                     "GQA additive attention mask must be F32 [queryLength, keyLength] "
                             + "or [batch, queryLength, keyLength] on this backend");
