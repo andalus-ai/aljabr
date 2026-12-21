@@ -1,0 +1,76 @@
+name: SVD JMH Profile Matrix
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/svd-jmh-profile-matrix.yml'
+      - 'scripts/perf/profile-svd.sh'
+  workflow_dispatch:
+    inputs:
+      dimension:
+        description: 'SVD benchmark dimension'
+        required: true
+        type: choice
+        options:
+          - '64'
+          - '256'
+        default: '256'
+      profile_gc:
+        description: 'Enable JMH GC profiler for allocation and collection metrics'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  svd-profile:
+    name: SVD JMH profiles (Java 25)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DIMENSION: ${{ inputs.dimension }}
+      PROFILE_GC: ${{ inputs.profile_gc }}
+
+    steps:
+      - name: Checkout aljabr
+        uses: actions/checkout@v4
+
+      - name: Setup Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      - name: Run tall and wide SVD profiles
+        shell: bash
+        env:
+          GRADLE_OPTS: -Xmx3G
+        run: |
+          set -euo pipefail
+          report_dir=plugins/ml/aljabr-linear-algebra/build/reports/jmh/svd
+          DIMENSION="$DIMENSION" PROFILE_GC="$PROFILE_GC" OUT_DIR="$report_dir" \
+            ./scripts/perf/profile-svd.sh
+
+      - name: Record environment metadata
+        shell: bash
+        run: |
+          {
+            echo "Commit: $GITHUB_SHA"
+            echo "Dimension: $DIMENSION"
+            echo "GC profiler enabled: $PROFILE_GC"
+            echo "Java:"
+            java -version 2>&1
+            echo "OS:"
+            uname -a
+          } > plugins/ml/aljabr-linear-algebra/build/reports/jmh/svd/metadata.txt
+
+      - name: Upload SVD JMH results
+        uses: actions/upload-artifact@v4
+        with:
+          name: svd-jmh-profile-matrix
+          path: plugins/ml/aljabr-linear-algebra/build/reports/jmh/svd/
+          if-no-files-found: error
+          retention-days: 30
