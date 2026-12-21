@@ -63,6 +63,28 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void decimalGroupedAggregationsPreserveExactSumsAndQuantiles() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "b", "b"),
+                Series.of("amount", new java.math.BigDecimal("0.1"),
+                        new java.math.BigDecimal("0.2"),
+                        new java.math.BigDecimal("9007199254740993.00"),
+                        new java.math.BigDecimal("9007199254740995.00")));
+        var grouped = frame.groupBy("group");
+        DataFrame sums = grouped.sum("amount");
+        assertEquals(new java.math.BigDecimal("0.3"), sums.row(0).get("amount_sum"));
+        assertEquals(new java.math.BigDecimal("18014398509481988.00"), sums.row(1).get("amount_sum"));
+
+        DataFrame aggregate = grouped.aggregate(Aggregation.sum("amount"),
+                Aggregation.mean("amount"), Aggregation.median("amount"));
+        assertEquals(new java.math.BigDecimal("0.3"), aggregate.row(0).get("amount_sum"));
+        assertEquals(0.15, aggregate.row(0).get("amount_mean"), 1e-15);
+        assertEquals(new java.math.BigDecimal("0.15"), aggregate.row(0).get("amount_median"));
+        assertEquals(new java.math.BigDecimal("9007199254740994.000"),
+                aggregate.row(1).get("amount_median"));
+    }
+
+    @Test
     void computesGroupedQuantilesAndUsesFloat64WhenAnyGroupInterpolates() {
         DataFrame frame = DataFrame.of(
                 Series.of("group", "a", "a", "a", "b", "b"),
