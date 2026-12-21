@@ -313,8 +313,7 @@ public final class GroupedDataFrame {
         for (int aggregation = 0; aggregation < aggregationCount; aggregation++) {
             Aggregation descriptor = requested[aggregation];
             if ((descriptor.kind() == Aggregation.Kind.SUM
-                    && (inputs[aggregation].dataType() == DataType.FLOAT64
-                        || inputs[aggregation].dataType() == DataType.DECIMAL))
+                    && inputs[aggregation].dataType() == DataType.FLOAT64)
                     || descriptor.kind() == Aggregation.Kind.MEAN) {
                 for (int group = 0; group < groupCount; group++)
                     floatingSums[aggregation][group] = new CompensatedSum();
