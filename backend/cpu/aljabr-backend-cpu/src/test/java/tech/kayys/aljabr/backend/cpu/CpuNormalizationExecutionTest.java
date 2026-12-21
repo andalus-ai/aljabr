@@ -41,6 +41,24 @@ class CpuNormalizationExecutionTest {
     }
 
     @Test
+    void batchNormUsesCenteredVarianceForLargeOffsets() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {
+                        1_000_000_000f, 1_000_000_064f, 1_000_000_128f, 1_000_000_192f
+                }, backend, 4, 1);
+                Tensor runningMean = TensorFactory.of(new float[] {0f}, backend, 1);
+                Tensor runningVar = TensorFactory.of(new float[] {1f}, backend, 1);
+                Tensor output = backend.batchNorm(input, null, null, runningMean, runningVar,
+                        true, 1f, 0f)) {
+            assertArrayEquals(new float[] {
+                    -1.3416408f, -0.4472136f, 0.4472136f, 1.3416408f
+            }, output.toFloatArray(), 1.0e-5f);
+            assertArrayEquals(new float[] {1_000_000_096f}, runningMean.toFloatArray(), 0f);
+            assertArrayEquals(new float[] {6_826.6665f}, runningVar.toFloatArray(), 1.0e-3f);
+        }
+    }
+
+    @Test
     void batchNormUpdatesRunningStatisticsDuringTraining() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 2, 2);
