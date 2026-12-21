@@ -130,6 +130,27 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void decimalGroupedResultsPromoteExactGroupsAndRemainOperational() {
+        long lower = 9_223_372_036_854_775_000L;
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "interpolated", "interpolated", "exact"),
+                Series.of("value", lower, lower + 2L, lower + 20L));
+
+        DataFrame result = frame.groupBy("group").median("value");
+        assertEquals(DataType.DECIMAL, result.column("value_median").dataType());
+        assertEquals(new java.math.BigDecimal("9223372036854775001.0"),
+                result.row(0).get("value_median"));
+        assertEquals(java.math.BigDecimal.valueOf(lower + 20L), result.row(1).get("value_median"));
+
+        DataFrame sorted = result.sortBy("value_median", false);
+        assertEquals(java.math.BigDecimal.valueOf(lower + 20L), sorted.row(0).get("value_median"));
+
+        DataFrame combined = DataFrame.concat(result, result);
+        assertEquals(DataType.DECIMAL, combined.column("value_median").dataType());
+        assertEquals(result.row(0).get("value_median"), combined.row(0).get("value_median"));
+    }
+
+    @Test
     void groupedQuantileExcludesNullsAndKeepsAllNullGroupsNull() {
         BitSet nulls = new BitSet();
         nulls.set(1);
