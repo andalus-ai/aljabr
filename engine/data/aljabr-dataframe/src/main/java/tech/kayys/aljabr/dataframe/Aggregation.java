@@ -40,12 +40,12 @@ public final class Aggregation {
         return new Aggregation(Kind.COUNT, column, Double.NaN);
     }
 
-    /** Sums an INT64 or FLOAT64 column. The result column is {@code <column>_sum}. */
+    /** Sums an INT64, FLOAT64, or DECIMAL column. The result column is {@code <column>_sum}. */
     public static Aggregation sum(String column) {
         return new Aggregation(Kind.SUM, column, Double.NaN);
     }
 
-    /** Computes a FLOAT64 arithmetic mean. The result column is {@code <column>_mean}. */
+    /** Computes a FLOAT64 arithmetic mean for INT64, FLOAT64, or DECIMAL input. The result column is {@code <column>_mean}. */
     public static Aggregation mean(String column) {
         return new Aggregation(Kind.MEAN, column, Double.NaN);
     }

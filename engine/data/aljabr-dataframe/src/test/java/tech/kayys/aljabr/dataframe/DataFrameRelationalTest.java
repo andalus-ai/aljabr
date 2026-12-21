@@ -156,4 +156,21 @@ class DataFrameRelationalTest {
         assertEquals("second", result.row(1).get("left_value"));
     }
 
+
+    @Test
+    void decimalJoinKeysMatchAcrossDifferentScales() {
+        DataFrame left = DataFrame.of(
+                Series.of("amount", new java.math.BigDecimal("1.0")),
+                Series.of("left_value", "left"));
+        DataFrame right = DataFrame.of(
+                Series.of("amount", new java.math.BigDecimal("1.00")),
+                Series.of("right_value", "right"));
+
+        DataFrame joined = left.join(right, JoinType.INNER, "amount");
+
+        assertEquals(1, joined.rowCount());
+        assertEquals("left", joined.row(0).get("left_value"));
+        assertEquals("right", joined.row(0).get("right_value"));
+    }
+
 }

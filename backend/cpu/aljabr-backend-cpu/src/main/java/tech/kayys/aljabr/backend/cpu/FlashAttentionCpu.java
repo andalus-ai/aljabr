@@ -181,15 +181,17 @@ public final class FlashAttentionCpu {
                     }
                     if (score == Float.NEGATIVE_INFINITY) continue;
                     if (score == Float.POSITIVE_INFINITY) {
+                        if (m_i != Float.POSITIVE_INFINITY) {
+                            // Discard finite-score contributions. The denominator
+                            // must count only positive-infinity positions from here.
+                            java.util.Arrays.fill(acc, 0f);
+                            l_i = 0f;
+                            m_i = Float.POSITIVE_INFINITY;
+                        }
                         float nextDenominator = l_i + 1f;
                         float alpha = l_i / nextDenominator;
                         float beta = 1f / nextDenominator;
-                        if (m_i != Float.POSITIVE_INFINITY) {
-                            java.util.Arrays.fill(acc, 0f);
-                            alpha = 0f;
-                        }
                         updateAccumulator(acc, V, j, dim, alpha, beta);
-                        m_i = Float.POSITIVE_INFINITY;
                         l_i = nextDenominator;
                         continue;
                     }

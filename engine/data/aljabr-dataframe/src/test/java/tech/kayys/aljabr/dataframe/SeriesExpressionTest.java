@@ -15,6 +15,20 @@ class SeriesExpressionTest {
         Series quotient=left.divide(right);
         assertEquals(DataType.FLOAT64,quotient.dataType()); assertEquals(2.0,(double)quotient.get(0),0.0); assertNull(quotient.get(1));
     }
+    @Test void decimalArithmeticIsExactAndDivisionReturnsFloat64() {
+        Series left = Series.of("left", new java.math.BigDecimal("0.1"),
+                new java.math.BigDecimal("9007199254740993"));
+        Series right = Series.of("right", new java.math.BigDecimal("0.2"),
+                new java.math.BigDecimal("7"));
+        Series sum = left.add(right);
+        assertEquals(DataType.DECIMAL, sum.dataType());
+        assertEquals(new java.math.BigDecimal("0.3"), sum.get(0));
+        assertEquals(new java.math.BigDecimal("9007199254741000"), sum.get(1));
+        assertEquals(new java.math.BigDecimal("0.02"), left.multiply(right).get(0));
+        assertEquals(DataType.FLOAT64, left.divide(right).dataType());
+        assertEquals(0.5, ((Number) left.divide(right).get(0)).doubleValue(), 0.0);
+    }
+
     @Test void int64ArithmeticChecksOverflow() {
         assertThrows(ArithmeticException.class,()->Series.of("a",Long.MAX_VALUE).add(Series.of("b",1L)));
     }
@@ -30,6 +44,41 @@ class SeriesExpressionTest {
         assertThrows(IllegalArgumentException.class,()->a.add(Series.of("x",1L,2L,3L)));
         assertThrows(IllegalArgumentException.class,()->a.add(Series.of("short",1.0)));
     }
+    @Test void booleanLogicalKernelsCoverEveryThreeValuedCombination() {
+        Boolean[] states = {Boolean.FALSE, Boolean.TRUE, null};
+        for (Boolean leftValue : states) {
+            for (Boolean rightValue : states) {
+                BooleanColumn left = BooleanColumn.nullable(new Boolean[]{leftValue});
+                BooleanColumn right = BooleanColumn.nullable(new Boolean[]{rightValue});
+                Boolean expectedAnd = Boolean.FALSE.equals(leftValue) || Boolean.FALSE.equals(rightValue)
+                        ? false
+                        : leftValue != null && rightValue != null ? true : null;
+                Boolean expectedOr = Boolean.TRUE.equals(leftValue) || Boolean.TRUE.equals(rightValue)
+                        ? true
+                        : leftValue != null && rightValue != null ? false : null;
+                assertEquals(expectedAnd, left.and(right).getObject(0));
+                assertEquals(expectedOr, left.or(right).getObject(0));
+            }
+        }
+    }
+
+    @Test void comparisonKernelsPreserveExactTypesAndNulls() {
+        Series left = Series.of("left", Long.MIN_VALUE, 9_007_199_254_740_993L, Long.MAX_VALUE);
+        Series right = Series.of("right", Long.MIN_VALUE + 1, 9_007_199_254_740_992L, Long.MAX_VALUE);
+        BooleanColumn result = left.greaterThan(right);
+        assertEquals(false, result.getObject(0));
+        assertEquals(true, result.getObject(1));
+        assertEquals(false, result.getObject(2));
+
+        BitSet nulls = new BitSet();
+        nulls.set(1);
+        Series nullable = new Series("nullable", LongColumn.nullable(new long[]{1, 0, 3}, nulls));
+        BooleanColumn nullableResult = nullable.lessThan(Series.of("bound", 2L, 2L, 2L));
+        assertEquals(true, nullableResult.getObject(0));
+        assertNull(nullableResult.getObject(1));
+        assertFalse((Boolean) nullableResult.getObject(2));
+    }
+
     @Test void booleanExpressionsFollowThreeValuedLogic() {
         BooleanColumn a=BooleanColumn.nullable(new Boolean[]{true,false,null,null});
         BooleanColumn b=BooleanColumn.nullable(new Boolean[]{null,null,false,true});
@@ -37,5 +86,21 @@ class SeriesExpressionTest {
         assertNull(and.getObject(0)); assertEquals(false,and.getObject(1)); assertEquals(false,and.getObject(2)); assertNull(and.getObject(3));
         assertEquals(true,or.getObject(0)); assertNull(or.getObject(1)); assertNull(or.getObject(2)); assertEquals(true,or.getObject(3));
         assertEquals(false,a.not().getObject(0)); assertNull(a.not().getObject(2));
+    }
+
+    @Test void decimalComparisonsUseNumericEqualityAcrossScales() {
+        Series left = Series.of("left",
+                new java.math.BigDecimal("1.0"),
+                new java.math.BigDecimal("2.00"),
+                new java.math.BigDecimal("3.0"));
+        Series right = Series.of("right",
+                new java.math.BigDecimal("1.00"),
+                new java.math.BigDecimal("1.0"),
+                new java.math.BigDecimal("4.00"));
+
+        assertEquals(true, left.equalTo(right).getObject(0));
+        assertEquals(false, left.equalTo(right).getObject(1));
+        assertEquals(true, left.lessThan(right).getObject(2));
+        assertEquals(false, left.greaterThan(right).getObject(0));
     }
 }

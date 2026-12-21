@@ -19,6 +19,23 @@ class DataFrameNullHandlingTest {
     }
 
     @Test
+    void booleanMasksAndTransformationsStayBitPacked() {
+        BooleanColumn source = BooleanColumn.nullable(new Boolean[]{true, false, null, true});
+        BooleanColumn inverted = source.not();
+        assertTrue(inverted.getBoolean(0) == false);
+        assertTrue(inverted.getBoolean(1));
+        assertTrue(inverted.isNull(2));
+        assertFalse(inverted.getBoolean(3));
+
+        DataFrame frame = DataFrame.of(new Series("flag", source));
+        DataFrame selected = frame.filter(frame.isNotNull("flag"));
+        assertEquals(3, selected.rowCount());
+        assertEquals(BooleanColumn.class, selected.column("flag").values().getClass());
+        assertEquals(BooleanColumn.class,
+                DataFrame.concat(frame, frame).column("flag").values().getClass());
+    }
+
+    @Test
     void dropNullsDefaultsToAllColumnsAndSupportsSubset() {
         DataFrame frame = DataFrame.of(
                 Series.of("id", 1L, 2L, 3L),
@@ -74,4 +91,18 @@ class DataFrameNullHandlingTest {
         assertThrows(IllegalArgumentException.class, () -> frame.dropNulls("id", "id"));
         assertEquals(0, DataFrame.of(Series.of("id", new long[0])).dropNulls().rowCount());
     }
+
+    @Test
+    void decimalReplacementUsesNumericEqualityAcrossScales() {
+        DataFrame frame = DataFrame.of(Series.of("amount",
+                new java.math.BigDecimal("1.00"),
+                new java.math.BigDecimal("2.0")));
+
+        DataFrame replaced = frame.replace("amount",
+                new java.math.BigDecimal("1.0"), new java.math.BigDecimal("9.0"));
+
+        assertEquals(new java.math.BigDecimal("9.0"), replaced.row(0).get("amount"));
+        assertEquals(new java.math.BigDecimal("2.0"), replaced.row(1).get("amount"));
+    }
+
 }

@@ -10,7 +10,7 @@ final class RowKey {
 
     static List<Object> of(DataFrame frame, String[] columns, int row) {
         List<Object> values = new ArrayList<>(columns.length);
-        for (String column : columns) values.add(frame.column(column).get(row));
+        for (String column : columns) values.add(ValueSemantics.keyValue(frame.column(column).get(row)));
         return Collections.unmodifiableList(values);
     }
 }

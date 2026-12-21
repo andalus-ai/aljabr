@@ -1,30 +1,23 @@
 package tech.kayys.aljabr.backend.cpu;
 
 import java.lang.foreign.MemorySegment;
-import java.util.Objects;
 
 /**
- * Compatibility entry point for the original single-head CPU flash-attention API.
+ * Compatibility entry point for the original rank-2 CPU attention API.
  *
- * <p>Execution is delegated to {@link FlashAttentionCpu}, keeping validation,
- * online-softmax edge-case handling, worker failure propagation, and segment
- * lifetime behavior in one implementation.</p>
+ * <p>Execution and numerical edge-case semantics are owned by
+ * {@link FlashAttentionCpu}; this class remains only to preserve callers of
+ * the legacy signature.</p>
  */
 public final class FlashAttentionKernel {
 
+    /** Public no-argument constructor retained for source compatibility. */
     public FlashAttentionKernel() {
     }
 
     /**
-     * Computes unmasked single-head attention over contiguous F32 segments.
-     *
-     * <p>Each segment must contain at least {@code seqLen * headDim} floats.
-     * The segments must remain alive and accessible until this method returns.
-     * The compatibility API uses one worker; callers requiring explicit
-     * parallelism should use {@link FlashAttentionCpu#forwardSegments}.</p>
-     *
-     * @throws IllegalArgumentException for invalid dimensions or segment sizes
-     * @throws IllegalStateException if execution is interrupted or a worker fails
+     * Executes unmasked contiguous F32 attention using the canonical CPU path.
+     * The supplied segments must remain alive until this method returns.
      */
     public static void forward(
             MemorySegment Q,
@@ -33,16 +26,11 @@ public final class FlashAttentionKernel {
             MemorySegment O,
             int seqLen,
             int headDim) {
-        Objects.requireNonNull(Q, "Q");
-        Objects.requireNonNull(K, "K");
-        Objects.requireNonNull(V, "V");
-        Objects.requireNonNull(O, "O");
         try {
             FlashAttentionCpu.forwardSegments(Q, K, V, O, seqLen, headDim, 1);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException(
-                    "Interrupted while computing compatibility CPU flash attention", e);
+            throw new IllegalStateException("Interrupted while computing CPU flash attention", e);
         }
     }
 }

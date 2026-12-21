@@ -48,6 +48,16 @@ class DataFramePercentilesTest {
     }
 
     @Test
+    void computesPercentilesForDecimalColumns() {
+        DataFrame frame = DataFrame.of(Series.of("amount",
+                new java.math.BigDecimal("9007199254740993.00"),
+                new java.math.BigDecimal("9007199254740995.00")));
+        DataFramePercentiles result = frame.percentiles(0.0, 0.5, 1.0);
+        assertEquals(new java.math.BigDecimal("9007199254740994.000"),
+                result.quantile("amount", 0.5).orElseThrow());
+    }
+
+    @Test
     void excludesNullsAndRetainsEmptyAndAllNullColumns() {
         BitSet nulls = new BitSet();
         nulls.set(0, 2);
