@@ -37,16 +37,6 @@ final class ColumnOps {
                 }
                 yield DecimalColumn.nullable(values);
             }
-            case DECIMAL -> {
-                java.math.BigDecimal[] values = new java.math.BigDecimal[leftIndices.length];
-                for (int i = 0; i < leftIndices.length; i++) {
-                    Column source = leftIndices[i] >= 0 ? left : right;
-                    int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
-                    if (index >= 0 && !source.isNull(index))
-                        values[i] = (java.math.BigDecimal) source.getObject(index);
-                }
-                yield DecimalColumn.nullable(values);
-            }
             case BOOLEAN -> {
                 Boolean[] values = new Boolean[indices.length];
                 for (int i = 0; i < indices.length; i++) {
@@ -79,6 +69,16 @@ final class ColumnOps {
                     else values[i] = ((Number) source.getObject(index)).longValue();
                 }
                 yield LongColumn.nullable(values, nulls);
+            }
+            case DECIMAL -> {
+                java.math.BigDecimal[] values = new java.math.BigDecimal[leftIndices.length];
+                for (int i = 0; i < leftIndices.length; i++) {
+                    Column source = leftIndices[i] >= 0 ? left : right;
+                    int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
+                    if (index >= 0 && !source.isNull(index))
+                        values[i] = (java.math.BigDecimal) source.getObject(index);
+                }
+                yield DecimalColumn.nullable(values);
             }
             case FLOAT64 -> {
                 double[] values = new double[leftIndices.length];
