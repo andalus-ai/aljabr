@@ -130,4 +130,53 @@ class FlashAttentionCpuTest {
         }
     }
 
+    @Test
+    void rankTwoAttentionMatchesIndependentStableReferenceForEveryQuery() {
+        CpuBackend backend = new CpuBackend();
+        int sequence = 3;
+        int dimension = 2;
+        float[] queries = {0.7f, -0.3f, -0.2f, 0.9f, 0.4f, 0.5f};
+        float[] keys = {0.2f, 0.8f, -0.4f, 0.1f, 0.9f, -0.2f};
+        float[] values = {1f, 2f, 3f, -1f, -2f, 4f};
+        Tensor query = TensorFactory.of(queries, backend, sequence, dimension);
+        Tensor key = TensorFactory.of(keys, backend, sequence, dimension);
+        Tensor value = TensorFactory.of(values, backend, sequence, dimension);
+        Tensor output = null;
+        try {
+            output = FlashAttentionCpu.forward(query, key, value, 2);
+            float[] expected = new float[sequence * dimension];
+            for (int q = 0; q < sequence; q++) {
+                double max = Double.NEGATIVE_INFINITY;
+                double[] scores = new double[sequence];
+                for (int k = 0; k < sequence; k++) {
+                    double dot = 0d;
+                    for (int d = 0; d < dimension; d++) {
+                        dot += (double) queries[q * dimension + d] * keys[k * dimension + d];
+                    }
+                    scores[k] = dot / Math.sqrt(dimension);
+                    max = Math.max(max, scores[k]);
+                }
+                double denominator = 0d;
+                double[] weighted = new double[dimension];
+                for (int k = 0; k < sequence; k++) {
+                    double weight = Math.exp(scores[k] - max);
+                    denominator += weight;
+                    for (int d = 0; d < dimension; d++) {
+                        weighted[d] += weight * values[k * dimension + d];
+                    }
+                }
+                for (int d = 0; d < dimension; d++) {
+                    expected[q * dimension + d] = (float) (weighted[d] / denominator);
+                }
+            }
+            assertArrayEquals(expected, output.toFloatArray(), 1.0e-5f);
+        } finally {
+            if (output != null) output.release();
+            value.release();
+            key.release();
+            query.release();
+            backend.close();
+        }
+    }
+
 }
