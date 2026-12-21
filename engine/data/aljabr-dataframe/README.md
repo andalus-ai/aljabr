@@ -6,7 +6,7 @@ A dependency-light, immutable, in-memory columnar data API for scientific and ML
 
 - Ordered named columns and typed Series.
 - Primitive-backed FLOAT64 and INT64 columns, bit-packed BOOLEAN columns, and reference-backed DECIMAL and STRING columns.
-- Explicit null bitmaps for primitive columns; nullable strings use null references.
+- Explicit null bitmaps for primitive columns; nullable DECIMAL and STRING values use null references.
 - Construction, inspection, projection, column replacement/removal, row filtering, stable sorting, and slicing.
 - Defensive copies at public array boundaries; transformations produce independent column storage.
 - Null entries in boolean filter masks are treated as false.
@@ -83,7 +83,7 @@ var selected = frame.percentiles(new String[]{"latency_ms", "request_size"}, 0.5
 - Computes any caller-selected probability set using the same `Series.quantile()` implementation and interpolation convention. INT64 interpolation is represented by `BigDecimal`; exact observations remain `Long`.
 - The all-numeric overload preserves source column order and skips non-numeric columns; the selector overload preserves requested order and rejects non-numeric selections.
 - Probability and column order are retained in an immutable DataFramePercentiles result. Duplicate probabilities and duplicate selected columns are rejected.
-- Nulls are excluded; empty/all-null columns remain present with empty optional values. Exact INT64 observations remain Long, interpolated values are Double.
+- Nulls are excluded; empty/all-null columns remain present with empty optional values. Exact INT64 observations remain `Long`; interpolated INT64 values are `BigDecimal`, while FLOAT64 results remain `Double`.
 
 ## Grouping and aggregation
 
