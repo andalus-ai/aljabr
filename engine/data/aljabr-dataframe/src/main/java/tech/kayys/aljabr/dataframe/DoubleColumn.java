@@ -18,6 +18,7 @@ public final class DoubleColumn implements Column {
         for (int i=0;i<values.length;i++) { if (values[i]==null) nulls.set(i); else raw[i]=values[i]; }
         return new DoubleColumn(raw,nulls);
     }
+    double valueAt(int index) { return values[index]; }
     public double getDouble(int index) { check(index); if(nulls.get(index)) throw new IllegalStateException("Value at index "+index+" is null"); return values[index]; }
     public double[] toArray() { return values.clone(); }
     public BitSet nullBitmap() { return (BitSet)nulls.clone(); }

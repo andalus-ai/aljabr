@@ -19,6 +19,7 @@ public final class DecimalColumn implements Column {
         Objects.requireNonNull(values, "values");
         return new DecimalColumn(values);
     }
+    BigDecimal valueAt(int index) { return values[index]; }
     public BigDecimal getDecimal(int index) {
         BigDecimal value = values[check(index)];
         if (value == null) throw new IllegalStateException("Value at index " + index + " is null");
