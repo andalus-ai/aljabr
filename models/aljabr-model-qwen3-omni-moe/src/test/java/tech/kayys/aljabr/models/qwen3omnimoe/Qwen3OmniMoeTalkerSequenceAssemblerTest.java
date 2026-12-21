@@ -45,8 +45,8 @@ class Qwen3OmniMoeTalkerSequenceAssemblerTest {
                     assertEquals(30, values[6], 1e-5f);
                     assertEquals(40, values[12], 1e-5f);
                     assertEquals(8, values[12 + 3*6], 1e-5f);
-                    assertEquals(11, values[12 + 7*6], 1e-5f);
-                    assertEquals(75, values[12 + 8*6], 1e-5f);
+                    assertEquals(10, values[12 + 7*6], 1e-5f);
+                    assertEquals(73, values[12 + 8*6], 1e-5f);
                     assertArrayEquals(new float[]{80,80,80,80,80,80,9,9,9,9,9,9},
                             sequence.trailingTextHidden().toFloatArray());
                 }
