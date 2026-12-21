@@ -30,8 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      DIMENSION: ${{ inputs.dimension || '256' }}
-      PROFILE_GC: ${{ inputs.profile_gc || 'true' }}
+      DIMENSION: ${{ inputs.dimension }}
+      PROFILE_GC: ${{ inputs.profile_gc }}
 
     steps:
       - name: Checkout aljabr
