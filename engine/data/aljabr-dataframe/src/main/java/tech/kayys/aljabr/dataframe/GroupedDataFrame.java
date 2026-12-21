@@ -153,7 +153,7 @@ public final class GroupedDataFrame {
 
         List<java.util.Optional<Number>> results = new ArrayList<>(groups.size());
         boolean hasInterpolatedOrFloating = values.dataType() == DataType.FLOAT64;
-        boolean hasDecimal = false;
+        boolean hasDecimal = values.dataType() == DataType.DECIMAL;
         for (Group group : groups) {
             java.util.Optional<Number> value = values.take(group.selection()).quantile(probability);
             results.add(value);
@@ -219,7 +219,7 @@ public final class GroupedDataFrame {
         List<Series> output = groupedKeys();
         for (int percentile = 0; percentile < requested.length; percentile++) {
             boolean floating = values.dataType() == DataType.FLOAT64;
-            boolean decimal = false;
+            boolean decimal = values.dataType() == DataType.DECIMAL;
             for (List<java.util.Optional<Number>> groupResults : byGroup) {
                 java.util.Optional<Number> value = groupResults.get(percentile);
                 if (value.isPresent() && value.get() instanceof java.math.BigDecimal) decimal = true;
