@@ -118,6 +118,20 @@ public record SeriesStatistics(
                 Optional.of(minimum), Optional.of(maximum), population, sample);
     }
 
+    /** Population standard deviation, derived from the population variance. */
+    public OptionalDouble populationStandardDeviation() {
+        return populationVariance.isPresent()
+                ? OptionalDouble.of(Math.sqrt(populationVariance.getAsDouble()))
+                : OptionalDouble.empty();
+    }
+
+    /** Sample standard deviation, derived from the sample variance. */
+    public OptionalDouble sampleStandardDeviation() {
+        return sampleVariance.isPresent()
+                ? OptionalDouble.of(Math.sqrt(sampleVariance.getAsDouble()))
+                : OptionalDouble.empty();
+    }
+
     private static int compare(Object left, Object right, DataType type) {
         return switch (type) {
             case INT64 -> Long.compare((Long) left, (Long) right);
