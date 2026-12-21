@@ -19,6 +19,23 @@ class DataFrameNullHandlingTest {
     }
 
     @Test
+    void booleanMasksAndTransformationsStayBitPacked() {
+        BooleanColumn source = BooleanColumn.nullable(new Boolean[]{true, false, null, true});
+        BooleanColumn inverted = source.not();
+        assertTrue(inverted.getBoolean(0) == false);
+        assertTrue(inverted.getBoolean(1));
+        assertTrue(inverted.isNull(2));
+        assertFalse(inverted.getBoolean(3));
+
+        DataFrame frame = DataFrame.of(new Series("flag", source));
+        DataFrame selected = frame.filter(frame.isNotNull("flag"));
+        assertEquals(3, selected.rowCount());
+        assertEquals(BooleanColumn.class, selected.column("flag").values().getClass());
+        assertEquals(BooleanColumn.class,
+                DataFrame.concat(frame, frame).column("flag").values().getClass());
+    }
+
+    @Test
     void dropNullsDefaultsToAllColumnsAndSupportsSubset() {
         DataFrame frame = DataFrame.of(
                 Series.of("id", 1L, 2L, 3L),

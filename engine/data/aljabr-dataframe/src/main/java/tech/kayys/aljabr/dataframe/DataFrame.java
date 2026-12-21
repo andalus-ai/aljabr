@@ -314,17 +314,18 @@ public final class DataFrame {
     /** Returns a nullable BOOLEAN mask that is true where the selected column is null. */
     public BooleanColumn isNull(String name) {
         Series values = column(name);
-        Boolean[] mask = new Boolean[rowCount];
-        for (int row = 0; row < rowCount; row++) mask[row] = values.isNull(row);
-        return BooleanColumn.nullable(mask);
+        java.util.BitSet mask = new java.util.BitSet(rowCount);
+        for (int row = 0; row < rowCount; row++) if (values.isNull(row)) mask.set(row);
+        return BooleanColumn.fromBitmaps(mask, new java.util.BitSet(), rowCount);
     }
 
     /** Returns a nullable BOOLEAN mask that is true where the selected column is not null. */
     public BooleanColumn isNotNull(String name) {
         Series values = column(name);
-        Boolean[] mask = new Boolean[rowCount];
-        for (int row = 0; row < rowCount; row++) mask[row] = !values.isNull(row);
-        return BooleanColumn.nullable(mask);
+        java.util.BitSet mask = new java.util.BitSet(rowCount);
+        mask.set(0, rowCount);
+        for (int row = 0; row < rowCount; row++) if (values.isNull(row)) mask.clear(row);
+        return BooleanColumn.fromBitmaps(mask, new java.util.BitSet(), rowCount);
     }
 
     /**

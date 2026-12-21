@@ -38,12 +38,14 @@ final class ColumnOps {
                 yield DecimalColumn.nullable(values);
             }
             case BOOLEAN -> {
-                Boolean[] values = new Boolean[indices.length];
+                BitSet values = new BitSet(indices.length);
+                BitSet nulls = new BitSet(indices.length);
                 for (int i = 0; i < indices.length; i++) {
                     int index = indices[i];
-                    if (index >= 0 && !source.isNull(index)) values[i] = (Boolean) source.getObject(index);
+                    if (index < 0 || source.isNull(index)) nulls.set(i);
+                    else if ((Boolean) source.getObject(index)) values.set(i);
                 }
-                yield BooleanColumn.nullable(values);
+                yield BooleanColumn.fromBitmaps(values, nulls, indices.length);
             }
             case STRING -> {
                 String[] values = new String[indices.length];
@@ -92,13 +94,15 @@ final class ColumnOps {
                 yield DoubleColumn.nullable(values, nulls);
             }
             case BOOLEAN -> {
-                Boolean[] values = new Boolean[leftIndices.length];
+                BitSet values = new BitSet(leftIndices.length);
+                BitSet nulls = new BitSet(leftIndices.length);
                 for (int i = 0; i < leftIndices.length; i++) {
                     Column source = leftIndices[i] >= 0 ? left : right;
                     int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
-                    if (index >= 0 && !source.isNull(index)) values[i] = (Boolean) source.getObject(index);
+                    if (index < 0 || source.isNull(index)) nulls.set(i);
+                    else if ((Boolean) source.getObject(index)) values.set(i);
                 }
-                yield BooleanColumn.nullable(values);
+                yield BooleanColumn.fromBitmaps(values, nulls, leftIndices.length);
             }
             case STRING -> {
                 String[] values = new String[leftIndices.length];
@@ -226,12 +230,16 @@ final class ColumnOps {
                 yield DecimalColumn.nullable(values);
             }
             case BOOLEAN -> {
-                Boolean[] values = new Boolean[size];
+                BitSet values = new BitSet(size);
+                BitSet nulls = new BitSet(size);
                 int offset = 0;
-                for (Series item : series)
-                    for (int i = 0; i < item.size(); i++, offset++)
-                        if (!item.isNull(i)) values[offset] = (Boolean) item.get(i);
-                yield BooleanColumn.nullable(values);
+                for (Series item : series) {
+                    for (int i = 0; i < item.size(); i++, offset++) {
+                        if (item.isNull(i)) nulls.set(offset);
+                        else if ((Boolean) item.get(i)) values.set(offset);
+                    }
+                }
+                yield BooleanColumn.fromBitmaps(values, nulls, size);
             }
             case STRING -> {
                 String[] values = new String[size];
