@@ -121,8 +121,13 @@ public record Qwen3OmniMoeConfig(
             int vocabularySize,
             int maximumPositions,
             double rmsNormEpsilon,
-            double ropeTheta) {
+            double ropeTheta,
+            String hiddenAct) {
         public TextConfig {
+            requireText(hiddenAct, "hiddenAct");
+            if (!"silu".equals(hiddenAct)) {
+                throw new IllegalArgumentException("Unsupported Talker projection activation: " + hiddenAct);
+            }
             requirePositive(hiddenSize, intermediateSize, layers, attentionHeads,
                     keyValueHeads, headDimension, vocabularySize, maximumPositions);
             // Qwen3-Omni Talker uses a per-head projection dimension that
@@ -134,6 +139,17 @@ public record Qwen3OmniMoeConfig(
             if (!(rmsNormEpsilon > 0.0) || !(ropeTheta > 0.0)) {
                 throw new IllegalArgumentException("Normalization and RoPE parameters must be positive");
             }
+        }
+
+        /** Backward-compatible constructor for configurations using the Qwen3-Omni default activation. */
+        public TextConfig(
+                int hiddenSize, int intermediateSize, int moeIntermediateSize,
+                int sharedExpertIntermediateSize, int layers, int attentionHeads,
+                int keyValueHeads, int headDimension, int experts, int expertsPerToken,
+                int vocabularySize, int maximumPositions, double rmsNormEpsilon, double ropeTheta) {
+            this(hiddenSize, intermediateSize, moeIntermediateSize, sharedExpertIntermediateSize,
+                    layers, attentionHeads, keyValueHeads, headDimension, experts, expertsPerToken,
+                    vocabularySize, maximumPositions, rmsNormEpsilon, ropeTheta, "silu");
         }
     }
 
@@ -230,7 +246,8 @@ public record Qwen3OmniMoeConfig(
                 integer(map, "vocab_size"),
                 integer(map, "max_position_embeddings"),
                 decimal(map, "rms_norm_eps", 1.0e-6),
-                decimal(map, "rope_theta", 1_000_000.0));
+                decimal(map, "rope_theta", 1_000_000.0),
+                string(map, "hidden_act", "silu"));
     }
 
     private static AudioEncoderConfig audioEncoderConfig(Map<String, ?> map) {
@@ -294,6 +311,11 @@ public record Qwen3OmniMoeConfig(
             throw new IllegalArgumentException("Missing or invalid string config field: " + key);
         }
         return text;
+    }
+
+    private static String string(Map<String, ?> map, String key, String fallback) {
+        Object value = map.get(key);
+        return value == null ? fallback : string(map, key);
     }
 
     private static int integer(Map<String, ?> map, String key) {
