@@ -65,15 +65,27 @@ final class CpuReductionExecution {
         CpuTensorLayoutAccess.requireF32(a);
         MemorySegment source = CpuTensorStorageAccess.segment(a);
         TensorLayout layout = a.layout();
-        float total;
+        double total;
         if (layout.isContiguous() && layout.storageOffset() == 0) {
-            total = CpuOps.reduceSum(source, a.numel());
+            total = CpuOps.reduceSumDouble(source, a.numel());
         } else {
-            total = 0f;
+            total = 0d;
+            double compensation = 0d;
             long[] dimensions = a.shape().dims();
             for (long i = 0; i < a.numel(); i++) {
-                total += CpuTensorLayoutAccess.readLogical(source, dimensions, layout, i);
+                double value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, i);
+                if (!Double.isFinite(value) || !Double.isFinite(total)) {
+                    total += value;
+                    compensation = 0d;
+                    continue;
+                }
+                double next = total + value;
+                compensation += Math.abs(total) >= Math.abs(value)
+                        ? (total - next) + value
+                        : (value - next) + total;
+                total = next;
             }
+            total += compensation;
         }
         HostAccessibleStorage o = outputAllocator.apply(Float.BYTES);
         o.segment().set(ValueLayout.JAVA_FLOAT, 0, (float) (total / a.numel()));
