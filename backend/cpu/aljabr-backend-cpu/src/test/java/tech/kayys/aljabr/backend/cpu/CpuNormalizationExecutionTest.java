@@ -20,6 +20,19 @@ class CpuNormalizationExecutionTest {
     }
 
     @Test
+    void layerNormCentersLargeOffsetsBeforeNarrowingToFloat() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {
+                        1_000_000_000f, 1_000_000_064f, 1_000_000_128f, 1_000_000_192f
+                }, backend, 1, 4);
+                Tensor output = backend.layerNorm(input, new long[] {4}, null, null, 0f)) {
+            assertArrayEquals(new float[] {
+                    -1.3416408f, -0.4472136f, 0.4472136f, 1.3416408f
+            }, output.toFloatArray(), 1.0e-5f);
+        }
+    }
+
+    @Test
     void rmsNormScalesRowsByRootMeanSquare() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 2, 2);
