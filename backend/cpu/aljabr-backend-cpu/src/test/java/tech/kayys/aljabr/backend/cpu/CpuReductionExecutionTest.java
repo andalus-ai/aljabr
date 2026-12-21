@@ -239,4 +239,17 @@ class CpuReductionExecutionTest {
         }
     }
 
+
+    @Test
+    void axisSumAndMeanPreserveCancellationResidual() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(
+                        new float[] {1.0e20f, 1f, -1.0e20f}, backend, 1, 3);
+                Tensor sum = backend.sum(input, 1, false);
+                Tensor mean = backend.mean(input, 1, false)) {
+            assertArrayEquals(new float[] {1f}, sum.toFloatArray(), 0f);
+            assertEquals(1f / 3f, mean.toFloatArray()[0], 1.0e-7f);
+        }
+    }
+
 }
