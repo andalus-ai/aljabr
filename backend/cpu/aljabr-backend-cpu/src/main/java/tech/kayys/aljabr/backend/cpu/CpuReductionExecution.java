@@ -41,7 +41,7 @@ final class CpuReductionExecution {
         TensorLayout layout = a.layout();
         double total;
         if (layout.isContiguous() && layout.storageOffset() == 0) {
-            total = CpuOps.reduceSum(source, a.numel());
+            total = CpuOps.reduceSumDouble(source, a.numel());
         } else {
             total = 0d;
             long[] dimensions = a.shape().dims();
