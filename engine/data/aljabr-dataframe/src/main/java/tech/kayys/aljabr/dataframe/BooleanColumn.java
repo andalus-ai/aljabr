@@ -15,6 +15,8 @@ public final class BooleanColumn implements Column {
         if (size < 0) throw new IllegalArgumentException("size must be >= 0");
         return new BooleanColumn(values, nulls, size);
     }
+    BitSet valueBitmap() { return (BitSet) values.clone(); }
+    BitSet nullBitmap() { return (BitSet) nulls.clone(); }
     public boolean getBoolean(int index){check(index);if(nulls.get(index))throw new IllegalStateException("Value at index "+index+" is null");return values.get(index);}
     public DataType dataType(){return DataType.BOOLEAN;} public int size(){return size;}
     public boolean isNull(int index){check(index);return nulls.get(index);} public Object getObject(int index){return isNull(index)?null:values.get(index);}
