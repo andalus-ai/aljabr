@@ -118,7 +118,7 @@ final class ColumnOps {
         Object[] values = new Object[source.size()];
         for (int i = 0; i < values.length; i++) {
             Object current = source.getObject(i);
-            values[i] = java.util.Objects.equals(current, target) ? replacement : current;
+            values[i] = ValueSemantics.equal(current, target) ? replacement : current;
         }
         return fromObjects(source.dataType(), values);
     }
