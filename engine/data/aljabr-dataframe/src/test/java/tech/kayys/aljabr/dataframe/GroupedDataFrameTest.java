@@ -86,8 +86,6 @@ class GroupedDataFrameTest {
 
     @Test
     void allNullDecimalGroupsRetainDecimalQuantileTypes() {
-        BitSet nulls = new BitSet();
-        nulls.set(0, 2);
         DataFrame frame = DataFrame.of(
                 Series.of("group", "a", "b"),
                 new Series("amount", DecimalColumn.nullable(new java.math.BigDecimal[2])));
