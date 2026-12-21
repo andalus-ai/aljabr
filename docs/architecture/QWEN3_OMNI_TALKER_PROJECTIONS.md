@@ -55,5 +55,6 @@ empty selection.
 This component does not construct chat-role segments, filter user tokens,
 create assistant codec/speaker prefix tokens, or call the Talker decoder.
 Those are subsequent sequence-assembly and generation responsibilities.
-The current contract is one flattened token sequence; batched padding and
-per-example compaction are deliberately not inferred here.
+The conditioner takes ownership of the projection module and closes it when
+closed. The current contract is one flattened token sequence; batched padding
+and per-example compaction are deliberately not inferred here.
