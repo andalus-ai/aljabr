@@ -264,16 +264,22 @@ public final class CpuOps {
         }
     }
 
-    /** Horizontal sum of all elements via SIMD partial sums. */
+    /**
+     * Horizontal sum with a double-precision accumulator and F32 result.
+     *
+     * <p>Wider accumulation reduces cancellation and avoids intermediate F32
+     * overflow when the correctly rounded final F32 result is representable.</p>
+     */
     public static float reduceSum(MemorySegment src, long n) {
-        long bound = SPECIES.loopBound(n);
-        long i = 0;
-        FloatVector acc = FloatVector.zero(SPECIES);
-        for (; i < bound; i += SPECIES.length())
-            acc = acc.add(FloatVector.fromMemorySegment(SPECIES, src, i * 4L, NATIVE_ORDER));
-        float total = acc.reduceLanes(VectorOperators.ADD);
-        for (; i < n; i++)
+        return (float) reduceSumDouble(src, n);
+    }
+
+    /** Returns a double-precision accumulation of F32 elements. */
+    public static double reduceSumDouble(MemorySegment src, long n) {
+        double total = 0.0;
+        for (long i = 0; i < n; i++) {
             total += getF(src, i);
+        }
         return total;
     }
 

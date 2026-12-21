@@ -204,4 +204,25 @@ class CpuReductionExecutionTest {
             }, probabilities.toFloatArray(), 1.0e-6f);
         }
     }
+    @Test
+    void scalarSumAndMeanUseWideAccumulationForCancellation() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1.0e20f, 1f, -1.0e20f}, backend, 3);
+                Tensor sum = backend.sum(input);
+                Tensor mean = backend.mean(input)) {
+            assertArrayEquals(new float[] {1f}, sum.toFloatArray(), 0f);
+            assertEquals(1f / 3f, mean.toFloatArray()[0], 1.0e-7f);
+        }
+    }
+
+    @Test
+    void axisSumUsesWideAccumulationWhenFloatIntermediateWouldOverflow() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(
+                        new float[] {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE}, backend, 1, 3);
+                Tensor sum = backend.sum(input, 1, false)) {
+            assertEquals(Float.MAX_VALUE, sum.toFloatArray()[0], 0f);
+        }
+    }
+
 }

@@ -1,7 +1,5 @@
 package tech.kayys.aljabr.backend.cpu;
 
-import tech.kayys.aljabr.backend.cpu.ops.CpuOps;
-
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
 import java.util.Objects;
@@ -9,7 +7,6 @@ import java.util.function.LongFunction;
 
 import tech.kayys.aljabr.backend.cpu.ops.CpuOps;
 import tech.kayys.aljabr.core.memory.HostAccessibleStorage;
-import tech.kayys.aljabr.backend.cpu.ops.CpuOps;
 import tech.kayys.aljabr.core.tensor.Shape;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorLayout;
@@ -41,18 +38,18 @@ final class CpuReductionExecution {
         CpuTensorLayoutAccess.requireF32(a);
         MemorySegment source = CpuTensorStorageAccess.segment(a);
         TensorLayout layout = a.layout();
-        float total;
+        double total;
         if (layout.isContiguous() && layout.storageOffset() == 0) {
-            total = CpuOps.reduceSum(source, a.numel());
+            total = CpuOps.reduceSumDouble(source, a.numel());
         } else {
-            total = 0f;
+            total = 0d;
             long[] dimensions = a.shape().dims();
             for (long i = 0; i < a.numel(); i++) {
-                total += CpuTensorLayoutAccess.readLogical(source, dimensions, layout, i);
+                total += (double) CpuTensorLayoutAccess.readLogical(source, dimensions, layout, i);
             }
         }
         HostAccessibleStorage o = outputAllocator.apply(Float.BYTES);
-        o.segment().set(ValueLayout.JAVA_FLOAT, 0, total);
+        o.segment().set(ValueLayout.JAVA_FLOAT, 0, (float) total);
         return outputFactory.create(new Shape(1), o);
     }
 
@@ -79,7 +76,7 @@ final class CpuReductionExecution {
             }
         }
         HostAccessibleStorage o = outputAllocator.apply(Float.BYTES);
-        o.segment().set(ValueLayout.JAVA_FLOAT, 0, total / a.numel());
+        o.segment().set(ValueLayout.JAVA_FLOAT, 0, (float) (total / a.numel()));
         return outputFactory.create(new Shape(1), o);
     }
 
@@ -333,21 +330,21 @@ final class CpuReductionExecution {
 
         for (long outer = 0; outer < outerSize; outer++) {
             for (long inner = 0; inner < innerSize; inner++) {
-                float accumulator = 0f;
+                double accumulator = 0d;
                 for (long reduced = 0; reduced < dimLen; reduced++) {
                     long logicalInputIndex = Math.addExact(
                             Math.multiplyExact(Math.addExact(
                                     Math.multiplyExact(outer, dimLen), reduced), innerSize), inner);
-                    accumulator += CpuTensorLayoutAccess.readLogical(
+                    accumulator += (double) CpuTensorLayoutAccess.readLogical(
                             source, inDims, layout, logicalInputIndex);
                 }
                 if (!isSum) {
-                    accumulator /= dimLen;
+                    accumulator /= (double) dimLen;
                 }
                 long outputIndex = Math.addExact(
                         Math.multiplyExact(outer, innerSize), inner);
                 destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(outputIndex, Float.BYTES), accumulator);
+                        Math.multiplyExact(outputIndex, Float.BYTES), (float) accumulator);
             }
         }
         return outputFactory.create(outShape, outBuf);
