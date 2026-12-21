@@ -111,6 +111,15 @@ final class CpuAttentionExecution {
     }
 
 
+    /**
+     * Executes grouped-query attention using contiguous query-head to KV-head
+     * grouping. The optional additive mask is either shared across batches
+     * with shape {@code [queryLength, keyLength]} or specific to each batch
+     * with shape {@code [batch, queryLength, keyLength]}; it is shared across
+     * all heads within each batch. Mask values may be finite or negative
+     * infinity (masked key), but not NaN or positive infinity. Causal queries
+     * use bottom-right alignment when query and key lengths differ.
+     */
         public Tensor attentionGqa(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
         if (Q == null || K == null || V == null) {
             throw new IllegalArgumentException("attention Q, K, and V must not be null");
