@@ -132,6 +132,14 @@ public final class Qwen3OmniMoeTalkerDecoder extends NNModule {
         if (layout.layerCount() != layers.size()) {
             throw new IllegalArgumentException("KV cache layer count does not match Talker decoder");
         }
+        for (int index = 0; index < layers.size(); index++) {
+            Qwen3OmniMoeTalkerDecoderLayer layer = layers.get(index);
+            if (layout.kvHeads(index) != layer.keyValueHeads()
+                    || layout.headDimension(index) != layer.headDimension()) {
+                throw new IllegalArgumentException(
+                        "KV cache geometry does not match Talker decoder layer " + index);
+            }
+        }
         int position = cacheSession.committedLength();
         if (position >= layout.maxSequenceLength()) {
             throw new IllegalStateException("Talker KV cache is full");
