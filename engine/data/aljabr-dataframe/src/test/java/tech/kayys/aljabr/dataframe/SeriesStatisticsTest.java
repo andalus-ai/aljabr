@@ -69,6 +69,19 @@ class SeriesStatisticsTest {
         assertEquals(4.0, stats.sampleVariance().orElseThrow(), 0.0);
     }
 
+    @Test void integerVarianceRetainsSmallSpreadNearInt64PrecisionLimit() {
+        Series series = Series.of("value",
+                3_000_000_000_000_000_000L,
+                3_000_000_000_000_000_002L,
+                3_000_000_000_000_000_004L);
+
+        SeriesStatistics stats = series.statistics();
+
+        assertEquals(8.0 / 3.0, stats.populationVariance().orElseThrow(), 1e-15);
+        assertEquals(4.0, stats.sampleVariance().orElseThrow(), 1e-15);
+        assertEquals(Math.sqrt(8.0 / 3.0), stats.populationStandardDeviation().orElseThrow(), 1e-15);
+    }
+
     @Test void decimalStatisticsKeepExactSumAndBounds() {
         Series values = Series.of("decimal", new java.math.BigDecimal("0.1"),
                 new java.math.BigDecimal("0.2"), new java.math.BigDecimal("0.3"));
