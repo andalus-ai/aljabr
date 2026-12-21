@@ -277,10 +277,25 @@ public final class CpuOps {
     /** Returns a double-precision accumulation of F32 elements. */
     public static double reduceSumDouble(MemorySegment src, long n) {
         double total = 0.0;
+        double compensation = 0.0;
         for (long i = 0; i < n; i++) {
-            total += getF(src, i);
+            double value = getF(src, i);
+            // Preserve IEEE non-finite propagation without feeding infinities
+            // through the finite-value compensation formula.
+            if (!Double.isFinite(value) || !Double.isFinite(total)) {
+                total += value;
+                compensation = 0.0;
+                continue;
+            }
+            double next = total + value;
+            if (Math.abs(total) >= Math.abs(value)) {
+                compensation += (total - next) + value;
+            } else {
+                compensation += (value - next) + total;
+            }
+            total = next;
         }
-        return total;
+        return total + compensation;
     }
 
     /** Horizontal max of all elements. */
