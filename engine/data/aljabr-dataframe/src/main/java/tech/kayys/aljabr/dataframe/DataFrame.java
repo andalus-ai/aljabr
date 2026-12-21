@@ -91,13 +91,13 @@ public final class DataFrame {
         LinkedHashMap<String, Map<Double, java.util.Optional<Number>>> summaries = new LinkedHashMap<>();
         if (columnNames == null || columnNames.length == 0) {
             for (Series series : columns.values()) {
-                if (series.dataType() == DataType.INT64 || series.dataType() == DataType.FLOAT64)
+                if (series.dataType() == DataType.INT64 || series.dataType() == DataType.FLOAT64 || series.dataType() == DataType.DECIMAL)
                     summaries.put(series.name(), percentileValues(series, orderedProbabilities));
             }
         } else {
             for (String name : columnNames) {
                 Series series = column(name);
-                if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64)
+                if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64 && series.dataType() != DataType.DECIMAL)
                     throw new IllegalArgumentException("Percentiles require a numeric column: " + name);
                 if (summaries.putIfAbsent(name, percentileValues(series, orderedProbabilities)) != null)
                     throw new IllegalArgumentException("Duplicate percentile column: " + name);
