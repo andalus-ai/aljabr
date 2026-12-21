@@ -115,17 +115,31 @@ public final class GroupedDataFrame {
         BitSet nulls = new BitSet(groups.size());
         for (int group = 0; group < groups.size(); group++) {
             long count = 0;
-            CompensatedSum sum = new CompensatedSum();
             Group rows = groups.get(group);
-            for (int p = 0; p < rows.size; p++) {
-                int row = rows.rows[p];
-                if (!values.isNull(row)) {
-                    count++;
-                    sum.add(((Number) values.get(row)).doubleValue());
+            if (values.dataType() == DataType.DECIMAL) {
+                java.math.BigDecimal sum = java.math.BigDecimal.ZERO;
+                for (int p = 0; p < rows.size; p++) {
+                    int row = rows.rows[p];
+                    if (!values.isNull(row)) {
+                        count++;
+                        sum = sum.add((java.math.BigDecimal) values.get(row));
+                    }
                 }
+                if (count == 0) nulls.set(group);
+                else means[group] = sum.divide(
+                        java.math.BigDecimal.valueOf(count), java.math.MathContext.DECIMAL128).doubleValue();
+            } else {
+                CompensatedSum sum = new CompensatedSum();
+                for (int p = 0; p < rows.size; p++) {
+                    int row = rows.rows[p];
+                    if (!values.isNull(row)) {
+                        count++;
+                        sum.add(((Number) values.get(row)).doubleValue());
+                    }
+                }
+                if (count == 0) nulls.set(group);
+                else means[group] = sum.value() / count;
             }
-            if (count == 0) nulls.set(group);
-            else means[group] = sum.value() / count;
         }
         return result(new Series(column + "_mean", DoubleColumn.nullable(means, nulls)));
     }
