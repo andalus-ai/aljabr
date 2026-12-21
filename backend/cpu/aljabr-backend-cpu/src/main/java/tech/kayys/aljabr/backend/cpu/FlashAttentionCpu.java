@@ -59,8 +59,14 @@ public final class FlashAttentionCpu {
     }
 
     /**
-     * Executes the rank-2 kernel over caller-owned FFM segments. Segments must
-     * remain alive and accessible until this method returns.
+     * Executes the rank-2 kernel synchronously over caller-owned FFM segments.
+     * Segments must remain alive and accessible until this method returns.
+     *
+     * <p>The {@code numThreads} argument is retained for source compatibility
+     * and validated, but this segment-based entry point does not dispatch work
+     * to other threads because the supplied segments may belong to a confined
+     * arena. Use the tensor-based {@link #forward(Tensor, Tensor, Tensor, int)}
+     * entry point when parallel execution is desired.</p>
      */
     public static void forwardSegments(
             MemorySegment Q, MemorySegment K, MemorySegment V, MemorySegment O,
