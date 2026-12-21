@@ -34,3 +34,26 @@ Inputs are rank-2 `[tokens, thinker_hidden_size]`; outputs are rank-2
 `[tokens, talker_hidden_size]`. Thinker layer selection, modality-mask
 routing, token alignment, and Talker decoder invocation remain separate
 orchestration work and are not performed by this module.
+
+## Thinker conditioning and modality routing
+
+`Qwen3OmniMoeTalkerConditioner` is the next boundary after projection
+execution. It accepts token-major Thinker embeddings and the ordered
+Thinker hidden-state list, selects the configured `accept_hidden_layer`
+index, and routes each token row independently:
+
+- Text rows (mask value `0`) use `text_projection` on Thinker embeddings.
+- Audio, image, and video rows (mask value `1`) use `hidden_projection`
+  on the selected Thinker hidden state.
+
+The binary mask is one byte per flattened token row. The output retains the
+input token order and has shape `[tokens, talker_hidden_size]`. The selected
+layer index is zero-based, matching the upstream indexing of the hidden-state
+tuple. Empty modality subsets are skipped; no projection is invoked for an
+empty selection.
+
+This component does not construct chat-role segments, filter user tokens,
+create assistant codec/speaker prefix tokens, or call the Talker decoder.
+Those are subsequent sequence-assembly and generation responsibilities.
+The current contract is one flattened token sequence; batched padding and
+per-example compaction are deliberately not inferred here.
