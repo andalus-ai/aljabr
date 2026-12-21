@@ -9,7 +9,7 @@ import java.util.Objects;
  * names are deterministic so a set of aggregations can be composed without aliases.</p>
  */
 public final class Aggregation {
-    enum Kind { COUNT_ROWS, COUNT, SUM, MEAN, POPULATION_VARIANCE, SAMPLE_VARIANCE, MEDIAN, QUANTILE }
+    enum Kind { COUNT_ROWS, COUNT, SUM, MEAN, POPULATION_VARIANCE, SAMPLE_VARIANCE, POPULATION_STANDARD_DEVIATION, SAMPLE_STANDARD_DEVIATION, MEDIAN, QUANTILE }
 
     private final Kind kind;
     private final String column;
@@ -60,6 +60,16 @@ public final class Aggregation {
         return new Aggregation(Kind.SAMPLE_VARIANCE, column, Double.NaN);
     }
 
+    /** Computes population standard deviation. The result column is {@code <column>_population_standard_deviation}. */
+    public static Aggregation populationStandardDeviation(String column) {
+        return new Aggregation(Kind.POPULATION_STANDARD_DEVIATION, column, Double.NaN);
+    }
+
+    /** Computes sample standard deviation. The result column is {@code <column>_sample_standard_deviation}. */
+    public static Aggregation sampleStandardDeviation(String column) {
+        return new Aggregation(Kind.SAMPLE_STANDARD_DEVIATION, column, Double.NaN);
+    }
+
     /** Computes the median. The result column is {@code <column>_median}. */
     public static Aggregation median(String column) {
         return new Aggregation(Kind.MEDIAN, column, 0.5);
@@ -78,6 +88,8 @@ public final class Aggregation {
             case MEAN -> column + "_mean";
             case POPULATION_VARIANCE -> column + "_population_variance";
             case SAMPLE_VARIANCE -> column + "_sample_variance";
+            case POPULATION_STANDARD_DEVIATION -> column + "_population_standard_deviation";
+            case SAMPLE_STANDARD_DEVIATION -> column + "_sample_standard_deviation";
             case MEDIAN -> column + "_median";
             case QUANTILE -> column + "_quantile";
         };
