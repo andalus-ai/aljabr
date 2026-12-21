@@ -50,6 +50,16 @@ class DataFrameStatisticsTest {
     }
 
     @Test
+    void describesDecimalColumnsAndPreservesExactSums() {
+        DataFrame frame = DataFrame.of(
+                Series.of("amount", new java.math.BigDecimal("0.1"),
+                        new java.math.BigDecimal("0.2"), new java.math.BigDecimal("0.3")));
+        DataFrameStatistics stats = frame.describe();
+        assertEquals(java.util.List.of("amount"), java.util.List.copyOf(stats.columnNames()));
+        assertEquals(new java.math.BigDecimal("0.6"), stats.column("amount").sum().orElseThrow());
+    }
+
+    @Test
     void keepsEmptyAndAllNullNumericColumnsInTheSummary() {
         BitSet nulls = new BitSet();
         nulls.set(0, 2);
