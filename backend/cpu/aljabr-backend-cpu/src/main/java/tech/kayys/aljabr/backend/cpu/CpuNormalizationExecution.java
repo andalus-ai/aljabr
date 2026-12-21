@@ -202,6 +202,19 @@ final class CpuNormalizationExecution {
         MemorySegment variances = runningVar == null ? null : seg(runningVar);
         TensorLayout layout = input.layout();
 
+        // Validate every running-statistics entry before training mutates any channel.
+        if (training && means != null) {
+            for (long channel = 0; channel < channels; channel++) {
+                long parameterOffset = Math.multiplyExact(channel, Float.BYTES);
+                float oldMean = means.get(ValueLayout.JAVA_FLOAT, parameterOffset);
+                float oldVariance = variances.get(ValueLayout.JAVA_FLOAT, parameterOffset);
+                if (!Float.isFinite(oldMean) || !Float.isFinite(oldVariance) || oldVariance < 0f) {
+                    throw new IllegalArgumentException(
+                            "BatchNorm running statistics must be finite and variance non-negative");
+                }
+            }
+        }
+
         for (long channel = 0; channel < channels; channel++) {
             double mean;
             double variance;
@@ -236,10 +249,6 @@ final class CpuNormalizationExecution {
                     long parameterOffset = Math.multiplyExact(channel, Float.BYTES);
                     float oldMean = means.get(ValueLayout.JAVA_FLOAT, parameterOffset);
                     float oldVariance = variances.get(ValueLayout.JAVA_FLOAT, parameterOffset);
-                    if (!Float.isFinite(oldMean) || !Float.isFinite(oldVariance) || oldVariance < 0f) {
-                        throw new IllegalArgumentException(
-                                "BatchNorm running statistics must be finite and variance non-negative");
-                    }
                     means.set(ValueLayout.JAVA_FLOAT, parameterOffset,
                             (float) ((1d - momentum) * oldMean + momentum * mean));
                     variances.set(ValueLayout.JAVA_FLOAT, parameterOffset,
