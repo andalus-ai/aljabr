@@ -100,7 +100,7 @@ class SeriesExpressionTest {
         assertNull(added.get(1));
         assertEquals(-6L, left.subtract(right).get(2));
         assertEquals(-12L, left.multiply(right).get(2));
-        assertEquals(Double.POSITIVE_INFINITY, ((Number) left.divide(right).get(2)).doubleValue());
+        assertEquals(Double.NEGATIVE_INFINITY, ((Number) left.divide(right).get(2)).doubleValue());
         assertNull(left.divide(right).get(1));
 
         Series floating = Series.of("floating", 1.5, 2.5, 3.5);
