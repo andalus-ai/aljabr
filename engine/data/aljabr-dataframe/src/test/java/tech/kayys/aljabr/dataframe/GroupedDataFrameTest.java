@@ -91,6 +91,45 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void groupedInt64QuantilesPreserveBigDecimalPrecision() {
+        long lower = 9_223_372_036_854_775_000L;
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "b", "b"),
+                Series.of("value", lower, lower + 2L, lower + 10L, lower + 12L));
+
+        DataFrame quantile = frame.groupBy("group").quantile("value", 0.5);
+        assertEquals(DataType.DECIMAL, quantile.column("value_quantile").dataType());
+        assertEquals(new java.math.BigDecimal("9223372036854775001.0"),
+                quantile.row(0).get("value_quantile"));
+        assertEquals(new java.math.BigDecimal("9223372036854775011.0"),
+                quantile.row(1).get("value_quantile"));
+
+        DataFrame aggregate = frame.groupBy("group").aggregate(Aggregation.median("value"));
+        assertEquals(DataType.DECIMAL, aggregate.column("value_median").dataType());
+        assertEquals(new java.math.BigDecimal("9223372036854775001.0"),
+                aggregate.row(0).get("value_median"));
+    }
+
+    @Test
+    void groupedMultipleQuantilesRetainDecimalResultsPerProbability() {
+        long lower = 9_223_372_036_854_775_000L;
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a"),
+                Series.of("value", lower, lower + 2L, lower + 4L));
+
+        DataFrame result = frame.groupBy("group").quantiles("value", 0.25, 0.5, 1.0);
+
+        assertEquals(DataType.DECIMAL, result.column("value_quantile_0.25").dataType());
+        assertEquals(DataType.DECIMAL, result.column("value_quantile_0.5").dataType());
+        assertEquals(DataType.INT64, result.column("value_quantile_1.0").dataType());
+        assertEquals(new java.math.BigDecimal("9223372036854775000.5"),
+                result.row(0).get("value_quantile_0.25"));
+        assertEquals(new java.math.BigDecimal("9223372036854775002.0"),
+                result.row(0).get("value_quantile_0.5"));
+        assertEquals(lower + 4L, result.row(0).get("value_quantile_1.0"));
+    }
+
+    @Test
     void groupedQuantileExcludesNullsAndKeepsAllNullGroupsNull() {
         BitSet nulls = new BitSet();
         nulls.set(1);
