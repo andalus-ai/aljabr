@@ -78,6 +78,7 @@ final class SeriesOps {
         return switch(type) {
             case INT64 -> Long.compare((Long)a,(Long)b);
             case FLOAT64 -> Double.compare((Double)a,(Double)b);
+            case DECIMAL -> ((java.math.BigDecimal)a).compareTo((java.math.BigDecimal)b);
             case BOOLEAN -> Boolean.compare((Boolean)a,(Boolean)b);
             case STRING -> ((String)a).compareTo((String)b);
         };
