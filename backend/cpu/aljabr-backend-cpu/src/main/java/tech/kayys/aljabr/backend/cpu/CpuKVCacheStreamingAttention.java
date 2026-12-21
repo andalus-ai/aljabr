@@ -138,5 +138,6 @@ public final class CpuKVCacheStreamingAttention {
                 output[d] = (float) (weightedValues[d] / running[1]);
             }
         }
+        return output;
     }
 }
