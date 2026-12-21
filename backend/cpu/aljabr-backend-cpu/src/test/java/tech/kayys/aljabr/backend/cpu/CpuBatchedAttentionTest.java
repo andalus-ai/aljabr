@@ -458,4 +458,120 @@ class CpuBatchedAttentionTest {
         }
     }
 
+
+    @Test
+    void groupedQueryAttentionReturnsZeroWhenEveryKeyIsMasked() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {0f, 0f}, backend, 1, 2, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {0f, 0f}, backend, 1, 1, 2, 1);
+        Tensor value = TensorFactory.of(new float[] {2f, 8f}, backend, 1, 1, 2, 1);
+        Tensor mask = TensorFactory.of(new float[] {
+                Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY
+        }, backend, 1, 2);
+        Tensor output = null;
+        try {
+            output = backend.attentionGqa(query, key, value, mask, false);
+            assertArrayEquals(new float[] {0f, 0f}, output.toFloatArray(), 0f);
+        } finally {
+            if (output != null) output.release();
+            mask.release(); value.release(); key.release(); query.release(); backend.close();
+        }
+    }
+
+    @Test
+    void groupedQueryAttentionExcludesNegativeInfinityScores() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {1f, 1f}, backend, 1, 2, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {Float.NEGATIVE_INFINITY, 0f},
+                backend, 1, 1, 2, 1);
+        Tensor value = TensorFactory.of(new float[] {99f, 7f}, backend, 1, 1, 2, 1);
+        Tensor output = null;
+        try {
+            output = backend.attentionGqa(query, key, value, null, false);
+            assertArrayEquals(new float[] {7f, 7f}, output.toFloatArray(), 0f);
+        } finally {
+            if (output != null) output.release();
+            value.release(); key.release(); query.release(); backend.close();
+        }
+    }
+
+    @Test
+    void groupedQueryAttentionAveragesPositiveInfinityScoresUniformly() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {1f, 1f}, backend, 1, 2, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {
+                Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, 0f
+        }, backend, 1, 1, 3, 1);
+        Tensor value = TensorFactory.of(new float[] {2f, 8f, 100f},
+                backend, 1, 1, 3, 1);
+        Tensor output = null;
+        try {
+            output = backend.attentionGqa(query, key, value, null, false);
+            assertArrayEquals(new float[] {5f, 5f}, output.toFloatArray(), 0f);
+        } finally {
+            if (output != null) output.release();
+            value.release(); key.release(); query.release(); backend.close();
+        }
+    }
+
+    @Test
+    void groupedQueryAttentionRejectsNanScores() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {1f, 1f}, backend, 1, 2, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {Float.NaN}, backend, 1, 1, 1, 1);
+        Tensor value = TensorFactory.of(new float[] {7f}, backend, 1, 1, 1, 1);
+        try {
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.attentionGqa(query, key, value, null, false));
+        } finally {
+            value.release(); key.release(); query.release(); backend.close();
+        }
+    }
+
+    @Test
+    void groupedQueryAttentionRejectsPositiveInfinityInAdditiveMask() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {0f, 0f}, backend, 1, 2, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {0f, 0f}, backend, 1, 1, 2, 1);
+        Tensor value = TensorFactory.of(new float[] {2f, 8f}, backend, 1, 1, 2, 1);
+        Tensor mask = TensorFactory.of(new float[] {0f, Float.POSITIVE_INFINITY},
+                backend, 1, 2);
+        try {
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.attentionGqa(query, key, value, mask, false));
+        } finally {
+            mask.release(); value.release(); key.release(); query.release(); backend.close();
+        }
+    }
+
+    @Test
+    void parallelGroupedQueryAttentionPreservesKvHeadMapping() {
+        CpuBackend backend = new CpuBackend();
+        int queryHeads = 4, keyValueHeads = 2, sequence = 32, dimension = 64;
+        float[] queries = new float[queryHeads * sequence * dimension];
+        float[] keys = new float[keyValueHeads * sequence * dimension];
+        float[] values = new float[keyValueHeads * sequence * dimension];
+        java.util.Arrays.fill(values, 0, sequence * dimension, 2f);
+        java.util.Arrays.fill(values, sequence * dimension, values.length, 8f);
+        Tensor query = TensorFactory.of(queries, backend, 1, queryHeads, sequence, dimension);
+        Tensor key = TensorFactory.of(keys, backend, 1, keyValueHeads, sequence, dimension);
+        Tensor value = TensorFactory.of(values, backend, 1, keyValueHeads, sequence, dimension);
+        Tensor output = null;
+        try {
+            // The dimensions cross the CPU attention parallel-work threshold.
+            output = backend.attentionGqa(query, key, value, null, false);
+            float[] actual = output.toFloatArray();
+            for (int head = 0; head < queryHeads; head++) {
+                float expected = head < 2 ? 2f : 8f;
+                int start = head * sequence * dimension;
+                for (int index = start; index < start + sequence * dimension; index++) {
+                    org.junit.jupiter.api.Assertions.assertEquals(expected, actual[index], 0f);
+                }
+            }
+        } finally {
+            if (output != null) output.release();
+            value.release(); key.release(); query.release(); backend.close();
+        }
+    }
+
 }
