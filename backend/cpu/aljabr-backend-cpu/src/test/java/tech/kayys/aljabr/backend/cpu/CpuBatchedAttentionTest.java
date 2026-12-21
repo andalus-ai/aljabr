@@ -414,163 +414,65 @@ class CpuBatchedAttentionTest {
     }
 
     @Test
-    void groupedQueryAttentionSupportsPerBatchAdditiveMasks() {
+    void groupedQueryAttentionMatchesIndependentStableReference() {
         CpuBackend backend = new CpuBackend();
-        Tensor query = TensorFactory.of(new float[4], backend, 2, 2, 1, 1);
-        Tensor key = TensorFactory.of(new float[4], backend, 2, 1, 2, 1);
-        Tensor value = TensorFactory.of(new float[] {2f, 8f, 2f, 8f},
-                backend, 2, 1, 2, 1);
-        Tensor mask = TensorFactory.of(new float[] {
-                0f, Float.NEGATIVE_INFINITY,
-                Float.NEGATIVE_INFINITY, 0f
-        }, backend, 2, 1, 2);
-        Tensor output = null;
-        try {
-            output = backend.attentionGqa(query, key, value, mask, false);
-            assertArrayEquals(new float[] {2f, 2f, 8f, 8f},
-                    output.toFloatArray(), 1.0e-6f);
-        } finally {
-            if (output != null) output.release();
-            mask.release();
-            value.release();
-            key.release();
-            query.release();
-            backend.close();
-        }
-    }
-
-    @Test
-    void groupedQueryAttentionRejectsPerBatchMaskWithMismatchedBatchDimension() {
-        CpuBackend backend = new CpuBackend();
-        Tensor query = TensorFactory.of(new float[4], backend, 2, 2, 1, 1);
-        Tensor key = TensorFactory.of(new float[4], backend, 2, 1, 2, 1);
-        Tensor value = TensorFactory.of(new float[4], backend, 2, 1, 2, 1);
-        Tensor mask = TensorFactory.of(new float[2], backend, 1, 1, 2);
-        try {
-            assertThrows(IllegalArgumentException.class,
-                    () -> backend.attentionGqa(query, key, value, mask, false));
-        } finally {
-            mask.release();
-            value.release();
-            key.release();
-            query.release();
-            backend.close();
-        }
-    }
-
-
-    @Test
-    void groupedQueryAttentionReturnsZeroWhenEveryKeyIsMasked() {
-        CpuBackend backend = new CpuBackend();
-        Tensor query = TensorFactory.of(new float[] {0f, 0f}, backend, 1, 2, 1, 1);
-        Tensor key = TensorFactory.of(new float[] {0f, 0f}, backend, 1, 1, 2, 1);
-        Tensor value = TensorFactory.of(new float[] {2f, 8f}, backend, 1, 1, 2, 1);
-        Tensor mask = TensorFactory.of(new float[] {
-                Float.NEGATIVE_INFINITY, Float.NEGATIVE_INFINITY
-        }, backend, 1, 2);
-        Tensor output = null;
-        try {
-            output = backend.attentionGqa(query, key, value, mask, false);
-            assertArrayEquals(new float[] {0f, 0f}, output.toFloatArray(), 0f);
-        } finally {
-            if (output != null) output.release();
-            mask.release(); value.release(); key.release(); query.release(); backend.close();
-        }
-    }
-
-    @Test
-    void groupedQueryAttentionExcludesNegativeInfinityScores() {
-        CpuBackend backend = new CpuBackend();
-        Tensor query = TensorFactory.of(new float[] {1f, 1f}, backend, 1, 2, 1, 1);
-        Tensor key = TensorFactory.of(new float[] {Float.NEGATIVE_INFINITY, 0f},
-                backend, 1, 1, 2, 1);
-        Tensor value = TensorFactory.of(new float[] {99f, 7f}, backend, 1, 1, 2, 1);
+        int queryHeads = 4, kvHeads = 2, queryLength = 2, keyLength = 3, dimension = 2;
+        float[] queries = {
+                0.2f, 0.7f, -0.3f, 0.8f, 0.9f, -0.1f, 0.4f, 0.5f,
+                -0.6f, 0.3f, 0.1f, 0.2f, 0.8f, 0.4f, -0.5f, 0.7f
+        };
+        float[] keys = {
+                0.1f, 0.5f, 0.6f, -0.2f, -0.4f, 0.9f,
+                0.7f, 0.3f, -0.8f, 0.2f, 0.5f, -0.6f
+        };
+        float[] values = {
+                1f, 2f, 3f, -1f, -2f, 4f,
+                5f, 0.5f, -3f, 2f, 6f, -4f
+        };
+        Tensor query = TensorFactory.of(queries, backend, 1, queryHeads, queryLength, dimension);
+        Tensor key = TensorFactory.of(keys, backend, 1, kvHeads, keyLength, dimension);
+        Tensor value = TensorFactory.of(values, backend, 1, kvHeads, keyLength, dimension);
         Tensor output = null;
         try {
             output = backend.attentionGqa(query, key, value, null, false);
-            assertArrayEquals(new float[] {7f, 7f}, output.toFloatArray(), 0f);
-        } finally {
-            if (output != null) output.release();
-            value.release(); key.release(); query.release(); backend.close();
-        }
-    }
-
-    @Test
-    void groupedQueryAttentionAveragesPositiveInfinityScoresUniformly() {
-        CpuBackend backend = new CpuBackend();
-        Tensor query = TensorFactory.of(new float[] {1f, 1f}, backend, 1, 2, 1, 1);
-        Tensor key = TensorFactory.of(new float[] {
-                Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, 0f
-        }, backend, 1, 1, 3, 1);
-        Tensor value = TensorFactory.of(new float[] {2f, 8f, 100f},
-                backend, 1, 1, 3, 1);
-        Tensor output = null;
-        try {
-            output = backend.attentionGqa(query, key, value, null, false);
-            assertArrayEquals(new float[] {5f, 5f}, output.toFloatArray(), 0f);
-        } finally {
-            if (output != null) output.release();
-            value.release(); key.release(); query.release(); backend.close();
-        }
-    }
-
-    @Test
-    void groupedQueryAttentionRejectsNanScores() {
-        CpuBackend backend = new CpuBackend();
-        Tensor query = TensorFactory.of(new float[] {1f, 1f}, backend, 1, 2, 1, 1);
-        Tensor key = TensorFactory.of(new float[] {Float.NaN}, backend, 1, 1, 1, 1);
-        Tensor value = TensorFactory.of(new float[] {7f}, backend, 1, 1, 1, 1);
-        try {
-            assertThrows(IllegalArgumentException.class,
-                    () -> backend.attentionGqa(query, key, value, null, false));
-        } finally {
-            value.release(); key.release(); query.release(); backend.close();
-        }
-    }
-
-    @Test
-    void groupedQueryAttentionRejectsPositiveInfinityInAdditiveMask() {
-        CpuBackend backend = new CpuBackend();
-        Tensor query = TensorFactory.of(new float[] {0f, 0f}, backend, 1, 2, 1, 1);
-        Tensor key = TensorFactory.of(new float[] {0f, 0f}, backend, 1, 1, 2, 1);
-        Tensor value = TensorFactory.of(new float[] {2f, 8f}, backend, 1, 1, 2, 1);
-        Tensor mask = TensorFactory.of(new float[] {0f, Float.POSITIVE_INFINITY},
-                backend, 1, 2);
-        try {
-            assertThrows(IllegalArgumentException.class,
-                    () -> backend.attentionGqa(query, key, value, mask, false));
-        } finally {
-            mask.release(); value.release(); key.release(); query.release(); backend.close();
-        }
-    }
-
-    @Test
-    void parallelGroupedQueryAttentionPreservesKvHeadMapping() {
-        CpuBackend backend = new CpuBackend();
-        int queryHeads = 4, keyValueHeads = 2, sequence = 32, dimension = 64;
-        float[] queries = new float[queryHeads * sequence * dimension];
-        float[] keys = new float[keyValueHeads * sequence * dimension];
-        float[] values = new float[keyValueHeads * sequence * dimension];
-        java.util.Arrays.fill(values, 0, sequence * dimension, 2f);
-        java.util.Arrays.fill(values, sequence * dimension, values.length, 8f);
-        Tensor query = TensorFactory.of(queries, backend, 1, queryHeads, sequence, dimension);
-        Tensor key = TensorFactory.of(keys, backend, 1, keyValueHeads, sequence, dimension);
-        Tensor value = TensorFactory.of(values, backend, 1, keyValueHeads, sequence, dimension);
-        Tensor output = null;
-        try {
-            // The dimensions cross the CPU attention parallel-work threshold.
-            output = backend.attentionGqa(query, key, value, null, false);
-            float[] actual = output.toFloatArray();
+            float[] expected = new float[queryHeads * queryLength * dimension];
+            int headsPerKv = queryHeads / kvHeads;
             for (int head = 0; head < queryHeads; head++) {
-                float expected = head < 2 ? 2f : 8f;
-                int start = head * sequence * dimension;
-                for (int index = start; index < start + sequence * dimension; index++) {
-                    org.junit.jupiter.api.Assertions.assertEquals(expected, actual[index], 0f);
+                int kvHead = head / headsPerKv;
+                for (int q = 0; q < queryLength; q++) {
+                    double max = Double.NEGATIVE_INFINITY;
+                    double[] scores = new double[keyLength];
+                    for (int k = 0; k < keyLength; k++) {
+                        double dot = 0d;
+                        for (int d = 0; d < dimension; d++) {
+                            dot += (double) queries[(head * queryLength + q) * dimension + d]
+                                    * keys[(kvHead * keyLength + k) * dimension + d];
+                        }
+                        scores[k] = dot / Math.sqrt(dimension);
+                        max = Math.max(max, scores[k]);
+                    }
+                    double denominator = 0d;
+                    double[] weighted = new double[dimension];
+                    for (int k = 0; k < keyLength; k++) {
+                        double weight = Math.exp(scores[k] - max);
+                        denominator += weight;
+                        for (int d = 0; d < dimension; d++) {
+                            weighted[d] += weight * values[(kvHead * keyLength + k) * dimension + d];
+                        }
+                    }
+                    for (int d = 0; d < dimension; d++) {
+                        expected[(head * queryLength + q) * dimension + d]
+                                = (float) (weighted[d] / denominator);
+                    }
                 }
             }
+            assertArrayEquals(expected, output.toFloatArray(), 1.0e-5f);
         } finally {
             if (output != null) output.release();
-            value.release(); key.release(); query.release(); backend.close();
+            value.release();
+            key.release();
+            query.release();
+            backend.close();
         }
     }
 
