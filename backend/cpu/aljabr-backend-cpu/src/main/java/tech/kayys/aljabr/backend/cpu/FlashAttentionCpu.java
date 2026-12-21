@@ -77,7 +77,13 @@ public final class FlashAttentionCpu {
             throw new IllegalArgumentException("segments must contain seqLen * dim float elements");
         }
         if (seqLen == 0) return;
-        compute(Q, K, V, O, seqLen, dim, numThreads);
+        // This API accepts caller-owned segments, which may belong to a
+        // confined Arena. Execute on the caller thread rather than handing
+        // those segments to executor workers.
+        computeQBlock(Q, K, V, O, 0, seqLen, seqLen, dim);
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("Interrupted while computing CPU flash attention");
+        }
     }
 
     // =========================================================
