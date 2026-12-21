@@ -55,7 +55,7 @@ class Qwen3OmniMoeTalkerConditionerTest {
     @Test
     void rejectsInvalidMaskAndMissingAcceptedLayer() {
         try (CpuBackend backend = new CpuBackend()) {
-            Qwen3OmniMoeConfig.TalkerConfig config = config(2);
+            Qwen3OmniMoeConfig.TalkerConfig config = config(1);
             Qwen3OmniMoeTalkerInputProjections projections =
                     new Qwen3OmniMoeTalkerInputProjections(config, parameters(backend));
             try (Qwen3OmniMoeTalkerConditioner conditioner =
@@ -66,6 +66,20 @@ class Qwen3OmniMoeTalkerConditionerTest {
                     assertThrows(IllegalArgumentException.class,
                             () -> conditioner.condition(List.of(embeddingState, hiddenState),
                                     embeddingState, new byte[]{0, 2}));
+                } finally {
+                    embeddingState.release();
+                    hiddenState.release();
+                }
+            }
+
+            Qwen3OmniMoeConfig.TalkerConfig unavailableConfig = config(2);
+            Qwen3OmniMoeTalkerInputProjections unavailableProjections =
+                    new Qwen3OmniMoeTalkerInputProjections(unavailableConfig, parameters(backend));
+            try (Qwen3OmniMoeTalkerConditioner conditioner =
+                         new Qwen3OmniMoeTalkerConditioner(unavailableConfig, unavailableProjections)) {
+                Tensor embeddingState = TensorFactory.zeros(backend, 2, 3);
+                Tensor hiddenState = TensorFactory.zeros(backend, 2, 3);
+                try {
                     assertThrows(IllegalArgumentException.class,
                             () -> conditioner.condition(List.of(embeddingState, hiddenState),
                                     embeddingState, new byte[]{0, 1}));
@@ -97,6 +111,6 @@ class Qwen3OmniMoeTalkerConditionerTest {
                 6, 4, 2, 3, 1, 2, 1, 2, 2, 1, 16, 32, 1.0e-6, 1_000_000.0);
         Qwen3OmniMoeConfig.CodePredictorConfig predictor =
                 new Qwen3OmniMoeConfig.CodePredictorConfig(4, 6, 1, 2, 1, 2, 2, 8);
-        return new Qwen3OmniConfig.TalkerConfig(text, predictor, 2, 3, acceptedLayer, 1, 1);
+        return new Qwen3OmniMoeConfig.TalkerConfig(text, predictor, 2, 3, acceptedLayer, 1, 1);
     }
 }
