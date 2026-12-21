@@ -63,6 +63,18 @@ class SeriesQuantilesTest {
     }
 
     @Test
+    void computesDecimalQuantilesWithoutConvertingThroughDouble() {
+        Series values = Series.of("amount", new java.math.BigDecimal("9007199254740993.00"),
+                new java.math.BigDecimal("9007199254740995.00"));
+        assertEquals(new java.math.BigDecimal("9007199254740993.00"),
+                values.quantile(0.0).orElseThrow());
+        assertEquals(new java.math.BigDecimal("9007199254740994.000"),
+                values.quantile(0.5).orElseThrow());
+        assertEquals(new java.math.BigDecimal("9007199254740995.00"),
+                values.quantile(1.0).orElseThrow());
+    }
+
+    @Test
     void validatesEveryProbabilityBeforeReturningBatchResults() {
         Series series = Series.of("values", 1.0, 2.0);
         assertThrows(IllegalArgumentException.class, () -> series.quantiles(0.5, Double.NaN));

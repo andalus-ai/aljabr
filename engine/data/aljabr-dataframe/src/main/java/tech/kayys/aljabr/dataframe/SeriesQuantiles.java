@@ -21,7 +21,8 @@ final class SeriesQuantiles {
         for (double probability : probabilities) validateProbability(probability);
         if (series.dataType() == DataType.INT64) return integerQuantiles(series, probabilities);
         if (series.dataType() == DataType.FLOAT64) return floatingQuantiles(series, probabilities);
-        throw new IllegalArgumentException("Quantiles require INT64 or FLOAT64: " + series.name());
+        if (series.dataType() == DataType.DECIMAL) return decimalQuantiles(series, probabilities);
+        throw new IllegalArgumentException("Quantiles require INT64, FLOAT64, or DECIMAL: " + series.name());
     }
 
     private static List<Optional<Number>> integerQuantiles(Series series, double[] probabilities) {
@@ -44,6 +45,30 @@ final class SeriesQuantiles {
                 BigDecimal interpolated = lowerValue.add(
                         BigDecimal.valueOf(upper).subtract(lowerValue)
                                 .multiply(BigDecimal.valueOf(fraction)));
+                results.add(Optional.of(interpolated));
+            }
+        }
+        return List.copyOf(results);
+    }
+
+    private static List<Optional<Number>> decimalQuantiles(Series series, double[] probabilities) {
+        BigDecimal[] sorted = new BigDecimal[(int) series.count()];
+        int size = 0;
+        for (int i = 0; i < series.size(); i++)
+            if (!series.isNull(i)) sorted[size++] = (BigDecimal) series.get(i);
+        if (size == 0) return emptyResults(probabilities.length);
+        Arrays.sort(sorted);
+        List<Optional<Number>> results = new ArrayList<>(probabilities.length);
+        for (double probability : probabilities) {
+            double position = probability * (size - 1);
+            int lowerIndex = (int) position;
+            int upperIndex = Math.min(lowerIndex + 1, size - 1);
+            double fraction = position - lowerIndex;
+            BigDecimal lower = sorted[lowerIndex], upper = sorted[upperIndex];
+            if (fraction == 0.0 || lower.compareTo(upper) == 0) results.add(Optional.of(lower));
+            else {
+                BigDecimal interpolated = lower.add(upper.subtract(lower)
+                        .multiply(BigDecimal.valueOf(fraction)));
                 results.add(Optional.of(interpolated));
             }
         }

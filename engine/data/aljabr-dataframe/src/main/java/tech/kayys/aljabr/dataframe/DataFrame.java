@@ -22,7 +22,7 @@ public final class DataFrame {
     public int rowCount(){return rowCount;} public int columnCount(){return columns.size();}
 
     /**
-     * Summarizes all numeric columns (INT64 and FLOAT64), preserving source
+     * Summarizes all numeric columns (INT64, FLOAT64, and DECIMAL), preserving source
      * column order and exact integer statistics.
      */
     public DataFrameStatistics describe() {
@@ -41,13 +41,13 @@ public final class DataFrame {
         LinkedHashMap<String, SeriesStatistics> summaries = new LinkedHashMap<>();
         if (columnNames.length == 0) {
             for (Series series : columns.values()) {
-                if (series.dataType() == DataType.INT64 || series.dataType() == DataType.FLOAT64)
+                if (series.dataType() == DataType.INT64 || series.dataType() == DataType.FLOAT64 || series.dataType() == DataType.DECIMAL)
                     summaries.put(series.name(), series.statistics());
             }
         } else {
             for (String name : columnNames) {
                 Series series = column(name);
-                if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64)
+                if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64 && series.dataType() != DataType.DECIMAL)
                     throw new IllegalArgumentException("Descriptive statistics require a numeric column: " + name);
                 if (summaries.putIfAbsent(name, series.statistics()) != null)
                     throw new IllegalArgumentException("Duplicate describe column: " + name);
@@ -56,7 +56,7 @@ public final class DataFrame {
         return new DataFrameStatistics(summaries);
     }
     /**
-     * Computes quantiles for every numeric column, preserving source column order.
+     * Computes quantiles for every numeric column (INT64, FLOAT64, and DECIMAL), preserving source column order.
      * Non-numeric columns are skipped. At least one probability is required.
      */
     public DataFramePercentiles percentiles(double... probabilities) {
@@ -91,13 +91,13 @@ public final class DataFrame {
         LinkedHashMap<String, Map<Double, java.util.Optional<Number>>> summaries = new LinkedHashMap<>();
         if (columnNames == null || columnNames.length == 0) {
             for (Series series : columns.values()) {
-                if (series.dataType() == DataType.INT64 || series.dataType() == DataType.FLOAT64)
+                if (series.dataType() == DataType.INT64 || series.dataType() == DataType.FLOAT64 || series.dataType() == DataType.DECIMAL)
                     summaries.put(series.name(), percentileValues(series, orderedProbabilities));
             }
         } else {
             for (String name : columnNames) {
                 Series series = column(name);
-                if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64)
+                if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64 && series.dataType() != DataType.DECIMAL)
                     throw new IllegalArgumentException("Percentiles require a numeric column: " + name);
                 if (summaries.putIfAbsent(name, percentileValues(series, orderedProbabilities)) != null)
                     throw new IllegalArgumentException("Duplicate percentile column: " + name);

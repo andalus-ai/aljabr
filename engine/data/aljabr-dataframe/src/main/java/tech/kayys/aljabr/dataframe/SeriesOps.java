@@ -10,8 +10,9 @@ final class SeriesOps {
 
     static Series arithmetic(Series left, Series right, Arithmetic op) {
         requireCompatible(left, right);
-        if (left.dataType() != DataType.INT64 && left.dataType() != DataType.FLOAT64)
-            throw new IllegalArgumentException("Arithmetic requires INT64 or FLOAT64 series");
+        if (left.dataType() != DataType.INT64 && left.dataType() != DataType.FLOAT64
+                && left.dataType() != DataType.DECIMAL)
+            throw new IllegalArgumentException("Arithmetic requires INT64, FLOAT64, or DECIMAL series");
         if (op == Arithmetic.DIVIDE) {
             double[] out = new double[left.size()]; java.util.BitSet nulls = new java.util.BitSet(out.length);
             for (int i=0;i<out.length;i++) {
@@ -19,6 +20,22 @@ final class SeriesOps {
                 out[i] = ((Number)left.get(i)).doubleValue()/((Number)right.get(i)).doubleValue();
             }
             return new Series(left.name(), DoubleColumn.nullable(out,nulls));
+        }
+        if (left.dataType()==DataType.DECIMAL) {
+            java.math.BigDecimal[] out = new java.math.BigDecimal[left.size()];
+            java.util.BitSet nulls = new java.util.BitSet(out.length);
+            for (int i = 0; i < out.length; i++) {
+                if (left.isNull(i) || right.isNull(i)) { nulls.set(i); continue; }
+                java.math.BigDecimal a = (java.math.BigDecimal) left.get(i);
+                java.math.BigDecimal b = (java.math.BigDecimal) right.get(i);
+                out[i] = switch (op) {
+                    case ADD -> a.add(b);
+                    case SUBTRACT -> a.subtract(b);
+                    case MULTIPLY -> a.multiply(b);
+                    case DIVIDE -> throw new AssertionError();
+                };
+            }
+            return new Series(left.name(), DecimalColumn.nullable(out));
         }
         if (left.dataType()==DataType.INT64) {
             long[] out=new long[left.size()]; java.util.BitSet nulls=new java.util.BitSet(out.length);

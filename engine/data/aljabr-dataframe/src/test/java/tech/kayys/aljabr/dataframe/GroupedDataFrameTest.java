@@ -63,6 +63,42 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void decimalGroupedAggregationsPreserveExactSumsAndQuantiles() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "b", "b"),
+                Series.of("amount", new java.math.BigDecimal("0.1"),
+                        new java.math.BigDecimal("0.2"),
+                        new java.math.BigDecimal("9007199254740993.00"),
+                        new java.math.BigDecimal("9007199254740995.00")));
+        var grouped = frame.groupBy("group");
+        DataFrame sums = grouped.sum("amount");
+        assertEquals(new java.math.BigDecimal("0.3"), sums.row(0).get("amount_sum"));
+        assertEquals(new java.math.BigDecimal("18014398509481988.00"), sums.row(1).get("amount_sum"));
+
+        DataFrame aggregate = grouped.aggregate(Aggregation.sum("amount"),
+                Aggregation.mean("amount"), Aggregation.median("amount"));
+        assertEquals(new java.math.BigDecimal("0.3"), aggregate.row(0).get("amount_sum"));
+        assertEquals(0.15, ((Number) aggregate.row(0).get("amount_mean")).doubleValue(), 1e-15);
+        assertEquals(new java.math.BigDecimal("0.15"), aggregate.row(0).get("amount_median"));
+        assertEquals(new java.math.BigDecimal("9007199254740994.000"),
+                aggregate.row(1).get("amount_median"));
+    }
+
+    @Test
+    void allNullDecimalGroupsRetainDecimalQuantileTypes() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "b"),
+                new Series("amount", DecimalColumn.nullable(new java.math.BigDecimal[2])));
+        DataFrame median = frame.groupBy("group").median("amount");
+        assertEquals(DataType.DECIMAL, median.column("amount_median").dataType());
+        assertNull(median.row(0).get("amount_median"));
+        assertNull(median.row(1).get("amount_median"));
+        DataFrame quantiles = frame.groupBy("group").quantiles("amount", 0.25, 0.5);
+        assertEquals(DataType.DECIMAL, quantiles.column("amount_quantile_0.25").dataType());
+        assertEquals(DataType.DECIMAL, quantiles.column("amount_quantile_0.5").dataType());
+    }
+
+    @Test
     void computesGroupedQuantilesAndUsesFloat64WhenAnyGroupInterpolates() {
         DataFrame frame = DataFrame.of(
                 Series.of("group", "a", "a", "a", "b", "b"),
