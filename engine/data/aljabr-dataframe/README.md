@@ -233,3 +233,28 @@ For a focused run, pass JMH parameters through `-Pjmh.params`, for example
 The benchmark reports measurements only; no performance claim or regression
 threshold is encoded until representative runs have been collected on target
 hardware.
+
+
+### Series expression benchmarks
+
+The JMH suite measures nullable BOOLEAN conjunction/disjunction and numeric
+comparison kernels. Inputs are built in trial setup and excluded from timed
+methods. The matrix varies input size (10k/1m) and null density (0%/25%/50%).
+
+Run the focused benchmark:
+
+```bash
+./gradlew :engine:data:aljabr-dataframe:jmh \
+  -Pjmh.include=SeriesExpressionBenchmark
+```
+
+Capture allocation data with:
+
+```bash
+./gradlew :engine:data:aljabr-dataframe:jmh \
+  -Pjmh.include=SeriesExpressionBenchmark \
+  -Pjmh.prof=gc
+```
+
+The benchmark provides a repeatable measurement point; it does not assert a
+performance threshold or imply a measured speedup.
