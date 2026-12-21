@@ -30,12 +30,12 @@ Run all CPU JMH benchmarks:
 Run one workload class using JMH's class-name filter:
 
 ```bash
-./gradlew :backend:cpu:aljabr-backend-cpu:jmh --args='-f 2 -wi 5 -i 8 -w 1s -r 1s CpuFlashAttentionRankTwoBenchmark'
+./gradlew :backend:cpu:aljabr-backend-cpu:jmh -PjmhArgs='-f 2 -wi 5 -i 8 -w 1s -r 1s CpuFlashAttentionRankTwoBenchmark'
 ```
 
-The Gradle task supplies the standard fork/warmup/measurement defaults. When
-passing `--args`, include the desired JMH options explicitly. To retain raw
-results for analysis, add for example:
+The Gradle task supplies the standard fork/warmup/measurement defaults. The
+`jmhArgs` project property replaces those defaults, so include every desired
+JMH option when setting it. To retain raw results for analysis, add for example:
 
 ```text
 -rf json -rff build/reports/jmh/cpu-attention.json
