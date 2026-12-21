@@ -41,7 +41,16 @@ final class CpuAttentionExecution {
         this.outputFactory = Objects.requireNonNull(outputFactory, "outputFactory");
     }
 
-        public Tensor attention(Tensor Q, Tensor K, Tensor V) {
+    /**
+     * Executes rank-2 unmasked self-attention or rank-4 attention.
+     *
+     * <p>For rank-4 causal attention, query rows are aligned to the end of the
+     * key sequence: row {@code qi} may attend through key
+     * {@code keyLength - queryLength + qi}. Additive masks may be shared
+     * {@code [queryLength, keyLength]} or per-batch
+     * {@code [batch, queryLength, keyLength]}.</p>
+     */
+    public Tensor attention(Tensor Q, Tensor K, Tensor V) {
         return attention(Q, K, V, null, false);
     }
 
@@ -112,13 +121,11 @@ final class CpuAttentionExecution {
 
 
     /**
-     * Executes grouped-query attention using contiguous query-head to KV-head
-     * grouping. The optional additive mask is either shared across batches
-     * with shape {@code [queryLength, keyLength]} or specific to each batch
-     * with shape {@code [batch, queryLength, keyLength]}; it is shared across
-     * all heads within each batch. Mask values may be finite or negative
-     * infinity (masked key), but not NaN or positive infinity. Causal queries
-     * use bottom-right alignment when query and key lengths differ.
+     * Executes grouped-query attention with contiguous query-head to KV-head
+     * grouping. Causal rank-4 queries use the same bottom-right alignment as
+     * {@link #attention(Tensor, Tensor, Tensor, Tensor, boolean)}. The optional
+     * additive mask is shared across batches and heads with shape
+     * {@code [queryLength, keyLength]}.
      */
     public Tensor attentionGqa(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
         if (Q == null || K == null || V == null) {
