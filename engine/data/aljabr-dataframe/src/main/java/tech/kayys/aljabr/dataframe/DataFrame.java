@@ -339,7 +339,8 @@ public final class DataFrame {
 
     /**
      * Replaces values equal to target with replacement. A null target matches nulls;
-     * a null replacement creates nulls. Matching uses the column's boxed value equality.
+     * a null replacement creates nulls. DECIMAL values use numeric equality, so
+     * values with different BigDecimal scales still match.
      */
     public DataFrame replace(String name, Object target, Object replacement) {
         Series source = column(name);
