@@ -242,7 +242,7 @@ public final class DataFrame {
         for (String key : keys) {
             Object value = frame.column(key).get(row);
             if (value == null) return null;
-            values.add(value);
+            values.add(ValueSemantics.keyValue(value));
         }
         return List.copyOf(values);
     }
