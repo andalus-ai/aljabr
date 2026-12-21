@@ -138,7 +138,6 @@ class CpuKVCacheStreamingAttentionTest {
                 0.0f);
     }
 
-}
     @Test
     void causalFilteringUsesAbsoluteQueryPositionWithinRequestedCacheRange() {
         KVCacheLayout layout = KVCacheLayout.uniform(1, 4, 1, 1);
@@ -157,3 +156,4 @@ class CpuKVCacheStreamingAttentionTest {
                 0.0f);
     }
 
+}
