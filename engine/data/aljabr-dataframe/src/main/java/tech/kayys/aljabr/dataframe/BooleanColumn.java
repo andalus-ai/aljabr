@@ -17,6 +17,12 @@ public final class BooleanColumn implements Column {
     }
     BitSet valueBitmap() { return (BitSet) values.clone(); }
     BitSet nullBitmap() { return (BitSet) nulls.clone(); }
+    /** Returns matching row positions in ascending order; null entries are excluded. */
+    int[] trueIndices() {
+        BitSet selected = (BitSet) values.clone();
+        selected.andNot(nulls);
+        return selected.stream().toArray();
+    }
     public boolean getBoolean(int index){check(index);if(nulls.get(index))throw new IllegalStateException("Value at index "+index+" is null");return values.get(index);}
     public DataType dataType(){return DataType.BOOLEAN;} public int size(){return size;}
     public boolean isNull(int index){check(index);return nulls.get(index);} public Object getObject(int index){return isNull(index)?null:values.get(index);}

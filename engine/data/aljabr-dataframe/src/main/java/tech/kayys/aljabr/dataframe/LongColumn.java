@@ -10,6 +10,7 @@ public final class LongColumn implements Column {
     public static LongColumn of(long... values){return new LongColumn(Objects.requireNonNull(values),new BitSet());}
     public static LongColumn nullable(long[] values,BitSet nulls){return new LongColumn(Objects.requireNonNull(values),Objects.requireNonNull(nulls));}
     public static LongColumn from(Long[] values){Objects.requireNonNull(values);long[] raw=new long[values.length];BitSet nulls=new BitSet(values.length);for(int i=0;i<values.length;i++){if(values[i]==null)nulls.set(i);else raw[i]=values[i];}return new LongColumn(raw,nulls);}
+    long valueAt(int index) { return values[index]; }
     public long getLong(int index){check(index);if(nulls.get(index))throw new IllegalStateException("Value at index "+index+" is null");return values[index];}
     public long[] toArray(){return values.clone();} public BitSet nullBitmap(){return (BitSet)nulls.clone();}
     public DataType dataType(){return DataType.INT64;} public int size(){return values.length;}
