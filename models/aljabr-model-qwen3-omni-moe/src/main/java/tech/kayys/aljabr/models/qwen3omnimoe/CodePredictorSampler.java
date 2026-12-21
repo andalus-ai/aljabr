@@ -13,7 +13,7 @@ import tech.kayys.aljabr.core.tensor.Tensor;
 public interface CodePredictorSampler {
     /**
      * @param logits logits for the requested residual code group
-     * @param codeGroup absolute code-group index (1..G-1)
+     * @param codeGroup absolute code-group index (0..G-1); zero is the Talker codec head
      * @return selected vocabulary token ID
      */
     int sample(Tensor logits, int codeGroup);
