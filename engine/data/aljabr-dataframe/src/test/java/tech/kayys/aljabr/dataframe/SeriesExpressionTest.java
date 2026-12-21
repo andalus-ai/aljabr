@@ -26,7 +26,7 @@ class SeriesExpressionTest {
         assertEquals(new java.math.BigDecimal("9007199254741000"), sum.get(1));
         assertEquals(new java.math.BigDecimal("0.02"), left.multiply(right).get(0));
         assertEquals(DataType.FLOAT64, left.divide(right).dataType());
-        assertEquals(0.5, left.divide(right).get(0), 0.0);
+        assertEquals(0.5, ((Number) left.divide(right).get(0)).doubleValue(), 0.0);
     }
 
     @Test void int64ArithmeticChecksOverflow() {
