@@ -31,7 +31,7 @@ public final class Qwen3OmniMoeTalkerInputProjections extends NNModule {
         Objects.requireNonNull(checkpointParameters, "checkpointParameters");
         Qwen3OmniMoeConfig.TextConfig textConfig = config.text();
         thinkerHiddenSize = config.thinkerHiddenSize();
-        talkerHiddenSize = text.hiddenSize();
+        talkerHiddenSize = textConfig.hiddenSize();
         if (!"silu".equals(textConfig.hiddenAct())) {
             throw new IllegalArgumentException(
                     "Unsupported Talker projection activation: " + textConfig.hiddenAct());
@@ -45,7 +45,7 @@ public final class Qwen3OmniMoeTalkerInputProjections extends NNModule {
                     textConfig.intermediateSize(), talkerHiddenSize, computeBackend()));
             hidden = registerModule("hiddenProjection", new ResizeMlp(
                     checkpointParameters, "hidden_projection", thinkerHiddenSize,
-                    text.intermediateSize(), talkerHiddenSize, computeBackend()));
+                    textConfig.intermediateSize(), talkerHiddenSize, computeBackend()));
         } catch (RuntimeException | Error failure) {
             close();
             throw failure;
