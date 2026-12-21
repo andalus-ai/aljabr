@@ -1010,7 +1010,7 @@ public class MetalComputeBackend implements ComputeBackend {
         validateNativeNormEpsilon(eps);
         Shape shape = input.shape();
         int[] dimensions = checkedLayerNormDimensions(shape, normalizedShape);
-        long normalizedWidth = dimensions[1];
+        final int normalizedWidth = dimensions[1];
         validateNativeNormParameter(weight, normalizedWidth, "weight");
         validateNativeNormParameter(bias, normalizedWidth, "bias");
         TensorLayout inputLayout = input.layout();
@@ -1018,11 +1018,9 @@ public class MetalComputeBackend implements ComputeBackend {
                 || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0)
             return fallback("layerNorm", () -> wrap(cpuFallback.layerNorm(input, normalizedShape, weight, bias, eps)));
 
-        long sizeBytes = checkedNativeFloatBufferSize(shape.numel());
+        long sizeBytes = checkedNativeFloatBufferSize(checkedNativeElementCount(shape));
         HostAccessibleStorage bufferOut = allocateHostStorage(sizeBytes);
         final int rowCount = dimensions[0];
-        final int normalizedWidth = dimensions[1];
-
         return dispatchOutputObserved("layerNorm",
                 bufferOut,
                 () -> rowCount == 1
@@ -1049,7 +1047,8 @@ public class MetalComputeBackend implements ComputeBackend {
 
         final int rowCount = dimensions[0];
         final int normalizedWidth = dimensions[1];
-        HostAccessibleStorage bufferOut = allocateHostStorage(checkedNativeFloatBufferSize(shape.numel()));
+        HostAccessibleStorage bufferOut = allocateHostStorage(
+                checkedNativeFloatBufferSize(checkedNativeElementCount(shape)));
         return dispatchOutputObserved("rmsNorm",
                 bufferOut,
                 () -> rowCount == 1
