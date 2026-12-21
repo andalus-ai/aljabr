@@ -41,4 +41,48 @@ class FlashAttentionCpuTest {
             backend.close();
         }
     }
+    @Test
+    void positiveInfinityScoresShareProbabilityUniformly() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {1f}, backend, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, 0f}, backend, 3, 1);
+        Tensor value = TensorFactory.of(new float[] {2f, 8f, 100f}, backend, 3, 1);
+        Tensor output = null;
+        try {
+            output = FlashAttentionCpu.forward(query, key, value, 2);
+            assertArrayEquals(new float[] {5f}, output.toFloatArray(), 1e-6f);
+        } finally {
+            if (output != null) output.release();
+            value.release(); key.release(); query.release(); backend.close();
+        }
+    }
+
+    @Test
+    void rejectsNanScoresAndPropagatesWorkerFailure() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {1f}, backend, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {Float.NaN}, backend, 1, 1);
+        Tensor value = TensorFactory.of(new float[] {7f}, backend, 1, 1);
+        try {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class,
+                    () -> FlashAttentionCpu.forward(query, key, value, 1));
+        } finally {
+            value.release(); key.release(); query.release(); backend.close();
+        }
+    }
+
+    @Test
+    void rejectsInvalidThreadCountBeforeStartingWorkers() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {1f}, backend, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {1f}, backend, 1, 1);
+        Tensor value = TensorFactory.of(new float[] {7f}, backend, 1, 1);
+        try {
+            org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                    () -> FlashAttentionCpu.forward(query, key, value, 0));
+        } finally {
+            value.release(); key.release(); query.release(); backend.close();
+        }
+    }
+
 }
