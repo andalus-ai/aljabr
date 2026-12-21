@@ -44,6 +44,41 @@ class SeriesExpressionTest {
         assertThrows(IllegalArgumentException.class,()->a.add(Series.of("x",1L,2L,3L)));
         assertThrows(IllegalArgumentException.class,()->a.add(Series.of("short",1.0)));
     }
+    @Test void booleanLogicalKernelsCoverEveryThreeValuedCombination() {
+        Boolean[] states = {Boolean.FALSE, Boolean.TRUE, null};
+        for (Boolean leftValue : states) {
+            for (Boolean rightValue : states) {
+                BooleanColumn left = BooleanColumn.nullable(new Boolean[]{leftValue});
+                BooleanColumn right = BooleanColumn.nullable(new Boolean[]{rightValue});
+                Boolean expectedAnd = Boolean.FALSE.equals(leftValue) || Boolean.FALSE.equals(rightValue)
+                        ? false
+                        : leftValue != null && rightValue != null ? true : null;
+                Boolean expectedOr = Boolean.TRUE.equals(leftValue) || Boolean.TRUE.equals(rightValue)
+                        ? true
+                        : leftValue != null && rightValue != null ? false : null;
+                assertEquals(expectedAnd, left.and(right).getObject(0));
+                assertEquals(expectedOr, left.or(right).getObject(0));
+            }
+        }
+    }
+
+    @Test void comparisonKernelsPreserveExactTypesAndNulls() {
+        Series left = Series.of("left", Long.MIN_VALUE, 9_007_199_254_740_993L, Long.MAX_VALUE);
+        Series right = Series.of("right", Long.MIN_VALUE + 1, 9_007_199_254_740_992L, Long.MAX_VALUE);
+        BooleanColumn result = left.greaterThan(right);
+        assertEquals(false, result.getObject(0));
+        assertEquals(true, result.getObject(1));
+        assertEquals(false, result.getObject(2));
+
+        BitSet nulls = new BitSet();
+        nulls.set(1);
+        Series nullable = new Series("nullable", LongColumn.nullable(new long[]{1, 0, 3}, nulls));
+        BooleanColumn nullableResult = nullable.lessThan(Series.of("bound", 2L, 2L, 2L));
+        assertEquals(true, nullableResult.getObject(0));
+        assertNull(nullableResult.getObject(1));
+        assertFalse((Boolean) nullableResult.getObject(2));
+    }
+
     @Test void booleanExpressionsFollowThreeValuedLogic() {
         BooleanColumn a=BooleanColumn.nullable(new Boolean[]{true,false,null,null});
         BooleanColumn b=BooleanColumn.nullable(new Boolean[]{null,null,false,true});
