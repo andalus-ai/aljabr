@@ -1,6 +1,10 @@
 name: SVD JMH Profile Matrix
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/svd-jmh-profile-matrix.yml'
+      - 'scripts/perf/profile-svd.sh'
   workflow_dispatch:
     inputs:
       dimension:
@@ -26,8 +30,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
-      DIMENSION: ${{ inputs.dimension }}
-      PROFILE_GC: ${{ inputs.profile_gc }}
+      DIMENSION: ${{ inputs.dimension || '256' }}
+      PROFILE_GC: ${{ inputs.profile_gc || 'true' }}
 
     steps:
       - name: Checkout aljabr
