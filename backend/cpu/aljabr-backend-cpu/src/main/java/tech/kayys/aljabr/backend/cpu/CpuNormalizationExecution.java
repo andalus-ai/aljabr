@@ -78,17 +78,17 @@ final class CpuNormalizationExecution {
                         Math.addExact(rowStart, column)) - mean;
                 squaredDifferenceSum += difference * difference;
             }
-            float inverseStd = (float) (1d / Math.sqrt(squaredDifferenceSum / hiddenDim + eps));
+            double inverseStd = 1d / Math.sqrt(squaredDifferenceSum / hiddenDim + eps);
             for (long column = 0; column < hiddenDim; column++) {
                 long logicalIndex = Math.addExact(rowStart, column);
                 float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex);
-                float normalized = (float) ((value - mean) * inverseStd);
+                double normalized = (value - mean) * inverseStd;
                 if (scale != null) normalized *= scale.get(ValueLayout.JAVA_FLOAT,
                         Math.multiplyExact(column, Float.BYTES));
                 if (shift != null) normalized += shift.get(ValueLayout.JAVA_FLOAT,
                         Math.multiplyExact(column, Float.BYTES));
                 destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(logicalIndex, Float.BYTES), normalized);
+                        Math.multiplyExact(logicalIndex, Float.BYTES), (float) normalized);
             }
         }
         return outputFactory.create(shape, output);
@@ -125,14 +125,14 @@ final class CpuNormalizationExecution {
                         Math.addExact(rowStart, column));
                 sumSquares += (double) value * value;
             }
-            float inverseRms = (float) (1d / Math.sqrt(sumSquares / hiddenDim + eps));
+            double inverseRms = 1d / Math.sqrt(sumSquares / hiddenDim + eps);
             for (long column = 0; column < hiddenDim; column++) {
                 long logicalIndex = Math.addExact(rowStart, column);
                 float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex);
                 float gamma = scale.get(ValueLayout.JAVA_FLOAT,
                         Math.multiplyExact(column, Float.BYTES));
                 destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(logicalIndex, Float.BYTES), (value * inverseRms) * gamma);
+                        Math.multiplyExact(logicalIndex, Float.BYTES), (float) ((double) value * inverseRms * gamma));
             }
         }
         return outputFactory.create(input.shape(), output);
