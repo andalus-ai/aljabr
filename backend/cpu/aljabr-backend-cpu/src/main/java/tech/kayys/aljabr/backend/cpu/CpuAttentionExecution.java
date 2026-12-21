@@ -194,7 +194,8 @@ final class CpuAttentionExecution {
                     computeAttentionGroup(q, k, v, mask, out, group,
                             (group / Math.toIntExact(queryHeads))
                                     * Math.toIntExact(keyValueHeads) + keyValueHead,
-                            0L, queryLength, keyLength, headDim, scale, causal);
+                            (group / Math.toIntExact(queryHeads)) * maskBatchStride,
+                            queryLength, keyLength, headDim, scale, causal);
                 }
             }
             return outputFactory.create(outputShape, output);
@@ -205,9 +206,10 @@ final class CpuAttentionExecution {
     }
 
     /**
-     * Validates a shared additive mask once before attention work is scheduled.
-     * The same mask is reused by every batch/head group, so validation must not
-     * be repeated in each group's query/key hot loop.
+     * Validates an additive mask once before attention work is scheduled.
+     * Shared masks are validated over one query/key matrix; per-batch masks
+     * are validated over all batch matrices without repeating validation in
+     * each group's query/key hot loop.
      */
     private static void validateAttentionMask(
             MemorySegment mask, long queryLength, long keyLength) {
