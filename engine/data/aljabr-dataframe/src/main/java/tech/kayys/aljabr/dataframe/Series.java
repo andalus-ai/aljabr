@@ -9,6 +9,7 @@ public final class Series {
     public Series(String name, Column values) { this.name=requireName(name); this.values=Objects.requireNonNull(values); }
     public static Series of(String name,double... values){return new Series(name,DoubleColumn.of(values));}
     public static Series of(String name,long... values){return new Series(name,LongColumn.of(values));}
+    public static Series of(String name,java.math.BigDecimal... values){return new Series(name,DecimalColumn.nullable(values));}
     public static Series of(String name,boolean... values){return new Series(name,BooleanColumn.of(values));}
     public static Series of(String name,String... values){return new Series(name,StringColumn.of(values));}
     public String name(){return name;} public DataType dataType(){return values.dataType();} public int size(){return values.size();}

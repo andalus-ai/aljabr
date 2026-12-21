@@ -113,8 +113,8 @@ public final class GroupedDataFrame {
     /**
      * Computes a linearly interpolated quantile independently for each group.
      * Null values are excluded; groups with no non-null values produce null.
-     * The result is INT64 only when every non-null group result is an exact
-     * integer observation; otherwise the result is FLOAT64.
+     * Exact interpolated INT64 results use DECIMAL; exact observations remain
+     * INT64 and FLOAT64 inputs retain FLOAT64 output.
      */
     public DataFrame quantile(String column, double probability) {
         return quantile(column, probability, column + "_quantile");
@@ -132,14 +132,23 @@ public final class GroupedDataFrame {
 
         List<java.util.Optional<Number>> results = new ArrayList<>(groups.size());
         boolean hasInterpolatedOrFloating = values.dataType() == DataType.FLOAT64;
+        boolean hasDecimal = false;
         for (Group group : groups) {
             java.util.Optional<Number> value = values.take(group.selection()).quantile(probability);
             results.add(value);
-            if (value.isPresent() && !(value.get() instanceof Long))
-                hasInterpolatedOrFloating = true;
+            if (value.isPresent() && value.get() instanceof java.math.BigDecimal) hasDecimal = true;
+            if (value.isPresent() && !(value.get() instanceof Long)) hasInterpolatedOrFloating = true;
         }
 
         BitSet nulls = new BitSet(groups.size());
+        if (hasDecimal) {
+            java.math.BigDecimal[] output = new java.math.BigDecimal[groups.size()];
+            for (int group = 0; group < groups.size(); group++) {
+                if (results.get(group).isPresent()) output[group] = decimalValue(results.get(group).get());
+                else nulls.set(group);
+            }
+            return result(new Series(resultName, DecimalColumn.nullable(output)));
+        }
         if (!hasInterpolatedOrFloating) {
             long[] output = new long[groups.size()];
             for (int group = 0; group < groups.size(); group++) {
@@ -188,8 +197,10 @@ public final class GroupedDataFrame {
         List<Series> output = groupedKeys();
         for (int percentile = 0; percentile < requested.length; percentile++) {
             boolean floating = values.dataType() == DataType.FLOAT64;
+            boolean decimal = false;
             for (List<java.util.Optional<Number>> groupResults : byGroup) {
                 java.util.Optional<Number> value = groupResults.get(percentile);
+                if (value.isPresent() && value.get() instanceof java.math.BigDecimal) decimal = true;
                 if (value.isPresent() && !(value.get() instanceof Long)) {
                     floating = true;
                     break;
@@ -201,7 +212,15 @@ public final class GroupedDataFrame {
                 if (key.equals(resultName))
                     throw new IllegalArgumentException("Quantile result column conflicts with grouping key: " + resultName);
             BitSet nulls = new BitSet(groups.size());
-            if (floating) {
+            if (decimal) {
+                java.math.BigDecimal[] resultValues = new java.math.BigDecimal[groups.size()];
+                for (int group = 0; group < groups.size(); group++) {
+                    java.util.Optional<Number> value = byGroup.get(group).get(percentile);
+                    if (value.isPresent()) resultValues[group] = decimalValue(value.get());
+                    else nulls.set(group);
+                }
+                output.add(new Series(resultName, DecimalColumn.nullable(resultValues)));
+            } else if (floating) {
                 double[] resultValues = new double[groups.size()];
                 for (int group = 0; group < groups.size(); group++) {
                     java.util.Optional<Number> value = byGroup.get(group).get(percentile);
@@ -220,6 +239,12 @@ public final class GroupedDataFrame {
             }
         }
         return DataFrame.of(output.toArray(Series[]::new));
+    }
+
+    private static java.math.BigDecimal decimalValue(Number value) {
+        if (value instanceof java.math.BigDecimal decimal) return decimal;
+        if (value instanceof Long integer) return java.math.BigDecimal.valueOf(integer);
+        throw new IllegalArgumentException("Expected an exact DECIMAL quantile result, got " + value.getClass());
     }
 
     private List<Series> groupedKeys() {
