@@ -47,27 +47,8 @@ jobs:
         run: |
           set -euo pipefail
           report_dir=plugins/ml/aljabr-linear-algebra/build/reports/jmh/svd
-          mkdir -p "$report_dir"
-
-          profiler_args=()
-          if [[ "$PROFILE_GC" == "true" ]]; then
-            profiler_args=(-Pjmh.prof=gc)
-          fi
-
-          for shape in tall wide; do
-            for spectrum in random ill-conditioned rank-deficient; do
-              output="$report_dir/svd-${shape}-${spectrum}.json"
-              echo "=== SVD: shape=$shape dimension=$DIMENSION spectrum=$spectrum ==="
-
-              ./gradlew --no-daemon --stacktrace \
-                :plugins:ml:aljabr-linear-algebra:jmh \
-                '-Pjmh.include=.*SingularValueDecompositionBenchmark.factorWithDiagnostics$' \
-                "-Pjmh.params=shape=${shape},dimension=${DIMENSION},spectrum=${spectrum}" \
-                -Pjmh.result=json \
-                "-Pjmh.output=$output" \
-                "${profiler_args[@]}"
-            done
-          done
+          DIMENSION="$DIMENSION" PROFILE_GC="$PROFILE_GC" OUT_DIR="$report_dir" \
+            ./scripts/perf/profile-svd.sh
 
       - name: Record environment metadata
         shell: bash
