@@ -7,6 +7,7 @@ import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.*;
+import java.util.Objects;
 import jdk.incubator.vector.*;
 
 public final class FlashAttentionCpu {
@@ -55,6 +56,28 @@ public final class FlashAttentionCpu {
                 out.release();
             }
         }
+    }
+
+    /**
+     * Executes the rank-2 kernel over caller-owned FFM segments. Segments must
+     * remain alive and accessible until this method returns.
+     */
+    public static void forwardSegments(
+            MemorySegment Q, MemorySegment K, MemorySegment V, MemorySegment O,
+            int seqLen, int dim, int numThreads) throws InterruptedException {
+        Objects.requireNonNull(Q, "Q");
+        Objects.requireNonNull(K, "K");
+        Objects.requireNonNull(V, "V");
+        Objects.requireNonNull(O, "O");
+        if (seqLen < 0) throw new IllegalArgumentException("seqLen must not be negative");
+        if (dim <= 0) throw new IllegalArgumentException("dim must be positive");
+        if (numThreads <= 0) throw new IllegalArgumentException("numThreads must be positive");
+        long bytes = Math.multiplyExact(Math.multiplyExact((long) seqLen, dim), Float.BYTES);
+        if (Q.byteSize() < bytes || K.byteSize() < bytes || V.byteSize() < bytes || O.byteSize() < bytes) {
+            throw new IllegalArgumentException("segments must contain seqLen * dim float elements");
+        }
+        if (seqLen == 0) return;
+        compute(Q, K, V, O, seqLen, dim, numThreads);
     }
 
     // =========================================================
@@ -153,6 +176,24 @@ public final class FlashAttentionCpu {
                 int kEnd = Math.min(kb + BLOCK_K, seqLen);
                 for (int j = kb; j < kEnd; j++) {
                     float score = dot(Q, K, i, j, dim) * scale;
+                    if (Float.isNaN(score)) {
+                        throw new IllegalArgumentException("attention scores must not be NaN");
+                    }
+                    if (score == Float.NEGATIVE_INFINITY) continue;
+                    if (score == Float.POSITIVE_INFINITY) {
+                        float nextDenominator = l_i + 1f;
+                        float alpha = l_i / nextDenominator;
+                        float beta = 1f / nextDenominator;
+                        if (m_i != Float.POSITIVE_INFINITY) {
+                            java.util.Arrays.fill(acc, 0f);
+                            alpha = 0f;
+                        }
+                        updateAccumulator(acc, V, j, dim, alpha, beta);
+                        m_i = Float.POSITIVE_INFINITY;
+                        l_i = nextDenominator;
+                        continue;
+                    }
+                    if (m_i == Float.POSITIVE_INFINITY) continue;
                     float m_new = Math.max(m_i, score);
                     float exp_old = (float) Math.exp(m_i - m_new);
                     float exp_new = (float) Math.exp(score - m_new);
