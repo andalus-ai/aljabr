@@ -4,7 +4,6 @@ import java.util.List;
 import java.util.Objects;
 
 import tech.kayys.aljabr.core.backend.ComputeBackend;
-import tech.kayys.aljabr.core.nn.NNModule;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
 
@@ -22,25 +21,24 @@ import tech.kayys.aljabr.core.tensor.TensorFactory;
  * configuration contract. All inputs are borrowed; the returned tensor is
  * caller-owned.</p>
  */
-public final class Qwen3OmniMoeTalkerConditioner extends NNModule {
+public final class Qwen3OmniMoeTalkerConditioner implements AutoCloseable {
     private final int acceptedThinkerLayer;
     private final int thinkerHiddenSize;
     private final int talkerHiddenSize;
     private final Qwen3OmniMoeTalkerInputProjections projections;
+    private final ComputeBackend backend;
 
     public Qwen3OmniMoeTalkerConditioner(
             Qwen3OmniMoeConfig.TalkerConfig config,
             Qwen3OmniMoeTalkerInputProjections projections) {
-        super(backendOf(config, projections));
         Objects.requireNonNull(config, "config");
-        this.projections = registerModule("inputProjections",
-                Objects.requireNonNull(projections, "projections"));
+        this.projections = Objects.requireNonNull(projections, "projections");
+        backend = backendOf(config, projections);
         acceptedThinkerLayer = config.acceptedThinkerLayer();
         thinkerHiddenSize = config.thinkerHiddenSize();
         talkerHiddenSize = config.text().hiddenSize();
         if (projections.thinkerHiddenSize() != thinkerHiddenSize
                 || projections.talkerHiddenSize() != talkerHiddenSize) {
-            close();
             throw new IllegalArgumentException("Talker projection dimensions do not match configuration");
         }
     }
@@ -61,7 +59,7 @@ public final class Qwen3OmniMoeTalkerConditioner extends NNModule {
         Objects.requireNonNull(thinkerLayerStates, "thinkerLayerStates");
         Objects.requireNonNull(thinkerEmbeddings, "thinkerEmbeddings");
         Objects.requireNonNull(multimodalMask, "multimodalMask");
-        validateInputBackend(thinkerEmbeddings);
+        validateBackend(thinkerEmbeddings, "thinkerEmbeddings");
         validateMatrix(thinkerEmbeddings, "thinkerEmbeddings");
         if (acceptedThinkerLayer >= thinkerLayerStates.size()) {
             throw new IllegalArgumentException("acceptedThinkerLayer " + acceptedThinkerLayer
@@ -73,7 +71,7 @@ public final class Qwen3OmniMoeTalkerConditioner extends NNModule {
 
         Tensor selectedHidden = Objects.requireNonNull(
                 thinkerLayerStates.get(acceptedThinkerLayer), "accepted Thinker hidden state");
-        validateInputBackend(selectedHidden);
+        validateBackend(selectedHidden, "accepted Thinker hidden state");
         validateMatrix(selectedHidden, "accepted Thinker hidden state");
         if (selectedHidden.shape().dim(0) != thinkerEmbeddings.shape().dim(0)) {
             throw new IllegalArgumentException("Thinker embeddings and selected hidden state token counts differ");
@@ -95,7 +93,7 @@ public final class Qwen3OmniMoeTalkerConditioner extends NNModule {
             else multimodalRows[multimodalCursor++] = row;
         }
 
-        Tensor result = TensorFactory.zeros(computeBackend(),
+        Tensor result = TensorFactory.zeros(backend,
                 thinkerEmbeddings.shape().dim(0), talkerHiddenSize);
         try {
             if (textRows.length > 0) {
@@ -117,7 +115,7 @@ public final class Qwen3OmniMoeTalkerConditioner extends NNModule {
 
     private Tensor projectAndScatter(
             Tensor destination, Tensor source, int[] rows, boolean textPath) {
-        Tensor indices = TensorFactory.of(rows, computeBackend(), rows.length);
+        Tensor indices = TensorFactory.of(rows, backend, rows.length);
         Tensor selected = null;
         Tensor projected = null;
         try {
@@ -135,6 +133,12 @@ public final class Qwen3OmniMoeTalkerConditioner extends NNModule {
         }
     }
 
+    private void validateBackend(Tensor tensor, String name) {
+        if (tensor.backend() != backend) {
+            throw new IllegalArgumentException(name + " must use the Talker projection backend");
+        }
+    }
+
     private void validateMatrix(Tensor tensor, String name) {
         if (tensor.shape().rank() != 2
                 || tensor.shape().dim(0) <= 0
@@ -142,6 +146,11 @@ public final class Qwen3OmniMoeTalkerConditioner extends NNModule {
             throw new IllegalArgumentException(name + " must have shape [tokens, "
                     + thinkerHiddenSize + "]");
         }
+    }
+
+    @Override
+    public void close() {
+        projections.close();
     }
 
     private static ComputeBackend backendOf(
