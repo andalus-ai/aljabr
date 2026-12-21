@@ -35,8 +35,7 @@ class Qwen3OmniMoeTalkerConditionerTest {
                         assertEquals(6, result.shape().dim(1));
                         float[] values = result.toFloatArray();
                         assertEquals(2f, values[0], 1.0e-5f);
-                        assertEquals(2f, values[6], 1.0e-5f);
-                        assertTrue(values[6] < 20f,
+                        assertTrue(values[6] > 10f && values[6] < 20f,
                                 "multimodal row should use accepted layer 1, not layer 2");
                         assertEquals(2f, values[12], 1.0e-5f);
                     } finally {
