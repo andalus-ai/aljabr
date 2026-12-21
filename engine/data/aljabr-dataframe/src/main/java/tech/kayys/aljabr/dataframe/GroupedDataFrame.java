@@ -130,6 +130,34 @@ public final class GroupedDataFrame {
         return result(new Series(column + "_mean", DoubleColumn.nullable(means, nulls)));
     }
 
+    /** Computes population variance independently for each group; all-null groups produce null. */
+    public DataFrame populationVariance(String column) {
+        return groupedVariance(column, false);
+    }
+
+    /** Computes sample variance independently for each group; groups with fewer than two values produce null. */
+    public DataFrame sampleVariance(String column) {
+        return groupedVariance(column, true);
+    }
+
+    private DataFrame groupedVariance(String column, boolean sample) {
+        Series values = source.column(column);
+        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64
+                && values.dataType() != DataType.DECIMAL)
+            throw new IllegalArgumentException("variance requires an INT64, FLOAT64, or DECIMAL column: " + column);
+        double[] output = new double[groups.size()];
+        BitSet nulls = new BitSet(groups.size());
+        for (int group = 0; group < groups.size(); group++) {
+            SeriesStatistics statistics = values.take(groups.get(group).selection()).statistics();
+            java.util.OptionalDouble variance = sample
+                    ? statistics.sampleVariance() : statistics.populationVariance();
+            if (variance.isPresent()) output[group] = variance.getAsDouble();
+            else nulls.set(group);
+        }
+        return result(new Series(column + (sample ? "_sample_variance" : "_population_variance"),
+                DoubleColumn.nullable(output, nulls)));
+    }
+
     /**
      * Computes a linearly interpolated quantile independently for each group.
      * Null values are excluded; groups with no non-null values produce null.
