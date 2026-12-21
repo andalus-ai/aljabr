@@ -139,3 +139,21 @@ class CpuKVCacheStreamingAttentionTest {
     }
 
 }
+    @Test
+    void causalFilteringUsesAbsoluteQueryPositionWithinRequestedCacheRange() {
+        KVCacheLayout layout = KVCacheLayout.uniform(1, 4, 1, 1);
+        KVCacheSession session = new KVCacheSession(new HeapKVCacheStorage(layout));
+        session.writeRange(0, 0, 4,
+                new float[] {0f, 0f, 0f, 0f}, 0,
+                new float[] {2f, 4f, 100f, 200f}, 0);
+        session.commit(4);
+
+        // Position 1 can attend to positions 0 and 1, but not 2 or 3,
+        // even though all four positions are inside the requested cache range.
+        assertArrayEquals(new float[] {3f},
+                CpuKVCacheStreamingAttention.compute(
+                        session, 0, new float[] {0f},
+                        0, 1, 1, 0, 4, true),
+                0.0f);
+    }
+
