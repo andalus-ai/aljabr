@@ -50,7 +50,7 @@ class FlashAttentionCpuTest {
         Tensor output = null;
         try {
             output = FlashAttentionCpu.forward(query, key, value, 2);
-            assertArrayEquals(new float[] {5f}, output.toFloatArray(), 1e-6f);
+            assertArrayEquals(new float[] {5f, 5f, 5f}, output.toFloatArray(), 1e-6f);
         } finally {
             if (output != null) output.release();
             value.release(); key.release(); query.release(); backend.close();
@@ -60,7 +60,7 @@ class FlashAttentionCpuTest {
     @Test
     void positiveInfinityScoresAfterFiniteScoresAreAveragedUniformly() {
         CpuBackend backend = new CpuBackend();
-        Tensor query = TensorFactory.of(new float[] {1f}, backend, 1, 1);
+        Tensor query = TensorFactory.of(new float[] {1f, 1f, 1f}, backend, 3, 1);
         Tensor key = TensorFactory.of(new float[] {
                 0f, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY
         }, backend, 3, 1);
@@ -78,11 +78,13 @@ class FlashAttentionCpuTest {
     @Test
     void legacyEntryPointUsesCanonicalPositiveInfinitySemantics() {
         try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
-            java.lang.foreign.MemorySegment query = arena.allocate(4);
+            java.lang.foreign.MemorySegment query = arena.allocate(12);
             java.lang.foreign.MemorySegment key = arena.allocate(12);
             java.lang.foreign.MemorySegment value = arena.allocate(12);
-            java.lang.foreign.MemorySegment output = arena.allocate(4);
-            query.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 0, 1f);
+            java.lang.foreign.MemorySegment output = arena.allocate(12);
+            for (int i = 0; i < 3; i++) {
+                query.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, i * 4L, 1f);
+            }
             key.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 0, 0f);
             key.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 4, Float.POSITIVE_INFINITY);
             key.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 8, Float.POSITIVE_INFINITY);
@@ -90,11 +92,13 @@ class FlashAttentionCpuTest {
             value.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 4, 2f);
             value.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 8, 8f);
 
-            FlashAttentionKernel.forward(query, key, value, output, 1, 1);
+            FlashAttentionKernel.forward(query, key, value, output, 3, 1);
 
-            assertArrayEquals(new float[] {5f},
-                    new float[] {output.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, 0)},
-                    1e-6f);
+            assertArrayEquals(new float[] {5f, 5f, 5f}, new float[] {
+                    output.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, 0),
+                    output.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, 4),
+                    output.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, 8)
+            }, 1e-6f);
         }
     }
 
