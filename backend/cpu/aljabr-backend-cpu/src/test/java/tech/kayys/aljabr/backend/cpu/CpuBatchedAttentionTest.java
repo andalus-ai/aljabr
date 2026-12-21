@@ -353,4 +353,64 @@ class CpuBatchedAttentionTest {
         }
     }
 
+
+    @Test
+    void positiveInfinityScoresShareProbabilityAndOverrideFiniteScores() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {1f}, backend, 1, 1, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {
+                Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY, 0f
+        }, backend, 1, 1, 3, 1);
+        Tensor value = TensorFactory.of(new float[] {2f, 8f, 100f}, backend, 1, 1, 3, 1);
+        Tensor output = null;
+        try {
+            output = backend.attention(query, key, value, null, false);
+            assertArrayEquals(new float[] {5f}, output.toFloatArray(), 1e-6f);
+        } finally {
+            if (output != null) output.release();
+            value.release();
+            key.release();
+            query.release();
+            backend.close();
+        }
+    }
+
+    @Test
+    void rejectsNanAttentionScoresInsteadOfReturningContaminatedOutput() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {1f}, backend, 1, 1, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {Float.NaN}, backend, 1, 1, 1, 1);
+        Tensor value = TensorFactory.of(new float[] {7f}, backend, 1, 1, 1, 1);
+        try {
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.attention(query, key, value, null, false));
+        } finally {
+            value.release();
+            key.release();
+            query.release();
+            backend.close();
+        }
+    }
+
+    @Test
+    void negativeInfinityScoresAreExcludedLikeMaskedKeys() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {1f}, backend, 1, 1, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {
+                Float.NEGATIVE_INFINITY, 0f
+        }, backend, 1, 1, 2, 1);
+        Tensor value = TensorFactory.of(new float[] {99f, 7f}, backend, 1, 1, 2, 1);
+        Tensor output = null;
+        try {
+            output = backend.attention(query, key, value, null, false);
+            assertArrayEquals(new float[] {7f}, output.toFloatArray(), 1e-6f);
+        } finally {
+            if (output != null) output.release();
+            value.release();
+            key.release();
+            query.release();
+            backend.close();
+        }
+    }
+
 }

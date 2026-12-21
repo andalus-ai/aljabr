@@ -14,6 +14,10 @@ import tech.kayys.aljabr.core.tensor.Tensor;
 /**
  * CPU attention execution, including standard multi-head attention and GQA.
  *
+ * <p>For each query row, negative-infinity scores are excluded, NaN scores are
+ * rejected, and positive-infinity scores share probability uniformly. A row
+ * with no finite or positive-infinity score produces zeros.</p>
+ *
  * <p>This component owns attention-specific validation, masking, work partitioning
  * and online-softmax execution. The backend facade supplies backend identity and
  * output-storage/tensor construction so allocation lifecycle remains backend-owned.</p>
@@ -271,6 +275,37 @@ final class CpuAttentionExecution {
                         q, (qBase + qi * dimension) * Float.BYTES,
                         k, (kBase + ki * dimension) * Float.BYTES,
                         dimension) * scale + additive;
+
+                if (Float.isNaN(score)) {
+                    throw new IllegalArgumentException(
+                            "attention scores must not be NaN");
+                }
+                if (score == Float.NEGATIVE_INFINITY) {
+                    // A negative-infinity score contributes no probability,
+                    // just like an explicitly masked key.
+                    continue;
+                }
+                if (score == Float.POSITIVE_INFINITY) {
+                    // The limiting softmax distribution is uniform over all
+                    // positive-infinity scores and zero over every finite score.
+                    if (runningMax != Float.POSITIVE_INFINITY) {
+                        java.util.Arrays.fill(weightedValues, 0d);
+                        denominator = 0d;
+                        runningMax = Float.POSITIVE_INFINITY;
+                    }
+                    denominator += 1d;
+                    for (int d = 0; d < dimension; d++) {
+                        float valueAtKey = v.get(ValueLayout.JAVA_FLOAT,
+                                (kBase + ki * dimension + d) * Float.BYTES);
+                        weightedValues[d] += valueAtKey;
+                    }
+                    continue;
+                }
+                if (runningMax == Float.POSITIVE_INFINITY) {
+                    // Finite scores have zero probability once a +infinity
+                    // score has appeared in this row.
+                    continue;
+                }
 
                 float nextMax;
                 double previousScale;
