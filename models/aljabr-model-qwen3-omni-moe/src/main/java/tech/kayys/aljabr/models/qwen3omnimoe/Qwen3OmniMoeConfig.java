@@ -125,9 +125,6 @@ public record Qwen3OmniMoeConfig(
             String hiddenAct) {
         public TextConfig {
             requireText(hiddenAct, "hiddenAct");
-            if (!"silu".equals(hiddenAct)) {
-                throw new IllegalArgumentException("Unsupported Talker projection activation: " + hiddenAct);
-            }
             requirePositive(hiddenSize, intermediateSize, layers, attentionHeads,
                     keyValueHeads, headDimension, vocabularySize, maximumPositions);
             // Qwen3-Omni Talker uses a per-head projection dimension that
