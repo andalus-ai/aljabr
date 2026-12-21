@@ -73,6 +73,29 @@ class CpuNormalizationExecutionTest {
     }
 
     @Test
+    void batchNormRejectsRunningStatisticsAliasedWithParameters() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 2, 2);
+                Tensor shared = TensorFactory.of(new float[] {0, 0}, backend, 2);
+                Tensor runningVar = TensorFactory.of(new float[] {1, 1}, backend, 2)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.batchNorm(input, shared, null, shared, runningVar,
+                            true, 0.5f, 1.0e-5f));
+        }
+    }
+
+    @Test
+    void batchNormRejectsRunningMeanAndVarianceSharingStorage() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 2, 2);
+                Tensor shared = TensorFactory.of(new float[] {0, 1}, backend, 2)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.batchNorm(input, null, null, shared, shared,
+                            true, 0.5f, 1.0e-5f));
+        }
+    }
+
+    @Test
     void batchNormUsesCenteredVarianceForLargeOffsets() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {
