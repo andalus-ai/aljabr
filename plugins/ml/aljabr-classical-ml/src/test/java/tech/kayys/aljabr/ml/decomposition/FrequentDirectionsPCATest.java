@@ -167,10 +167,11 @@ class FrequentDirectionsPCATest {
                 .merge(leaves[0]).merge(leaves[1]);
         FrequentDirectionsPCA right = new FrequentDirectionsPCA(3, 2, 1)
                 .merge(leaves[2]).merge(leaves[3]);
-        PrincipalComponentAnalysis merged = new FrequentDirectionsPCA(3, 2, 1)
-                .merge(left).merge(right).fit();
+        FrequentDirectionsPCA mergedTrainer = new FrequentDirectionsPCA(3, 2, 1)
+                .merge(left).merge(right);
+        PrincipalComponentAnalysis merged = mergedTrainer.fit();
 
-        assertEquals(20, merged.mean().size() == 3 ? 20 : -1);
+        assertEquals(20, mergedTrainer.count());
         assertEquals(2.0 * merged.mean().get(0), merged.mean().get(1), 1e-10);
         assertEquals(-merged.mean().get(0), merged.mean().get(2), 1e-10);
         for (FrequentDirectionsPCA leaf : leaves) assertEquals(5, leaf.count());
