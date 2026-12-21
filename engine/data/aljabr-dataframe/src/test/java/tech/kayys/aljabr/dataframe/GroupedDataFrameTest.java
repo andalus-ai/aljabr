@@ -381,11 +381,17 @@ class GroupedDataFrameTest {
         assertEquals(8.0, (double) sample.row(1).get("floating_sample_variance"), 0.0);
 
         DataFrame decimal = grouped.aggregate(Aggregation.populationVariance("decimal"),
-                Aggregation.sampleVariance("decimal"));
+                Aggregation.sampleVariance("decimal"),
+                Aggregation.populationStandardDeviation("decimal"),
+                Aggregation.sampleStandardDeviation("decimal"));
         assertEquals(DataType.FLOAT64, decimal.column("decimal_population_variance").dataType());
         assertEquals(2.0 / 3.0 * 0.01, (double) decimal.row(0).get("decimal_population_variance"), 1e-15);
         assertEquals(0.01, (double) decimal.row(0).get("decimal_sample_variance"), 1e-15);
         assertEquals(8.0, (double) decimal.row(1).get("decimal_sample_variance"), 0.0);
+        assertEquals(Math.sqrt(2.0 / 3.0 * 0.01),
+                (double) decimal.row(0).get("decimal_population_standard_deviation"), 1e-15);
+        assertEquals(0.1, (double) decimal.row(0).get("decimal_sample_standard_deviation"), 1e-15);
+        assertEquals(Math.sqrt(8.0), (double) decimal.row(1).get("decimal_sample_standard_deviation"), 1e-15);
     }
 
     @Test
@@ -401,12 +407,18 @@ class GroupedDataFrameTest {
 
         DataFrame population = grouped.populationVariance("value");
         DataFrame sample = grouped.sampleVariance("value");
+        DataFrame populationStdDev = grouped.populationStandardDeviation("value");
+        DataFrame sampleStdDev = grouped.sampleStandardDeviation("value");
         assertEquals(0.0, (double) population.row(0).get("value_population_variance"), 0.0);
         assertNull(sample.row(0).get("value_sample_variance"));
         assertNull(population.row(1).get("value_population_variance"));
         assertNull(sample.row(1).get("value_sample_variance"));
         assertNull(population.row(2).get("value_population_variance"));
         assertNull(sample.row(2).get("value_sample_variance"));
+        assertEquals(0.0, (double) populationStdDev.row(0).get("value_population_standard_deviation"), 0.0);
+        assertNull(sampleStdDev.row(0).get("value_sample_standard_deviation"));
+        assertNull(populationStdDev.row(1).get("value_population_standard_deviation"));
+        assertNull(sampleStdDev.row(1).get("value_sample_standard_deviation"));
     }
 
     @Test
@@ -415,6 +427,8 @@ class GroupedDataFrameTest {
         var grouped = frame.groupBy("group");
         assertThrows(IllegalArgumentException.class, () -> grouped.populationVariance("label"));
         assertThrows(IllegalArgumentException.class, () -> grouped.sampleVariance("label"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.populationStandardDeviation("label"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.sampleStandardDeviation("label"));
         assertThrows(IllegalArgumentException.class,
                 () -> grouped.aggregate(Aggregation.populationVariance("label")));
     }
