@@ -38,6 +38,14 @@ public final class Series {
     public long nullCount() { return size() - count(); }
     /** Descriptive statistics for numeric Series; null entries are excluded. */
     public SeriesStatistics statistics() { return SeriesStatistics.calculate(this); }
+    /** Population standard deviation; empty when this Series has no numeric values. */
+    public java.util.OptionalDouble populationStandardDeviation() {
+        return statistics().populationStandardDeviation();
+    }
+    /** Sample standard deviation; empty when fewer than two numeric values are present. */
+    public java.util.OptionalDouble sampleStandardDeviation() {
+        return statistics().sampleStandardDeviation();
+    }
     /**
      * Returns the linearly interpolated quantile using the conventional
      * position p * (n - 1). Null values are excluded. Exact INT64 observations
