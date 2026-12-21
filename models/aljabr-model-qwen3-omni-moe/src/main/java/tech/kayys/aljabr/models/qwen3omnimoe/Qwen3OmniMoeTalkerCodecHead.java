@@ -80,11 +80,6 @@ public final class Qwen3OmniMoeTalkerCodecHead implements AutoCloseable {
                 || tokenIds.dtype() != tech.kayys.aljabr.core.tensor.DType.I32) {
             throw new IllegalArgumentException("tokenIds must be rank-one I32 on the codec backend");
         }
-        for (int tokenId : tokenIds.toIntArray()) {
-            if (tokenId < 0 || tokenId >= vocabularySize) {
-                throw new IllegalArgumentException("Codec token ID is outside the codec vocabulary");
-            }
-        }
         return tokenIds.embedding(codecWeight, -1);
     }
 
