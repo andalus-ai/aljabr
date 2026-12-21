@@ -361,6 +361,64 @@ class GroupedDataFrameTest {
                 Aggregation.countRows(), Aggregation.sum("value")).rowCount());
     }
 
+
+    @Test
+    void computesGroupedPopulationAndSampleVarianceForNumericTypes() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a", "b", "b"),
+                Series.of("integer", 1L, 2L, 3L, 10L, 14L),
+                Series.of("floating", 1.0, 2.0, 3.0, 10.0, 14.0),
+                Series.of("decimal", new java.math.BigDecimal("0.1"),
+                        new java.math.BigDecimal("0.2"), new java.math.BigDecimal("0.3"),
+                        new java.math.BigDecimal("10.0"), new java.math.BigDecimal("14.0")));
+        var grouped = frame.groupBy("group");
+
+        DataFrame population = grouped.populationVariance("integer");
+        assertEquals(2.0 / 3.0, (double) population.row(0).get("integer_population_variance"), 1e-15);
+        assertEquals(4.0, (double) population.row(1).get("integer_population_variance"), 0.0);
+        DataFrame sample = grouped.sampleVariance("floating");
+        assertEquals(1.0, (double) sample.row(0).get("floating_sample_variance"), 0.0);
+        assertEquals(8.0, (double) sample.row(1).get("floating_sample_variance"), 0.0);
+
+        DataFrame decimal = grouped.aggregate(Aggregation.populationVariance("decimal"),
+                Aggregation.sampleVariance("decimal"));
+        assertEquals(DataType.FLOAT64, decimal.column("decimal_population_variance").dataType());
+        assertEquals(2.0 / 3.0 * 0.01, (double) decimal.row(0).get("decimal_population_variance"), 1e-15);
+        assertEquals(0.01, (double) decimal.row(0).get("decimal_sample_variance"), 1e-15);
+        assertEquals(8.0, (double) decimal.row(1).get("decimal_sample_variance"), 0.0);
+    }
+
+    @Test
+    void groupedVarianceExcludesNullsAndReturnsNullWhenInsufficientValues() {
+        BitSet nulls = new BitSet();
+        nulls.set(1);
+        nulls.set(2);
+        nulls.set(4);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "b", "c", "c"),
+                new Series("value", DoubleColumn.nullable(new double[]{2.0, 0.0, 0.0, 7.0, 0.0}, nulls)));
+        var grouped = frame.groupBy("group");
+
+        DataFrame population = grouped.populationVariance("value");
+        DataFrame sample = grouped.sampleVariance("value");
+        assertEquals(0.0, (double) population.row(0).get("value_population_variance"), 0.0);
+        assertNull(sample.row(0).get("value_sample_variance"));
+        assertNull(population.row(1).get("value_population_variance"));
+        assertNull(sample.row(1).get("value_sample_variance"));
+        assertNull(population.row(2).get("value_population_variance"));
+        assertNull(sample.row(2).get("value_sample_variance"));
+    }
+
+    @Test
+    void groupedVarianceRejectsNonNumericColumns() {
+        DataFrame frame = DataFrame.of(Series.of("group", "a"), Series.of("label", "x"));
+        var grouped = frame.groupBy("group");
+        assertThrows(IllegalArgumentException.class, () -> grouped.populationVariance("label"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.sampleVariance("label"));
+        assertThrows(IllegalArgumentException.class,
+                () -> grouped.aggregate(Aggregation.populationVariance("label")));
+    }
+
     @Test
     void emptyInputProducesEmptyGroupedResult() {
         DataFrame frame = DataFrame.of(
