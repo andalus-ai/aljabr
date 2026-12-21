@@ -243,6 +243,7 @@ public final class GroupedDataFrame {
 
     private static java.math.BigDecimal decimalValue(Number value) {
         if (value instanceof java.math.BigDecimal decimal) return decimal;
+        if (value instanceof Long integer) return java.math.BigDecimal.valueOf(integer);
         throw new IllegalArgumentException("Expected an exact DECIMAL quantile result, got " + value.getClass());
     }
 
