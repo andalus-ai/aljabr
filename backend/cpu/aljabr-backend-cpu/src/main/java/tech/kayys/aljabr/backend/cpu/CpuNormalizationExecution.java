@@ -207,19 +207,27 @@ final class CpuNormalizationExecution {
             double variance;
             if (training || means == null) {
                 double sum = 0d;
-                double sumSquares = 0d;
                 for (long batch = 0; batch < batches; batch++) {
                     long base = Math.multiplyExact(
                             Math.addExact(Math.multiplyExact(batch, channels), channel), spatialSize);
                     for (long spatial = 0; spatial < spatialSize; spatial++) {
-                        float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
+                        sum += CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
                                 Math.addExact(base, spatial));
-                        sum += value;
-                        sumSquares += (double) value * value;
                     }
                 }
                 mean = sum / samplesPerChannel;
-                variance = Math.max(0d, sumSquares / samplesPerChannel - mean * mean);
+
+                double squaredDifferenceSum = 0d;
+                for (long batch = 0; batch < batches; batch++) {
+                    long base = Math.multiplyExact(
+                            Math.addExact(Math.multiplyExact(batch, channels), channel), spatialSize);
+                    for (long spatial = 0; spatial < spatialSize; spatial++) {
+                        double difference = CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
+                                Math.addExact(base, spatial)) - mean;
+                        squaredDifferenceSum += difference * difference;
+                    }
+                }
+                variance = squaredDifferenceSum / samplesPerChannel;
 
                 if (training && means != null) {
                     double runningVariance = samplesPerChannel > 1
