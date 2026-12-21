@@ -164,6 +164,79 @@ public final class Qwen3OmniMoeTalkerDecoderLayer extends NNModule {
         }
     }
 
+    /**
+     * Runs one decode position and appends this layer's rotated K and V vectors
+     * to the sequence-scoped cache. The session is committed by the decoder
+     * only after every layer has completed the position.
+     */
+    public Tensor forwardIncremental(Tensor hiddenStates,
+            tech.kayys.aljabr.cache.KVCacheSession cacheSession,
+            int position, int layerIndex) {
+        Objects.requireNonNull(hiddenStates, "hiddenStates");
+        Objects.requireNonNull(cacheSession, "cacheSession");
+        validateInputBackend(hiddenStates);
+        if (hiddenStates.shape().rank() != 2
+                || hiddenStates.shape().dim(0) != 1
+                || hiddenStates.shape().dim(1) != hiddenSize) {
+            throw new IllegalArgumentException(
+                    "incremental hiddenStates must have shape [1, " + hiddenSize + "]");
+        }
+        if (position < 0 || position >= cacheSession.layout().maxSequenceLength()) {
+            throw new IllegalArgumentException("position exceeds KV cache capacity");
+        }
+        if (cacheSession.layout().layerCount() <= layerIndex
+                || cacheSession.layout().kvHeads(layerIndex) != keyValueHeads
+                || cacheSession.layout().headDimension(layerIndex) != headDimension) {
+            throw new IllegalArgumentException("KV cache geometry does not match Talker layer " + layerIndex);
+        }
+
+        try (Tensor normalized = inputNorm.forward(hiddenStates);
+             Tensor query = queryProjection.forward(normalized);
+             Tensor key = keyProjection.forward(normalized);
+             Tensor value = valueProjection.forward(normalized);
+             Tensor queryHeadsTensor = query.reshape(new long[]{1, 1, queryHeads, headDimension})
+                     .transpose(1, 2);
+             Tensor keyHeadsTensor = key.reshape(new long[]{1, 1, keyValueHeads, headDimension})
+                     .transpose(1, 2);
+             Tensor valueHeadsTensor = value.reshape(new long[]{1, 1, keyValueHeads, headDimension})
+                     .transpose(1, 2);
+             Tensor normalizedQuery = queryNorm.forward(queryHeadsTensor);
+             Tensor normalizedKey = keyNorm.forward(keyHeadsTensor)) {
+            RotaryEmbedding.QueryKey rotated = rotaryEmbedding.apply(
+                    normalizedQuery, normalizedKey, new long[]{position});
+            try (Tensor rotatedQuery = rotated.query();
+                 Tensor rotatedKey = rotated.key()) {
+                cacheSession.write(layerIndex, position,
+                        rotatedKey.toFloatArray(), 0, valueHeadsTensor.toFloatArray(), 0);
+                int sequenceLength = position + 1;
+                int cacheElements = Math.multiplyExact(sequenceLength,
+                        Math.multiplyExact(keyValueHeads, headDimension));
+                float[] cachedKeys = new float[cacheElements];
+                float[] cachedValues = new float[cacheElements];
+                cacheSession.readKeyRangeForAttention(
+                        layerIndex, 0, sequenceLength, cachedKeys, 0);
+                cacheSession.readValueRangeForAttention(
+                        layerIndex, 0, sequenceLength, cachedValues, 0);
+                try (Tensor keySequence = tech.kayys.aljabr.core.tensor.TensorFactory.of(
+                             cachedKeys, computeBackend(), 1, sequenceLength, keyValueHeads, headDimension);
+                     Tensor valueSequence = tech.kayys.aljabr.core.tensor.TensorFactory.of(
+                             cachedValues, computeBackend(), 1, sequenceLength, keyValueHeads, headDimension);
+                     Tensor cachedKeyHeads = keySequence.transpose(1, 2);
+                     Tensor cachedValueHeads = valueSequence.transpose(1, 2);
+                     Tensor attended = attention.forward(
+                             rotatedQuery, cachedKeyHeads, cachedValueHeads, null, false);
+                     Tensor mergedHeads = attended.transpose(1, 2);
+                     Tensor merged = mergedHeads.reshape(new long[]{1, queryWidth});
+                     Tensor projected = outputProjection.forward(merged);
+                     Tensor afterAttention = hiddenStates.add(projected);
+                     Tensor normalizedFeedForward = postAttentionNorm.forward(afterAttention);
+                     Tensor feedForward = sparseMoe.forward(normalizedFeedForward)) {
+                    return afterAttention.add(feedForward);
+                }
+            }
+        }
+    }
+
     private static ComputeBackend backendOf(
             Qwen3OmniMoeConfig.TalkerConfig talker,
             int layerIndex,
