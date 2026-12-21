@@ -215,6 +215,46 @@ final class CpuNormalizationExecution {
             }
         }
 
+        // Preflight every candidate before mutating caller-owned running statistics.
+        // F32 inputs can have a finite F64 variance that is not representable as F32.
+        if (training && means != null && momentum > 0f) {
+            for (long channel = 0; channel < channels; channel++) {
+                double sum = 0d;
+                for (long batch = 0; batch < batches; batch++) {
+                    long base = Math.multiplyExact(
+                            Math.addExact(Math.multiplyExact(batch, channels), channel), spatialSize);
+                    for (long spatial = 0; spatial < spatialSize; spatial++) {
+                        sum += CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
+                                Math.addExact(base, spatial));
+                    }
+                }
+                double batchMean = sum / samplesPerChannel;
+                double squaredDifferenceSum = 0d;
+                for (long batch = 0; batch < batches; batch++) {
+                    long base = Math.multiplyExact(
+                            Math.addExact(Math.multiplyExact(batch, channels), channel), spatialSize);
+                    for (long spatial = 0; spatial < spatialSize; spatial++) {
+                        double difference = CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
+                                Math.addExact(base, spatial)) - batchMean;
+                        squaredDifferenceSum += difference * difference;
+                    }
+                }
+                double batchVariance = squaredDifferenceSum / samplesPerChannel;
+                double unbiasedVariance = samplesPerChannel > 1
+                        ? batchVariance * samplesPerChannel / (samplesPerChannel - 1d)
+                        : batchVariance;
+                long parameterOffset = Math.multiplyExact(channel, Float.BYTES);
+                float oldMean = means.get(ValueLayout.JAVA_FLOAT, parameterOffset);
+                float oldVariance = variances.get(ValueLayout.JAVA_FLOAT, parameterOffset);
+                float nextMean = (float) ((1d - momentum) * oldMean + momentum * batchMean);
+                float nextVariance = (float) ((1d - momentum) * oldVariance + momentum * unbiasedVariance);
+                if (!Float.isFinite(nextMean) || !Float.isFinite(nextVariance) || nextVariance < 0f) {
+                    throw new IllegalArgumentException(
+                            "BatchNorm update would produce non-finite running statistics");
+                }
+            }
+        }
+
         for (long channel = 0; channel < channels; channel++) {
             double mean;
             double variance;
@@ -249,10 +289,12 @@ final class CpuNormalizationExecution {
                     long parameterOffset = Math.multiplyExact(channel, Float.BYTES);
                     float oldMean = means.get(ValueLayout.JAVA_FLOAT, parameterOffset);
                     float oldVariance = variances.get(ValueLayout.JAVA_FLOAT, parameterOffset);
-                    means.set(ValueLayout.JAVA_FLOAT, parameterOffset,
-                            (float) ((1d - momentum) * oldMean + momentum * mean));
-                    variances.set(ValueLayout.JAVA_FLOAT, parameterOffset,
-                            (float) ((1d - momentum) * oldVariance + momentum * runningVariance));
+                    if (momentum > 0f) {
+                        means.set(ValueLayout.JAVA_FLOAT, parameterOffset,
+                                (float) ((1d - momentum) * oldMean + momentum * mean));
+                        variances.set(ValueLayout.JAVA_FLOAT, parameterOffset,
+                                (float) ((1d - momentum) * oldVariance + momentum * runningVariance));
+                    }
                 }
             } else {
                 long parameterOffset = Math.multiplyExact(channel, Float.BYTES);
