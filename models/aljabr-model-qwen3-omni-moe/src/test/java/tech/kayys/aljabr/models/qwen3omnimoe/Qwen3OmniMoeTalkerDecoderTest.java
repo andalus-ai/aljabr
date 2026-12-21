@@ -79,8 +79,8 @@ class Qwen3OmniMoeTalkerDecoderTest {
                     1, 0, 0, 0, 0, 1, 0, 0
             }, backend, 2, 4, 4));
             result.put(prefix + "mlp.experts.down_proj", TensorFactory.of(new float[]{
-                    1, 0, 0, 0, 0, 1, 0, 0,
-                    1, 0, 0, 0, 0, 1, 0, 0
+                    1, 0, 0, 1, 0, 0, 0, 0,
+                    1, 0, 0, 1, 0, 0, 0, 0
             }, backend, 2, 4, 2));
             result.put(prefix + "mlp.shared_expert.gate_proj.weight",
                     TensorFactory.of(new float[]{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}, backend, 3, 4));
