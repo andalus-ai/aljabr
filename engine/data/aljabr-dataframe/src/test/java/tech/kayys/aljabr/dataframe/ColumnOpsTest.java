@@ -67,6 +67,14 @@ class ColumnOpsTest {
                 Double.doubleToRawLongBits(doubles.getDouble(0)));
         assertEquals(Double.POSITIVE_INFINITY, doubles.getDouble(1));
 
+        BooleanColumn leftBooleans = BooleanColumn.nullable(new Boolean[]{true, null});
+        BooleanColumn rightBooleans = BooleanColumn.nullable(new Boolean[]{false, true});
+        BooleanColumn booleans = (BooleanColumn) ColumnOps.takeCoalesced(
+                leftBooleans, rightBooleans, new int[]{0, -1, 1}, new int[]{0, 1, 0});
+        assertTrue(booleans.getBoolean(0));
+        assertTrue(booleans.getBoolean(1));
+        assertTrue(booleans.isNull(2));
+
         DecimalColumn leftDecimals = DecimalColumn.of(new BigDecimal("2.00"));
         DecimalColumn rightDecimals = DecimalColumn.of(new BigDecimal("4.0"));
         DecimalColumn decimals = (DecimalColumn) ColumnOps.takeCoalesced(
