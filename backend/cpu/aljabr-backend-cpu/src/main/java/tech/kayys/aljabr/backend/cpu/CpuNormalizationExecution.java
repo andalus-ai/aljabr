@@ -82,7 +82,7 @@ final class CpuNormalizationExecution {
             for (long column = 0; column < hiddenDim; column++) {
                 long logicalIndex = Math.addExact(rowStart, column);
                 float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex);
-                float normalized = (value - (float) mean) * inverseStd;
+                float normalized = (float) ((value - mean) * inverseStd);
                 if (scale != null) normalized *= scale.get(ValueLayout.JAVA_FLOAT,
                         Math.multiplyExact(column, Float.BYTES));
                 if (shift != null) normalized += shift.get(ValueLayout.JAVA_FLOAT,
