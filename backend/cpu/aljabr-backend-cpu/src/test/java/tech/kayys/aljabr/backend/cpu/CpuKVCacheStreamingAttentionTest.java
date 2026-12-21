@@ -124,17 +124,17 @@ class CpuKVCacheStreamingAttentionTest {
     }
 
     @Test
-    void returnsZeroForRowsWithNoVisibleKeys() {
+    void returnsZeroForRowsWithNoFiniteScores() {
         KVCacheLayout layout = KVCacheLayout.uniform(1, 4, 1, 2);
         KVCacheSession session = new KVCacheSession(new HeapKVCacheStorage(layout));
         session.writeRange(0, 0, 1,
-                new float[] {1, 0}, 0, new float[] {2, 3}, 0);
+                new float[] {Float.NEGATIVE_INFINITY, 0}, 0, new float[] {2, 3}, 0);
         session.commit(1);
 
         assertArrayEquals(new float[] {0, 0},
                 CpuKVCacheStreamingAttention.compute(
                         session, 0, new float[] {1, 0},
-                        0, 1, 0, 1, 1, true),
+                        0, 1, 0, 0, 1, true),
                 0.0f);
     }
 
