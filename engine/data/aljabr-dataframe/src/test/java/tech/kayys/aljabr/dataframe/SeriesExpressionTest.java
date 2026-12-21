@@ -88,6 +88,47 @@ class SeriesExpressionTest {
         assertEquals(false,a.not().getObject(0)); assertNull(a.not().getObject(2));
     }
 
+
+    @Test void primitiveNumericKernelsPreserveNullsAndArithmeticSemantics() {
+        BitSet leftNulls = new BitSet();
+        leftNulls.set(1);
+        Series left = new Series("left", LongColumn.nullable(new long[]{8, 0, -6}, leftNulls));
+        Series right = Series.of("right", 2L, 3L, 0L);
+
+        Series added = left.add(right);
+        assertEquals(10L, added.get(0));
+        assertNull(added.get(1));
+        assertEquals(-6L, left.subtract(right).get(2));
+        assertEquals(-12L, left.multiply(right).get(2));
+        assertEquals(Double.POSITIVE_INFINITY, ((Number) left.divide(right).get(2)).doubleValue());
+        assertNull(left.divide(right).get(1));
+
+        Series floating = Series.of("floating", 1.5, 2.5, 3.5);
+        Series other = Series.of("other", 0.5, 2.0, 7.0);
+        assertEquals(2.0, floating.add(other).get(0));
+        assertEquals(0.5, floating.subtract(other).get(0));
+        assertEquals(0.75, floating.multiply(other).get(0));
+        assertEquals(3.0, floating.divide(other).get(0));
+
+        Series decimal = Series.of("decimal", new java.math.BigDecimal("1.25"), null,
+                new java.math.BigDecimal("9"));
+        Series decimalOther = Series.of("other", new java.math.BigDecimal("0.25"),
+                new java.math.BigDecimal("2"), new java.math.BigDecimal("3"));
+        assertEquals(new java.math.BigDecimal("1.50"), decimal.add(decimalOther).get(0));
+        assertNull(decimal.add(decimalOther).get(1));
+        assertEquals(new java.math.BigDecimal("6"), decimal.subtract(decimalOther).get(2));
+        assertEquals(new java.math.BigDecimal("27"), decimal.multiply(decimalOther).get(2));
+        assertEquals(3.0, ((Number) decimal.divide(decimalOther).get(2)).doubleValue());
+    }
+
+    @Test void primitiveFloatComparisonsRetainDoubleOrdering() {
+        Series left = Series.of("left", Double.NaN, Double.POSITIVE_INFINITY, -0.0d);
+        Series right = Series.of("right", Double.POSITIVE_INFINITY, Double.MAX_VALUE, 0.0d);
+        assertTrue((Boolean) left.greaterThan(right).getObject(0));
+        assertTrue((Boolean) left.greaterThan(right).getObject(1));
+        assertFalse((Boolean) left.equalTo(right).getObject(2));
+    }
+
     @Test void decimalComparisonsUseNumericEqualityAcrossScales() {
         Series left = Series.of("left",
                 new java.math.BigDecimal("1.0"),
