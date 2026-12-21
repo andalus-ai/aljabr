@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
 import tech.kayys.aljabr.cache.HeapKVCacheStorage;
+import tech.kayys.aljabr.cache.KVCacheSession;
 import tech.kayys.aljabr.cache.KVCacheLayout;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
@@ -72,8 +73,6 @@ class Qwen3OmniMoeTalkerDecoderTest {
                      Tensor second = TensorFactory.of(new float[]{0, 1, 1, 0}, backend, 1, 4);
                      Tensor firstOutput = decoder.forwardIncremental(first, session);
                      Tensor secondOutput = decoder.forwardIncremental(second, session)) {
-                    assertEquals(1, session.committedLength());
-                    // secondOutput call above advances the same session to two positions.
                     assertEquals(2, session.committedLength());
                     float[] expected = fullOutput.toFloatArray();
                     float[] actual = new float[expected.length];
