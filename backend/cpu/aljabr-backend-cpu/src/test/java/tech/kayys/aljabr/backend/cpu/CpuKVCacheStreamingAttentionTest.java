@@ -92,4 +92,50 @@ class CpuKVCacheStreamingAttentionTest {
         }
         return result;
     }
+
+    @Test
+    void positiveInfinityScoresShareProbabilityUniformly() {
+        KVCacheLayout layout = KVCacheLayout.uniform(1, 4, 1, 2);
+        KVCacheSession session = new KVCacheSession(new HeapKVCacheStorage(layout));
+        session.writeRange(0, 0, 3,
+                new float[] {1, 1, 2, 2, -1, 1}, 0,
+                new float[] {2, 4, 6, 8, 100, 100}, 0);
+        session.commit(3);
+
+        float[] actual = CpuKVCacheStreamingAttention.compute(
+                session, 0, new float[] {Float.POSITIVE_INFINITY, 0},
+                0, 1, 2, 0, 3, false);
+
+        assertArrayEquals(new float[] {4, 6}, actual, 0.0f);
+    }
+
+    @Test
+    void rejectsNanAttentionScores() {
+        KVCacheLayout layout = KVCacheLayout.uniform(1, 4, 1, 2);
+        KVCacheSession session = new KVCacheSession(new HeapKVCacheStorage(layout));
+        session.writeRange(0, 0, 1,
+                new float[] {1, 0}, 0, new float[] {2, 3}, 0);
+        session.commit(1);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> CpuKVCacheStreamingAttention.compute(
+                        session, 0, new float[] {Float.NaN, 0},
+                        0, 1, 0, 0, 1, false));
+    }
+
+    @Test
+    void returnsZeroForRowsWithNoVisibleKeys() {
+        KVCacheLayout layout = KVCacheLayout.uniform(1, 4, 1, 2);
+        KVCacheSession session = new KVCacheSession(new HeapKVCacheStorage(layout));
+        session.writeRange(0, 0, 1,
+                new float[] {1, 0}, 0, new float[] {2, 3}, 0);
+        session.commit(1);
+
+        assertArrayEquals(new float[] {0, 0},
+                CpuKVCacheStreamingAttention.compute(
+                        session, 0, new float[] {1, 0},
+                        0, 1, 0, 1, 1, true),
+                0.0f);
+    }
+
 }
