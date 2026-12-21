@@ -78,7 +78,7 @@ class GroupedDataFrameTest {
         DataFrame aggregate = grouped.aggregate(Aggregation.sum("amount"),
                 Aggregation.mean("amount"), Aggregation.median("amount"));
         assertEquals(new java.math.BigDecimal("0.3"), aggregate.row(0).get("amount_sum"));
-        assertEquals(0.15, aggregate.row(0).get("amount_mean"), 1e-15);
+        assertEquals(0.15, ((Number) aggregate.row(0).get("amount_mean")).doubleValue(), 1e-15);
         assertEquals(new java.math.BigDecimal("0.15"), aggregate.row(0).get("amount_median"));
         assertEquals(new java.math.BigDecimal("9007199254740994.000"),
                 aggregate.row(1).get("amount_median"));
