@@ -7,7 +7,9 @@ import java.util.OptionalDouble;
  * Descriptive statistics for one numeric Series.
  *
  * <p>Nulls are excluded. INT64 sums retain exact integer representation and
- * use checked overflow; FLOAT64 sums use compensated accumulation. Variance
+ * use checked overflow; DECIMAL sums retain exact BigDecimal representation;
+ * FLOAT64 sums use compensated accumulation. Means and variances are reported
+ * as double precision approximations. Variance
  * is computed in a second pass around the calculated mean with compensated
  * squared-deviation accumulation, and is reported as population and sample
  * variance. Sample variance is absent when fewer than two values are present.</p>
@@ -33,11 +35,13 @@ public record SeriesStatistics(
     }
 
     static SeriesStatistics calculate(Series series) {
-        if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64)
-            throw new IllegalArgumentException("Descriptive numeric statistics require INT64 or FLOAT64: " + series.name());
+        if (series.dataType() != DataType.INT64 && series.dataType() != DataType.FLOAT64
+                && series.dataType() != DataType.DECIMAL)
+            throw new IllegalArgumentException("Descriptive numeric statistics require INT64, FLOAT64, or DECIMAL: " + series.name());
 
         long count = 0;
         long integerSum = 0;
+        java.math.BigDecimal decimalSum = java.math.BigDecimal.ZERO;
         CompensatedSum floatingSum = new CompensatedSum();
         Object minimum = null, maximum = null;
         double runningMean = 0.0;
@@ -49,6 +53,7 @@ public record SeriesStatistics(
             count++;
 
             if (series.dataType() == DataType.INT64) integerSum = Math.addExact(integerSum, (Long) value);
+            else if (series.dataType() == DataType.DECIMAL) decimalSum = decimalSum.add((java.math.BigDecimal) value);
             else floatingSum.add(numeric);
 
             if (minimum == null || compare(value, minimum, series.dataType()) < 0) minimum = value;
@@ -66,10 +71,13 @@ public record SeriesStatistics(
 
         Number sum;
         if (series.dataType() == DataType.INT64) sum = Long.valueOf(integerSum);
+        else if (series.dataType() == DataType.DECIMAL) sum = decimalSum;
         else sum = Double.valueOf(floatingSum.value());
         double mean = series.dataType() == DataType.FLOAT64
                 ? floatingSum.value() / count
-                : runningMean;
+                : series.dataType() == DataType.DECIMAL
+                    ? decimalSum.divide(java.math.BigDecimal.valueOf(count), java.math.MathContext.DECIMAL128).doubleValue()
+                    : runningMean;
         // A centered second pass avoids the large-offset cancellation that can
         // affect the one-pass Welford update for either numeric representation.
         CompensatedSum centeredSquares = new CompensatedSum();
@@ -91,6 +99,7 @@ public record SeriesStatistics(
         return switch (type) {
             case INT64 -> Long.compare((Long) left, (Long) right);
             case FLOAT64 -> Double.compare((Double) left, (Double) right);
+            case DECIMAL -> ((java.math.BigDecimal) left).compareTo((java.math.BigDecimal) right);
             default -> throw new IllegalArgumentException("Unsupported numeric type: " + type);
         };
     }
