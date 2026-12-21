@@ -153,6 +153,31 @@ public final class GroupedDataFrame {
         return groupedVariance(column, true);
     }
 
+    /** Computes population standard deviation independently for each group. */
+    public DataFrame populationStandardDeviation(String column) {
+        return groupedStandardDeviation(column, false);
+    }
+
+    /** Computes sample standard deviation independently for each group. */
+    public DataFrame sampleStandardDeviation(String column) {
+        return groupedStandardDeviation(column, true);
+    }
+
+    private DataFrame groupedStandardDeviation(String column, boolean sample) {
+        DataFrame variance = groupedVariance(column, sample);
+        String varianceName = column + (sample ? "_sample_variance" : "_population_variance");
+        String resultName = column + (sample ? "_sample_standard_deviation" : "_population_standard_deviation");
+        Series values = variance.column(varianceName);
+        double[] output = new double[values.size()];
+        BitSet nulls = new BitSet(values.size());
+        for (int i = 0; i < values.size(); i++) {
+            if (values.isNull(i)) nulls.set(i);
+            else output[i] = Math.sqrt((Double) values.get(i));
+        }
+        return variance.withColumn(new Series(resultName, DoubleColumn.nullable(output, nulls)))
+                .dropColumns(varianceName);
+    }
+
     private DataFrame groupedVariance(String column, boolean sample) {
         Series values = source.column(column);
         if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64
@@ -370,7 +395,7 @@ public final class GroupedDataFrame {
                 for (int aggregationIndex = 0; aggregationIndex < aggregationCount; aggregationIndex++) {
                     Aggregation descriptor = requested[aggregationIndex];
                     switch (descriptor.kind()) {
-                        case COUNT_ROWS, POPULATION_VARIANCE, SAMPLE_VARIANCE, MEDIAN, QUANTILE -> { }
+                        case COUNT_ROWS, POPULATION_VARIANCE, SAMPLE_VARIANCE, POPULATION_STANDARD_DEVIATION, SAMPLE_STANDARD_DEVIATION, MEDIAN, QUANTILE -> { }
                         case COUNT -> {
                             if (!inputs[aggregationIndex].isNull(row)) counts[aggregationIndex][groupIndex]++;
                         }
@@ -445,6 +470,8 @@ public final class GroupedDataFrame {
                 }
                 case POPULATION_VARIANCE -> output.add(populationVariance(descriptor.column()).column(resultName));
                 case SAMPLE_VARIANCE -> output.add(sampleVariance(descriptor.column()).column(resultName));
+                case POPULATION_STANDARD_DEVIATION -> output.add(populationStandardDeviation(descriptor.column()).column(resultName));
+                case SAMPLE_STANDARD_DEVIATION -> output.add(sampleStandardDeviation(descriptor.column()).column(resultName));
                 case MEDIAN -> output.add(median(descriptor.column()).column(resultName));
                 case QUANTILE -> output.add(quantile(descriptor.column(), descriptor.probability()).column(resultName));
             }
