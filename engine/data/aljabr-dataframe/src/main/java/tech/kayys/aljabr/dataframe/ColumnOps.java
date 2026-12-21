@@ -28,6 +28,25 @@ final class ColumnOps {
                 }
                 yield DoubleColumn.nullable(values, nulls);
             }
+            case DECIMAL -> {
+                java.math.BigDecimal[] values = new java.math.BigDecimal[indices.length];
+                for (int i = 0; i < indices.length; i++) {
+                    int index = indices[i];
+                    if (index >= 0 && !source.isNull(index))
+                        values[i] = (java.math.BigDecimal) source.getObject(index);
+                }
+                yield DecimalColumn.nullable(values);
+            }
+            case DECIMAL -> {
+                java.math.BigDecimal[] values = new java.math.BigDecimal[leftIndices.length];
+                for (int i = 0; i < leftIndices.length; i++) {
+                    Column source = leftIndices[i] >= 0 ? left : right;
+                    int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
+                    if (index >= 0 && !source.isNull(index))
+                        values[i] = (java.math.BigDecimal) source.getObject(index);
+                }
+                yield DecimalColumn.nullable(values);
+            }
             case BOOLEAN -> {
                 Boolean[] values = new Boolean[indices.length];
                 for (int i = 0; i < indices.length; i++) {
@@ -108,6 +127,7 @@ final class ColumnOps {
         if (value == null) return;
         boolean valid = switch (type) {
             case INT64 -> value instanceof Long;
+            case DECIMAL -> value instanceof java.math.BigDecimal;
             case FLOAT64 -> value instanceof Double;
             case BOOLEAN -> value instanceof Boolean;
             case STRING -> value instanceof String;
@@ -117,6 +137,15 @@ final class ColumnOps {
 
     private static Column fromObjects(DataType type, Object[] values) {
         return switch (type) {
+            case DECIMAL -> {
+                java.math.BigDecimal[] raw = new java.math.BigDecimal[values.length];
+                for (int i = 0; i < values.length; i++) {
+                    if (values[i] == null || values[i] instanceof java.math.BigDecimal)
+                        raw[i] = (java.math.BigDecimal) values[i];
+                    else throw new IllegalArgumentException("DECIMAL replacement must be a BigDecimal");
+                }
+                yield DecimalColumn.nullable(raw);
+            }
             case INT64 -> {
                 long[] raw = new long[values.length];
                 BitSet nulls = new BitSet(values.length);
@@ -187,6 +216,14 @@ final class ColumnOps {
                     }
                 }
                 yield DoubleColumn.nullable(values, nulls);
+            }
+            case DECIMAL -> {
+                java.math.BigDecimal[] values = new java.math.BigDecimal[size];
+                int offset = 0;
+                for (Series item : series)
+                    for (int i = 0; i < item.size(); i++, offset++)
+                        if (!item.isNull(i)) values[offset] = (java.math.BigDecimal) item.get(i);
+                yield DecimalColumn.nullable(values);
             }
             case BOOLEAN -> {
                 Boolean[] values = new Boolean[size];
