@@ -311,15 +311,23 @@ public final class TensorFactory {
         TensorStorage storage = java.util.Objects.requireNonNull(
                 allocator.allocate(requiredBytes),
                 "tensor allocator must not return null");
-        long availableBytes = storage.sizeBytes();
-        if (availableBytes < requiredBytes) {
-            storage.release();
-            throw new IllegalStateException(
-                    "Tensor allocator " + allocator.getClass().getName()
-                            + " allocated " + availableBytes + " bytes; "
-                            + requiredBytes + " required");
+        try {
+            long availableBytes = storage.sizeBytes();
+            if (availableBytes < requiredBytes) {
+                throw new IllegalStateException(
+                        "Tensor allocator " + allocator.getClass().getName()
+                                + " allocated " + availableBytes + " bytes; "
+                                + requiredBytes + " required");
+            }
+            return storage;
+        } catch (RuntimeException | Error failure) {
+            try {
+                storage.release();
+            } catch (RuntimeException | Error releaseFailure) {
+                failure.addSuppressed(releaseFailure);
+            }
+            throw failure;
         }
-        return storage;
     }
 
     private static long numel(long... shape) {
