@@ -37,6 +37,9 @@ public class SeriesExpressionBenchmark {
     @Param({"0", "25", "50"})
     public int nullPercent;
 
+    @Param({"INT64", "FLOAT64"})
+    public String numericType;
+
     private BooleanColumn leftBoolean;
     private BooleanColumn rightBoolean;
     private Series leftNumeric;
@@ -48,6 +51,8 @@ public class SeriesExpressionBenchmark {
         Boolean[] right = new Boolean[size];
         double[] leftValues = new double[size];
         double[] rightValues = new double[size];
+        long[] leftIntegers = new long[size];
+        long[] rightIntegers = new long[size];
         BitSet nulls = new BitSet(size);
         BitSet numericNulls = new BitSet(size);
         for (int i = 0; i < size; i++) {
@@ -55,6 +60,8 @@ public class SeriesExpressionBenchmark {
             right[i] = (i % 3) == 0;
             leftValues[i] = i * 0.25;
             rightValues[i] = i * 0.2;
+            leftIntegers[i] = i * 3L;
+            rightIntegers[i] = i * 2L + 1L;
             if (nullPercent > 0 && i % 100 < nullPercent) {
                 left[i] = null;
                 rightValues[i] = 0.0;
@@ -67,8 +74,13 @@ public class SeriesExpressionBenchmark {
         }
         leftBoolean = BooleanColumn.nullable(left);
         rightBoolean = BooleanColumn.nullable(right);
-        leftNumeric = new Series("left", DoubleColumn.nullable(leftValues, numericNulls));
-        rightNumeric = Series.of("right", rightValues);
+        if ("INT64".equals(numericType)) {
+            leftNumeric = new Series("left", LongColumn.nullable(leftIntegers, numericNulls));
+            rightNumeric = Series.of("right", rightIntegers);
+        } else {
+            leftNumeric = new Series("left", DoubleColumn.nullable(leftValues, numericNulls));
+            rightNumeric = Series.of("right", rightValues);
+        }
     }
 
     @Benchmark
