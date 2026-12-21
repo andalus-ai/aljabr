@@ -241,9 +241,6 @@ public final class Qwen3OmniMoeTalkerDecoderLayer extends NNModule {
         }
     }
 
-    public int keyValueHeads() { return keyValueHeads; }
-    public int headDimension() { return headDimension; }
-
     private static ComputeBackend backendOf(
             Qwen3OmniMoeConfig.TalkerConfig talker,
             int layerIndex,
