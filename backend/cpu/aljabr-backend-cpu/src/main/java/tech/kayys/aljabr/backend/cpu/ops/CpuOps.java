@@ -207,32 +207,61 @@ public final class CpuOps {
      * Online numerically-stable softmax over a contiguous row.
      * Two-pass: first find max, then compute sum(exp(x - max)), then normalize.
      */
+    /**
+     * Computes softmax for one contiguous row.
+     *
+     * <p>Finite logits use max-subtraction and double-precision accumulation.
+     * NaN and all-negative-infinity rows are rejected before destination writes.
+     * If one or more logits are positive infinity, probability is distributed
+     * uniformly across those entries and zero elsewhere.</p>
+     *
+     * @throws IllegalArgumentException if the row is empty, contains NaN, or
+     *         contains only negative infinity
+     */
     public static void softmax(MemorySegment src, MemorySegment dst, long rowStart, int rowLen) {
-        // Pass 1: find row max (SIMD reduce)
+        if (rowLen <= 0) {
+            throw new IllegalArgumentException("softmax row length must be positive");
+        }
+
+        // Validate before writing so invalid input never leaves a partially updated row.
         float maxVal = Float.NEGATIVE_INFINITY;
-        long bound = SPECIES.loopBound(rowLen);
-        long i = 0;
-        for (; i < bound; i += SPECIES.length()) {
-            FloatVector v = FloatVector.fromMemorySegment(SPECIES, src, (rowStart + i) * 4L, NATIVE_ORDER);
-            maxVal = Math.max(maxVal, v.reduceLanes(VectorOperators.MAX));
-        }
-        for (; i < rowLen; i++)
-            maxVal = Math.max(maxVal, getF(src, rowStart + i));
-
-        // Pass 2: exp(x - max) and accumulate sum
-        float sum = 0f;
+        int positiveInfinityCount = 0;
         for (long j = 0; j < rowLen; j++) {
-            float e = (float) Math.exp(getF(src, rowStart + j) - maxVal);
-            setF(dst, rowStart + j, e);
-            sum += e;
+            float value = getF(src, rowStart + j);
+            if (Float.isNaN(value)) {
+                throw new IllegalArgumentException("softmax input contains NaN at row offset " + j);
+            }
+            if (value == Float.POSITIVE_INFINITY) {
+                positiveInfinityCount++;
+            } else if (value > maxVal) {
+                maxVal = value;
+            }
         }
 
-        // Pass 3: normalize
-        float invSum = 1f / sum;
-        mulScalar(dst.asSlice(rowStart * 4L, rowLen * 4L),
-                invSum,
-                dst.asSlice(rowStart * 4L, rowLen * 4L),
-                rowLen);
+        // The limiting softmax distribution for one or more +infinity logits
+        // is uniform over those entries and zero elsewhere.
+        if (positiveInfinityCount > 0) {
+            float probability = 1.0f / positiveInfinityCount;
+            for (long j = 0; j < rowLen; j++) {
+                setF(dst, rowStart + j,
+                        getF(src, rowStart + j) == Float.POSITIVE_INFINITY ? probability : 0.0f);
+            }
+            return;
+        }
+        if (maxVal == Float.NEGATIVE_INFINITY) {
+            throw new IllegalArgumentException("softmax is undefined for a row containing only negative infinity");
+        }
+
+        // Subtracting the finite maximum avoids exponential overflow. Accumulate
+        // in double so long rows do not overflow merely because the output is F32.
+        double sum = 0.0;
+        for (long j = 0; j < rowLen; j++) {
+            sum += Math.exp((double) getF(src, rowStart + j) - maxVal);
+        }
+        for (long j = 0; j < rowLen; j++) {
+            double exponential = Math.exp((double) getF(src, rowStart + j) - maxVal);
+            setF(dst, rowStart + j, (float) (exponential / sum));
+        }
     }
 
     /** Horizontal sum of all elements via SIMD partial sums. */
