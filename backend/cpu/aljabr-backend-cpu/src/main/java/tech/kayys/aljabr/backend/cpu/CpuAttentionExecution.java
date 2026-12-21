@@ -144,15 +144,28 @@ final class CpuAttentionExecution {
 
         if (additiveMask != null && (additiveMask.backend() != backend
                 || additiveMask.dtype() != DType.F32
-                || additiveMask.shape().rank() != 2
-                || additiveMask.shape().dim(0) != queryLength
-                || additiveMask.shape().dim(1) != keyLength)) {
+                || (additiveMask.shape().rank() != 2 && additiveMask.shape().rank() != 3)
+                || (additiveMask.shape().rank() == 2
+                    && (additiveMask.shape().dim(0) != queryLength
+                        || additiveMask.shape().dim(1) != keyLength))
+                || (additiveMask.shape().rank() == 3
+                    && (additiveMask.shape().dim(0) != batch
+                        || additiveMask.shape().dim(1) != queryLength
+                        || additiveMask.shape().dim(2) != keyLength))) {
             throw new IllegalArgumentException(
-                    "GQA additive attention mask must be F32 [queryLength, keyLength] on this backend");
+                    "GQA additive attention mask must be F32 [queryLength, keyLength] "
+                            + "or [batch, queryLength, keyLength] on this backend");
         }
 
         MemorySegment mask = additiveMask == null ? null : CpuTensorLayoutAccess.contiguousF32(additiveMask);
-        if (mask != null) validateAttentionMask(mask, queryLength, keyLength);
+        boolean perBatchMask = additiveMask != null && additiveMask.shape().rank() == 3;
+        long maskBatchStride = perBatchMask
+                ? Math.multiplyExact(Math.multiplyExact(queryLength, keyLength), Float.BYTES) : 0L;
+        if (mask != null) {
+            validateAttentionMask(mask,
+                    perBatchMask ? Math.multiplyExact(queryLength, batch) : queryLength,
+                    keyLength);
+        }
 
         Shape outputShape = new Shape(batch, queryHeads, queryLength, headDim);
         HostAccessibleStorage output =
@@ -171,7 +184,8 @@ final class CpuAttentionExecution {
                     computeAttentionGroup(q, k, v, mask, out, group,
                             (group / Math.toIntExact(queryHeads))
                                     * Math.toIntExact(keyValueHeads) + keyValueHead,
-                            0L, queryLength, keyLength, headDim, scale, causal);
+                            (group / Math.toIntExact(queryHeads)) * maskBatchStride,
+                            queryLength, keyLength, headDim, scale, causal);
                 });
             } else {
                 for (int group = 0; group < groupCount; group++) {
