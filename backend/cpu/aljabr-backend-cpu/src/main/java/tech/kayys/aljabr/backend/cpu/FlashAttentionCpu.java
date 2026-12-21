@@ -59,8 +59,14 @@ public final class FlashAttentionCpu {
     }
 
     /**
-     * Executes the rank-2 kernel over caller-owned FFM segments. Segments must
-     * remain alive and accessible until this method returns.
+     * Executes the rank-2 kernel synchronously over caller-owned FFM segments.
+     * Segments must remain alive and accessible until this method returns.
+     *
+     * <p>The {@code numThreads} argument is retained for source compatibility
+     * and validated, but this segment-based entry point does not dispatch work
+     * to other threads because the supplied segments may belong to a confined
+     * arena. Use the tensor-based {@link #forward(Tensor, Tensor, Tensor, int)}
+     * entry point when parallel execution is desired.</p>
      */
     public static void forwardSegments(
             MemorySegment Q, MemorySegment K, MemorySegment V, MemorySegment O,
@@ -77,7 +83,13 @@ public final class FlashAttentionCpu {
             throw new IllegalArgumentException("segments must contain seqLen * dim float elements");
         }
         if (seqLen == 0) return;
-        compute(Q, K, V, O, seqLen, dim, numThreads);
+        // This API accepts caller-owned segments, which may belong to a
+        // confined Arena. Execute on the caller thread rather than handing
+        // those segments to executor workers.
+        computeQBlock(Q, K, V, O, 0, seqLen, seqLen, dim);
+        if (Thread.currentThread().isInterrupted()) {
+            throw new InterruptedException("Interrupted while computing CPU flash attention");
+        }
     }
 
     // =========================================================

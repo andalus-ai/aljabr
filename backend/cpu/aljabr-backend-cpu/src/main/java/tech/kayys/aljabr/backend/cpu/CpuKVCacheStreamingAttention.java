@@ -32,7 +32,10 @@ public final class CpuKVCacheStreamingAttention {
      * @param queryPosition absolute query position, used by the causal mask
      * @param firstKeyPosition first absolute key position to read
      * @param tokenCount number of key positions to read
-     * @param causal whether keys after the query position are excluded
+     * @param causal whether keys whose absolute positions exceed
+     *        {@code queryPosition} are excluded from the requested range.
+     *        Unlike rank-4 tensor attention's bottom-right sequence alignment,
+     *        this cache path uses explicit absolute positions.
      * @return newly allocated attention output vector
      */
     public static float[] compute(

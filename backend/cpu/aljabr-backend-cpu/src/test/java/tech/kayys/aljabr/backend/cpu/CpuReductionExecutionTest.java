@@ -225,4 +225,18 @@ class CpuReductionExecutionTest {
         }
     }
 
+
+    @Test
+    void nonContiguousScalarSumAndMeanPreserveCancellationResidual() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(
+                        new float[] {1.0e20f, -1.0e20f, 1f, 0f}, backend, 2, 2);
+                Tensor transposed = input.transpose(0, 1);
+                Tensor sum = backend.sum(transposed);
+                Tensor mean = backend.mean(transposed)) {
+            assertArrayEquals(new float[] {1f}, sum.toFloatArray(), 0f);
+            assertEquals(0.25f, mean.toFloatArray()[0], 1.0e-7f);
+        }
+    }
+
 }

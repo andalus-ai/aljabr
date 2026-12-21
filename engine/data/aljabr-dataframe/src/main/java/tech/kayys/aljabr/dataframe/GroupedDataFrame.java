@@ -115,19 +115,60 @@ public final class GroupedDataFrame {
         BitSet nulls = new BitSet(groups.size());
         for (int group = 0; group < groups.size(); group++) {
             long count = 0;
-            CompensatedSum sum = new CompensatedSum();
             Group rows = groups.get(group);
-            for (int p = 0; p < rows.size; p++) {
-                int row = rows.rows[p];
-                if (!values.isNull(row)) {
-                    count++;
-                    sum.add(((Number) values.get(row)).doubleValue());
+            if (values.dataType() == DataType.DECIMAL) {
+                java.math.BigDecimal sum = java.math.BigDecimal.ZERO;
+                for (int p = 0; p < rows.size; p++) {
+                    int row = rows.rows[p];
+                    if (!values.isNull(row)) {
+                        count++;
+                        sum = sum.add((java.math.BigDecimal) values.get(row));
+                    }
                 }
+                if (count == 0) nulls.set(group);
+                else means[group] = decimalMean(sum, count);
+            } else {
+                CompensatedSum sum = new CompensatedSum();
+                for (int p = 0; p < rows.size; p++) {
+                    int row = rows.rows[p];
+                    if (!values.isNull(row)) {
+                        count++;
+                        sum.add(((Number) values.get(row)).doubleValue());
+                    }
+                }
+                if (count == 0) nulls.set(group);
+                else means[group] = sum.value() / count;
             }
-            if (count == 0) nulls.set(group);
-            else means[group] = sum.value() / count;
         }
         return result(new Series(column + "_mean", DoubleColumn.nullable(means, nulls)));
+    }
+
+    /** Computes population variance independently for each group; all-null groups produce null. */
+    public DataFrame populationVariance(String column) {
+        return groupedVariance(column, false);
+    }
+
+    /** Computes sample variance independently for each group; groups with fewer than two values produce null. */
+    public DataFrame sampleVariance(String column) {
+        return groupedVariance(column, true);
+    }
+
+    private DataFrame groupedVariance(String column, boolean sample) {
+        Series values = source.column(column);
+        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64
+                && values.dataType() != DataType.DECIMAL)
+            throw new IllegalArgumentException("variance requires an INT64, FLOAT64, or DECIMAL column: " + column);
+        double[] output = new double[groups.size()];
+        BitSet nulls = new BitSet(groups.size());
+        for (int group = 0; group < groups.size(); group++) {
+            SeriesStatistics statistics = values.take(groups.get(group).selection()).statistics();
+            java.util.OptionalDouble variance = sample
+                    ? statistics.sampleVariance() : statistics.populationVariance();
+            if (variance.isPresent()) output[group] = variance.getAsDouble();
+            else nulls.set(group);
+        }
+        return result(new Series(column + (sample ? "_sample_variance" : "_population_variance"),
+                DoubleColumn.nullable(output, nulls)));
     }
 
     /**
@@ -329,7 +370,7 @@ public final class GroupedDataFrame {
                 for (int aggregationIndex = 0; aggregationIndex < aggregationCount; aggregationIndex++) {
                     Aggregation descriptor = requested[aggregationIndex];
                     switch (descriptor.kind()) {
-                        case COUNT_ROWS, MEDIAN, QUANTILE -> { }
+                        case COUNT_ROWS, POPULATION_VARIANCE, SAMPLE_VARIANCE, MEDIAN, QUANTILE -> { }
                         case COUNT -> {
                             if (!inputs[aggregationIndex].isNull(row)) counts[aggregationIndex][groupIndex]++;
                         }
@@ -341,8 +382,7 @@ public final class GroupedDataFrame {
                                     && values.dataType() == DataType.INT64) {
                                 integerSums[aggregationIndex][groupIndex] = Math.addExact(
                                         integerSums[aggregationIndex][groupIndex], (Long) values.get(row));
-                            } else if (descriptor.kind() == Aggregation.Kind.SUM
-                                    && values.dataType() == DataType.DECIMAL) {
+                            } else if (values.dataType() == DataType.DECIMAL) {
                                 java.math.BigDecimal current = decimalSums[aggregationIndex][groupIndex];
                                 decimalSums[aggregationIndex][groupIndex] =
                                         (current == null ? java.math.BigDecimal.ZERO : current)
@@ -391,17 +431,30 @@ public final class GroupedDataFrame {
                 case MEAN -> {
                     double[] values = new double[groupCount];
                     BitSet nulls = emptyResultMask(counts[aggregationIndex]);
-                    for (int group = 0; group < groupCount; group++)
-                        if (!nulls.get(group))
+                    for (int group = 0; group < groupCount; group++) {
+                        if (nulls.get(group)) continue;
+                        if (inputs[aggregationIndex].dataType() == DataType.DECIMAL) {
+                            values[group] = decimalMean(decimalSums[aggregationIndex][group],
+                                    counts[aggregationIndex][group]);
+                        } else {
                             values[group] = floatingSums[aggregationIndex][group].value()
                                     / counts[aggregationIndex][group];
+                        }
+                    }
                     output.add(new Series(resultName, DoubleColumn.nullable(values, nulls)));
                 }
+                case POPULATION_VARIANCE -> output.add(populationVariance(descriptor.column()).column(resultName));
+                case SAMPLE_VARIANCE -> output.add(sampleVariance(descriptor.column()).column(resultName));
                 case MEDIAN -> output.add(median(descriptor.column()).column(resultName));
                 case QUANTILE -> output.add(quantile(descriptor.column(), descriptor.probability()).column(resultName));
             }
         }
         return DataFrame.of(output.toArray(Series[]::new));
+    }
+
+    private static double decimalMean(java.math.BigDecimal sum, long count) {
+        return sum.divide(java.math.BigDecimal.valueOf(count),
+                java.math.MathContext.DECIMAL128).doubleValue();
     }
 
     private static BitSet emptyResultMask(long[] counts) {
