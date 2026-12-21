@@ -270,6 +270,64 @@ class TensorFactoryTest {
     }
 
     @Test
+    void releasesAllocatedStorageWhenCapacityInspectionFails() {
+        ComputeBackend backend = cpuBackend();
+        AtomicLong released = new AtomicLong();
+        TensorAllocator allocator = size -> new TensorStorage() {
+            @Override
+            public long sizeBytes() {
+                throw new IllegalStateException("capacity unavailable");
+            }
+
+            @Override
+            public void retain() {
+                throw new UnsupportedOperationException("not used");
+            }
+
+            @Override
+            public void release() {
+                released.incrementAndGet();
+            }
+        };
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> TensorFactory.of(new float[] {1f}, backend, allocator, 1));
+
+        assertEquals("capacity unavailable", failure.getMessage());
+        assertEquals(1L, released.get());
+        backend.close();
+    }
+
+    @Test
+    void preservesCapacityInspectionFailureWhenReleaseAlsoFails() {
+        ComputeBackend backend = cpuBackend();
+        TensorAllocator allocator = size -> new TensorStorage() {
+            @Override
+            public long sizeBytes() {
+                throw new IllegalStateException("capacity unavailable");
+            }
+
+            @Override
+            public void retain() {
+                throw new UnsupportedOperationException("not used");
+            }
+
+            @Override
+            public void release() {
+                throw new IllegalArgumentException("release failed");
+            }
+        };
+
+        IllegalStateException failure = assertThrows(IllegalStateException.class,
+                () -> TensorFactory.of(new float[] {1f}, backend, allocator, 1));
+
+        assertEquals("capacity unavailable", failure.getMessage());
+        assertEquals(1, failure.getSuppressed().length);
+        assertEquals("release failed", failure.getSuppressed()[0].getMessage());
+        backend.close();
+    }
+
+    @Test
     void tensorFactoryAcceptsAllocationPolicyIndependentOfComputeBackend() {
         ComputeBackend backend = cpuBackend();
         AtomicLong requestedBytes = new AtomicLong(-1);
