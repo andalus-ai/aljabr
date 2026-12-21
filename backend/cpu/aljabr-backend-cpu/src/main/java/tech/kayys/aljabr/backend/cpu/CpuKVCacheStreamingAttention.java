@@ -70,7 +70,10 @@ public final class CpuKVCacheStreamingAttention {
         double scale = 1.0d / Math.sqrt(headDimension);
 
         double[] weightedValues = new double[headDimension];
-        double[] running = {Double.NEGATIVE_INFINITY, 0.0d};
+        // [maximum score, finite-score denominator, positive-infinity count].
+        // A positive-infinity score dominates every finite score; tied +inf
+        // positions receive equal weight.
+        double[] running = {Double.NEGATIVE_INFINITY, 0.0d, 0.0d};
         KVCacheAttentionBlockConsumer consumer =
                 (blockFirst, blockCount, keys, values, elementOffset) -> {
                     for (int token = 0; token < blockCount; token++) {
@@ -86,6 +89,29 @@ public final class CpuKVCacheStreamingAttention {
                             score += (double) query[d] * keys[vectorOffset + d];
                         }
                         score *= scale;
+
+                        if (Double.isNaN(score)) {
+                            throw new IllegalArgumentException(
+                                    "attention score is NaN at key position " + position);
+                        }
+                        if (score == Double.NEGATIVE_INFINITY) {
+                            continue;
+                        }
+                        if (score == Double.POSITIVE_INFINITY) {
+                            if (running[2] == 0.0d) {
+                                java.util.Arrays.fill(weightedValues, 0.0d);
+                            }
+                            for (int d = 0; d < headDimension; d++) {
+                                weightedValues[d] += values[vectorOffset + d];
+                            }
+                            running[2]++;
+                            continue;
+                        }
+                        // Once +infinity has been observed, finite scores have
+                        // zero probability and must not alter the accumulator.
+                        if (running[2] > 0.0d) {
+                            continue;
+                        }
 
                         double nextMax = Math.max(running[0], score);
                         double previousScale = running[1] == 0.0d
@@ -103,11 +129,14 @@ public final class CpuKVCacheStreamingAttention {
 
         session.readBlocksForAttention(layer, firstKeyPosition, tokenCount, consumer);
         float[] output = new float[headDimension];
-        if (running[1] != 0.0d) {
+        if (running[2] > 0.0d) {
+            for (int d = 0; d < headDimension; d++) {
+                output[d] = (float) (weightedValues[d] / running[2]);
+            }
+        } else if (running[1] != 0.0d) {
             for (int d = 0; d < headDimension; d++) {
                 output[d] = (float) (weightedValues[d] / running[1]);
             }
         }
-        return output;
     }
 }
