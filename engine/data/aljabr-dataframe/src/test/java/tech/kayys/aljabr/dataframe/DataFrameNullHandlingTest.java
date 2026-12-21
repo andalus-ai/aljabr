@@ -74,4 +74,18 @@ class DataFrameNullHandlingTest {
         assertThrows(IllegalArgumentException.class, () -> frame.dropNulls("id", "id"));
         assertEquals(0, DataFrame.of(Series.of("id", new long[0])).dropNulls().rowCount());
     }
+
+    @Test
+    void decimalReplacementUsesNumericEqualityAcrossScales() {
+        DataFrame frame = DataFrame.of(Series.of("amount",
+                new java.math.BigDecimal("1.00"),
+                new java.math.BigDecimal("2.0")));
+
+        DataFrame replaced = frame.replace("amount",
+                new java.math.BigDecimal("1.0"), new java.math.BigDecimal("9.0"));
+
+        assertEquals(new java.math.BigDecimal("9.0"), replaced.row(0).get("amount"));
+        assertEquals(new java.math.BigDecimal("2.0"), replaced.row(1).get("amount"));
+    }
+
 }
