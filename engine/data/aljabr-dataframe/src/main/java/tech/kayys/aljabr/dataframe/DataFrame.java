@@ -242,7 +242,7 @@ public final class DataFrame {
         for (String key : keys) {
             Object value = frame.column(key).get(row);
             if (value == null) return null;
-            values.add(value);
+            values.add(ValueSemantics.keyValue(value));
         }
         return List.copyOf(values);
     }
@@ -340,7 +340,8 @@ public final class DataFrame {
 
     /**
      * Replaces values equal to target with replacement. A null target matches nulls;
-     * a null replacement creates nulls. Matching uses the column's boxed value equality.
+     * a null replacement creates nulls. DECIMAL values use numeric equality, so
+     * values with different BigDecimal scales still match.
      */
     public DataFrame replace(String name, Object target, Object replacement) {
         Series source = column(name);

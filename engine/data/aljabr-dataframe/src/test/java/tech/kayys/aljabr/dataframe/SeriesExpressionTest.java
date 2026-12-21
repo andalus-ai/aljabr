@@ -52,4 +52,20 @@ class SeriesExpressionTest {
         assertEquals(true,or.getObject(0)); assertNull(or.getObject(1)); assertNull(or.getObject(2)); assertEquals(true,or.getObject(3));
         assertEquals(false,a.not().getObject(0)); assertNull(a.not().getObject(2));
     }
+
+    @Test void decimalComparisonsUseNumericEqualityAcrossScales() {
+        Series left = Series.of("left",
+                new java.math.BigDecimal("1.0"),
+                new java.math.BigDecimal("2.00"),
+                new java.math.BigDecimal("3.0"));
+        Series right = Series.of("right",
+                new java.math.BigDecimal("1.00"),
+                new java.math.BigDecimal("1.0"),
+                new java.math.BigDecimal("4.00"));
+
+        assertEquals(true, left.equalTo(right).getObject(0));
+        assertEquals(false, left.equalTo(right).getObject(1));
+        assertEquals(true, left.lessThan(right).getObject(2));
+        assertEquals(false, left.greaterThan(right).getObject(0));
+    }
 }

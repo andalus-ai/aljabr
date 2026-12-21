@@ -377,4 +377,20 @@ class GroupedDataFrameTest {
         assertThrows(IllegalArgumentException.class, () -> frame.groupBy("group", "group"));
         assertThrows(IllegalArgumentException.class, () -> frame.groupBy("group").sum("label"));
     }
+
+    @Test
+    void decimalGroupingUsesNumericEqualityAcrossScales() {
+        DataFrame frame = DataFrame.of(
+                Series.of("key", new java.math.BigDecimal("1.0"),
+                        new java.math.BigDecimal("1.00"), new java.math.BigDecimal("2.0")),
+                Series.of("value", 10L, 20L, 30L));
+
+        DataFrame grouped = frame.groupBy("key").countRows();
+
+        assertEquals(2, grouped.rowCount());
+        assertEquals(new java.math.BigDecimal("1.0"), grouped.row(0).get("key"));
+        assertEquals(2L, grouped.row(0).get("row_count"));
+        assertEquals(1L, grouped.row(1).get("row_count"));
+    }
+
 }

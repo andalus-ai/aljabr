@@ -71,4 +71,21 @@ class DataFrameDistinctTest {
         assertThrows(IllegalArgumentException.class, () -> frame.dropDuplicates("missing"));
         assertThrows(IllegalArgumentException.class, () -> frame.dropDuplicates("id", "id"));
     }
+
+    @Test
+    void decimalScaleDoesNotAffectDistinctAndValueCounts() {
+        DataFrame frame = DataFrame.of(Series.of("amount",
+                new java.math.BigDecimal("1.0"),
+                new java.math.BigDecimal("1.00"),
+                new java.math.BigDecimal("2.0")));
+
+        DataFrame distinct = frame.distinct();
+        assertEquals(2, distinct.rowCount());
+        assertEquals(new java.math.BigDecimal("1.0"), distinct.row(0).get("amount"));
+        DataFrame counts = frame.valueCounts("amount");
+        assertEquals(2, counts.rowCount());
+        assertEquals(2L, counts.row(0).get("count"));
+        assertEquals(1L, counts.row(1).get("count"));
+    }
+
 }
