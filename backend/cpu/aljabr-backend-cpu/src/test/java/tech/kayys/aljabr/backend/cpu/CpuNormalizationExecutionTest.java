@@ -57,6 +57,22 @@ class CpuNormalizationExecutionTest {
     }
 
     @Test
+    void batchNormRejectsUnrepresentableRunningVarianceBeforeUpdatingAnyChannel() {
+        float max = Float.MAX_VALUE;
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {0f, max, 0f, -max}, backend, 2, 2);
+                Tensor runningMean = TensorFactory.of(new float[] {3f, 4f}, backend, 2);
+                Tensor runningVar = TensorFactory.of(new float[] {5f, 6f}, backend, 2)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.batchNorm(input, null, null, runningMean, runningVar,
+                            true, 1f, 1.0e-5f));
+
+            assertArrayEquals(new float[] {3f, 4f}, runningMean.toFloatArray(), 0f);
+            assertArrayEquals(new float[] {5f, 6f}, runningVar.toFloatArray(), 0f);
+        }
+    }
+
+    @Test
     void batchNormUsesCenteredVarianceForLargeOffsets() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {
