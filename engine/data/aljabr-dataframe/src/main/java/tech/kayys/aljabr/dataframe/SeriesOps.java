@@ -59,30 +59,57 @@ final class SeriesOps {
         requireCompatible(left,right);
         if(left.dataType()==DataType.BOOLEAN && op!=Comparison.EQUAL && op!=Comparison.NOT_EQUAL)
             throw new IllegalArgumentException("Ordering BOOLEAN values is not supported");
-        Boolean[] out=new Boolean[left.size()];
-        for(int i=0;i<out.length;i++) {
-            if(left.isNull(i)||right.isNull(i)) continue;
-            int c=compareValues(left.get(i),right.get(i),left.dataType());
-            out[i]=switch(op){case EQUAL->c==0;case NOT_EQUAL->c!=0;case GREATER->c>0;case GREATER_OR_EQUAL->c>=0;case LESS->c<0;case LESS_OR_EQUAL->c<=0;};
+        java.util.BitSet values = new java.util.BitSet(left.size());
+        java.util.BitSet nulls = new java.util.BitSet(left.size());
+        for (int i = 0; i < left.size(); i++) {
+            if (left.isNull(i) || right.isNull(i)) {
+                nulls.set(i);
+                continue;
+            }
+            int comparison = compareValues(left.get(i), right.get(i), left.dataType());
+            boolean matches = switch (op) {
+                case EQUAL -> comparison == 0;
+                case NOT_EQUAL -> comparison != 0;
+                case GREATER -> comparison > 0;
+                case GREATER_OR_EQUAL -> comparison >= 0;
+                case LESS -> comparison < 0;
+                case LESS_OR_EQUAL -> comparison <= 0;
+            };
+            if (matches) values.set(i);
         }
-        return BooleanColumn.nullable(out);
+        return BooleanColumn.fromBitmaps(values, nulls, left.size());
     }
 
     static BooleanColumn logical(BooleanColumn left, BooleanColumn right, boolean and) {
         Objects.requireNonNull(left); Objects.requireNonNull(right);
         if(left.size()!=right.size()) throw new IllegalArgumentException("Series length mismatch");
-        Boolean[] out=new Boolean[left.size()];
-        for(int i=0;i<out.length;i++) {
-            Boolean a=(Boolean)left.getObject(i), b=(Boolean)right.getObject(i);
-            if(and) {
-                if(Boolean.FALSE.equals(a)||Boolean.FALSE.equals(b)) out[i]=false;
-                else if(a!=null&&b!=null) out[i]=true;
-            } else {
-                if(Boolean.TRUE.equals(a)||Boolean.TRUE.equals(b)) out[i]=true;
-                else if(a!=null&&b!=null) out[i]=false;
-            }
+        java.util.BitSet leftNulls = left.nullBitmap();
+        java.util.BitSet rightNulls = right.nullBitmap();
+        java.util.BitSet leftValues = left.valueBitmap();
+        java.util.BitSet rightValues = right.valueBitmap();
+        java.util.BitSet values;
+        java.util.BitSet nulls;
+        if (and) {
+            values = (java.util.BitSet) leftValues.clone();
+            values.and(rightValues);
+            java.util.BitSet falseValues = (java.util.BitSet) leftValues.clone();
+            falseValues.flip(0, left.size());
+            falseValues.andNot(leftNulls);
+            java.util.BitSet rightFalse = (java.util.BitSet) rightValues.clone();
+            rightFalse.flip(0, right.size());
+            rightFalse.andNot(rightNulls);
+            falseValues.or(rightFalse);
+            nulls = (java.util.BitSet) leftNulls.clone();
+            nulls.or(rightNulls);
+            nulls.andNot(falseValues);
+        } else {
+            values = (java.util.BitSet) leftValues.clone();
+            values.or(rightValues);
+            nulls = (java.util.BitSet) leftNulls.clone();
+            nulls.or(rightNulls);
+            nulls.andNot(values);
         }
-        return BooleanColumn.nullable(out);
+        return BooleanColumn.fromBitmaps(values, nulls, left.size());
     }
 
     private static void requireCompatible(Series left,Series right) {
