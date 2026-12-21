@@ -451,4 +451,25 @@ class GroupedDataFrameTest {
         assertEquals(1L, grouped.row(1).get("row_count"));
     }
 
+    @Test
+    void decimalMeanAccumulatesExactlyBeforeFloat64Conversion() {
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a", "b"),
+                Series.of("amount",
+                        new java.math.BigDecimal("0.1"),
+                        new java.math.BigDecimal("0.2"),
+                        new java.math.BigDecimal("0.3"),
+                        new java.math.BigDecimal("0.4")));
+
+        var grouped = frame.groupBy("group");
+        DataFrame means = grouped.mean("amount");
+        DataFrame aggregates = grouped.aggregate(Aggregation.mean("amount"));
+
+        assertEquals(0.2, (double) means.row(0).get("amount_mean"), 0.0);
+        assertEquals(0.4, (double) means.row(1).get("amount_mean"), 0.0);
+        assertEquals(0.2, (double) aggregates.row(0).get("amount_mean"), 0.0);
+        assertEquals(0.4, (double) aggregates.row(1).get("amount_mean"), 0.0);
+    }
+
+
 }

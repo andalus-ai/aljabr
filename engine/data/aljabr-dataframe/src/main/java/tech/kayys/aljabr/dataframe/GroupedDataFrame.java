@@ -115,17 +115,30 @@ public final class GroupedDataFrame {
         BitSet nulls = new BitSet(groups.size());
         for (int group = 0; group < groups.size(); group++) {
             long count = 0;
-            CompensatedSum sum = new CompensatedSum();
             Group rows = groups.get(group);
-            for (int p = 0; p < rows.size; p++) {
-                int row = rows.rows[p];
-                if (!values.isNull(row)) {
-                    count++;
-                    sum.add(((Number) values.get(row)).doubleValue());
+            if (values.dataType() == DataType.DECIMAL) {
+                java.math.BigDecimal sum = java.math.BigDecimal.ZERO;
+                for (int p = 0; p < rows.size; p++) {
+                    int row = rows.rows[p];
+                    if (!values.isNull(row)) {
+                        count++;
+                        sum = sum.add((java.math.BigDecimal) values.get(row));
+                    }
                 }
+                if (count == 0) nulls.set(group);
+                else means[group] = decimalMean(sum, count);
+            } else {
+                CompensatedSum sum = new CompensatedSum();
+                for (int p = 0; p < rows.size; p++) {
+                    int row = rows.rows[p];
+                    if (!values.isNull(row)) {
+                        count++;
+                        sum.add(((Number) values.get(row)).doubleValue());
+                    }
+                }
+                if (count == 0) nulls.set(group);
+                else means[group] = sum.value() / count;
             }
-            if (count == 0) nulls.set(group);
-            else means[group] = sum.value() / count;
         }
         return result(new Series(column + "_mean", DoubleColumn.nullable(means, nulls)));
     }
@@ -369,8 +382,7 @@ public final class GroupedDataFrame {
                                     && values.dataType() == DataType.INT64) {
                                 integerSums[aggregationIndex][groupIndex] = Math.addExact(
                                         integerSums[aggregationIndex][groupIndex], (Long) values.get(row));
-                            } else if (descriptor.kind() == Aggregation.Kind.SUM
-                                    && values.dataType() == DataType.DECIMAL) {
+                            } else if (values.dataType() == DataType.DECIMAL) {
                                 java.math.BigDecimal current = decimalSums[aggregationIndex][groupIndex];
                                 decimalSums[aggregationIndex][groupIndex] =
                                         (current == null ? java.math.BigDecimal.ZERO : current)
@@ -419,10 +431,16 @@ public final class GroupedDataFrame {
                 case MEAN -> {
                     double[] values = new double[groupCount];
                     BitSet nulls = emptyResultMask(counts[aggregationIndex]);
-                    for (int group = 0; group < groupCount; group++)
-                        if (!nulls.get(group))
+                    for (int group = 0; group < groupCount; group++) {
+                        if (nulls.get(group)) continue;
+                        if (inputs[aggregationIndex].dataType() == DataType.DECIMAL) {
+                            values[group] = decimalMean(decimalSums[aggregationIndex][group],
+                                    counts[aggregationIndex][group]);
+                        } else {
                             values[group] = floatingSums[aggregationIndex][group].value()
                                     / counts[aggregationIndex][group];
+                        }
+                    }
                     output.add(new Series(resultName, DoubleColumn.nullable(values, nulls)));
                 }
                 case POPULATION_VARIANCE -> output.add(populationVariance(descriptor.column()).column(resultName));
@@ -432,6 +450,11 @@ public final class GroupedDataFrame {
             }
         }
         return DataFrame.of(output.toArray(Series[]::new));
+    }
+
+    private static double decimalMean(java.math.BigDecimal sum, long count) {
+        return sum.divide(java.math.BigDecimal.valueOf(count),
+                java.math.MathContext.DECIMAL128).doubleValue();
     }
 
     private static BitSet emptyResultMask(long[] counts) {
