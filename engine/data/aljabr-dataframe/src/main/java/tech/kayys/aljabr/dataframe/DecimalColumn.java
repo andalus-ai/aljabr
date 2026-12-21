@@ -1,7 +1,6 @@
 package tech.kayys.aljabr.dataframe;
 
 import java.math.BigDecimal;
-import java.util.BitSet;
 import java.util.Objects;
 
 /** Immutable nullable DECIMAL column backed by a copied BigDecimal reference array. */
