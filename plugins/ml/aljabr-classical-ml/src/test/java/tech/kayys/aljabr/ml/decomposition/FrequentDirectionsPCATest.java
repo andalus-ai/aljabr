@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.linalg.Matrix;
+import tech.kayys.aljabr.linalg.SingularValueDecomposition;
 
 class FrequentDirectionsPCATest {
     @Test
@@ -106,6 +107,73 @@ class FrequentDirectionsPCATest {
         assertEquals(leftMean, left.fit().mean().get(0), 0.0);
         assertEquals(rightMean, right.fit().mean().get(0), 0.0);
         assertNotEquals(leftMean, rightMean);
+    }
+
+    @Test
+    void satisfiesFrequentDirectionsProjectionErrorBound() {
+        int rows = 80;
+        int features = 5;
+        double[][] observations = new double[rows][features];
+        for (int i = 0; i < rows; i++) {
+            double t = i / 7.0;
+            observations[i][0] = Math.sin(t) + 0.03 * i;
+            observations[i][1] = Math.cos(0.7 * t) - 0.01 * i;
+            observations[i][2] = Math.sin(1.3 * t) * 0.7;
+            observations[i][3] = Math.cos(1.7 * t) * 0.4 + 0.002 * i * i;
+            observations[i][4] = Math.sin(0.2 * t) * Math.cos(t);
+        }
+        Matrix input = Matrix.of(observations);
+        FrequentDirectionsPCA trainer = new FrequentDirectionsPCA(features, 3, 1).addAll(observations);
+        PrincipalComponentAnalysis approximate = trainer.fit();
+        PrincipalComponentAnalysis exact = PrincipalComponentAnalysis.fit(input, features);
+
+        double[][] centered = new double[rows][features];
+        for (int i = 0; i < rows; i++) {
+            for (int j = 0; j < features; j++) {
+                centered[i][j] = observations[i][j] - exact.mean().get(j);
+            }
+        }
+        double[] exactSpectrum = SingularValueDecomposition.factor(Matrix.of(centered)).singularValues();
+        double optimalRankOneTail = 0.0;
+        for (int i = 1; i < exactSpectrum.length; i++) {
+            optimalRankOneTail += exactSpectrum[i] * exactSpectrum[i];
+        }
+
+        Matrix reconstructed = approximate.inverseTransform(approximate.transform(input));
+        double projectionError = 0.0;
+        for (int i = 0; i < rows; i++) {
+            for (int j = 0; j < features; j++) {
+                double difference = observations[i][j] - reconstructed.get(i, j);
+                projectionError += difference * difference;
+            }
+        }
+
+        // FD projection theorem: 1 + k/(ell-k), here k=1 and ell=3.
+        assertTrue(projectionError <= 1.5 * optimalRankOneTail + 1e-8,
+                "projection error " + projectionError + " exceeds FD bound from tail " + optimalRankOneTail);
+    }
+
+    @Test
+    void supportsMultiLevelMergeTreesWithoutMutatingLeafTrainers() {
+        FrequentDirectionsPCA[] leaves = new FrequentDirectionsPCA[4];
+        for (int worker = 0; worker < leaves.length; worker++) {
+            leaves[worker] = new FrequentDirectionsPCA(3, 2, 1);
+            for (int i = 0; i < 5; i++) {
+                double value = worker * 10.0 + i;
+                leaves[worker].add(new double[] {value, 2.0 * value, -value});
+            }
+        }
+        FrequentDirectionsPCA left = new FrequentDirectionsPCA(3, 2, 1)
+                .merge(leaves[0]).merge(leaves[1]);
+        FrequentDirectionsPCA right = new FrequentDirectionsPCA(3, 2, 1)
+                .merge(leaves[2]).merge(leaves[3]);
+        PrincipalComponentAnalysis merged = new FrequentDirectionsPCA(3, 2, 1)
+                .merge(left).merge(right).fit();
+
+        assertEquals(20, merged.mean().size() == 3 ? 20 : -1);
+        assertEquals(2.0 * merged.mean().get(0), merged.mean().get(1), 1e-10);
+        assertEquals(-merged.mean().get(0), merged.mean().get(2), 1e-10);
+        for (FrequentDirectionsPCA leaf : leaves) assertEquals(5, leaf.count());
     }
 
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
