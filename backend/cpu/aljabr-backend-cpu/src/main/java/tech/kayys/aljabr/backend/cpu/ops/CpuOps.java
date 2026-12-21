@@ -256,13 +256,11 @@ public final class CpuOps {
         // in double so long rows do not overflow merely because the output is F32.
         double sum = 0.0;
         for (long j = 0; j < rowLen; j++) {
-            double exponential = Math.exp((double) getF(src, rowStart + j) - maxVal);
-            setF(dst, rowStart + j, (float) exponential);
-            sum += exponential;
+            sum += Math.exp((double) getF(src, rowStart + j) - maxVal);
         }
-        float inverseSum = (float) (1.0 / sum);
         for (long j = 0; j < rowLen; j++) {
-            setF(dst, rowStart + j, getF(dst, rowStart + j) * inverseSum);
+            double exponential = Math.exp((double) getF(src, rowStart + j) - maxVal);
+            setF(dst, rowStart + j, (float) (exponential / sum));
         }
     }
 
