@@ -207,6 +207,17 @@ public final class CpuOps {
      * Online numerically-stable softmax over a contiguous row.
      * Two-pass: first find max, then compute sum(exp(x - max)), then normalize.
      */
+    /**
+     * Computes softmax for one contiguous row.
+     *
+     * <p>Finite logits use max-subtraction and double-precision accumulation.
+     * NaN and all-negative-infinity rows are rejected before destination writes.
+     * If one or more logits are positive infinity, probability is distributed
+     * uniformly across those entries and zero elsewhere.</p>
+     *
+     * @throws IllegalArgumentException if the row is empty, contains NaN, or
+     *         contains only negative infinity
+     */
     public static void softmax(MemorySegment src, MemorySegment dst, long rowStart, int rowLen) {
         if (rowLen <= 0) {
             throw new IllegalArgumentException("softmax row length must be positive");
