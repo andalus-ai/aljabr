@@ -58,6 +58,47 @@ class FlashAttentionCpuTest {
     }
 
     @Test
+    void positiveInfinityScoresAfterFiniteScoresAreAveragedUniformly() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[] {1f}, backend, 1, 1);
+        Tensor key = TensorFactory.of(new float[] {
+                0f, Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY
+        }, backend, 3, 1);
+        Tensor value = TensorFactory.of(new float[] {100f, 2f, 8f}, backend, 3, 1);
+        Tensor output = null;
+        try {
+            output = FlashAttentionCpu.forward(query, key, value, 1);
+            assertArrayEquals(new float[] {5f}, output.toFloatArray(), 1e-6f);
+        } finally {
+            if (output != null) output.release();
+            value.release(); key.release(); query.release(); backend.close();
+        }
+    }
+
+    @Test
+    void legacyEntryPointUsesCanonicalPositiveInfinitySemantics() {
+        try (java.lang.foreign.Arena arena = java.lang.foreign.Arena.ofConfined()) {
+            java.lang.foreign.MemorySegment query = arena.allocate(4);
+            java.lang.foreign.MemorySegment key = arena.allocate(12);
+            java.lang.foreign.MemorySegment value = arena.allocate(12);
+            java.lang.foreign.MemorySegment output = arena.allocate(4);
+            query.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 0, 1f);
+            key.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 0, 0f);
+            key.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 4, Float.POSITIVE_INFINITY);
+            key.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 8, Float.POSITIVE_INFINITY);
+            value.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 0, 100f);
+            value.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 4, 2f);
+            value.set(java.lang.foreign.ValueLayout.JAVA_FLOAT, 8, 8f);
+
+            FlashAttentionKernel.forward(query, key, value, output, 1, 1);
+
+            assertArrayEquals(new float[] {5f},
+                    new float[] {output.get(java.lang.foreign.ValueLayout.JAVA_FLOAT, 0)},
+                    1e-6f);
+        }
+    }
+
+    @Test
     void rejectsNanScoresAndPropagatesWorkerFailure() {
         CpuBackend backend = new CpuBackend();
         Tensor query = TensorFactory.of(new float[] {1f}, backend, 1, 1);
