@@ -361,16 +361,15 @@ public final class DataFrame {
             if (!unique.add(name)) throw new IllegalArgumentException("Duplicate null-check column: " + name);
         }
         if (checked.length == 0) checked = columnNames().toArray(String[]::new);
-        int[] selected = new int[rowCount];
-        int count = 0;
+        java.util.BitSet selected = new java.util.BitSet(rowCount);
         for (int row = 0; row < rowCount; row++) {
             boolean complete = true;
             for (String name : checked) {
                 if (column(name).isNull(row)) { complete = false; break; }
             }
-            if (complete) selected[count++] = row;
+            if (complete) selected.set(row);
         }
-        return take(Arrays.copyOf(selected, count));
+        return take(selected.stream().toArray());
     }
 
     public DataFrame select(String... names){Objects.requireNonNull(names);LinkedHashMap<String,Series> selected=new LinkedHashMap<>();for(String name:names){Series value=column(name);if(selected.putIfAbsent(name,value)!=null)throw new IllegalArgumentException("Duplicate selected column: "+name);}return new DataFrame(selected,rowCount);}
@@ -378,7 +377,7 @@ public final class DataFrame {
     public DataFrame drop(String... names){Objects.requireNonNull(names);LinkedHashMap<String,Series> copy=new LinkedHashMap<>(columns);for(String name:names)if(copy.remove(Objects.requireNonNull(name))==null)throw new IllegalArgumentException("Unknown column: "+name);return new DataFrame(copy,rowCount);}
     /** Null mask entries are treated as false. */
     public DataFrame filter(BooleanColumn mask){Objects.requireNonNull(mask);if(mask.size()!=rowCount)throw new IllegalArgumentException("Mask length mismatch");int count=0;for(int i=0;i<rowCount;i++)if(!mask.isNull(i)&&mask.getBoolean(i))count++;int[] indices=new int[count];for(int i=0,p=0;i<rowCount;i++)if(!mask.isNull(i)&&mask.getBoolean(i))indices[p++]=i;return take(indices);}
-    public DataFrame filter(Predicate<Row> predicate){Objects.requireNonNull(predicate);int[] indices=new int[rowCount];int count=0;for(int i=0;i<rowCount;i++)if(predicate.test(new Row(this,i)))indices[count++]=i;return take(Arrays.copyOf(indices,count));}
+    public DataFrame filter(Predicate<Row> predicate){Objects.requireNonNull(predicate);java.util.BitSet selected=new java.util.BitSet(rowCount);for(int i=0;i<rowCount;i++)if(predicate.test(new Row(this,i)))selected.set(i);return take(selected.stream().toArray());}
     public DataFrame head(int count){if(count<0)throw new IllegalArgumentException("count must be >= 0");return slice(0,Math.min(count,rowCount));}
     public DataFrame tail(int count){if(count<0)throw new IllegalArgumentException("count must be >= 0");return slice(Math.max(0,rowCount-count),rowCount);}
     public DataFrame slice(int from,int to){if(from<0||to<from||to>rowCount)throw new IndexOutOfBoundsException("Invalid slice ["+from+", "+to+") for "+rowCount+" rows");int[] indices=new int[to-from];for(int i=0;i<indices.length;i++)indices[i]=from+i;return take(indices);}

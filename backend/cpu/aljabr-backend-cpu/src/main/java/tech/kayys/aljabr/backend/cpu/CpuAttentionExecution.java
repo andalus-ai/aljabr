@@ -111,7 +111,16 @@ final class CpuAttentionExecution {
     }
 
 
-        public Tensor attentionGqa(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
+    /**
+     * Executes grouped-query attention using contiguous query-head to KV-head
+     * grouping. The optional additive mask is either shared across batches
+     * with shape {@code [queryLength, keyLength]} or specific to each batch
+     * with shape {@code [batch, queryLength, keyLength]}; it is shared across
+     * all heads within each batch. Mask values may be finite or negative
+     * infinity (masked key), but not NaN or positive infinity. Causal queries
+     * use bottom-right alignment when query and key lengths differ.
+     */
+    public Tensor attentionGqa(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
         if (Q == null || K == null || V == null) {
             throw new IllegalArgumentException("attention Q, K, and V must not be null");
         }
@@ -144,15 +153,28 @@ final class CpuAttentionExecution {
 
         if (additiveMask != null && (additiveMask.backend() != backend
                 || additiveMask.dtype() != DType.F32
-                || additiveMask.shape().rank() != 2
-                || additiveMask.shape().dim(0) != queryLength
-                || additiveMask.shape().dim(1) != keyLength)) {
+                || (additiveMask.shape().rank() != 2 && additiveMask.shape().rank() != 3)
+                || (additiveMask.shape().rank() == 2
+                    && (additiveMask.shape().dim(0) != queryLength
+                        || additiveMask.shape().dim(1) != keyLength))
+                || (additiveMask.shape().rank() == 3
+                    && (additiveMask.shape().dim(0) != batch
+                        || additiveMask.shape().dim(1) != queryLength
+                        || additiveMask.shape().dim(2) != keyLength)))) {
             throw new IllegalArgumentException(
-                    "GQA additive attention mask must be F32 [queryLength, keyLength] on this backend");
+                    "GQA additive attention mask must be F32 [queryLength, keyLength] "
+                            + "or [batch, queryLength, keyLength] on this backend");
         }
 
         MemorySegment mask = additiveMask == null ? null : CpuTensorLayoutAccess.contiguousF32(additiveMask);
-        if (mask != null) validateAttentionMask(mask, queryLength, keyLength);
+        boolean perBatchMask = additiveMask != null && additiveMask.shape().rank() == 3;
+        long maskBatchStride = perBatchMask
+                ? Math.multiplyExact(Math.multiplyExact(queryLength, keyLength), Float.BYTES) : 0L;
+        if (mask != null) {
+            validateAttentionMask(mask,
+                    perBatchMask ? Math.multiplyExact(queryLength, batch) : queryLength,
+                    keyLength);
+        }
 
         Shape outputShape = new Shape(batch, queryHeads, queryLength, headDim);
         HostAccessibleStorage output =
@@ -171,7 +193,8 @@ final class CpuAttentionExecution {
                     computeAttentionGroup(q, k, v, mask, out, group,
                             (group / Math.toIntExact(queryHeads))
                                     * Math.toIntExact(keyValueHeads) + keyValueHead,
-                            0L, queryLength, keyLength, headDim, scale, causal);
+                            (group / Math.toIntExact(queryHeads)) * maskBatchStride,
+                            queryLength, keyLength, headDim, scale, causal);
                 });
             } else {
                 for (int group = 0; group < groupCount; group++) {
@@ -180,7 +203,8 @@ final class CpuAttentionExecution {
                     computeAttentionGroup(q, k, v, mask, out, group,
                             (group / Math.toIntExact(queryHeads))
                                     * Math.toIntExact(keyValueHeads) + keyValueHead,
-                            0L, queryLength, keyLength, headDim, scale, causal);
+                            (group / Math.toIntExact(queryHeads)) * maskBatchStride,
+                            queryLength, keyLength, headDim, scale, causal);
                 }
             }
             return outputFactory.create(outputShape, output);
@@ -191,9 +215,10 @@ final class CpuAttentionExecution {
     }
 
     /**
-     * Validates a shared additive mask once before attention work is scheduled.
-     * The same mask is reused by every batch/head group, so validation must not
-     * be repeated in each group's query/key hot loop.
+     * Validates an additive mask once before attention work is scheduled.
+     * Shared masks are validated over one query/key matrix; per-batch masks
+     * are validated over all batch matrices without repeating validation in
+     * each group's query/key hot loop.
      */
     private static void validateAttentionMask(
             MemorySegment mask, long queryLength, long keyLength) {

@@ -14,7 +14,7 @@ final class ColumnOps {
                 for (int i = 0; i < indices.length; i++) {
                     int index = indices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
-                    else values[i] = ((Number) source.getObject(index)).longValue();
+                    else values[i] = ((LongColumn) source).getLong(index);
                 }
                 yield LongColumn.nullable(values, nulls);
             }
@@ -24,7 +24,7 @@ final class ColumnOps {
                 for (int i = 0; i < indices.length; i++) {
                     int index = indices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
-                    else values[i] = ((Number) source.getObject(index)).doubleValue();
+                    else values[i] = ((DoubleColumn) source).getDouble(index);
                 }
                 yield DoubleColumn.nullable(values, nulls);
             }
@@ -33,7 +33,7 @@ final class ColumnOps {
                 for (int i = 0; i < indices.length; i++) {
                     int index = indices[i];
                     if (index >= 0 && !source.isNull(index))
-                        values[i] = (java.math.BigDecimal) source.getObject(index);
+                        values[i] = ((DecimalColumn) source).getDecimal(index);
                 }
                 yield DecimalColumn.nullable(values);
             }
@@ -43,7 +43,7 @@ final class ColumnOps {
                 for (int i = 0; i < indices.length; i++) {
                     int index = indices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
-                    else if ((Boolean) source.getObject(index)) values.set(i);
+                    else if (((BooleanColumn) source).getBoolean(index)) values.set(i);
                 }
                 yield BooleanColumn.fromBitmaps(values, nulls, indices.length);
             }
@@ -68,7 +68,7 @@ final class ColumnOps {
                     Column source = leftIndices[i] >= 0 ? left : right;
                     int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
-                    else values[i] = ((Number) source.getObject(index)).longValue();
+                    else values[i] = ((LongColumn) source).getLong(index);
                 }
                 yield LongColumn.nullable(values, nulls);
             }
@@ -78,7 +78,7 @@ final class ColumnOps {
                     Column source = leftIndices[i] >= 0 ? left : right;
                     int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
                     if (index >= 0 && !source.isNull(index))
-                        values[i] = (java.math.BigDecimal) source.getObject(index);
+                        values[i] = ((DecimalColumn) source).getDecimal(index);
                 }
                 yield DecimalColumn.nullable(values);
             }
@@ -89,7 +89,7 @@ final class ColumnOps {
                     Column source = leftIndices[i] >= 0 ? left : right;
                     int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
-                    else values[i] = ((Number) source.getObject(index)).doubleValue();
+                    else values[i] = ((DoubleColumn) source).getDouble(index);
                 }
                 yield DoubleColumn.nullable(values, nulls);
             }
@@ -100,7 +100,7 @@ final class ColumnOps {
                     Column source = leftIndices[i] >= 0 ? left : right;
                     int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
-                    else if ((Boolean) source.getObject(index)) values.set(i);
+                    else if (((BooleanColumn) source).getBoolean(index)) values.set(i);
                 }
                 yield BooleanColumn.fromBitmaps(values, nulls, leftIndices.length);
             }
