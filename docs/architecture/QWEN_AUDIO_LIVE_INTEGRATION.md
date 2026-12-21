@@ -324,3 +324,18 @@ does not provide a KV cache, incremental decoding, a Talker stack, or token
 sampling yet. The upstream Talker config default `norm_topk_prob=false` is
 used for routing; callers needing a non-default checkpoint setting should
 supply an explicit router configuration in a later config/API increment.
+
+
+### Talker decoder stack
+
+`Qwen3OmniMoeTalkerDecoder` now composes the configured Talker decoder
+layers in checkpoint order and applies the checkpoint's final
+`model.norm.weight` RMSNorm. It accepts flattened `[tokens, hiddenSize]`
+states, supports sequential positions or caller-supplied one-dimensional
+position IDs, and validates the final norm backend and shape.
+
+The tied codec embedding/output projection remains in
+`Qwen3OmniMoeTalkerCodecHead`; the decoder does not duplicate or take
+ownership of that shared tensor. The decoder owns the per-layer parameters
+and final norm passed to it. It does not yet implement KV-cache state,
+incremental token generation, sampling, Code2Wav, or streaming.
