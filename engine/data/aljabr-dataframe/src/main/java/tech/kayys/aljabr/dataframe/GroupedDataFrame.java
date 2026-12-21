@@ -175,7 +175,7 @@ public final class GroupedDataFrame {
             else output[i] = Math.sqrt((Double) values.get(i));
         }
         return variance.withColumn(new Series(resultName, DoubleColumn.nullable(output, nulls)))
-                .dropColumns(varianceName);
+                .drop(varianceName);
     }
 
     private DataFrame groupedVariance(String column, boolean sample) {
