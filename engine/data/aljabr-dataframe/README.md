@@ -5,7 +5,7 @@ A dependency-light, immutable, in-memory columnar data API for scientific and ML
 ## Core
 
 - Ordered named columns and typed Series.
-- Primitive-backed FLOAT64 and INT64 columns, bit-packed BOOLEAN columns, and reference-backed STRING columns.
+- Primitive-backed FLOAT64 and INT64 columns, bit-packed BOOLEAN columns, and reference-backed DECIMAL and STRING columns.
 - Explicit null bitmaps for primitive columns; nullable strings use null references.
 - Construction, inspection, projection, column replacement/removal, row filtering, stable sorting, and slicing.
 - Defensive copies at public array boundaries; transformations produce independent column storage.
@@ -54,8 +54,8 @@ var p95 = frame.column("latency_ms").quantile(0.95);
 
 - `quantile(p)` uses linear interpolation at position `p * (n - 1)` (the common type-7 convention); `median()` is `quantile(0.5)`.
 - Null values are excluded. Empty and all-null Series return an empty `Optional`.
-- Exact INT64 observations remain `Long`; interpolated quantiles are `Double`.
-- FLOAT64 ordering follows `Double.compare`, placing NaN after positive infinity. Interpolation follows IEEE-754 arithmetic.
+- Exact INT64 observations remain `Long`; interpolated INT64 quantiles use `BigDecimal` so values near the `long` limits are not rounded through binary floating point.
+- FLOAT64 quantiles remain `Double`. Ordering follows `Double.compare`, placing NaN after positive infinity; interpolation follows IEEE-754 arithmetic.
 - Probability must be finite and within the inclusive range [0, 1].
 
 ## DataFrame descriptive statistics
@@ -80,7 +80,7 @@ var p95Latency = percentiles.quantile("latency_ms", 0.95);
 var selected = frame.percentiles(new String[]{"latency_ms", "request_size"}, 0.50, 0.95);
 ```
 
-- Computes any caller-selected probability set using the same Series.quantile() implementation and interpolation convention.
+- Computes any caller-selected probability set using the same `Series.quantile()` implementation and interpolation convention. INT64 interpolation is represented by `BigDecimal`; exact observations remain `Long`.
 - The all-numeric overload preserves source column order and skips non-numeric columns; the selector overload preserves requested order and rejects non-numeric selections.
 - Probability and column order are retained in an immutable DataFramePercentiles result. Duplicate probabilities and duplicate selected columns are rejected.
 - Nulls are excluded; empty/all-null columns remain present with empty optional values. Exact INT64 observations remain Long, interpolated values are Double.
@@ -129,7 +129,7 @@ var percentiles = frame.groupBy("region")
 
 - Computes all requested probabilities in one pass per group using `Series.quantiles()`, which sorts that group's non-null values once.
 - Returns grouping keys followed by one aggregate column per requested probability, preserving the requested order.
-- Aggregate columns are named `<column>_quantile_<probability>`; each column independently preserves INT64 when every group result is an exact integer observation, otherwise it uses FLOAT64.
+- Aggregate columns are named `<column>_quantile_<probability>`. Each probability column independently preserves INT64 for exact observed integer results, uses DECIMAL (`BigDecimal`) if any INT64 group result interpolates, and remains FLOAT64 for FLOAT64 inputs.
 
 ### Grouped quantiles
 
@@ -141,7 +141,7 @@ var p95 = frame.groupBy("region").quantile("latency_ms", 0.95);
 - Each group uses the same linear interpolation and null-exclusion rules as Series quantiles.
 - All-null groups produce null; empty grouped inputs produce an empty result.
 - The aggregate column is named `<column>_median` or `<column>_quantile`.
-- Output stays INT64 when every non-null group result is an exact integer observation. If any group interpolates or the source is FLOAT64, output is FLOAT64 for a consistent column type.
+- INT64 results remain INT64 when every non-null group result is an observed integer. If any group interpolates, the result column uses DECIMAL (`BigDecimal`) to preserve exact precision across all groups; FLOAT64 inputs remain FLOAT64.
 
 ## Missing values and replacement
 
