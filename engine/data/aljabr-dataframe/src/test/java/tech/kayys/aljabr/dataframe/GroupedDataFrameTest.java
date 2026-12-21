@@ -85,6 +85,22 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void allNullDecimalGroupsRetainDecimalQuantileTypes() {
+        BitSet nulls = new BitSet();
+        nulls.set(0, 2);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "b"),
+                new Series("amount", DecimalColumn.nullable(new java.math.BigDecimal[2])));
+        DataFrame median = frame.groupBy("group").median("amount");
+        assertEquals(DataType.DECIMAL, median.column("amount_median").dataType());
+        assertNull(median.row(0).get("amount_median"));
+        assertNull(median.row(1).get("amount_median"));
+        DataFrame quantiles = frame.groupBy("group").quantiles("amount", 0.25, 0.5);
+        assertEquals(DataType.DECIMAL, quantiles.column("amount_quantile_0.25").dataType());
+        assertEquals(DataType.DECIMAL, quantiles.column("amount_quantile_0.5").dataType());
+    }
+
+    @Test
     void computesGroupedQuantilesAndUsesFloat64WhenAnyGroupInterpolates() {
         DataFrame frame = DataFrame.of(
                 Series.of("group", "a", "a", "a", "b", "b"),
