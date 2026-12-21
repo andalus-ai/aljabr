@@ -237,9 +237,13 @@ hardware.
 
 ### Series expression benchmarks
 
-The JMH suite measures nullable BOOLEAN conjunction/disjunction and numeric
-comparison kernels. Inputs are built in trial setup and excluded from timed
-methods. The matrix varies input size (10k/1m) and null density (0%/25%/50%).
+The JMH suite measures nullable BOOLEAN conjunction/disjunction, primitive
+numeric arithmetic, and numeric comparison kernels. Inputs are built in trial setup and excluded from timed
+methods. The matrix varies input size (10k/1m) and null density (0%/25%/50%). Inputs are
+prepared once per trial; benchmark methods consume results through JMH's
+Blackhole. INT64 and FLOAT64 kernels use package-private primitive accessors
+rather than boxing each row through the public object accessor. DECIMAL keeps
+its exact BigDecimal arithmetic semantics.
 
 Run the focused benchmark:
 

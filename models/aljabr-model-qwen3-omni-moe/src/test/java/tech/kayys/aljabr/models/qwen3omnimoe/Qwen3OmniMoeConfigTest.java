@@ -29,6 +29,13 @@ class Qwen3OmniMoeConfigTest {
         assertEquals(List.of(8, 5, 4, 3), config.code2Wav().upsampleRates());
         assertEquals(151675, config.tokenIds().thinkerAudio());
         assertEquals(2150, config.tokenIds().codecEos());
+        assertEquals(4203, config.tokenIds().codecNoThink());
+        assertEquals(4204, config.tokenIds().codecThinkBos());
+        assertEquals(4205, config.tokenIds().codecThinkEos());
+        assertEquals(151671, config.tokenIds().ttsPad());
+        assertEquals(151672, config.tokenIds().ttsBos());
+        assertEquals(151673, config.tokenIds().ttsEos());
+        assertEquals(3, config.talker().speakerIds().get("speaker_id_0"));
     }
 
     @Test
@@ -116,7 +123,9 @@ class Qwen3OmniMoeConfigTest {
                 "accept_hidden_layer", 24, "seconds_per_chunk", 2,
                 "position_id_per_seconds", 13,
                 "codec_bos_id", 2149, "codec_eos_token_id", 2150,
-                "codec_pad_id", 2148, "audio_token_id", 151675,
+                "codec_pad_id", 2148, "codec_nothink_id", 4203,
+                "codec_think_bos_id", 4204, "codec_think_eos_id", 4205,
+                "speaker_id", map("speaker_id_0", 3), "audio_token_id", 151675,
                 "audio_start_token_id", 151669, "audio_end_token_id", 151670,
                 "image_token_id", 151655, "video_token_id", 151656);
         Map<String, Object> code2wav = map(
@@ -134,6 +143,7 @@ class Qwen3OmniMoeConfigTest {
                 "enable_audio_output", true,
                 "user_token_id", 872, "assistant_token_id", 77091,
                 "im_start_token_id", 151644, "im_end_token_id", 151645,
+                "tts_pad_token_id", 151671, "tts_bos_token_id", 151672, "tts_eos_token_id", 151673,
                 "thinker_config", thinker, "talker_config", talker,
                 "code2wav_config", code2wav));
     }

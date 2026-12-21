@@ -10,74 +10,140 @@ final class SeriesOps {
 
     static Series arithmetic(Series left, Series right, Arithmetic op) {
         requireCompatible(left, right);
-        if (left.dataType() != DataType.INT64 && left.dataType() != DataType.FLOAT64
-                && left.dataType() != DataType.DECIMAL)
+        DataType type = left.dataType();
+        if (type != DataType.INT64 && type != DataType.FLOAT64 && type != DataType.DECIMAL)
             throw new IllegalArgumentException("Arithmetic requires INT64, FLOAT64, or DECIMAL series");
-        if (op == Arithmetic.DIVIDE) {
-            double[] out = new double[left.size()]; java.util.BitSet nulls = new java.util.BitSet(out.length);
-            for (int i=0;i<out.length;i++) {
-                if (left.isNull(i)||right.isNull(i)) { nulls.set(i); continue; }
-                out[i] = ((Number)left.get(i)).doubleValue()/((Number)right.get(i)).doubleValue();
+
+        int size = left.size();
+        if (type == DataType.INT64) {
+            LongColumn a = (LongColumn) left.values();
+            LongColumn b = (LongColumn) right.values();
+            java.util.BitSet missing = a.nullBitmap();
+            missing.or(b.nullBitmap());
+            if (op == Arithmetic.DIVIDE) {
+                double[] output = new double[size];
+                for (int i = 0; i < size; i++) {
+                    if (!missing.get(i)) output[i] = (double) a.valueAt(i) / b.valueAt(i);
+                }
+                return new Series(left.name(), DoubleColumn.nullable(output, missing));
             }
-            return new Series(left.name(), DoubleColumn.nullable(out,nulls));
-        }
-        if (left.dataType()==DataType.DECIMAL) {
-            java.math.BigDecimal[] out = new java.math.BigDecimal[left.size()];
-            java.util.BitSet nulls = new java.util.BitSet(out.length);
-            for (int i = 0; i < out.length; i++) {
-                if (left.isNull(i) || right.isNull(i)) { nulls.set(i); continue; }
-                java.math.BigDecimal a = (java.math.BigDecimal) left.get(i);
-                java.math.BigDecimal b = (java.math.BigDecimal) right.get(i);
-                out[i] = switch (op) {
-                    case ADD -> a.add(b);
-                    case SUBTRACT -> a.subtract(b);
-                    case MULTIPLY -> a.multiply(b);
+            long[] output = new long[size];
+            for (int i = 0; i < size; i++) {
+                if (missing.get(i)) continue;
+                long x = a.valueAt(i), y = b.valueAt(i);
+                output[i] = switch (op) {
+                    case ADD -> Math.addExact(x, y);
+                    case SUBTRACT -> Math.subtractExact(x, y);
+                    case MULTIPLY -> Math.multiplyExact(x, y);
                     case DIVIDE -> throw new AssertionError();
                 };
             }
-            return new Series(left.name(), DecimalColumn.nullable(out));
+            return new Series(left.name(), LongColumn.nullable(output, missing));
         }
-        if (left.dataType()==DataType.INT64) {
-            long[] out=new long[left.size()]; java.util.BitSet nulls=new java.util.BitSet(out.length);
-            for(int i=0;i<out.length;i++) {
-                if(left.isNull(i)||right.isNull(i)){nulls.set(i);continue;}
-                long a=(Long)left.get(i), b=(Long)right.get(i);
-                out[i]=switch(op){case ADD->Math.addExact(a,b);case SUBTRACT->Math.subtractExact(a,b);case MULTIPLY->Math.multiplyExact(a,b);case DIVIDE->throw new AssertionError();};
+
+        if (type == DataType.FLOAT64) {
+            DoubleColumn a = (DoubleColumn) left.values();
+            DoubleColumn b = (DoubleColumn) right.values();
+            java.util.BitSet missing = a.nullBitmap();
+            missing.or(b.nullBitmap());
+            double[] output = new double[size];
+            for (int i = 0; i < size; i++) {
+                if (missing.get(i)) continue;
+                double x = a.valueAt(i), y = b.valueAt(i);
+                output[i] = switch (op) {
+                    case ADD -> x + y;
+                    case SUBTRACT -> x - y;
+                    case MULTIPLY -> x * y;
+                    case DIVIDE -> x / y;
+                };
             }
-            return new Series(left.name(),LongColumn.nullable(out,nulls));
+            return new Series(left.name(), DoubleColumn.nullable(output, missing));
         }
-        double[] out=new double[left.size()]; java.util.BitSet nulls=new java.util.BitSet(out.length);
-        for(int i=0;i<out.length;i++) {
-            if(left.isNull(i)||right.isNull(i)){nulls.set(i);continue;}
-            double a=(Double)left.get(i), b=(Double)right.get(i);
-            out[i]=switch(op){case ADD->a+b;case SUBTRACT->a-b;case MULTIPLY->a*b;case DIVIDE->throw new AssertionError();};
+
+        DecimalColumn a = (DecimalColumn) left.values();
+        DecimalColumn b = (DecimalColumn) right.values();
+        if (op == Arithmetic.DIVIDE) {
+            double[] output = new double[size];
+            java.util.BitSet missing = new java.util.BitSet(size);
+            for (int i = 0; i < size; i++) {
+                java.math.BigDecimal x = a.valueAt(i), y = b.valueAt(i);
+                if (x == null || y == null) {
+                    missing.set(i);
+                    continue;
+                }
+                output[i] = x.doubleValue() / y.doubleValue();
+            }
+            return new Series(left.name(), DoubleColumn.nullable(output, missing));
         }
-        return new Series(left.name(),DoubleColumn.nullable(out,nulls));
+        java.math.BigDecimal[] output = new java.math.BigDecimal[size];
+        for (int i = 0; i < size; i++) {
+            java.math.BigDecimal x = a.valueAt(i), y = b.valueAt(i);
+            if (x == null || y == null) continue;
+            output[i] = switch (op) {
+                case ADD -> x.add(y);
+                case SUBTRACT -> x.subtract(y);
+                case MULTIPLY -> x.multiply(y);
+                case DIVIDE -> throw new AssertionError();
+            };
+        }
+        return new Series(left.name(), DecimalColumn.nullable(output));
     }
 
     static BooleanColumn compare(Series left, Series right, Comparison op) {
-        requireCompatible(left,right);
-        if(left.dataType()==DataType.BOOLEAN && op!=Comparison.EQUAL && op!=Comparison.NOT_EQUAL)
+        requireCompatible(left, right);
+        DataType type = left.dataType();
+        if (type == DataType.BOOLEAN && op != Comparison.EQUAL && op != Comparison.NOT_EQUAL)
             throw new IllegalArgumentException("Ordering BOOLEAN values is not supported");
-        java.util.BitSet values = new java.util.BitSet(left.size());
-        java.util.BitSet nulls = new java.util.BitSet(left.size());
-        for (int i = 0; i < left.size(); i++) {
-            if (left.isNull(i) || right.isNull(i)) {
-                nulls.set(i);
-                continue;
+
+        int size = left.size();
+        java.util.BitSet values = new java.util.BitSet(size);
+        java.util.BitSet nulls = new java.util.BitSet(size);
+        if (type == DataType.INT64) {
+            LongColumn a = (LongColumn) left.values(), b = (LongColumn) right.values();
+            java.util.BitSet missing = a.nullBitmap();
+            missing.or(b.nullBitmap());
+            nulls.or(missing);
+            for (int i = 0; i < size; i++) {
+                if (!missing.get(i) && matches(Long.compare(a.valueAt(i), b.valueAt(i)), op))
+                    values.set(i);
             }
-            int comparison = compareValues(left.get(i), right.get(i), left.dataType());
-            boolean matches = switch (op) {
-                case EQUAL -> comparison == 0;
-                case NOT_EQUAL -> comparison != 0;
-                case GREATER -> comparison > 0;
-                case GREATER_OR_EQUAL -> comparison >= 0;
-                case LESS -> comparison < 0;
-                case LESS_OR_EQUAL -> comparison <= 0;
-            };
-            if (matches) values.set(i);
+        } else if (type == DataType.FLOAT64) {
+            DoubleColumn a = (DoubleColumn) left.values(), b = (DoubleColumn) right.values();
+            java.util.BitSet missing = a.nullBitmap();
+            missing.or(b.nullBitmap());
+            nulls.or(missing);
+            for (int i = 0; i < size; i++) {
+                if (!missing.get(i) && matches(Double.compare(a.valueAt(i), b.valueAt(i)), op))
+                    values.set(i);
+            }
+        } else if (type == DataType.DECIMAL) {
+            DecimalColumn a = (DecimalColumn) left.values(), b = (DecimalColumn) right.values();
+            for (int i = 0; i < size; i++) {
+                java.math.BigDecimal x = a.valueAt(i), y = b.valueAt(i);
+                if (x == null || y == null) nulls.set(i);
+                else if (matches(x.compareTo(y), op)) values.set(i);
+            }
+        } else {
+            for (int i = 0; i < size; i++) {
+                if (left.isNull(i) || right.isNull(i)) {
+                    nulls.set(i);
+                    continue;
+                }
+                if (matches(compareValues(left.get(i), right.get(i), type), op)) values.set(i);
+            }
         }
-        return BooleanColumn.fromBitmaps(values, nulls, left.size());
+        return BooleanColumn.fromBitmaps(values, nulls, size);
+    }
+
+    private static boolean matches(int comparison, Comparison op) {
+        return switch (op) {
+            case EQUAL -> comparison == 0;
+            case NOT_EQUAL -> comparison != 0;
+            case GREATER -> comparison > 0;
+            case GREATER_OR_EQUAL -> comparison >= 0;
+            case LESS -> comparison < 0;
+            case LESS_OR_EQUAL -> comparison <= 0;
+        };
     }
 
     static BooleanColumn logical(BooleanColumn left, BooleanColumn right, boolean and) {

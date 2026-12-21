@@ -53,7 +53,13 @@ public record Qwen3OmniMoeConfig(
                         integer(talker, "codec_pad_id"),
                         integer(talker, "audio_token_id"),
                         integer(talker, "audio_start_token_id"),
-                        integer(talker, "audio_end_token_id")),
+                        integer(talker, "audio_end_token_id"),
+                        integer(talker, "codec_nothink_id", 4203),
+                        integer(talker, "codec_think_bos_id", 4204),
+                        integer(talker, "codec_think_eos_id", 4205),
+                        integer(root, "tts_pad_token_id", 151671),
+                        integer(root, "tts_bos_token_id", 151672),
+                        integer(root, "tts_eos_token_id", 151673)),
                 new ThinkerConfig(
                         textConfig(object(thinker, "text_config")),
                         audioEncoderConfig(object(thinker, "audio_config"))),
@@ -64,7 +70,8 @@ public record Qwen3OmniMoeConfig(
                         integer(talker, "thinker_hidden_size"),
                         integer(talker, "accept_hidden_layer"),
                         integer(talker, "seconds_per_chunk"),
-                        integer(talker, "position_id_per_seconds")),
+                        integer(talker, "position_id_per_seconds"),
+                        integerMap(talker, "speaker_id")),
                 code2WavConfig(object(root, "code2wav_config")));
     }
 
@@ -72,12 +79,25 @@ public record Qwen3OmniMoeConfig(
             int user, int assistant, int messageStart, int messageEnd,
             int thinkerAudio, int thinkerAudioStart, int thinkerAudioEnd,
             int image, int video, int codecBos, int codecEos, int codecPad,
-            int talkerAudio, int talkerAudioStart, int talkerAudioEnd) {
+            int talkerAudio, int talkerAudioStart, int talkerAudioEnd,
+            int codecNoThink, int codecThinkBos, int codecThinkEos,
+            int ttsPad, int ttsBos, int ttsEos) {
         public TokenIds {
             requireNonNegative(user, assistant, messageStart, messageEnd,
                     thinkerAudio, thinkerAudioStart, thinkerAudioEnd, image, video,
                     codecBos, codecEos, codecPad, talkerAudio, talkerAudioStart,
-                    talkerAudioEnd);
+                    talkerAudioEnd, codecNoThink, codecThinkBos, codecThinkEos,
+                    ttsPad, ttsBos, ttsEos);
+        }
+
+        public TokenIds(int user, int assistant, int messageStart, int messageEnd,
+                int thinkerAudio, int thinkerAudioStart, int thinkerAudioEnd,
+                int image, int video, int codecBos, int codecEos, int codecPad,
+                int talkerAudio, int talkerAudioStart, int talkerAudioEnd) {
+            this(user, assistant, messageStart, messageEnd, thinkerAudio, thinkerAudioStart,
+                    thinkerAudioEnd, image, video, codecBos, codecEos, codecPad,
+                    talkerAudio, talkerAudioStart, talkerAudioEnd, 4203, 4204, 4205,
+                    151671, 151672, 151673);
         }
     }
 
@@ -95,15 +115,27 @@ public record Qwen3OmniMoeConfig(
             int thinkerHiddenSize,
             int acceptedThinkerLayer,
             int secondsPerChunk,
-            int positionIdsPerSecond) {
+            int positionIdsPerSecond,
+            Map<String, Integer> speakerIds) {
         public TalkerConfig {
             Objects.requireNonNull(text, "text");
             Objects.requireNonNull(codePredictor, "codePredictor");
+            speakerIds = Map.copyOf(Objects.requireNonNull(speakerIds, "speakerIds"));
+            if (speakerIds.entrySet().stream().anyMatch(entry -> entry.getKey().isBlank() || entry.getValue() < 0)) {
+                throw new IllegalArgumentException("Speaker names must be non-blank and IDs non-negative");
+            }
             requirePositive(codeGroups, thinkerHiddenSize, acceptedThinkerLayer,
                     secondsPerChunk, positionIdsPerSecond);
             if (codeGroups != codePredictor.codeGroups()) {
                 throw new IllegalArgumentException("Talker/code predictor code group mismatch");
             }
+        }
+
+        public TalkerConfig(TextConfig text, CodePredictorConfig codePredictor, int codeGroups,
+                int thinkerHiddenSize, int acceptedThinkerLayer, int secondsPerChunk,
+                int positionIdsPerSecond) {
+            this(text, codePredictor, codeGroups, thinkerHiddenSize, acceptedThinkerLayer,
+                    secondsPerChunk, positionIdsPerSecond, Map.of());
         }
     }
 
@@ -290,6 +322,24 @@ public record Qwen3OmniMoeConfig(
                 integer(map, "vector_quantization_hidden_dimension"),
                 integerList(map, "upsample_rates"),
                 integerList(map, "upsampling_ratios"));
+    }
+
+    private static Map<String, Integer> integerMap(Map<String, ?> map, String key) {
+        Object value = map.get(key);
+        if (value == null) return Map.of();
+        if (!(value instanceof Map<?, ?> values)) {
+            throw new IllegalArgumentException("Invalid object config field: " + key);
+        }
+        Map<String, Integer> result = new java.util.LinkedHashMap<>();
+        values.forEach((name, id) -> {
+            if (!(name instanceof String speaker) || speaker.isBlank() || !(id instanceof Number number)
+                    || !Double.isFinite(number.doubleValue()) || number.doubleValue() != Math.rint(number.doubleValue())
+                    || number.doubleValue() < 0 || number.doubleValue() > Integer.MAX_VALUE) {
+                throw new IllegalArgumentException("Invalid speaker mapping in config field: " + key);
+            }
+            result.put(speaker, number.intValue());
+        });
+        return Map.copyOf(result);
     }
 
     private static Map<String, ?> object(Map<String, ?> map, String key) {

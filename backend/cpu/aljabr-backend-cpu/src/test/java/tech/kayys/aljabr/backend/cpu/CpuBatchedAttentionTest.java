@@ -414,22 +414,59 @@ class CpuBatchedAttentionTest {
     }
 
     @Test
-    void groupedQueryCausalAttentionUsesBottomRightAlignmentForShorterQuery() {
+    void groupedQueryAttentionMatchesIndependentStableReference() {
         CpuBackend backend = new CpuBackend();
-        Tensor query = TensorFactory.of(new float[4], backend, 1, 2, 2, 1);
-        Tensor key = TensorFactory.of(new float[4], backend, 1, 1, 4, 1);
-        Tensor value = TensorFactory.of(new float[] {2f, 4f, 8f, 16f},
-                backend, 1, 1, 4, 1);
+        int queryHeads = 4, kvHeads = 2, queryLength = 2, keyLength = 3, dimension = 2;
+        float[] queries = {
+                0.2f, 0.7f, -0.3f, 0.8f, 0.9f, -0.1f, 0.4f, 0.5f,
+                -0.6f, 0.3f, 0.1f, 0.2f, 0.8f, 0.4f, -0.5f, 0.7f
+        };
+        float[] keys = {
+                0.1f, 0.5f, 0.6f, -0.2f, -0.4f, 0.9f,
+                0.7f, 0.3f, -0.8f, 0.2f, 0.5f, -0.6f
+        };
+        float[] values = {
+                1f, 2f, 3f, -1f, -2f, 4f,
+                5f, 0.5f, -3f, 2f, 6f, -4f
+        };
+        Tensor query = TensorFactory.of(queries, backend, 1, queryHeads, queryLength, dimension);
+        Tensor key = TensorFactory.of(keys, backend, 1, kvHeads, keyLength, dimension);
+        Tensor value = TensorFactory.of(values, backend, 1, kvHeads, keyLength, dimension);
         Tensor output = null;
         try {
-            output = backend.attentionGqa(query, key, value, null, true);
-
-            // Sq=2 and Sk=4: query row 0 sees keys 0 through 2; row 1 sees keys 0 through 3.
-            // Both query heads share the single KV head.
-            assertArrayEquals(new float[] {
-                    14f / 3f, 7.5f,
-                    14f / 3f, 7.5f
-            }, output.toFloatArray(), 1.0e-6f);
+            output = backend.attentionGqa(query, key, value, null, false);
+            float[] expected = new float[queryHeads * queryLength * dimension];
+            int headsPerKv = queryHeads / kvHeads;
+            for (int head = 0; head < queryHeads; head++) {
+                int kvHead = head / headsPerKv;
+                for (int q = 0; q < queryLength; q++) {
+                    double max = Double.NEGATIVE_INFINITY;
+                    double[] scores = new double[keyLength];
+                    for (int k = 0; k < keyLength; k++) {
+                        double dot = 0d;
+                        for (int d = 0; d < dimension; d++) {
+                            dot += (double) queries[(head * queryLength + q) * dimension + d]
+                                    * keys[(kvHead * keyLength + k) * dimension + d];
+                        }
+                        scores[k] = dot / Math.sqrt(dimension);
+                        max = Math.max(max, scores[k]);
+                    }
+                    double denominator = 0d;
+                    double[] weighted = new double[dimension];
+                    for (int k = 0; k < keyLength; k++) {
+                        double weight = Math.exp(scores[k] - max);
+                        denominator += weight;
+                        for (int d = 0; d < dimension; d++) {
+                            weighted[d] += weight * values[(kvHead * keyLength + k) * dimension + d];
+                        }
+                    }
+                    for (int d = 0; d < dimension; d++) {
+                        expected[(head * queryLength + q) * dimension + d]
+                                = (float) (weighted[d] / denominator);
+                    }
+                }
+            }
+            assertArrayEquals(expected, output.toFloatArray(), 1.0e-5f);
         } finally {
             if (output != null) output.release();
             value.release();
