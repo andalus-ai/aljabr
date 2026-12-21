@@ -190,6 +190,13 @@ final class CpuNormalizationExecution {
         }
         validateBatchNormVector(runningMean, channels, "runningMean");
         validateBatchNormVector(runningVar, channels, "runningVar");
+        rejectSharedStorage(runningMean, runningVar, "runningMean", "runningVar");
+        rejectSharedStorage(runningMean, input, "runningMean", "input");
+        rejectSharedStorage(runningVar, input, "runningVar", "input");
+        rejectSharedStorage(runningMean, weight, "runningMean", "weight");
+        rejectSharedStorage(runningMean, bias, "runningMean", "bias");
+        rejectSharedStorage(runningVar, weight, "runningVar", "weight");
+        rejectSharedStorage(runningVar, bias, "runningVar", "bias");
         long elements = input.numel();
         HostAccessibleStorage output = outputAllocator.apply(Math.multiplyExact(elements, (long) Float.BYTES));
         if (elements == 0) return outputFactory.create(input.shape(), output);
@@ -325,6 +332,22 @@ final class CpuNormalizationExecution {
         return outputFactory.create(input.shape(), output);
     }
 
+
+    /**
+     * Running statistics are mutated during training and must not share their
+     * backing storage with any tensor that the operation reads.
+     *
+     * <p>Storage identity is the backend-neutral alias signal exposed by the
+     * tensor ownership contract. This deliberately rejects shared storage even
+     * when two views currently address disjoint regions.</p>
+     */
+    private static void rejectSharedStorage(
+            Tensor mutable, Tensor other, String mutableName, String otherName) {
+        if (mutable != null && other != null && mutable.storage() == other.storage()) {
+            throw new IllegalArgumentException(
+                    "BatchNorm " + mutableName + " must not share backing storage with " + otherName);
+        }
+    }
 
     private static void validateBatchNormVector(Tensor tensor, long channels, String name) {
         if (tensor == null) return;
