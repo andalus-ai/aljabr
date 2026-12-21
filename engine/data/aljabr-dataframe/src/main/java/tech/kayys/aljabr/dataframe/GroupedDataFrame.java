@@ -354,8 +354,7 @@ public final class GroupedDataFrame {
                                     && values.dataType() == DataType.INT64) {
                                 integerSums[aggregationIndex][groupIndex] = Math.addExact(
                                         integerSums[aggregationIndex][groupIndex], (Long) values.get(row));
-                            } else if (descriptor.kind() == Aggregation.Kind.SUM
-                                    && values.dataType() == DataType.DECIMAL) {
+                            } else if (values.dataType() == DataType.DECIMAL) {
                                 java.math.BigDecimal current = decimalSums[aggregationIndex][groupIndex];
                                 decimalSums[aggregationIndex][groupIndex] =
                                         (current == null ? java.math.BigDecimal.ZERO : current)
