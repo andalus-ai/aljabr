@@ -414,3 +414,29 @@ class CpuBatchedAttentionTest {
     }
 
 }
+    @Test
+    void groupedQueryCausalAttentionUsesBottomRightAlignmentForShorterQuery() {
+        CpuBackend backend = new CpuBackend();
+        Tensor query = TensorFactory.of(new float[4], backend, 1, 2, 2, 1);
+        Tensor key = TensorFactory.of(new float[4], backend, 1, 1, 4, 1);
+        Tensor value = TensorFactory.of(new float[] {2f, 4f, 8f, 16f},
+                backend, 1, 1, 4, 1);
+        Tensor output = null;
+        try {
+            output = backend.attentionGqa(query, key, value, null, true);
+
+            // Sq=2 and Sk=4: query row 0 sees keys [0, 2], row 1 sees [0, 3].
+            // Both query heads share the single KV head.
+            assertArrayEquals(new float[] {
+                    14f / 3f, 7.5f,
+                    14f / 3f, 7.5f
+            }, output.toFloatArray(), 1.0e-6f);
+        } finally {
+            if (output != null) output.release();
+            value.release();
+            key.release();
+            query.release();
+            backend.close();
+        }
+    }
+
