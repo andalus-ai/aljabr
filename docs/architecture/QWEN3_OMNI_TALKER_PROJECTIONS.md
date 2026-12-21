@@ -15,3 +15,22 @@ borrowed references; projection modules take ownership when constructed.
 
 This increment establishes checkpoint parity and shape validation only. It
 does not yet execute the projections or route text and multimodal segments.
+
+## Projection execution
+
+`Qwen3OmniMoeTalkerInputProjections` executes the two resize MLPs independently:
+
+- `projectText` applies `text_projection` to Thinker token embeddings.
+- `projectHidden` applies `hidden_projection` to the selected Thinker multimodal hidden states.
+
+Both use the checkpoint's `linear_fc1 -> SiLU -> linear_fc2` sequence. The
+Talker text configuration's `hidden_act` is retained when parsing the
+configuration; the execution module currently accepts `silu` and rejects
+other activations rather than silently substituting a different function.
+The constructor takes ownership of all eight mapped tensors. Inputs are
+borrowed and each returned projection tensor is caller-owned.
+
+Inputs are rank-2 `[tokens, thinker_hidden_size]`; outputs are rank-2
+`[tokens, talker_hidden_size]`. Thinker layer selection, modality-mask
+routing, token alignment, and Talker decoder invocation remain separate
+orchestration work and are not performed by this module.
