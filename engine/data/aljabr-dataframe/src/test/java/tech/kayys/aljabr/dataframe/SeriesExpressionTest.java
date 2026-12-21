@@ -15,6 +15,20 @@ class SeriesExpressionTest {
         Series quotient=left.divide(right);
         assertEquals(DataType.FLOAT64,quotient.dataType()); assertEquals(2.0,(double)quotient.get(0),0.0); assertNull(quotient.get(1));
     }
+    @Test void decimalArithmeticIsExactAndDivisionReturnsFloat64() {
+        Series left = Series.of("left", new java.math.BigDecimal("0.1"),
+                new java.math.BigDecimal("9007199254740993"));
+        Series right = Series.of("right", new java.math.BigDecimal("0.2"),
+                new java.math.BigDecimal("7"));
+        Series sum = left.add(right);
+        assertEquals(DataType.DECIMAL, sum.dataType());
+        assertEquals(new java.math.BigDecimal("0.3"), sum.get(0));
+        assertEquals(new java.math.BigDecimal("9007199254741000"), sum.get(1));
+        assertEquals(new java.math.BigDecimal("0.02"), left.multiply(right).get(0));
+        assertEquals(DataType.FLOAT64, left.divide(right).dataType());
+        assertEquals(0.5, left.divide(right).get(0), 0.0);
+    }
+
     @Test void int64ArithmeticChecksOverflow() {
         assertThrows(ArithmeticException.class,()->Series.of("a",Long.MAX_VALUE).add(Series.of("b",1L)));
     }
