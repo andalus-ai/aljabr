@@ -242,11 +242,16 @@ public final class CpuOps {
      * overflow when the correctly rounded final F32 result is representable.</p>
      */
     public static float reduceSum(MemorySegment src, long n) {
+        return (float) reduceSumDouble(src, n);
+    }
+
+    /** Returns a double-precision accumulation of F32 elements. */
+    public static double reduceSumDouble(MemorySegment src, long n) {
         double total = 0.0;
         for (long i = 0; i < n; i++) {
             total += getF(src, i);
         }
-        return (float) total;
+        return total;
     }
 
     /** Horizontal max of all elements. */
