@@ -227,7 +227,9 @@ public final class FrequentDirectionsPCA {
             for (int i = 0; i < usedRows; i++) copy.rows[i] = rows[i].clone();
             copy.usedRows = usedRows;
             copy.compressionCount = compressionCount;
-            if (copy.usedRows > 0) copy.compress();
+            // Rows retained by a previous compression are already a valid sketch.
+            // Only compress again when new rows have accumulated beyond that ℓ-row state.
+            if (copy.usedRows > ell) copy.compress();
             return java.util.Arrays.copyOf(copy.rows, ell);
         }
 
