@@ -181,8 +181,12 @@ public final class Qwen3OmniMoeTalkerDecoderLayer extends NNModule {
             throw new IllegalArgumentException(
                     "incremental hiddenStates must have shape [1, " + hiddenSize + "]");
         }
-        if (position < 0 || position >= cacheSession.layout().maxSequenceLength()) {
-            throw new IllegalArgumentException("position exceeds KV cache capacity");
+        if (layerIndex < 0 || position < 0
+                || position >= cacheSession.layout().maxSequenceLength()) {
+            throw new IllegalArgumentException("layer index or position exceeds KV cache bounds");
+        }
+        if (position != cacheSession.committedLength()) {
+            throw new IllegalArgumentException("position must equal the KV cache committed length");
         }
         if (cacheSession.layout().layerCount() <= layerIndex
                 || cacheSession.layout().kvHeads(layerIndex) != keyValueHeads
@@ -236,6 +240,9 @@ public final class Qwen3OmniMoeTalkerDecoderLayer extends NNModule {
             }
         }
     }
+
+    public int keyValueHeads() { return keyValueHeads; }
+    public int headDimension() { return headDimension; }
 
     private static ComputeBackend backendOf(
             Qwen3OmniMoeConfig.TalkerConfig talker,
