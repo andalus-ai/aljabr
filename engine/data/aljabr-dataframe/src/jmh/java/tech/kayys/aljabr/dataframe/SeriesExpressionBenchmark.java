@@ -81,6 +81,22 @@ public class SeriesExpressionBenchmark {
         blackhole.consume(leftBoolean.or(rightBoolean));
     }
 
+
+    @Benchmark
+    public void numericAdd(Blackhole blackhole) {
+        blackhole.consume(leftNumeric.add(rightNumeric));
+    }
+
+    @Benchmark
+    public void numericMultiply(Blackhole blackhole) {
+        blackhole.consume(leftNumeric.multiply(rightNumeric));
+    }
+
+    @Benchmark
+    public void numericDivide(Blackhole blackhole) {
+        blackhole.consume(leftNumeric.divide(rightNumeric));
+    }
+
     @Benchmark
     public void numericComparison(Blackhole blackhole) {
         blackhole.consume(leftNumeric.greaterThan(rightNumeric));
