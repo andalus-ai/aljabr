@@ -80,17 +80,40 @@ public record SeriesStatistics(
                     : runningMean;
         // A centered second pass avoids the large-offset cancellation that can
         // affect the one-pass Welford update for either numeric representation.
-        CompensatedSum centeredSquares = new CompensatedSum();
-        for (int i = 0; i < series.size(); i++) {
-            if (series.isNull(i)) continue;
-            double delta = ((Number) series.get(i)).doubleValue() - mean;
-            centeredSquares.add(delta * delta);
+        OptionalDouble population;
+        OptionalDouble sample;
+        if (series.dataType() == DataType.DECIMAL) {
+            // Keep the centering operation exact: converting a large decimal
+            // mean to double before subtraction can erase a small spread.
+            java.math.BigDecimal scaledSquaredDeviations = java.math.BigDecimal.ZERO;
+            java.math.BigDecimal decimalCount = java.math.BigDecimal.valueOf(count);
+            for (int i = 0; i < series.size(); i++) {
+                if (series.isNull(i)) continue;
+                java.math.BigDecimal scaledDelta = ((java.math.BigDecimal) series.get(i))
+                        .multiply(decimalCount).subtract(decimalSum);
+                scaledSquaredDeviations = scaledSquaredDeviations.add(scaledDelta.multiply(scaledDelta));
+            }
+            java.math.BigDecimal populationDenominator = decimalCount.pow(3);
+            population = OptionalDouble.of(scaledSquaredDeviations.divide(
+                    populationDenominator, java.math.MathContext.DECIMAL128).doubleValue());
+            sample = count > 1
+                    ? OptionalDouble.of(scaledSquaredDeviations.divide(
+                            decimalCount.pow(2).multiply(java.math.BigDecimal.valueOf(count - 1)),
+                            java.math.MathContext.DECIMAL128).doubleValue())
+                    : OptionalDouble.empty();
+        } else {
+            CompensatedSum centeredSquares = new CompensatedSum();
+            for (int i = 0; i < series.size(); i++) {
+                if (series.isNull(i)) continue;
+                double delta = ((Number) series.get(i)).doubleValue() - mean;
+                centeredSquares.add(delta * delta);
+            }
+            double varianceNumerator = centeredSquares.value();
+            population = OptionalDouble.of(varianceNumerator / count);
+            sample = count > 1
+                    ? OptionalDouble.of(varianceNumerator / (count - 1))
+                    : OptionalDouble.empty();
         }
-        double varianceNumerator = centeredSquares.value();
-        OptionalDouble population = OptionalDouble.of(varianceNumerator / count);
-        OptionalDouble sample = count > 1
-                ? OptionalDouble.of(varianceNumerator / (count - 1))
-                : OptionalDouble.empty();
         return new SeriesStatistics(count, nullCount, Optional.of(sum), OptionalDouble.of(mean),
                 Optional.of(minimum), Optional.of(maximum), population, sample);
     }
