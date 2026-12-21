@@ -63,6 +63,17 @@ class SeriesStatisticsTest {
         assertEquals(4.0, stats.sampleVariance().orElseThrow(), 0.0);
     }
 
+    @Test void decimalStatisticsKeepExactSumAndBounds() {
+        Series values = Series.of("decimal", new java.math.BigDecimal("0.1"),
+                new java.math.BigDecimal("0.2"), new java.math.BigDecimal("0.3"));
+        SeriesStatistics stats = values.statistics();
+        assertEquals(new java.math.BigDecimal("0.6"), stats.sum().orElseThrow());
+        assertEquals(new java.math.BigDecimal("0.1"), stats.min().orElseThrow());
+        assertEquals(new java.math.BigDecimal("0.3"), stats.max().orElseThrow());
+        assertEquals(0.2, stats.mean().orElseThrow(), 1e-15);
+        assertEquals(3L, stats.count());
+    }
+
     @Test void singleValueHasZeroPopulationVarianceAndNoSampleVariance() {
         SeriesStatistics stats = Series.of("one", 42.0).statistics();
         assertEquals(0.0, stats.populationVariance().orElseThrow(), 0.0);
