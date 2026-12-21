@@ -355,13 +355,27 @@ final class CpuReductionExecution {
         for (long outer = 0; outer < outerSize; outer++) {
             for (long inner = 0; inner < innerSize; inner++) {
                 double accumulator = 0d;
+                double compensation = 0d;
                 for (long reduced = 0; reduced < dimLen; reduced++) {
                     long logicalInputIndex = Math.addExact(
                             Math.multiplyExact(Math.addExact(
                                     Math.multiplyExact(outer, dimLen), reduced), innerSize), inner);
-                    accumulator += (double) CpuTensorLayoutAccess.readLogical(
+                    double value = CpuTensorLayoutAccess.readLogical(
                             source, inDims, layout, logicalInputIndex);
+                    // Match scalar reductions: preserve IEEE non-finite propagation
+                    // while compensating finite additions that lose low-order bits.
+                    if (!Double.isFinite(value) || !Double.isFinite(accumulator)) {
+                        accumulator += value;
+                        compensation = 0d;
+                        continue;
+                    }
+                    double next = accumulator + value;
+                    compensation += Math.abs(accumulator) >= Math.abs(value)
+                            ? (accumulator - next) + value
+                            : (value - next) + accumulator;
+                    accumulator = next;
                 }
+                accumulator += compensation;
                 if (!isSum) {
                     accumulator /= (double) dimLen;
                 }
