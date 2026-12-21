@@ -329,7 +329,7 @@ public final class GroupedDataFrame {
                 for (int aggregationIndex = 0; aggregationIndex < aggregationCount; aggregationIndex++) {
                     Aggregation descriptor = requested[aggregationIndex];
                     switch (descriptor.kind()) {
-                        case COUNT_ROWS, MEDIAN, QUANTILE -> { }
+                        case COUNT_ROWS, POPULATION_VARIANCE, SAMPLE_VARIANCE, MEDIAN, QUANTILE -> { }
                         case COUNT -> {
                             if (!inputs[aggregationIndex].isNull(row)) counts[aggregationIndex][groupIndex]++;
                         }
@@ -397,6 +397,8 @@ public final class GroupedDataFrame {
                                     / counts[aggregationIndex][group];
                     output.add(new Series(resultName, DoubleColumn.nullable(values, nulls)));
                 }
+                case POPULATION_VARIANCE -> output.add(populationVariance(descriptor.column()).column(resultName));
+                case SAMPLE_VARIANCE -> output.add(sampleVariance(descriptor.column()).column(resultName));
                 case MEDIAN -> output.add(median(descriptor.column()).column(resultName));
                 case QUANTILE -> output.add(quantile(descriptor.column(), descriptor.probability()).column(resultName));
             }
