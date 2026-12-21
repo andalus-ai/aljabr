@@ -126,8 +126,7 @@ public final class GroupedDataFrame {
                     }
                 }
                 if (count == 0) nulls.set(group);
-                else means[group] = sum.divide(
-                        java.math.BigDecimal.valueOf(count), java.math.MathContext.DECIMAL128).doubleValue();
+                else means[group] = decimalMean(sum, count);
             } else {
                 CompensatedSum sum = new CompensatedSum();
                 for (int p = 0; p < rows.size; p++) {
@@ -405,10 +404,16 @@ public final class GroupedDataFrame {
                 case MEAN -> {
                     double[] values = new double[groupCount];
                     BitSet nulls = emptyResultMask(counts[aggregationIndex]);
-                    for (int group = 0; group < groupCount; group++)
-                        if (!nulls.get(group))
+                    for (int group = 0; group < groupCount; group++) {
+                        if (nulls.get(group)) continue;
+                        if (inputs[aggregationIndex].dataType() == DataType.DECIMAL) {
+                            values[group] = decimalMean(decimalSums[aggregationIndex][group],
+                                    counts[aggregationIndex][group]);
+                        } else {
                             values[group] = floatingSums[aggregationIndex][group].value()
                                     / counts[aggregationIndex][group];
+                        }
+                    }
                     output.add(new Series(resultName, DoubleColumn.nullable(values, nulls)));
                 }
                 case MEDIAN -> output.add(median(descriptor.column()).column(resultName));
@@ -416,6 +421,11 @@ public final class GroupedDataFrame {
             }
         }
         return DataFrame.of(output.toArray(Series[]::new));
+    }
+
+    private static double decimalMean(java.math.BigDecimal sum, long count) {
+        return sum.divide(java.math.BigDecimal.valueOf(count),
+                java.math.MathContext.DECIMAL128).doubleValue();
     }
 
     private static BitSet emptyResultMask(long[] counts) {
