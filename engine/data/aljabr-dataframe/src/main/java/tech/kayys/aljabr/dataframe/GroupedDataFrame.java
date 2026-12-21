@@ -64,6 +64,25 @@ public final class GroupedDataFrame {
             }
             return result(new Series(column + "_sum", LongColumn.nullable(sums, nulls)));
         }
+        if (values.dataType() == DataType.DECIMAL) {
+            java.math.BigDecimal[] sums = new java.math.BigDecimal[groups.size()];
+            BitSet nulls = new BitSet(groups.size());
+            for (int group = 0; group < groups.size(); group++) {
+                boolean found = false;
+                java.math.BigDecimal sum = java.math.BigDecimal.ZERO;
+                Group rows = groups.get(group);
+                for (int p = 0; p < rows.size; p++) {
+                    int row = rows.rows[p];
+                    if (!values.isNull(row)) {
+                        found = true;
+                        sum = sum.add((java.math.BigDecimal) values.get(row));
+                    }
+                }
+                sums[group] = sum;
+                if (!found) nulls.set(group);
+            }
+            return result(new Series(column + "_sum", DecimalColumn.nullable(sums)));
+        }
         if (values.dataType() == DataType.FLOAT64) {
             double[] sums = new double[groups.size()];
             BitSet nulls = new BitSet(groups.size());
@@ -89,8 +108,9 @@ public final class GroupedDataFrame {
     /** Computes a FLOAT64 arithmetic mean; all-null groups produce null. */
     public DataFrame mean(String column) {
         Series values = source.column(column);
-        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64)
-            throw new IllegalArgumentException("mean requires an INT64 or FLOAT64 column: " + column);
+        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64
+                && values.dataType() != DataType.DECIMAL)
+            throw new IllegalArgumentException("mean requires an INT64, FLOAT64, or DECIMAL column: " + column);
         double[] means = new double[groups.size()];
         BitSet nulls = new BitSet(groups.size());
         for (int group = 0; group < groups.size(); group++) {
@@ -127,8 +147,9 @@ public final class GroupedDataFrame {
             if (key.equals(resultName))
                 throw new IllegalArgumentException("Quantile result column conflicts with grouping key: " + resultName);
         Series values = source.column(column);
-        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64)
-            throw new IllegalArgumentException("quantile requires an INT64 or FLOAT64 column: " + column);
+        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64
+                && values.dataType() != DataType.DECIMAL)
+            throw new IllegalArgumentException("quantile requires an INT64, FLOAT64, or DECIMAL column: " + column);
 
         List<java.util.Optional<Number>> results = new ArrayList<>(groups.size());
         boolean hasInterpolatedOrFloating = values.dataType() == DataType.FLOAT64;
@@ -187,8 +208,9 @@ public final class GroupedDataFrame {
         }
 
         Series values = source.column(column);
-        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64)
-            throw new IllegalArgumentException("quantiles requires an INT64 or FLOAT64 column: " + column);
+        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64
+                && values.dataType() != DataType.DECIMAL)
+            throw new IllegalArgumentException("quantiles requires an INT64, FLOAT64, or DECIMAL column: " + column);
 
         List<List<java.util.Optional<Number>>> byGroup = new ArrayList<>(groups.size());
         for (Group group : groups)
@@ -275,7 +297,8 @@ public final class GroupedDataFrame {
             if (aggregation.kind() == Aggregation.Kind.COUNT_ROWS) continue;
             Series values = source.column(aggregation.column());
             if (aggregation.kind() != Aggregation.Kind.COUNT
-                    && values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64)
+                    && values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64
+                    && values.dataType() != DataType.DECIMAL)
                 throw new IllegalArgumentException(aggregation.kind().name().toLowerCase()
                         + " requires an INT64 or FLOAT64 column: " + aggregation.column());
             inputs[i] = values;
@@ -285,11 +308,13 @@ public final class GroupedDataFrame {
         int aggregationCount = requested.length;
         long[][] counts = new long[aggregationCount][groupCount];
         long[][] integerSums = new long[aggregationCount][groupCount];
+        java.math.BigDecimal[][] decimalSums = new java.math.BigDecimal[aggregationCount][groupCount];
         CompensatedSum[][] floatingSums = new CompensatedSum[aggregationCount][groupCount];
         for (int aggregation = 0; aggregation < aggregationCount; aggregation++) {
             Aggregation descriptor = requested[aggregation];
             if ((descriptor.kind() == Aggregation.Kind.SUM
-                    && inputs[aggregation].dataType() == DataType.FLOAT64)
+                    && (inputs[aggregation].dataType() == DataType.FLOAT64
+                        || inputs[aggregation].dataType() == DataType.DECIMAL))
                     || descriptor.kind() == Aggregation.Kind.MEAN) {
                 for (int group = 0; group < groupCount; group++)
                     floatingSums[aggregation][group] = new CompensatedSum();
@@ -317,6 +342,12 @@ public final class GroupedDataFrame {
                                     && values.dataType() == DataType.INT64) {
                                 integerSums[aggregationIndex][groupIndex] = Math.addExact(
                                         integerSums[aggregationIndex][groupIndex], (Long) values.get(row));
+                            } else if (descriptor.kind() == Aggregation.Kind.SUM
+                                    && values.dataType() == DataType.DECIMAL) {
+                                java.math.BigDecimal current = decimalSums[aggregationIndex][groupIndex];
+                                decimalSums[aggregationIndex][groupIndex] =
+                                        (current == null ? java.math.BigDecimal.ZERO : current)
+                                                .add((java.math.BigDecimal) values.get(row));
                             } else {
                                 floatingSums[aggregationIndex][groupIndex]
                                         .add(((Number) values.get(row)).doubleValue());
@@ -341,6 +372,12 @@ public final class GroupedDataFrame {
                 case SUM -> {
                     if (inputs[aggregationIndex].dataType() == DataType.INT64) {
                         output.add(new Series(resultName, LongColumn.nullable(integerSums[aggregationIndex],
+                                emptyResultMask(counts[aggregationIndex]))));
+                    } else if (inputs[aggregationIndex].dataType() == DataType.DECIMAL) {
+                        java.math.BigDecimal[] values = new java.math.BigDecimal[groupCount];
+                        for (int group = 0; group < groupCount; group++)
+                            values[group] = decimalSums[aggregationIndex][group];
+                        output.add(new Series(resultName, DecimalColumn.nullable(values,
                                 emptyResultMask(counts[aggregationIndex]))));
                     } else {
                         double[] values = new double[groupCount];
