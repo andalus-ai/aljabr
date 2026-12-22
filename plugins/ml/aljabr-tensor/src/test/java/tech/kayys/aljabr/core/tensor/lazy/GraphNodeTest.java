@@ -83,6 +83,31 @@ class GraphNodeTest {
     }
 
     @Test
+    void requiresGradTraversalHandlesDeepGraphsWithoutRecursion() {
+        Shape shape = new Shape(1);
+        GraphNode node = new GraphNode(OpType.ADD, List.of(), new Object[0], shape, DType.F32);
+
+        for (int i = 0; i < 20_000; i++) {
+            node = new GraphNode(OpType.ADD, List.of(node, node), new Object[0], shape, DType.F32);
+        }
+
+        assertFalse(node.requiresGrad());
+    }
+
+    @Test
+    void requiresGradTraversalVisitsSharedSubgraphsOnlyOnce() {
+        Shape shape = new Shape(1);
+        GraphNode node = new GraphNode(OpType.ADD, List.of(), new Object[0], shape, DType.F32);
+
+        // A recursive walk expands this compact DAG into an exponential tree.
+        for (int i = 0; i < 48; i++) {
+            node = new GraphNode(OpType.ADD, List.of(node, node), new Object[0], shape, DType.F32);
+        }
+
+        assertFalse(node.requiresGrad());
+    }
+
+    @Test
     void rejectsNegativeWinningIndex() {
         GraphNode node = new GraphNode(OpType.MAX, List.of(), new Object[0], new Shape(1), DType.F32);
 
