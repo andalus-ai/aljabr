@@ -264,14 +264,35 @@ public final class GraphNode {
     }
 
     /**
-     * True when this value is a differentiable leaf or depends on one.
-     * Operation nodes inherit this property from their inputs.
+     * Returns whether any leaf in this graph currently requires gradients.
+     *
+     * <p>Use an identity-based iterative traversal: graphs may be deep and may
+     * contain heavily shared subgraphs. Recursive traversal can overflow the
+     * Java stack and revisit the same shared nodes exponentially many times.</p>
      */
     public boolean requiresGrad() {
-        if (op == OpType.CONSTANT) {
-            Tensor data = materializedData;
-            return data != null && data.requiresGrad();
+        ArrayDeque<GraphNode> pending = new ArrayDeque<>();
+        IdentityHashMap<GraphNode, Boolean> visited = new IdentityHashMap<>();
+        pending.push(this);
+
+        while (!pending.isEmpty()) {
+            GraphNode current = pending.pop();
+            if (visited.put(current, Boolean.TRUE) != null) {
+                continue;
+            }
+
+            if (current.op == OpType.CONSTANT) {
+                Tensor data = current.materializedData;
+                if (data != null && data.requiresGrad()) {
+                    return true;
+                }
+                continue;
+            }
+
+            for (GraphNode input : current.inputs) {
+                pending.push(input);
+            }
         }
-        return inputs.stream().anyMatch(GraphNode::requiresGrad);
+        return false;
     }
 }
