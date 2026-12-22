@@ -23,6 +23,7 @@ public class LayerNorm extends NNModule {
     public LayerNorm(ComputeBackend backend, long[] normalizedShape, float eps, boolean elementwiseAffine) {
         super(backend);
         this.normalizedShape = Objects.requireNonNull(normalizedShape, "normalizedShape must not be null").clone();
+        validateEpsilon(eps);
         this.eps = eps;
         this.elementwiseAffine = elementwiseAffine;
         if (elementwiseAffine) {
@@ -44,11 +45,18 @@ public class LayerNorm extends NNModule {
     public LayerNorm(Tensor weight, Tensor bias, float eps) {
         super(Objects.requireNonNull(weight, "weight must not be null").backend());
         this.normalizedShape = weight.shape().dims();
+        validateEpsilon(eps);
         this.eps = eps;
         this.elementwiseAffine = true;
         registerParameter("weight", weight);
         if (bias != null) {
             registerParameter("bias", bias);
+        }
+    }
+
+    private static void validateEpsilon(float eps) {
+        if (!Float.isFinite(eps) || eps <= 0.0f) {
+            throw new IllegalArgumentException("eps must be finite and positive");
         }
     }
 

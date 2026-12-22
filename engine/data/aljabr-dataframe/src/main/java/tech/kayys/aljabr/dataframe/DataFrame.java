@@ -169,32 +169,33 @@ public final class DataFrame {
                 throw new IllegalArgumentException("Join key type mismatch for '" + key + "'");
         }
 
-        Map<List<Object>, List<Integer>> rightIndex = index(right, keys);
-        Map<List<Object>, List<Integer>> leftIndex = type == JoinType.RIGHT ? index(this, keys) : Map.of();
-        List<Integer> leftRows = new java.util.ArrayList<>();
-        List<Integer> rightRows = new java.util.ArrayList<>();
+        Map<List<Object>, IntArrayBuilder> rightIndex = index(right, keys);
+        Map<List<Object>, IntArrayBuilder> leftIndex = type == JoinType.RIGHT ? index(this, keys) : Map.of();
+        IntArrayBuilder leftRows = new IntArrayBuilder();
+        IntArrayBuilder rightRows = new IntArrayBuilder();
         boolean[] matchedRight = new boolean[right.rowCount];
 
         if (type == JoinType.RIGHT) {
             for (int r = 0; r < right.rowCount; r++) {
                 List<Object> key = joinKey(right, keys, r);
-                List<Integer> matches = key == null ? null : leftIndex.get(key);
+                IntArrayBuilder matches = key == null ? null : leftIndex.get(key);
                 if (matches == null) {
                     leftRows.add(-1); rightRows.add(r);
                 } else {
-                    for (int l : matches) { leftRows.add(l); rightRows.add(r); }
+                    for (int i = 0; i < matches.size(); i++) { leftRows.add(matches.get(i)); rightRows.add(r); }
                 }
             }
         } else {
             for (int l = 0; l < rowCount; l++) {
                 List<Object> key = joinKey(this, keys, l);
-                List<Integer> matches = key == null ? null : rightIndex.get(key);
+                IntArrayBuilder matches = key == null ? null : rightIndex.get(key);
                 if (matches == null) {
                     if (type == JoinType.LEFT || type == JoinType.FULL_OUTER) {
                         leftRows.add(l); rightRows.add(-1);
                     }
                 } else {
-                    for (int r : matches) {
+                    for (int i = 0; i < matches.size(); i++) {
+                        int r = matches.get(i);
                         leftRows.add(l); rightRows.add(r); matchedRight[r] = true;
                     }
                 }
@@ -204,8 +205,8 @@ public final class DataFrame {
                     if (!matchedRight[r]) { leftRows.add(-1); rightRows.add(r); }
         }
 
-        int[] leftSelection = leftRows.stream().mapToInt(Integer::intValue).toArray();
-        int[] rightSelection = rightRows.stream().mapToInt(Integer::intValue).toArray();
+        int[] leftSelection = leftRows.toArray();
+        int[] rightSelection = rightRows.toArray();
         LinkedHashMap<String, Series> output = new LinkedHashMap<>();
         for (String name : columnNames()) {
             Column values = unique.contains(name)
@@ -228,13 +229,37 @@ public final class DataFrame {
         return DataFrame.of(output.values().toArray(Series[]::new));
     }
 
-    private static Map<List<Object>, List<Integer>> index(DataFrame frame, String[] keys) {
-        Map<List<Object>, List<Integer>> result = new LinkedHashMap<>();
+    private static Map<List<Object>, IntArrayBuilder> index(DataFrame frame, String[] keys) {
+        Map<List<Object>, IntArrayBuilder> result = new LinkedHashMap<>();
         for (int row = 0; row < frame.rowCount; row++) {
             List<Object> key = joinKey(frame, keys, row);
-            if (key != null) result.computeIfAbsent(key, ignored -> new java.util.ArrayList<>()).add(row);
+            if (key != null) result.computeIfAbsent(key, ignored -> new IntArrayBuilder()).add(row);
         }
         return result;
+    }
+
+    /** Growable primitive row-index buffer used while planning join output. */
+    private static final class IntArrayBuilder {
+        private int[] values = new int[8];
+        private int size;
+
+        void add(int value) {
+            if (size == values.length) values = Arrays.copyOf(values, Math.max(8, size * 2));
+            values[size++] = value;
+        }
+
+        int size() {
+            return size;
+        }
+
+        int get(int index) {
+            if (index < 0 || index >= size) throw new IndexOutOfBoundsException(index);
+            return values[index];
+        }
+
+        int[] toArray() {
+            return Arrays.copyOf(values, size);
+        }
     }
 
     private static List<Object> joinKey(DataFrame frame, String[] keys, int row) {
