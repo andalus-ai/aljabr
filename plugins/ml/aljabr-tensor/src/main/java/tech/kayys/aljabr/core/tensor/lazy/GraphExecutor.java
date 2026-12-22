@@ -16,9 +16,16 @@ import java.util.List;
 public class GraphExecutor {
 
     private final ComputeBackend backend;
+    private final GraphExecutionPlanCache planCache;
 
     public GraphExecutor(ComputeBackend backend) {
+        this(backend, GraphExecutionPlanCache.DEFAULT_CAPACITY);
+    }
+
+    /** Creates an executor with a configurable per-instance execution-plan cache. */
+    public GraphExecutor(ComputeBackend backend, int planCacheCapacity) {
         this.backend = backend;
+        this.planCache = new GraphExecutionPlanCache(planCacheCapacity);
     }
 
     public Tensor evaluate(GraphNode root) {
@@ -26,8 +33,7 @@ public class GraphExecutor {
             return root.getMaterializedData();
         }
 
-        List<GraphNode> topoOrder = new ArrayList<>();
-        buildTopoOrder(root, topoOrder);
+        List<GraphNode> topoOrder = executionOrder(root);
 
         List<GraphNode> materializedNodes = new ArrayList<>();
         List<Tensor> materializedTensors = new ArrayList<>();
@@ -87,8 +93,7 @@ public class GraphExecutor {
             evaluate(root);
         }
 
-        List<GraphNode> topoOrder = new ArrayList<>();
-        buildTopoOrder(root, topoOrder);
+        List<GraphNode> topoOrder = executionOrder(root);
         java.util.IdentityHashMap<GraphNode, Tensor> gradients = new java.util.IdentityHashMap<>();
         // Leaf contributions are staged by Tensor identity. Different CONSTANT
         // graph nodes may refer to the same leaf (for example x.mul(x)).
@@ -378,6 +383,56 @@ public class GraphExecutor {
         Tensor[] all = java.util.Arrays.copyOf(tensors, tensors.length + 1);
         all[tensors.length] = additional;
         releaseAll(all);
+    }
+
+    /**
+     * Resolves a cached structural plan against this graph instance.
+     *
+     * <p>The cached plan contains only breadth-first node IDs. This method
+     * creates a fresh graph-local binding on every execution, so cached plans
+     * never retain or transfer ownership of graph nodes or tensors. Graphs
+     * with unsupported structural arguments use the iterative uncached path.</p>
+     */
+    private List<GraphNode> executionOrder(GraphNode root) {
+        java.util.Optional<GraphStructureKey> key = GraphStructureKey.from(root);
+        if (key.isEmpty()) {
+            List<GraphNode> fallback = new ArrayList<>();
+            buildTopoOrder(root, fallback);
+            return fallback;
+        }
+
+        GraphExecutionPlan plan = planCache.getOrCompile(key.get());
+        List<GraphNode> breadthFirst = breadthFirstNodes(root);
+        if (breadthFirst.size() != key.get().nodes().size()) {
+            throw new IllegalStateException("Graph changed while its execution plan was being bound");
+        }
+
+        List<GraphNode> ordered = new ArrayList<>(plan.topologicalOrder().size());
+        for (int nodeId : plan.topologicalOrder()) {
+            ordered.add(breadthFirst.get(nodeId));
+        }
+        return ordered;
+    }
+
+    private static List<GraphNode> breadthFirstNodes(GraphNode root) {
+        IdentityHashMap<GraphNode, Integer> ids = new IdentityHashMap<>();
+        ArrayDeque<GraphNode> pending = new ArrayDeque<>();
+        List<GraphNode> ordered = new ArrayList<>();
+        ids.put(root, 0);
+        ordered.add(root);
+        pending.add(root);
+
+        while (!pending.isEmpty()) {
+            GraphNode current = pending.remove();
+            for (GraphNode input : current.getInputs()) {
+                if (!ids.containsKey(input)) {
+                    ids.put(input, ordered.size());
+                    ordered.add(input);
+                    pending.add(input);
+                }
+            }
+        }
+        return ordered;
     }
 
     /**
