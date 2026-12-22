@@ -33,6 +33,25 @@ class CpuNormalizationExecutionTest {
     }
 
     @Test
+    void layerNormKeepsTinyInputNormalizationInDoublePrecision() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {-1.0e-39f, 1.0e-39f}, backend, 1, 2);
+                Tensor output = backend.layerNorm(input, new long[] {2}, null, null, 0f)) {
+            assertArrayEquals(new float[] {-1f, 1f}, output.toFloatArray(), 1.0e-5f);
+        }
+    }
+
+    @Test
+    void rmsNormKeepsTinyInputNormalizationInDoublePrecision() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {-1.0e-39f, 1.0e-39f}, backend, 1, 2);
+                Tensor weight = TensorFactory.of(new float[] {1f, 1f}, backend, 2);
+                Tensor output = backend.rmsNorm(input, weight, 0f)) {
+            assertArrayEquals(new float[] {-1f, 1f}, output.toFloatArray(), 1.0e-5f);
+        }
+    }
+
+    @Test
     void rmsNormScalesRowsByRootMeanSquare() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 2, 2);
