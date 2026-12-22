@@ -4,10 +4,10 @@ import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.autograd.AutogradContext;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Set;
 
 /**
  * Topologically sorts and evaluates a GraphNode DAG.
@@ -29,7 +29,7 @@ public class GraphExecutor {
         List<GraphNode> topoOrder = new ArrayList<>();
         Set<GraphNode> visited = new HashSet<>();
 
-        buildTopoOrder(root, visited, topoOrder);
+        buildTopoOrder(root, topoOrder);
 
         List<GraphNode> materializedNodes = new ArrayList<>();
         List<Tensor> materializedTensors = new ArrayList<>();
@@ -90,7 +90,7 @@ public class GraphExecutor {
         }
 
         List<GraphNode> topoOrder = new ArrayList<>();
-        buildTopoOrder(root, new HashSet<>(), topoOrder);
+        buildTopoOrder(root, topoOrder);
         java.util.IdentityHashMap<GraphNode, Tensor> gradients = new java.util.IdentityHashMap<>();
         // Leaf contributions are staged by Tensor identity. Different CONSTANT
         // graph nodes may refer to the same leaf (for example x.mul(x)).
@@ -382,16 +382,54 @@ public class GraphExecutor {
         releaseAll(all);
     }
 
-    private void buildTopoOrder(GraphNode node, Set<GraphNode> visited, List<GraphNode> topoOrder) {
-        if (visited.contains(node))
-            return;
-        visited.add(node);
+    /**
+     * Builds a dependency-first order without using the Java call stack.
+     *
+     * <p>Identity-based visitation preserves DAG sharing and avoids treating
+     * structurally equal but distinct graph nodes as the same node.</p>
+     */
+    private void buildTopoOrder(GraphNode root, List<GraphNode> topoOrder) {
+        IdentityHashMap<GraphNode, Boolean> visited = new IdentityHashMap<>();
+        ArrayDeque<TraversalFrame> pending = new ArrayDeque<>();
+        visited.put(root, Boolean.TRUE);
+        pending.push(new TraversalFrame(root));
 
-        for (GraphNode input : node.getInputs()) {
-            buildTopoOrder(input, visited, topoOrder);
+        while (!pending.isEmpty()) {
+            TraversalFrame frame = pending.peek();
+            List<GraphNode> inputs = frame.node().getInputs();
+
+            if (frame.nextInputIndex() < inputs.size()) {
+                GraphNode input = inputs.get(frame.nextInputIndex());
+                frame.advance();
+                if (visited.put(input, Boolean.TRUE) == null) {
+                    pending.push(new TraversalFrame(input));
+                }
+            } else {
+                pending.pop();
+                topoOrder.add(frame.node());
+            }
+        }
+    }
+
+    private static final class TraversalFrame {
+        private final GraphNode node;
+        private int nextInputIndex;
+
+        private TraversalFrame(GraphNode node) {
+            this.node = node;
         }
 
-        topoOrder.add(node);
+        private GraphNode node() {
+            return node;
+        }
+
+        private int nextInputIndex() {
+            return nextInputIndex;
+        }
+
+        private void advance() {
+            nextInputIndex++;
+        }
     }
 
     private Tensor executeNode(GraphNode node) {
