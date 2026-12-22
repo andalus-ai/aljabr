@@ -71,7 +71,8 @@ public record GraphStructureKey(List<Node> nodes, int rootId) {
                 }
                 value = List.copyOf(snapshot);
             } else if (value != null && !(value instanceof String)
-                    && !(value instanceof Boolean) && !(value instanceof Integer)
+                    && !(value instanceof Boolean) && !(value instanceof Byte)
+                    && !(value instanceof Short) && !(value instanceof Integer)
                     && !(value instanceof Long)) {
                 throw new IllegalArgumentException(
                         "Argument values must use immutable canonical scalar or list representations");
