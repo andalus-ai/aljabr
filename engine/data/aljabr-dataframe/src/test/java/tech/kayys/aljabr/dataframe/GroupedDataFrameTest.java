@@ -8,6 +8,48 @@ import org.junit.jupiter.api.Test;
 
 class GroupedDataFrameTest {
     @Test
+    void groupedMinMaxPreserveNumericTypesAndIgnoreNulls() {
+        BitSet nulls = new BitSet();
+        nulls.set(1);
+        nulls.set(4);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a", "b", "b"),
+                new Series("integer", LongColumn.nullable(new long[]{9L, 0L, -2L, 7L, 0L}, nulls)),
+                Series.of("floating", 3.5, -1.0, 8.0, 4.0, 2.0),
+                Series.of("decimal", new java.math.BigDecimal("1.00"),
+                        new java.math.BigDecimal("-2.0"), new java.math.BigDecimal("3.0"),
+                        new java.math.BigDecimal("10.0"), new java.math.BigDecimal("8.0")));
+        var grouped = frame.groupBy("group");
+        DataFrame mins = grouped.aggregate(Aggregation.min("integer"),
+                Aggregation.min("floating"), Aggregation.min("decimal"));
+        DataFrame maxs = grouped.aggregate(Aggregation.max("integer"),
+                Aggregation.max("floating"), Aggregation.max("decimal"));
+        assertEquals(-2L, mins.row(0).get("integer_min"));
+        assertEquals(7L, mins.row(1).get("integer_min"));
+        assertEquals(-1.0, mins.row(0).get("floating_min"));
+        assertEquals(new java.math.BigDecimal("-2.0"), mins.row(0).get("decimal_min"));
+        assertEquals(9L, maxs.row(0).get("integer_max"));
+        assertEquals(7L, maxs.row(1).get("integer_max"));
+        assertEquals(8.0, maxs.row(0).get("floating_max"));
+        assertEquals(new java.math.BigDecimal("10.0"), maxs.row(1).get("decimal_max"));
+    }
+
+    @Test
+    void groupedMinMaxReturnNullForAllNullGroupsAndRejectNonNumericInputs() {
+        BitSet nulls = new BitSet();
+        nulls.set(0, 2);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "b"),
+                new Series("value", LongColumn.nullable(new long[]{0L, 0L}, nulls)));
+        var grouped = frame.groupBy("group");
+        assertNull(grouped.min("value").row(0).get("value_min"));
+        assertNull(grouped.max("value").row(1).get("value_max"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.min("group"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.max("group"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.aggregate(Aggregation.min("group")));
+    }
+
+    @Test
     void groupsMultipleKeysInFirstSeenOrderAndIncludesNullKeys() {
         DataFrame frame = DataFrame.of(
                 Series.of("region", "west", "east", "west", null, "west"),
