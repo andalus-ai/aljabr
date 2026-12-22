@@ -46,7 +46,7 @@ class GraphStructureKeyTest {
     }
 
     @Test
-    void ignoresConstantPayloadAndRuntimeMaterialization() {
+    void treatsConstantLeavesAsShapeAndDtypeOnly() {
         GraphNode first = constant(1);
         GraphNode second = constant();
 
@@ -71,6 +71,18 @@ class GraphStructureKeyTest {
                 new Object[] { mutable }, new Shape(1), DType.F32);
 
         assertTrue(GraphStructureKey.from(node).isEmpty());
+    }
+
+    @Test
+    void publicArgumentValuesCannotRetainMutableObjects() {
+        List<GraphStructureKey.Argument> source = new java.util.ArrayList<>();
+        source.add(new GraphStructureKey.Argument("java.lang.Integer", 7));
+        GraphStructureKey.Argument argument = new GraphStructureKey.Argument("array", source);
+        source.clear();
+
+        assertEquals(1, ((List<?>) argument.value()).size());
+        assertThrows(IllegalArgumentException.class,
+                () -> new GraphStructureKey.Argument("mutable", new Object()));
     }
 
     @Test
