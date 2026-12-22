@@ -53,8 +53,8 @@ final class CpuNormalizationExecution {
             }
             hiddenDim = Math.multiplyExact(hiddenDim, expected);
         }
-        validateNormParameter(weight, hiddenDim, "weight");
-        validateNormParameter(bias, hiddenDim, "bias");
+        validateLayerNormParameter(weight, normalizedShape, "weight");
+        validateLayerNormParameter(bias, normalizedShape, "bias");
         long elements = shape.numel();
         HostAccessibleStorage output = outputAllocator.apply(Math.multiplyExact(elements, (long) Float.BYTES));
         if (elements == 0) return outputFactory.create(shape, output);
@@ -136,6 +136,18 @@ final class CpuNormalizationExecution {
             }
         }
         return outputFactory.create(input.shape(), output);
+    }
+
+    private static void validateLayerNormParameter(Tensor parameter, long[] normalizedShape, String name) {
+        if (parameter == null) return;
+        CpuTensorLayoutAccess.requireF32(parameter);
+        if (!java.util.Arrays.equals(parameter.shape().dims(), normalizedShape)) {
+            throw new IllegalArgumentException(name + " shape must match normalizedShape");
+        }
+        TensorLayout layout = parameter.layout();
+        if (!layout.isContiguous() || layout.storageOffset() != 0) {
+            throw new IllegalArgumentException(name + " must use contiguous zero-offset storage");
+        }
     }
 
     private static void validateNormParameter(Tensor parameter, long expectedElements, String name) {
