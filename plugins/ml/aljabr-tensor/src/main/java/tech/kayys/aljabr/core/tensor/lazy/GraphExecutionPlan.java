@@ -48,6 +48,11 @@ public record GraphExecutionPlan(List<Integer> topologicalOrder) {
 
         List<GraphStructureKey.Node> nodes = key.nodes();
         int nodeCount = nodes.size();
+        for (int id = 0; id < nodeCount; id++) {
+            if (nodes.get(id).id() != id) {
+                throw new IllegalArgumentException("Graph node IDs must match their list positions");
+            }
+        }
         byte[] state = new byte[nodeCount];
         List<Integer> order = new ArrayList<>(nodeCount);
         ArrayDeque<Frame> pending = new ArrayDeque<>();
@@ -84,6 +89,9 @@ public record GraphExecutionPlan(List<Integer> topologicalOrder) {
             }
         }
 
+        if (order.size() != nodeCount) {
+            throw new IllegalArgumentException("Every node in the graph key must be reachable from its root");
+        }
         return new GraphExecutionPlan(order);
     }
 
