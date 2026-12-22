@@ -27,8 +27,6 @@ public class GraphExecutor {
         }
 
         List<GraphNode> topoOrder = new ArrayList<>();
-        Set<GraphNode> visited = new HashSet<>();
-
         buildTopoOrder(root, topoOrder);
 
         List<GraphNode> materializedNodes = new ArrayList<>();
