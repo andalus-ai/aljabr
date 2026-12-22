@@ -13,6 +13,42 @@ import tech.kayys.aljabr.core.tensor.Tensor;
 class GraphNodeTest {
 
     @Test
+    void snapshotsArrayArgumentsAtConstruction() {
+        long[] dimensions = { 2, 3, 4 };
+        GraphNode node = new GraphNode(
+                OpType.RESHAPE, List.of(), new Object[] { dimensions }, new Shape(2, 3, 4), DType.F32);
+
+        dimensions[0] = 99L;
+
+        assertArrayEquals(new long[] { 2, 3, 4 }, (long[]) node.getArgs()[0]);
+    }
+
+    @Test
+    void returnsIndependentCopiesOfArrayArguments() {
+        GraphNode node = new GraphNode(
+                OpType.RESHAPE, List.of(), new Object[] { new long[] { 2, 3 } }, new Shape(2, 3), DType.F32);
+
+        long[] firstRead = (long[]) node.getArgs()[0];
+        firstRead[0] = 99L;
+
+        assertArrayEquals(new long[] { 2, 3 }, (long[]) node.getArgs()[0]);
+    }
+
+    @Test
+    void recursivelySnapshotsNestedArrayArguments() {
+        long[][] slices = { { 1, 2 }, { 3, 4 } };
+        GraphNode node = new GraphNode(
+                OpType.SLICE, List.of(), new Object[] { slices }, new Shape(2, 2), DType.F32);
+
+        slices[0][0] = 99L;
+        long[][] firstRead = (long[][]) node.getArgs()[0];
+        firstRead[1][1] = 88L;
+
+        assertArrayEquals(new long[] { 1, 2 }, ((long[][]) node.getArgs()[0])[0]);
+        assertArrayEquals(new long[] { 3, 4 }, ((long[][]) node.getArgs()[0])[1]);
+    }
+
+    @Test
     void preservesCompatibilityConstructorWithoutBackwardFunction() {
         GraphNode node = new GraphNode(OpType.ADD, List.of(), new Object[0], new Shape(1), DType.F32);
 
