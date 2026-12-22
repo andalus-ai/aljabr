@@ -46,7 +46,7 @@ class GraphStructureKeyTest {
     }
 
     @Test
-    void ignoresConstantPayloadAndRuntimeMaterialization() {
+    void treatsConstantLeavesAsShapeAndDtypeOnly() {
         GraphNode first = constant(1);
         GraphNode second = constant();
 
