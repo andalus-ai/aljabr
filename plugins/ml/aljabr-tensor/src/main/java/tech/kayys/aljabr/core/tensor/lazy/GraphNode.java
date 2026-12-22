@@ -6,6 +6,8 @@ import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.autograd.BackwardFunction;
 
 import java.lang.reflect.Array;
+import java.util.ArrayDeque;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 
