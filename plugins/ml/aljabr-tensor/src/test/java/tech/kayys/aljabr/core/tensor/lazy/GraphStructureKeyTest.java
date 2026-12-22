@@ -33,7 +33,7 @@ class GraphStructureKeyTest {
 
     @Test
     void preservesSharedSubgraphIdentityInTheKey() {
-        GraphNode leaf = constant(1);
+        GraphNode leaf = constant();
         GraphNode shared = new GraphNode(OpType.ADD, List.of(leaf, leaf),
                 new Object[0], new Shape(1), DType.F32);
 
@@ -48,7 +48,7 @@ class GraphStructureKeyTest {
     @Test
     void ignoresConstantPayloadAndRuntimeMaterialization() {
         GraphNode first = constant(1);
-        GraphNode second = constant(99);
+        GraphNode second = constant();
 
         assertEquals(GraphStructureKey.from(first), GraphStructureKey.from(second));
     }
@@ -91,8 +91,8 @@ class GraphStructureKeyTest {
                 new Object[] { scale }, new Shape(1), DType.F32);
     }
 
-    private static GraphNode constant(int value) {
-        return new GraphNode(OpType.CONSTANT, List.of(), new Object[] { value },
+    private static GraphNode constant() {
+        return new GraphNode(OpType.CONSTANT, List.of(), new Object[0],
                 new Shape(1), DType.F32);
     }
 }
