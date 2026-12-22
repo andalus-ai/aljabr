@@ -111,6 +111,56 @@ public final class Qwen3OmniMoeTalkerDecoder extends NNModule {
         }
     }
 
+    /**
+     * Runs exactly one Talker decode position against a request-scoped KV cache.
+     * The cache position is the current committed length; it is published only
+     * after all layer writes and final normalization have completed.
+     *
+     * <p>The caller owns the cache session and its storage. The returned tensor
+     * is caller-owned.</p>
+     */
+    public Tensor forwardIncremental(Tensor hiddenState,
+            tech.kayys.aljabr.cache.KVCacheSession cacheSession) {
+        Objects.requireNonNull(hiddenState, "hiddenState");
+        Objects.requireNonNull(cacheSession, "cacheSession");
+        validateInputBackend(hiddenState);
+        requireHiddenMatrix(hiddenState);
+        if (hiddenState.shape().dim(0) != 1) {
+            throw new IllegalArgumentException("incremental hiddenState must contain exactly one token");
+        }
+        tech.kayys.aljabr.cache.KVCacheLayout layout = cacheSession.layout();
+        if (layout.layerCount() != layers.size()) {
+            throw new IllegalArgumentException("KV cache layer count does not match Talker decoder");
+        }
+        for (int index = 0; index < layers.size(); index++) {
+            Qwen3OmniMoeTalkerDecoderLayer layer = layers.get(index);
+            if (layout.kvHeads(index) != layer.keyValueHeads()
+                    || layout.headDimension(index) != layer.headDimension()) {
+                throw new IllegalArgumentException(
+                        "KV cache geometry does not match Talker decoder layer " + index);
+            }
+        }
+        int position = cacheSession.committedLength();
+        if (position >= layout.maxSequenceLength()) {
+            throw new IllegalStateException("Talker KV cache is full");
+        }
+        Tensor current = hiddenState;
+        boolean ownsCurrent = false;
+        try {
+            for (int index = 0; index < layers.size(); index++) {
+                Tensor next = layers.get(index).forwardIncremental(current, cacheSession, position, index);
+                if (ownsCurrent) current.release();
+                current = next;
+                ownsCurrent = true;
+            }
+            Tensor output = finalNorm.forward(current);
+            cacheSession.commit(position + 1);
+            return output;
+        } finally {
+            if (ownsCurrent) current.release();
+        }
+    }
+
     public int hiddenSize() {
         return hiddenSize;
     }

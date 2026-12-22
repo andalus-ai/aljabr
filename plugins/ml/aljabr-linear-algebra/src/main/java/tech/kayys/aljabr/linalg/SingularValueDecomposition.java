@@ -50,7 +50,6 @@ public final class SingularValueDecomposition {
     /**
      * Factors {@code matrix} using the supplied rank and convergence precision.
      *
-     * @throws IllegalArgumentException if an input entry is non-finite
      * @throws ArithmeticException if Jacobi iteration does not converge within
      *         its sweep budget or a required singular value is not representable
      */

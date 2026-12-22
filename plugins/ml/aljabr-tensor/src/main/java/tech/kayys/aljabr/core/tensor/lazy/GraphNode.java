@@ -5,6 +5,9 @@ import tech.kayys.aljabr.core.tensor.Shape;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.autograd.BackwardFunction;
 
+import java.lang.reflect.Array;
+import java.util.ArrayDeque;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
 
@@ -37,7 +40,7 @@ public final class GraphNode {
             BackwardFunction backwardFunction) {
         this.op = Objects.requireNonNull(op, "op");
         this.inputs = List.copyOf(Objects.requireNonNull(inputs, "inputs"));
-        this.args = Objects.requireNonNull(args, "args").clone();
+        this.args = copyArguments(Objects.requireNonNull(args, "args"));
         this.outputShape = Objects.requireNonNull(outputShape, "outputShape");
         this.outputDType = Objects.requireNonNull(outputDType, "outputDType");
         this.backwardFunction = backwardFunction;
@@ -71,7 +74,40 @@ public final class GraphNode {
 
     /** Returns a defensive copy so callers cannot mutate recorded arguments. */
     public Object[] getArgs() {
-        return args.clone();
+        return copyArguments(args);
+    }
+
+    /**
+     * Copies array-valued operation arguments so callers cannot mutate the
+     * recorded graph structure through either the constructor input or a
+     * returned argument snapshot. Non-array arguments are expected to be
+     * immutable value objects or immutable references.
+     */
+    private static Object[] copyArguments(Object[] source) {
+        Object[] copy = source.clone();
+        for (int index = 0; index < copy.length; index++) {
+            copy[index] = copyArrayArgument(copy[index]);
+        }
+        return copy;
+    }
+
+    private static Object copyArrayArgument(Object argument) {
+        if (argument == null || !argument.getClass().isArray()) {
+            return argument;
+        }
+
+        int length = Array.getLength(argument);
+        Class<?> componentType = argument.getClass().getComponentType();
+        Object copy = Array.newInstance(componentType, length);
+        if (componentType.isPrimitive()) {
+            System.arraycopy(argument, 0, copy, 0, length);
+            return copy;
+        }
+
+        for (int index = 0; index < length; index++) {
+            Array.set(copy, index, copyArrayArgument(Array.get(argument, index)));
+        }
+        return copy;
     }
 
     public Shape getOutputShape() {
@@ -230,14 +266,35 @@ public final class GraphNode {
     }
 
     /**
-     * True when this value is a differentiable leaf or depends on one.
-     * Operation nodes inherit this property from their inputs.
+     * Returns whether any leaf in this graph currently requires gradients.
+     *
+     * <p>Use an identity-based iterative traversal: graphs may be deep and may
+     * contain heavily shared subgraphs. Recursive traversal can overflow the
+     * Java stack and revisit the same shared nodes exponentially many times.</p>
      */
     public boolean requiresGrad() {
-        if (op == OpType.CONSTANT) {
-            Tensor data = materializedData;
-            return data != null && data.requiresGrad();
+        ArrayDeque<GraphNode> pending = new ArrayDeque<>();
+        IdentityHashMap<GraphNode, Boolean> visited = new IdentityHashMap<>();
+        pending.push(this);
+
+        while (!pending.isEmpty()) {
+            GraphNode current = pending.pop();
+            if (visited.put(current, Boolean.TRUE) != null) {
+                continue;
+            }
+
+            if (current.op == OpType.CONSTANT) {
+                Tensor data = current.materializedData;
+                if (data != null && data.requiresGrad()) {
+                    return true;
+                }
+                continue;
+            }
+
+            for (GraphNode input : current.inputs) {
+                pending.push(input);
+            }
         }
-        return inputs.stream().anyMatch(GraphNode::requiresGrad);
+        return false;
     }
 }

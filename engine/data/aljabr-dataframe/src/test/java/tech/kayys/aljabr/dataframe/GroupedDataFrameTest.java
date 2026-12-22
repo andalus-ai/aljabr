@@ -8,6 +8,48 @@ import org.junit.jupiter.api.Test;
 
 class GroupedDataFrameTest {
     @Test
+    void groupedMinMaxPreserveNumericTypesAndIgnoreNulls() {
+        BitSet nulls = new BitSet();
+        nulls.set(1);
+        nulls.set(4);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a", "b", "b"),
+                new Series("integer", LongColumn.nullable(new long[]{9L, 0L, -2L, 7L, 0L}, nulls)),
+                Series.of("floating", 3.5, -1.0, 8.0, 4.0, 2.0),
+                Series.of("decimal", new java.math.BigDecimal("1.00"),
+                        new java.math.BigDecimal("-2.0"), new java.math.BigDecimal("3.0"),
+                        new java.math.BigDecimal("10.0"), new java.math.BigDecimal("8.0")));
+        var grouped = frame.groupBy("group");
+        DataFrame mins = grouped.aggregate(Aggregation.min("integer"),
+                Aggregation.min("floating"), Aggregation.min("decimal"));
+        DataFrame maxs = grouped.aggregate(Aggregation.max("integer"),
+                Aggregation.max("floating"), Aggregation.max("decimal"));
+        assertEquals(-2L, mins.row(0).get("integer_min"));
+        assertEquals(7L, mins.row(1).get("integer_min"));
+        assertEquals(-1.0, mins.row(0).get("floating_min"));
+        assertEquals(new java.math.BigDecimal("-2.0"), mins.row(0).get("decimal_min"));
+        assertEquals(9L, maxs.row(0).get("integer_max"));
+        assertEquals(7L, maxs.row(1).get("integer_max"));
+        assertEquals(8.0, maxs.row(0).get("floating_max"));
+        assertEquals(new java.math.BigDecimal("10.0"), maxs.row(1).get("decimal_max"));
+    }
+
+    @Test
+    void groupedMinMaxReturnNullForAllNullGroupsAndRejectNonNumericInputs() {
+        BitSet nulls = new BitSet();
+        nulls.set(0, 2);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "b"),
+                new Series("value", LongColumn.nullable(new long[]{0L, 0L}, nulls)));
+        var grouped = frame.groupBy("group");
+        assertNull(grouped.min("value").row(0).get("value_min"));
+        assertNull(grouped.max("value").row(1).get("value_max"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.min("group"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.max("group"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.aggregate(Aggregation.min("group")));
+    }
+
+    @Test
     void groupsMultipleKeysInFirstSeenOrderAndIncludesNullKeys() {
         DataFrame frame = DataFrame.of(
                 Series.of("region", "west", "east", "west", null, "west"),
@@ -381,11 +423,17 @@ class GroupedDataFrameTest {
         assertEquals(8.0, (double) sample.row(1).get("floating_sample_variance"), 0.0);
 
         DataFrame decimal = grouped.aggregate(Aggregation.populationVariance("decimal"),
-                Aggregation.sampleVariance("decimal"));
+                Aggregation.sampleVariance("decimal"),
+                Aggregation.populationStandardDeviation("decimal"),
+                Aggregation.sampleStandardDeviation("decimal"));
         assertEquals(DataType.FLOAT64, decimal.column("decimal_population_variance").dataType());
         assertEquals(2.0 / 3.0 * 0.01, (double) decimal.row(0).get("decimal_population_variance"), 1e-15);
         assertEquals(0.01, (double) decimal.row(0).get("decimal_sample_variance"), 1e-15);
         assertEquals(8.0, (double) decimal.row(1).get("decimal_sample_variance"), 0.0);
+        assertEquals(Math.sqrt(2.0 / 3.0 * 0.01),
+                (double) decimal.row(0).get("decimal_population_standard_deviation"), 1e-15);
+        assertEquals(0.1, (double) decimal.row(0).get("decimal_sample_standard_deviation"), 1e-15);
+        assertEquals(Math.sqrt(8.0), (double) decimal.row(1).get("decimal_sample_standard_deviation"), 1e-15);
     }
 
     @Test
@@ -401,12 +449,18 @@ class GroupedDataFrameTest {
 
         DataFrame population = grouped.populationVariance("value");
         DataFrame sample = grouped.sampleVariance("value");
+        DataFrame populationStdDev = grouped.populationStandardDeviation("value");
+        DataFrame sampleStdDev = grouped.sampleStandardDeviation("value");
         assertEquals(0.0, (double) population.row(0).get("value_population_variance"), 0.0);
         assertNull(sample.row(0).get("value_sample_variance"));
         assertNull(population.row(1).get("value_population_variance"));
         assertNull(sample.row(1).get("value_sample_variance"));
         assertNull(population.row(2).get("value_population_variance"));
         assertNull(sample.row(2).get("value_sample_variance"));
+        assertEquals(0.0, (double) populationStdDev.row(0).get("value_population_standard_deviation"), 0.0);
+        assertNull(sampleStdDev.row(0).get("value_sample_standard_deviation"));
+        assertNull(populationStdDev.row(1).get("value_population_standard_deviation"));
+        assertNull(sampleStdDev.row(1).get("value_sample_standard_deviation"));
     }
 
     @Test
@@ -415,6 +469,8 @@ class GroupedDataFrameTest {
         var grouped = frame.groupBy("group");
         assertThrows(IllegalArgumentException.class, () -> grouped.populationVariance("label"));
         assertThrows(IllegalArgumentException.class, () -> grouped.sampleVariance("label"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.populationStandardDeviation("label"));
+        assertThrows(IllegalArgumentException.class, () -> grouped.sampleStandardDeviation("label"));
         assertThrows(IllegalArgumentException.class,
                 () -> grouped.aggregate(Aggregation.populationVariance("label")));
     }

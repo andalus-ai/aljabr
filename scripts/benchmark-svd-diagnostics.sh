@@ -74,7 +74,8 @@ for spectrum in "${SPECTRA[@]}"; do
   "$GRADLEW" :plugins:ml:aljabr-linear-algebra:jmh \
     "-Pjmh.include=.*SingularValueDecompositionBenchmark.factor$" \
     "-Pjmh.prof=gc" \
-    "-Pjmh.result=$gc_result" \
+    "-Pjmh.result=JSON" \
+    "-Pjmh.output=$gc_result" \
     "-Pjmh.params=shape=$SHAPE,dimension=$DIMENSION,spectrum=$spectrum" \
     2>&1 | tee "$gc_log"
 

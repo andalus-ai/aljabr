@@ -205,6 +205,44 @@ The project targets JDK 28. In the current JDK 28 early-access specification, Va
 This is an eager in-memory foundation, not a claim of full pandas compatibility. Index semantics, CSV/Parquet/Arrow adapters, chunked/streaming execution, and Tensor interop remain separately testable extensions. The core stays small and independently installable.
 
 
+## Column selection benchmarks
+
+The JMH suite compares the current typed-accessor implementation of
+`takeNullable()` and `takeCoalesced()` with a benchmark-only reproduction
+of the previous boxed `getObject()` copy path. Inputs and index vectors are
+prepared in trial setup and excluded from timed methods. The matrix varies
+column size (10k/1m), null density (0%/25%), and storage type
+(INT64/FLOAT64/DECIMAL/BOOLEAN). The same source is used on both sides of the
+coalesced selection so the benchmark isolates selection/copy cost rather than
+join-key construction or matching.
+
+Run the benchmark:
+
+```bash
+./gradlew :engine:data:aljabr-dataframe:jmh \
+  -Pjmh.include=ColumnSelectionBenchmark
+```
+
+Capture allocation and GC data:
+
+```bash
+./gradlew :engine:data:aljabr-dataframe:jmh \
+  -Pjmh.include=ColumnSelectionBenchmark \
+  -Pjmh.prof=gc
+```
+
+Use a focused parameter set when iterating, for example:
+
+```bash
+./gradlew :engine:data:aljabr-dataframe:jmh \
+  -Pjmh.include=ColumnSelectionBenchmark \
+  -Pjmh.params=rowCount=1000000,nullPercent=25,columnType=INT64
+```
+
+The benchmark records a comparison baseline but makes no speedup claim until
+runs are collected on representative hardware. The boxed implementation is
+kept only in benchmark source and is not part of the runtime API.
+
 ## Grouped aggregation benchmarks
 
 The JMH suite compares a combined scalar aggregation with the equivalent

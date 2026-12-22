@@ -180,6 +180,7 @@ Use `./gradlew projects` as the source of truth for the exact current Gradle mod
 - [Developer Guide](docs/DEVELOPER_GUIDE.md) — contributor and extension-author guidance.
 - [Research and Training Readiness](docs/architecture/RESEARCH_TRAINING_READINESS.md) — audit of autograd build visibility, optimizer behavior, and the executable Java training milestone.
 - [Framework Architecture](docs/architecture/FRAMEWORK_ARCHITECTURE.md) — module layers, tensor/model execution sequences and validation.
+- [jitNN Comparison and Aljabr Execution Direction](docs/architecture/JITNN_COMPARISON_AND_ALJABR_DIRECTION.md) — selective execution-engine lessons, existing Aljabr graph boundaries, and evidence gates.
 - [ADR-0001: Backend Discovery, Configuration, and Profiling Ownership](docs/architecture/ADR-0001-BACKEND-OWNERSHIP.md) — Aljabr/AQLI responsibilities, provider readiness, fallback, profiling and packaging boundaries.
 - [Unified Computational Architecture](docs/architecture/ALJABR_UNIFIED_ARCHITECTURE.md) — authoritative mission, ecosystem boundaries, modularity constraints, public API principles and delivery roadmap.
 - [Computational Framework Scope](docs/architecture/COMPUTATIONAL_FRAMEWORK_SCOPE.md) — target mathematical, statistical, scientific-computing, ML and NLP capability map and ecosystem ownership boundaries.
