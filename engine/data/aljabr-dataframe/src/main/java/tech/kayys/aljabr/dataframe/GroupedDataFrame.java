@@ -429,6 +429,7 @@ public final class GroupedDataFrame {
         long[][] integerSums = new long[aggregationCount][groupCount];
         java.math.BigDecimal[][] decimalSums = new java.math.BigDecimal[aggregationCount][groupCount];
         CompensatedSum[][] floatingSums = new CompensatedSum[aggregationCount][groupCount];
+        Object[][] extrema = new Object[aggregationCount][groupCount];
         for (int aggregation = 0; aggregation < aggregationCount; aggregation++) {
             Aggregation descriptor = requested[aggregation];
             if ((descriptor.kind() == Aggregation.Kind.SUM
@@ -448,7 +449,17 @@ public final class GroupedDataFrame {
                 for (int aggregationIndex = 0; aggregationIndex < aggregationCount; aggregationIndex++) {
                     Aggregation descriptor = requested[aggregationIndex];
                     switch (descriptor.kind()) {
-                        case COUNT_ROWS, MIN, MAX, POPULATION_VARIANCE, SAMPLE_VARIANCE, POPULATION_STANDARD_DEVIATION, SAMPLE_STANDARD_DEVIATION, MEDIAN, QUANTILE -> { }
+                        case COUNT_ROWS, POPULATION_VARIANCE, SAMPLE_VARIANCE, POPULATION_STANDARD_DEVIATION, SAMPLE_STANDARD_DEVIATION, MEDIAN, QUANTILE -> { }
+                        case MIN, MAX -> {
+                            Series values = inputs[aggregationIndex];
+                            if (values.isNull(row)) continue;
+                            Object candidate = values.get(row);
+                            Object current = extrema[aggregationIndex][groupIndex];
+                            if (current == null || (descriptor.kind() == Aggregation.Kind.MIN
+                                    ? compareNumeric(candidate, current, values.dataType()) < 0
+                                    : compareNumeric(candidate, current, values.dataType()) > 0))
+                                extrema[aggregationIndex][groupIndex] = candidate;
+                        }
                         case COUNT -> {
                             if (!inputs[aggregationIndex].isNull(row)) counts[aggregationIndex][groupIndex]++;
                         }
@@ -506,8 +517,8 @@ public final class GroupedDataFrame {
                                 emptyResultMask(counts[aggregationIndex]))));
                     }
                 }
-                case MIN -> output.add(min(descriptor.column()).column(resultName));
-                case MAX -> output.add(max(descriptor.column()).column(resultName));
+                case MIN, MAX -> output.add(extremaSeries(resultName, inputs[aggregationIndex].dataType(),
+                        extrema[aggregationIndex]));
                 case MEAN -> {
                     double[] values = new double[groupCount];
                     BitSet nulls = emptyResultMask(counts[aggregationIndex]);
@@ -532,6 +543,24 @@ public final class GroupedDataFrame {
             }
         }
         return DataFrame.of(output.toArray(Series[]::new));
+    }
+
+    private static Series extremaSeries(String name, DataType type, Object[] selected) {
+        BitSet nulls = new BitSet(selected.length);
+        for (int i = 0; i < selected.length; i++) if (selected[i] == null) nulls.set(i);
+        if (type == DataType.INT64) {
+            long[] values = new long[selected.length];
+            for (int i = 0; i < values.length; i++) if (selected[i] != null) values[i] = (Long) selected[i];
+            return new Series(name, LongColumn.nullable(values, nulls));
+        }
+        if (type == DataType.FLOAT64) {
+            double[] values = new double[selected.length];
+            for (int i = 0; i < values.length; i++) if (selected[i] != null) values[i] = (Double) selected[i];
+            return new Series(name, DoubleColumn.nullable(values, nulls));
+        }
+        java.math.BigDecimal[] values = new java.math.BigDecimal[selected.length];
+        for (int i = 0; i < values.length; i++) values[i] = (java.math.BigDecimal) selected[i];
+        return new Series(name, DecimalColumn.nullable(values));
     }
 
     private static double decimalMean(java.math.BigDecimal sum, long count) {
