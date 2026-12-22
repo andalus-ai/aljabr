@@ -74,6 +74,18 @@ class GraphStructureKeyTest {
     }
 
     @Test
+    void publicArgumentValuesCannotRetainMutableObjects() {
+        List<GraphStructureKey.Argument> source = new java.util.ArrayList<>();
+        source.add(new GraphStructureKey.Argument("java.lang.Integer", 7));
+        GraphStructureKey.Argument argument = new GraphStructureKey.Argument("array", source);
+        source.clear();
+
+        assertEquals(1, ((List<?>) argument.value()).size());
+        assertThrows(IllegalArgumentException.class,
+                () -> new GraphStructureKey.Argument("mutable", new Object()));
+    }
+
+    @Test
     void handlesDeepGraphsIteratively() {
         GraphNode node = constant(1);
         for (int index = 0; index < 20_000; index++) {
