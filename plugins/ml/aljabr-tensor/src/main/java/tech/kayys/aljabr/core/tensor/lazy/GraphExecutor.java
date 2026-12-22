@@ -10,7 +10,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 
 /**
- * Topologically sorts and evaluates a GraphNode DAG.
+ * Evaluates GraphNode DAGs using reusable, backend-independent execution plans.
  * @author bhangun
  */
 public class GraphExecutor {
