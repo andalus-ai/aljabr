@@ -5,6 +5,7 @@ import tech.kayys.aljabr.core.tensor.Shape;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.autograd.BackwardFunction;
 
+import java.lang.reflect.Array;
 import java.util.List;
 import java.util.Objects;
 
@@ -37,7 +38,7 @@ public final class GraphNode {
             BackwardFunction backwardFunction) {
         this.op = Objects.requireNonNull(op, "op");
         this.inputs = List.copyOf(Objects.requireNonNull(inputs, "inputs"));
-        this.args = Objects.requireNonNull(args, "args").clone();
+        this.args = copyArguments(Objects.requireNonNull(args, "args"));
         this.outputShape = Objects.requireNonNull(outputShape, "outputShape");
         this.outputDType = Objects.requireNonNull(outputDType, "outputDType");
         this.backwardFunction = backwardFunction;
@@ -71,7 +72,40 @@ public final class GraphNode {
 
     /** Returns a defensive copy so callers cannot mutate recorded arguments. */
     public Object[] getArgs() {
-        return args.clone();
+        return copyArguments(args);
+    }
+
+    /**
+     * Copies array-valued operation arguments so callers cannot mutate the
+     * recorded graph structure through either the constructor input or a
+     * returned argument snapshot. Non-array arguments are expected to be
+     * immutable value objects or immutable references.
+     */
+    private static Object[] copyArguments(Object[] source) {
+        Object[] copy = source.clone();
+        for (int index = 0; index < copy.length; index++) {
+            copy[index] = copyArrayArgument(copy[index]);
+        }
+        return copy;
+    }
+
+    private static Object copyArrayArgument(Object argument) {
+        if (argument == null || !argument.getClass().isArray()) {
+            return argument;
+        }
+
+        int length = Array.getLength(argument);
+        Class<?> componentType = argument.getClass().getComponentType();
+        Object copy = Array.newInstance(componentType, length);
+        if (componentType.isPrimitive()) {
+            System.arraycopy(argument, 0, copy, 0, length);
+            return copy;
+        }
+
+        for (int index = 0; index < length; index++) {
+            Array.set(copy, index, copyArrayArgument(Array.get(argument, index)));
+        }
+        return copy;
     }
 
     public Shape getOutputShape() {
