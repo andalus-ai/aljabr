@@ -101,6 +101,28 @@ public record SeriesStatistics(
                             decimalCount.pow(2).multiply(java.math.BigDecimal.valueOf(count - 1)),
                             java.math.MathContext.DECIMAL128).doubleValue())
                     : OptionalDouble.empty();
+        } else if (series.dataType() == DataType.INT64) {
+            // Keep centering exact for INT64 too. Converting values near the
+            // long limits to double before subtraction can erase small spreads.
+            java.math.BigInteger integerCount = java.math.BigInteger.valueOf(count);
+            java.math.BigInteger integerSumValue = java.math.BigInteger.valueOf(integerSum);
+            java.math.BigInteger scaledSquaredDeviations = java.math.BigInteger.ZERO;
+            for (int i = 0; i < series.size(); i++) {
+                if (series.isNull(i)) continue;
+                java.math.BigInteger scaledDelta = java.math.BigInteger.valueOf((Long) series.get(i))
+                        .multiply(integerCount).subtract(integerSumValue);
+                scaledSquaredDeviations = scaledSquaredDeviations.add(scaledDelta.multiply(scaledDelta));
+            }
+            java.math.BigInteger populationDenominator = integerCount.pow(3);
+            population = OptionalDouble.of(new java.math.BigDecimal(scaledSquaredDeviations)
+                    .divide(new java.math.BigDecimal(populationDenominator),
+                            java.math.MathContext.DECIMAL128).doubleValue());
+            sample = count > 1
+                    ? OptionalDouble.of(new java.math.BigDecimal(scaledSquaredDeviations)
+                            .divide(new java.math.BigDecimal(integerCount.pow(2)
+                                            .multiply(java.math.BigInteger.valueOf(count - 1))),
+                                    java.math.MathContext.DECIMAL128).doubleValue())
+                    : OptionalDouble.empty();
         } else {
             CompensatedSum centeredSquares = new CompensatedSum();
             for (int i = 0; i < series.size(); i++) {
