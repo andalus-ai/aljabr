@@ -33,13 +33,15 @@ class GraphExecutionPlanCacheTest {
         GraphStructureKey third = keyWithArgument(3);
 
         GraphExecutionPlan firstPlan = cache.getOrCompile(first);
-        cache.getOrCompile(second);
+        GraphExecutionPlan secondPlan = cache.getOrCompile(second);
         assertSame(firstPlan, cache.getOrCompile(key()), "a cache hit refreshes recency");
         cache.getOrCompile(third);
 
         assertEquals(2, cache.size());
-        assertNotSame(cache.getOrCompile(second), cache.getOrCompile(second),
+        GraphExecutionPlan recompiled = cache.getOrCompile(second);
+        assertNotSame(secondPlan, recompiled,
                 "the evicted key is recompiled rather than retained");
+        assertSame(recompiled, cache.getOrCompile(second));
         assertEquals(2, cache.size());
     }
 
