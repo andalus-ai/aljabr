@@ -47,8 +47,36 @@ public record GraphStructureKey(List<Node> nodes, int rootId) {
         }
     }
 
-    /** A canonical immutable representation of one supported operation argument. */
+    /**
+     * A canonical immutable representation of one supported operation argument.
+     *
+     * <p>The constructor is public because the record is part of the key's
+     * inspectable value model. It therefore enforces the same immutable-value
+     * restriction as the graph-key factory instead of allowing callers to
+     * construct keys containing mutable objects.</p>
+     */
     public record Argument(String type, Object value) {
+        public Argument {
+            if (type == null || type.isBlank()) {
+                throw new IllegalArgumentException("Argument type must not be blank");
+            }
+            if (value instanceof List<?> elements) {
+                List<Argument> snapshot = new ArrayList<>(elements.size());
+                for (Object element : elements) {
+                    if (!(element instanceof Argument argument)) {
+                        throw new IllegalArgumentException(
+                                "Canonical argument lists may contain only Argument values");
+                    }
+                    snapshot.add(argument);
+                }
+                value = List.copyOf(snapshot);
+            } else if (value != null && !(value instanceof String)
+                    && !(value instanceof Boolean) && !(value instanceof Integer)
+                    && !(value instanceof Long)) {
+                throw new IllegalArgumentException(
+                        "Argument values must use immutable canonical scalar or list representations");
+            }
+        }
     }
 
     /**
