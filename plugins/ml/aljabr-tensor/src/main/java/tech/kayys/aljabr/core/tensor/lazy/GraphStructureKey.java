@@ -16,8 +16,8 @@ import tech.kayys.aljabr.core.tensor.DType;
  * <p>The key captures operation order, input-edge identity (including shared
  * subgraphs), output shapes and dtypes, and supported immutable operation
  * arguments. Constant tensor contents and all runtime materialization state are
- * deliberately excluded: a future execution plan may be reused for different
- * values with the same structure.</p>
+ * deliberately excluded: immutable execution plans may be reused for different
+ * graph instances and runtime values with the same structure.</p>
  *
  * <p>Unsupported argument types produce no key rather than falling back to
  * identity, mutable hash codes, or unstable string representations. This is a
