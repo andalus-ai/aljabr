@@ -1,10 +1,6 @@
 name: SVD JMH Profile Matrix
 
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/svd-jmh-profile-matrix.yml'
-      - 'scripts/perf/profile-svd.sh'
   workflow_dispatch:
     inputs:
       dimension:
@@ -17,9 +13,12 @@ on:
         default: '256'
       profile_gc:
         description: 'Enable JMH GC profiler for allocation and collection metrics'
-        required: false
-        type: boolean
-        default: true
+        required: true
+        type: choice
+        options:
+          - 'true'
+          - 'false'
+        default: 'true'
 
 permissions:
   contents: read
