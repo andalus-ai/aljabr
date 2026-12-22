@@ -27,6 +27,9 @@ final class GraphExecutionPlanCache {
     }
 
     synchronized GraphExecutionPlan getOrCompile(GraphStructureKey key) {
+        if (key == null) {
+            throw new IllegalArgumentException("Graph structure key must not be null");
+        }
         GraphExecutionPlan cached = plans.get(key);
         if (cached != null) {
             return cached;
