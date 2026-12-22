@@ -143,6 +143,59 @@ public final class GroupedDataFrame {
         return result(new Series(column + "_mean", DoubleColumn.nullable(means, nulls)));
     }
 
+    /** Returns the minimum non-null numeric value in each group. */
+    public DataFrame min(String column) { return groupedMinMax(column, false); }
+
+    /** Returns the maximum non-null numeric value in each group. */
+    public DataFrame max(String column) { return groupedMinMax(column, true); }
+
+    private DataFrame groupedMinMax(String column, boolean maximum) {
+        Series values = source.column(column);
+        if (values.dataType() != DataType.INT64 && values.dataType() != DataType.FLOAT64
+                && values.dataType() != DataType.DECIMAL)
+            throw new IllegalArgumentException((maximum ? "max" : "min")
+                    + " requires an INT64, FLOAT64, or DECIMAL column: " + column);
+        Object[] selected = new Object[groups.size()];
+        BitSet nulls = new BitSet(groups.size());
+        for (int groupIndex = 0; groupIndex < groups.size(); groupIndex++) {
+            Group group = groups.get(groupIndex);
+            Object best = null;
+            for (int position = 0; position < group.size; position++) {
+                int row = group.rows[position];
+                if (values.isNull(row)) continue;
+                Object candidate = values.get(row);
+                if (best == null || (maximum ? compareNumeric(candidate, best, values.dataType()) > 0
+                        : compareNumeric(candidate, best, values.dataType()) < 0)) best = candidate;
+            }
+            selected[groupIndex] = best;
+            if (best == null) nulls.set(groupIndex);
+        }
+        Series aggregate;
+        if (values.dataType() == DataType.INT64) {
+            long[] output = new long[groups.size()];
+            for (int i = 0; i < output.length; i++) if (selected[i] != null) output[i] = (Long) selected[i];
+            aggregate = new Series(column + (maximum ? "_max" : "_min"), LongColumn.nullable(output, nulls));
+        } else if (values.dataType() == DataType.FLOAT64) {
+            double[] output = new double[groups.size()];
+            for (int i = 0; i < output.length; i++) if (selected[i] != null) output[i] = (Double) selected[i];
+            aggregate = new Series(column + (maximum ? "_max" : "_min"), DoubleColumn.nullable(output, nulls));
+        } else {
+            java.math.BigDecimal[] output = new java.math.BigDecimal[groups.size()];
+            for (int i = 0; i < output.length; i++) output[i] = (java.math.BigDecimal) selected[i];
+            aggregate = new Series(column + (maximum ? "_max" : "_min"), DecimalColumn.nullable(output));
+        }
+        return result(aggregate);
+    }
+
+    private static int compareNumeric(Object left, Object right, DataType type) {
+        return switch (type) {
+            case INT64 -> Long.compare((Long) left, (Long) right);
+            case FLOAT64 -> Double.compare((Double) left, (Double) right);
+            case DECIMAL -> ((java.math.BigDecimal) left).compareTo((java.math.BigDecimal) right);
+            default -> throw new IllegalArgumentException("Unsupported numeric type: " + type);
+        };
+    }
+
     /** Computes population variance independently for each group; all-null groups produce null. */
     public DataFrame populationVariance(String column) {
         return groupedVariance(column, false);
@@ -395,7 +448,7 @@ public final class GroupedDataFrame {
                 for (int aggregationIndex = 0; aggregationIndex < aggregationCount; aggregationIndex++) {
                     Aggregation descriptor = requested[aggregationIndex];
                     switch (descriptor.kind()) {
-                        case COUNT_ROWS, POPULATION_VARIANCE, SAMPLE_VARIANCE, POPULATION_STANDARD_DEVIATION, SAMPLE_STANDARD_DEVIATION, MEDIAN, QUANTILE -> { }
+                        case COUNT_ROWS, MIN, MAX, POPULATION_VARIANCE, SAMPLE_VARIANCE, POPULATION_STANDARD_DEVIATION, SAMPLE_STANDARD_DEVIATION, MEDIAN, QUANTILE -> { }
                         case COUNT -> {
                             if (!inputs[aggregationIndex].isNull(row)) counts[aggregationIndex][groupIndex]++;
                         }
@@ -453,6 +506,8 @@ public final class GroupedDataFrame {
                                 emptyResultMask(counts[aggregationIndex]))));
                     }
                 }
+                case MIN -> output.add(min(descriptor.column()).column(resultName));
+                case MAX -> output.add(max(descriptor.column()).column(resultName));
                 case MEAN -> {
                     double[] values = new double[groupCount];
                     BitSet nulls = emptyResultMask(counts[aggregationIndex]);
