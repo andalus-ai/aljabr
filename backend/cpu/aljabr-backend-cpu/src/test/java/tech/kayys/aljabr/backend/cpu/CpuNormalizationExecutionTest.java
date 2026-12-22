@@ -42,6 +42,18 @@ class CpuNormalizationExecutionTest {
     }
 
     @Test
+    void layerNormRejectsParameterShapeMismatchWithSameElementCount() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 1, 2, 2);
+                Tensor weight = TensorFactory.ones(backend, 4)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.layerNorm(input, new long[] {2, 2}, weight, null, 1.0e-5f));
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.layerNorm(input, new long[] {2, 2}, null, weight, 1.0e-5f));
+        }
+    }
+
+    @Test
     void rmsNormKeepsTinyInputNormalizationInDoublePrecision() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {-1.0e-39f, 1.0e-39f}, backend, 1, 2);
