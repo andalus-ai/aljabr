@@ -53,8 +53,8 @@ final class CpuNormalizationExecution {
             }
             hiddenDim = Math.multiplyExact(hiddenDim, expected);
         }
-        validateNormParameter(weight, hiddenDim, "weight");
-        validateNormParameter(bias, hiddenDim, "bias");
+        validateNormParameter(weight, normalizedShape, "weight");
+        validateNormParameter(bias, normalizedShape, "bias");
         long elements = shape.numel();
         HostAccessibleStorage output = outputAllocator.apply(Math.multiplyExact(elements, (long) Float.BYTES));
         if (elements == 0) return outputFactory.create(shape, output);
@@ -108,7 +108,7 @@ final class CpuNormalizationExecution {
                 || input.shape().dim(input.shape().rank() - 1) != hiddenDim) {
             throw new IllegalArgumentException("RMSNorm weight length must match the input's final dimension");
         }
-        validateNormParameter(weight, hiddenDim, "weight");
+        validateNormParameter(weight, new long[] {hiddenDim}, "weight");
         long elements = input.numel();
         HostAccessibleStorage output = outputAllocator.apply(Math.multiplyExact(elements, (long) Float.BYTES));
         if (elements == 0) return outputFactory.create(input.shape(), output);
@@ -138,12 +138,11 @@ final class CpuNormalizationExecution {
         return outputFactory.create(input.shape(), output);
     }
 
-    private static void validateNormParameter(Tensor parameter, long expectedElements, String name) {
+    private static void validateNormParameter(Tensor parameter, long[] expectedShape, String name) {
         if (parameter == null) return;
         CpuTensorLayoutAccess.requireF32(parameter);
-        if (parameter.numel() != expectedElements) {
-            throw new IllegalArgumentException(name + " must contain " + expectedElements
-                    + " elements; got " + parameter.numel());
+        if (!java.util.Arrays.equals(parameter.shape().dims(), expectedShape)) {
+            throw new IllegalArgumentException(name + " shape must match the expected normalization shape");
         }
         TensorLayout layout = parameter.layout();
         if (!layout.isContiguous() || layout.storageOffset() != 0) {
