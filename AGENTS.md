@@ -797,3 +797,16 @@ The diagnostics foundation now includes explicit execution lifecycle contracts i
 - Keep renderers as optional adapters. JSVG may be used for static Java2D rendering behind the Aljabr SVG adapter; do not make AWT, JavaFX, Batik, a browser or a renderer a dependency of the structured-document core.
 - Qwen-style extension elements such as `cosine` and `band` are structured payloads, not SVG rendering instructions. Aljabr's optional CodeAudio parser owns bounded XML parsing and immutable q9 format data only. Suling (`andalus-ai/suling`) owns scalar audio synthesis and PCM output; keep the dependency direction one-way and never make Aljabr depend on Suling in its core. Suling's current main-component decoder rejects band-bearing documents until the background-noise PRNG/seed and complete band synthesis behavior can be verified. Do not silently omit that component or claim full CodeAudio playback.
 - Rendering, animation playback, audio playback and UI belong to downstream presentation applications. AQLI transports/streams documents; it does not own rendering or DSP semantics.
+
+
+## Execution planning and external implementation references
+
+Use [the jitNN comparison and Aljabr execution direction](docs/architecture/JITNN_COMPARISON_AND_ALJABR_DIRECTION.md) when evaluating graph execution, fusion, device residency, plan caching, kernel specialization, or accelerator integration.
+
+- Treat external projects as engineering references, not architectural authorities. Adopt a technique only when it fits Aljabr's public semantics, provider contracts, dependency boundaries, and validated workloads.
+- Before adding graph/compiler/execution abstractions, inspect and reuse the existing tensor lazy DAG, `GraphOptimizer`, graph-materialization leases, `ExecutionHandle`, backend queues, allocators, and diagnostics. Do not create parallel ownership, scheduling, graph, or provider systems.
+- Keep tensor expression graphs, asynchronous operation dependency graphs, and provider execution plans as distinct layers with explicit adapters and separate lifecycle responsibilities.
+- A lazy graph evaluator or graph rewrite pass is not automatically a compiled backend task-graph runtime. Describe only the behavior demonstrated by current code and tests.
+- Plan caching, graph lowering, fusion, buffer reuse, device residency, and autotuning require correctness, resource-lifetime, cache-key/invalidation, provider-conformance, and benchmark evidence before default enablement.
+- Keep TornadoVM and other accelerator runtimes optional behind justified provider/adapter boundaries. They must not define Aljabr's public API or become mandatory for core/CPU consumers.
+- Preserve the current JDK compatibility policy. Do not promote JDK 28, preview features, Vector API flags, or native access to the global baseline until the documented toolchain and CI gates pass.

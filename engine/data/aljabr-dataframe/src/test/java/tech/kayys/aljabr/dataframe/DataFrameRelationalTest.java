@@ -157,6 +157,34 @@ class DataFrameRelationalTest {
     }
 
 
+
+    @Test
+    void joinPreservesDuplicateMatchOrderAcrossPrimitiveBufferGrowth() {
+        int rows = 257;
+        Long[] leftIds = new Long[rows];
+        Long[] rightIds = new Long[rows];
+        Long[] leftValues = new Long[rows];
+        for (int i = 0; i < rows; i++) {
+            leftIds[i] = 7L;
+            rightIds[i] = 7L;
+            leftValues[i] = (long) i;
+        }
+        DataFrame left = DataFrame.of(Series.of("id", leftIds), Series.of("position", leftValues));
+        DataFrame right = DataFrame.of(Series.of("id", rightIds));
+
+        DataFrame leftJoin = left.join(right, JoinType.LEFT, "id");
+        DataFrame rightJoin = left.join(right, JoinType.RIGHT, "id");
+
+        assertEquals(rows * rows, leftJoin.rowCount());
+        assertEquals(rows * rows, rightJoin.rowCount());
+        assertEquals(0L, leftJoin.row(0).get("position"));
+        assertEquals(1L, leftJoin.row(1).get("position"));
+        assertEquals(0L, leftJoin.row(rows).get("position"));
+        assertEquals(0L, rightJoin.row(0).get("position"));
+        assertEquals(1L, rightJoin.row(1).get("position"));
+        assertEquals(0L, rightJoin.row(rows).get("position"));
+    }
+
     @Test
     void decimalJoinKeysMatchAcrossDifferentScales() {
         DataFrame left = DataFrame.of(

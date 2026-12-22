@@ -314,6 +314,31 @@ class SingularValueDecompositionTest {
         assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-10);
     }
 
+    @Test void matrixRejectsNonFiniteEntriesWithOriginalCoordinates() {
+        IllegalArgumentException nanError = assertThrows(IllegalArgumentException.class,
+                () -> Matrix.of(new double[][]{{1.0, Double.NaN}, {2.0, 3.0}}));
+        assertTrue(nanError.getMessage().contains("NaN"));
+        assertTrue(nanError.getMessage().contains("matrix[0][1]"));
+
+        IllegalArgumentException positiveInfinityError = assertThrows(IllegalArgumentException.class,
+                () -> Matrix.of(new double[][]{{1.0}, {Double.POSITIVE_INFINITY}}));
+        assertTrue(positiveInfinityError.getMessage().contains("Infinity"));
+        assertTrue(positiveInfinityError.getMessage().contains("matrix[1][0]"));
+
+        IllegalArgumentException negativeInfinityError = assertThrows(IllegalArgumentException.class,
+                () -> Matrix.of(new double[][]{{Double.NEGATIVE_INFINITY, 1.0}}));
+        assertTrue(negativeInfinityError.getMessage().contains("-Infinity"));
+        assertTrue(negativeInfinityError.getMessage().contains("matrix[0][0]"));
+    }
+
+    @Test void rejectsNullMatrixAndToleranceArguments() {
+        assertThrows(NullPointerException.class,
+                () -> SingularValueDecomposition.factor(null));
+        assertThrows(NullPointerException.class,
+                () -> SingularValueDecomposition.factor(
+                        Matrix.of(new double[][]{{1.0}}), null));
+    }
+
     private static void assertMatrixClose(Matrix expected, Matrix actual, double tolerance) {
         assertEquals(expected.rows(), actual.rows());
         assertEquals(expected.columns(), actual.columns());

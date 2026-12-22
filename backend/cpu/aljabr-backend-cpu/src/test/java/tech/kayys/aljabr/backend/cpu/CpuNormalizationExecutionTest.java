@@ -20,6 +20,50 @@ class CpuNormalizationExecutionTest {
     }
 
     @Test
+    void layerNormCentersLargeOffsetsBeforeNarrowingToFloat() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {
+                        1_000_000_000f, 1_000_000_064f, 1_000_000_128f, 1_000_000_192f
+                }, backend, 1, 4);
+                Tensor output = backend.layerNorm(input, new long[] {4}, null, null, 0f)) {
+            assertArrayEquals(new float[] {
+                    -1.3416408f, -0.4472136f, 0.4472136f, 1.3416408f
+            }, output.toFloatArray(), 1.0e-5f);
+        }
+    }
+
+    @Test
+    void layerNormKeepsTinyInputNormalizationInDoublePrecision() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {-1.0e-39f, 1.0e-39f}, backend, 1, 2);
+                Tensor output = backend.layerNorm(input, new long[] {2}, null, null, 0f)) {
+            assertArrayEquals(new float[] {-1f, 1f}, output.toFloatArray(), 1.0e-5f);
+        }
+    }
+
+    @Test
+    void layerNormRejectsParameterShapeMismatchWithSameElementCount() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 1, 2, 2);
+                Tensor weight = TensorFactory.ones(backend, 4)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.layerNorm(input, new long[] {2, 2}, weight, null, 1.0e-5f));
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.layerNorm(input, new long[] {2, 2}, null, weight, 1.0e-5f));
+        }
+    }
+
+    @Test
+    void rmsNormKeepsTinyInputNormalizationInDoublePrecision() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {-1.0e-39f, 1.0e-39f}, backend, 1, 2);
+                Tensor weight = TensorFactory.of(new float[] {1f, 1f}, backend, 2);
+                Tensor output = backend.rmsNorm(input, weight, 0f)) {
+            assertArrayEquals(new float[] {-1f, 1f}, output.toFloatArray(), 1.0e-5f);
+        }
+    }
+
+    @Test
     void rmsNormScalesRowsByRootMeanSquare() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 2, 2);
@@ -53,6 +97,22 @@ class CpuNormalizationExecutionTest {
 
             assertArrayEquals(new float[] {0, 0}, runningMean.toFloatArray(), 0f);
             assertArrayEquals(new float[] {1, -1}, runningVar.toFloatArray(), 0f);
+        }
+    }
+
+    @Test
+    void batchNormRejectsUnrepresentableRunningVarianceBeforeUpdatingAnyChannel() {
+        float max = Float.MAX_VALUE;
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {0f, max, 0f, -max}, backend, 2, 2);
+                Tensor runningMean = TensorFactory.of(new float[] {3f, 4f}, backend, 2);
+                Tensor runningVar = TensorFactory.of(new float[] {5f, 6f}, backend, 2)) {
+            assertThrows(IllegalArgumentException.class,
+                    () -> backend.batchNorm(input, null, null, runningMean, runningVar,
+                            true, 1f, 1.0e-5f));
+
+            assertArrayEquals(new float[] {3f, 4f}, runningMean.toFloatArray(), 0f);
+            assertArrayEquals(new float[] {5f, 6f}, runningVar.toFloatArray(), 0f);
         }
     }
 

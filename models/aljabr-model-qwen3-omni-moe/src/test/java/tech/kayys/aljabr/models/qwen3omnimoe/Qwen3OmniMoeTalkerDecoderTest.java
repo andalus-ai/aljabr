@@ -11,6 +11,9 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
+import tech.kayys.aljabr.cache.HeapKVCacheStorage;
+import tech.kayys.aljabr.cache.KVCacheSession;
+import tech.kayys.aljabr.cache.KVCacheLayout;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
 
@@ -48,6 +51,35 @@ class Qwen3OmniMoeTalkerDecoderTest {
                 assertArrayEquals(new long[]{1, 4}, output.shape().dims());
                 assertThrows(IllegalArgumentException.class,
                         () -> decoder.forward(input, new long[]{0, 1}));
+            }
+        }
+    }
+
+    @Test
+    void incrementalKvDecodeMatchesFullCausalSequence() {
+        try (CpuBackend backend = new CpuBackend()) {
+            Qwen3OmniMoeTalkerDecoder decoder =
+                    new Qwen3OmniMoeTalkerDecoder(talkerConfig(2), parameters(backend, 2));
+            try (decoder;
+                 Tensor fullInput = TensorFactory.of(new float[]{
+                         1, 0, 0, 1,
+                         0, 1, 1, 0
+                 }, backend, 2, 4);
+                 Tensor fullOutput = decoder.forward(fullInput);
+                 HeapKVCacheStorage storage = new HeapKVCacheStorage(
+                         KVCacheLayout.uniform(2, 8, 1, 2))) {
+                KVCacheSession session = new KVCacheSession(storage);
+                try (Tensor first = TensorFactory.of(new float[]{1, 0, 0, 1}, backend, 1, 4);
+                     Tensor second = TensorFactory.of(new float[]{0, 1, 1, 0}, backend, 1, 4);
+                     Tensor firstOutput = decoder.forwardIncremental(first, session);
+                     Tensor secondOutput = decoder.forwardIncremental(second, session)) {
+                    assertEquals(2, session.committedLength());
+                    float[] expected = fullOutput.toFloatArray();
+                    float[] actual = new float[expected.length];
+                    System.arraycopy(firstOutput.toFloatArray(), 0, actual, 0, 4);
+                    System.arraycopy(secondOutput.toFloatArray(), 0, actual, 4, 4);
+                    assertArrayEquals(expected, actual, 2.0e-4f);
+                }
             }
         }
     }

@@ -71,6 +71,22 @@ public final class Qwen3OmniMoeTalkerCodecHead implements AutoCloseable {
         }
     }
 
+    /** Looks up codec embeddings from the tied output/embedding weight. */
+    public Tensor embedTokens(Tensor tokenIds) {
+        ensureOpen();
+        Objects.requireNonNull(tokenIds, "tokenIds");
+        if (tokenIds.backend() != codecWeight.backend()
+                || tokenIds.shape().rank() != 1
+                || tokenIds.dtype() != tech.kayys.aljabr.core.tensor.DType.I32) {
+            throw new IllegalArgumentException("tokenIds must be rank-one I32 on the codec backend");
+        }
+        return tokenIds.embedding(codecWeight, -1);
+    }
+
+    public tech.kayys.aljabr.core.backend.ComputeBackend computeBackend() {
+        return codecWeight.backend();
+    }
+
     public int vocabularySize() {
         return vocabularySize;
     }

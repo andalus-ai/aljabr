@@ -53,8 +53,8 @@ final class CpuNormalizationExecution {
             }
             hiddenDim = Math.multiplyExact(hiddenDim, expected);
         }
-        validateNormParameter(weight, hiddenDim, "weight");
-        validateNormParameter(bias, hiddenDim, "bias");
+        validateNormParameter(weight, normalizedShape, "weight");
+        validateNormParameter(bias, normalizedShape, "bias");
         long elements = shape.numel();
         HostAccessibleStorage output = outputAllocator.apply(Math.multiplyExact(elements, (long) Float.BYTES));
         if (elements == 0) return outputFactory.create(shape, output);
@@ -78,17 +78,17 @@ final class CpuNormalizationExecution {
                         Math.addExact(rowStart, column)) - mean;
                 squaredDifferenceSum += difference * difference;
             }
-            float inverseStd = (float) (1d / Math.sqrt(squaredDifferenceSum / hiddenDim + eps));
+            double inverseStd = 1d / Math.sqrt(squaredDifferenceSum / hiddenDim + eps);
             for (long column = 0; column < hiddenDim; column++) {
                 long logicalIndex = Math.addExact(rowStart, column);
                 float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex);
-                float normalized = (value - (float) mean) * inverseStd;
+                double normalized = (value - mean) * inverseStd;
                 if (scale != null) normalized *= scale.get(ValueLayout.JAVA_FLOAT,
                         Math.multiplyExact(column, Float.BYTES));
                 if (shift != null) normalized += shift.get(ValueLayout.JAVA_FLOAT,
                         Math.multiplyExact(column, Float.BYTES));
                 destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(logicalIndex, Float.BYTES), normalized);
+                        Math.multiplyExact(logicalIndex, Float.BYTES), (float) normalized);
             }
         }
         return outputFactory.create(shape, output);
@@ -108,7 +108,7 @@ final class CpuNormalizationExecution {
                 || input.shape().dim(input.shape().rank() - 1) != hiddenDim) {
             throw new IllegalArgumentException("RMSNorm weight length must match the input's final dimension");
         }
-        validateNormParameter(weight, hiddenDim, "weight");
+        validateNormParameter(weight, new long[] {hiddenDim}, "weight");
         long elements = input.numel();
         HostAccessibleStorage output = outputAllocator.apply(Math.multiplyExact(elements, (long) Float.BYTES));
         if (elements == 0) return outputFactory.create(input.shape(), output);
@@ -125,25 +125,24 @@ final class CpuNormalizationExecution {
                         Math.addExact(rowStart, column));
                 sumSquares += (double) value * value;
             }
-            float inverseRms = (float) (1d / Math.sqrt(sumSquares / hiddenDim + eps));
+            double inverseRms = 1d / Math.sqrt(sumSquares / hiddenDim + eps);
             for (long column = 0; column < hiddenDim; column++) {
                 long logicalIndex = Math.addExact(rowStart, column);
                 float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex);
                 float gamma = scale.get(ValueLayout.JAVA_FLOAT,
                         Math.multiplyExact(column, Float.BYTES));
                 destination.set(ValueLayout.JAVA_FLOAT,
-                        Math.multiplyExact(logicalIndex, Float.BYTES), (value * inverseRms) * gamma);
+                        Math.multiplyExact(logicalIndex, Float.BYTES), (float) ((double) value * inverseRms * gamma));
             }
         }
         return outputFactory.create(input.shape(), output);
     }
 
-    private static void validateNormParameter(Tensor parameter, long expectedElements, String name) {
+    private static void validateNormParameter(Tensor parameter, long[] expectedShape, String name) {
         if (parameter == null) return;
         CpuTensorLayoutAccess.requireF32(parameter);
-        if (parameter.numel() != expectedElements) {
-            throw new IllegalArgumentException(name + " must contain " + expectedElements
-                    + " elements; got " + parameter.numel());
+        if (!java.util.Arrays.equals(parameter.shape().dims(), expectedShape)) {
+            throw new IllegalArgumentException(name + " shape must match the expected normalization shape");
         }
         TensorLayout layout = parameter.layout();
         if (!layout.isContiguous() || layout.storageOffset() != 0) {
@@ -222,6 +221,46 @@ final class CpuNormalizationExecution {
             }
         }
 
+        // Preflight every candidate before mutating caller-owned running statistics.
+        // F32 inputs can have a finite F64 variance that is not representable as F32.
+        if (training && means != null && momentum > 0f) {
+            for (long channel = 0; channel < channels; channel++) {
+                double sum = 0d;
+                for (long batch = 0; batch < batches; batch++) {
+                    long base = Math.multiplyExact(
+                            Math.addExact(Math.multiplyExact(batch, channels), channel), spatialSize);
+                    for (long spatial = 0; spatial < spatialSize; spatial++) {
+                        sum += CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
+                                Math.addExact(base, spatial));
+                    }
+                }
+                double batchMean = sum / samplesPerChannel;
+                double squaredDifferenceSum = 0d;
+                for (long batch = 0; batch < batches; batch++) {
+                    long base = Math.multiplyExact(
+                            Math.addExact(Math.multiplyExact(batch, channels), channel), spatialSize);
+                    for (long spatial = 0; spatial < spatialSize; spatial++) {
+                        double difference = CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
+                                Math.addExact(base, spatial)) - batchMean;
+                        squaredDifferenceSum += difference * difference;
+                    }
+                }
+                double batchVariance = squaredDifferenceSum / samplesPerChannel;
+                double unbiasedVariance = samplesPerChannel > 1
+                        ? batchVariance * samplesPerChannel / (samplesPerChannel - 1d)
+                        : batchVariance;
+                long parameterOffset = Math.multiplyExact(channel, Float.BYTES);
+                float oldMean = means.get(ValueLayout.JAVA_FLOAT, parameterOffset);
+                float oldVariance = variances.get(ValueLayout.JAVA_FLOAT, parameterOffset);
+                float nextMean = (float) ((1d - momentum) * oldMean + momentum * batchMean);
+                float nextVariance = (float) ((1d - momentum) * oldVariance + momentum * unbiasedVariance);
+                if (!Float.isFinite(nextMean) || !Float.isFinite(nextVariance) || nextVariance < 0f) {
+                    throw new IllegalArgumentException(
+                            "BatchNorm update would produce non-finite running statistics");
+                }
+            }
+        }
+
         for (long channel = 0; channel < channels; channel++) {
             double mean;
             double variance;
@@ -256,10 +295,12 @@ final class CpuNormalizationExecution {
                     long parameterOffset = Math.multiplyExact(channel, Float.BYTES);
                     float oldMean = means.get(ValueLayout.JAVA_FLOAT, parameterOffset);
                     float oldVariance = variances.get(ValueLayout.JAVA_FLOAT, parameterOffset);
-                    means.set(ValueLayout.JAVA_FLOAT, parameterOffset,
-                            (float) ((1d - momentum) * oldMean + momentum * mean));
-                    variances.set(ValueLayout.JAVA_FLOAT, parameterOffset,
-                            (float) ((1d - momentum) * oldVariance + momentum * runningVariance));
+                    if (momentum > 0f) {
+                        means.set(ValueLayout.JAVA_FLOAT, parameterOffset,
+                                (float) ((1d - momentum) * oldMean + momentum * mean));
+                        variances.set(ValueLayout.JAVA_FLOAT, parameterOffset,
+                                (float) ((1d - momentum) * oldVariance + momentum * runningVariance));
+                    }
                 }
             } else {
                 long parameterOffset = Math.multiplyExact(channel, Float.BYTES);

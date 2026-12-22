@@ -18,6 +18,10 @@ class SeriesStatisticsTest {
         assertEquals(3L, stats.max().orElseThrow());
         assertEquals(2.0 / 3.0, stats.populationVariance().orElseThrow(), 1e-15);
         assertEquals(1.0, stats.sampleVariance().orElseThrow(), 1e-15);
+        assertEquals(Math.sqrt(2.0 / 3.0), stats.populationStandardDeviation().orElseThrow(), 1e-15);
+        assertEquals(1.0, stats.sampleStandardDeviation().orElseThrow(), 1e-15);
+        assertEquals(Math.sqrt(2.0 / 3.0), series.populationStandardDeviation().orElseThrow(), 1e-15);
+        assertEquals(1.0, series.sampleStandardDeviation().orElseThrow(), 1e-15);
     }
 
     @Test void excludesNullsAndPreservesFloatingSumStability() {
@@ -40,6 +44,8 @@ class SeriesStatisticsTest {
         assertTrue(empty.statistics().sum().isEmpty());
         assertTrue(empty.statistics().mean().isEmpty());
         assertTrue(empty.statistics().sampleVariance().isEmpty());
+        assertTrue(empty.populationStandardDeviation().isEmpty());
+        assertTrue(empty.sampleStandardDeviation().isEmpty());
         assertEquals(2L, allNull.nullCount());
         assertTrue(allNull.statistics().min().isEmpty());
     }
@@ -61,6 +67,19 @@ class SeriesStatisticsTest {
         assertEquals(10_000_000_000_000_002.0, stats.mean().orElseThrow(), 0.0);
         assertEquals(8.0 / 3.0, stats.populationVariance().orElseThrow(), 1e-15);
         assertEquals(4.0, stats.sampleVariance().orElseThrow(), 0.0);
+    }
+
+    @Test void integerVarianceRetainsSmallSpreadNearInt64PrecisionLimit() {
+        Series series = Series.of("value",
+                3_000_000_000_000_000_000L,
+                3_000_000_000_000_000_002L,
+                3_000_000_000_000_000_004L);
+
+        SeriesStatistics stats = series.statistics();
+
+        assertEquals(8.0 / 3.0, stats.populationVariance().orElseThrow(), 1e-15);
+        assertEquals(4.0, stats.sampleVariance().orElseThrow(), 1e-15);
+        assertEquals(Math.sqrt(8.0 / 3.0), stats.populationStandardDeviation().orElseThrow(), 1e-15);
     }
 
     @Test void decimalStatisticsKeepExactSumAndBounds() {
@@ -91,6 +110,8 @@ class SeriesStatisticsTest {
         SeriesStatistics stats = Series.of("one", 42.0).statistics();
         assertEquals(0.0, stats.populationVariance().orElseThrow(), 0.0);
         assertTrue(stats.sampleVariance().isEmpty());
+        assertEquals(0.0, stats.populationStandardDeviation().orElseThrow(), 0.0);
+        assertTrue(stats.sampleStandardDeviation().isEmpty());
     }
 
     @Test void rejectsNonNumericSeriesAndDetectsIntegerSumOverflow() {
