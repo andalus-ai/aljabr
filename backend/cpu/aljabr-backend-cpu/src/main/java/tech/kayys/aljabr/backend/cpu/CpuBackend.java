@@ -79,6 +79,35 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         this.indexAddExecution = new CpuIndexAddExecution(this);
     }
 
+    /**
+     * CPU storage guarantees for graph operations whose implementations are
+     * explicitly view-producing or conditionally return their input.
+     */
+    @Override
+    public tech.kayys.aljabr.core.backend.TensorOutputStorageContract outputStorageContract(
+            tech.kayys.aljabr.core.tensor.lazy.OpType operation, Object[] arguments) {
+        Objects.requireNonNull(operation, "operation");
+        Object[] args = arguments == null ? new Object[0] : arguments;
+        return switch (operation) {
+            // These operations construct retained views over the input storage.
+            case SLICE, TRANSPOSE, UNSQUEEZE, SQUEEZE ->
+                    tech.kayys.aljabr.core.backend.TensorOutputStorageContract.aliasesInput(0);
+            // These may materialize when the source layout cannot be represented
+            // by the requested output layout, otherwise they return a view.
+            case RESHAPE, FLATTEN ->
+                    tech.kayys.aljabr.core.backend.TensorOutputStorageContract.mayAliasInput(0);
+            // Inference dropout is a no-op and returns the input handle itself.
+            case DROPOUT -> args.length >= 2 && args[1] instanceof Boolean training
+                    && !training
+                    ? tech.kayys.aljabr.core.backend.TensorOutputStorageContract.aliasesInput(0)
+                    : args.length >= 1 && args[0] instanceof Number probability
+                            && probability.floatValue() == 0f
+                            ? tech.kayys.aljabr.core.backend.TensorOutputStorageContract.aliasesInput(0)
+                            : tech.kayys.aljabr.core.backend.TensorOutputStorageContract.freshOutput();
+            default -> tech.kayys.aljabr.core.backend.TensorOutputStorageContract.unknown();
+        };
+    }
+
     @Override
     public void close() {
         if (closed.compareAndSet(false, true)
