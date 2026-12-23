@@ -68,46 +68,37 @@ public final class ReferenceMatrixOperations {
             throw new IllegalArgumentException("matrix shapes differ");
         }
 
-        double differenceScale = 0.0;
-        double differenceSquares = 1.0;
-        double expectedScale = 0.0;
-        double expectedSquares = 1.0;
-
+        double scale = 0.0;
         for (int row = 0; row < expectedShape.rows(); row++) {
             for (int column = 0; column < expectedShape.columns(); column++) {
-                double difference = Math.abs(expected[row][column] - actual[row][column]);
-                if (difference != 0.0) {
-                    if (differenceScale < difference) {
-                        double ratio = differenceScale / difference;
-                        differenceSquares = 1.0 + differenceSquares * ratio * ratio;
-                        differenceScale = difference;
-                    } else {
-                        double ratio = difference / differenceScale;
-                        differenceSquares += ratio * ratio;
-                    }
-                }
+                scale = Math.max(scale, Math.abs(expected[row][column]));
+                scale = Math.max(scale, Math.abs(actual[row][column]));
+            }
+        }
+        if (scale == 0.0) {
+            return 0.0;
+        }
 
-                double magnitude = Math.abs(expected[row][column]);
-                if (magnitude != 0.0) {
-                    if (expectedScale < magnitude) {
-                        double ratio = expectedScale / magnitude;
-                        expectedSquares = 1.0 + expectedSquares * ratio * ratio;
-                        expectedScale = magnitude;
-                    } else {
-                        double ratio = magnitude / expectedScale;
-                        expectedSquares += ratio * ratio;
-                    }
-                }
+        double differenceSquares = 0.0;
+        double expectedSquares = 0.0;
+        for (int row = 0; row < expectedShape.rows(); row++) {
+            for (int column = 0; column < expectedShape.columns(); column++) {
+                double normalizedExpected = expected[row][column] / scale;
+                double normalizedActual = actual[row][column] / scale;
+                double difference = normalizedExpected - normalizedActual;
+                differenceSquares += difference * difference;
+                expectedSquares += normalizedExpected * normalizedExpected;
             }
         }
 
-        double differenceNorm = differenceScale == 0.0
-                ? 0.0
-                : differenceScale * Math.sqrt(differenceSquares);
-        double expectedNorm = expectedScale == 0.0
-                ? 0.0
-                : expectedScale * Math.sqrt(expectedSquares);
-        return differenceNorm / Math.max(1.0, expectedNorm);
+        double differenceNorm = Math.sqrt(differenceSquares);
+        double expectedNorm = Math.sqrt(expectedSquares);
+        // Compute ||expected - actual|| / max(1, ||expected||) without
+        // forming either unscaled norm, which could overflow for large values.
+        if (scale < 1.0) {
+            return (scale * differenceNorm) / Math.max(1.0, scale * expectedNorm);
+        }
+        return differenceNorm / Math.max(1.0 / scale, expectedNorm);
     }
 
     private static MatrixShape shapeOf(double[][] matrix, String name) {
