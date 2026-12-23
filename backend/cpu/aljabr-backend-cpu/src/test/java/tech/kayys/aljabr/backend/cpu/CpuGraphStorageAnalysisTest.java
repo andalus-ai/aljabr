@@ -8,6 +8,9 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.core.tensor.DType;
+import tech.kayys.aljabr.core.tensor.lazy.GraphBufferReuseAnalysis;
+import tech.kayys.aljabr.core.tensor.lazy.GraphExecutionPlan;
+import tech.kayys.aljabr.core.tensor.lazy.GraphLivenessAnalysis;
 import tech.kayys.aljabr.core.tensor.lazy.GraphStructureKey;
 import tech.kayys.aljabr.core.tensor.lazy.GraphValueStorageAnalysis;
 import tech.kayys.aljabr.core.tensor.lazy.OpType;
@@ -27,6 +30,25 @@ class CpuGraphStorageAnalysisTest {
                 output.aliasKnowledge());
         assertEquals(1, output.aliasInputNodeId());
         assertTrue(output.aliasingIsKnown());
+    }
+
+    @Test
+    void blocksReuseBetweenDisjointViewsOfBorrowedInputs() {
+        GraphStructureKey key = new GraphStructureKey(List.of(
+                node(0, OpType.ADD, List.of(2, 4)),
+                node(1, OpType.TRANSPOSE, List.of(3)),
+                node(2, OpType.SILU, List.of(1)),
+                node(3, OpType.CONSTANT, List.of()),
+                node(4, OpType.TRANSPOSE, List.of(5)),
+                node(5, OpType.CONSTANT, List.of())), 0);
+        GraphExecutionPlan plan = GraphExecutionPlan.from(key);
+        GraphValueStorageAnalysis.Result storage =
+                GraphValueStorageAnalysis.analyze(key, new CpuBackend());
+        GraphBufferReuseAnalysis.Result reuse = GraphBufferReuseAnalysis.analyze(
+                key, plan, GraphLivenessAnalysis.analyze(key, plan), storage);
+
+        assertEquals(GraphBufferReuseAnalysis.Decision.BLOCKED_ALIASING,
+                reuse.assess(1, 4).decision());
     }
 
     @Test
