@@ -14,7 +14,7 @@ class CpuOutputStorageContractTest {
     private final CpuBackend backend = new CpuBackend();
 
     @Test
-    void reportsGuaranteedViewsAndConditionalViews() {
+    void reportsVerifiedViewsAndPotentialViews() {
         assertContract(OpType.SLICE, TensorOutputStorageContract.Behavior.ALIASES_INPUT);
         assertContract(OpType.TRANSPOSE, TensorOutputStorageContract.Behavior.ALIASES_INPUT);
         assertContract(OpType.RESHAPE, TensorOutputStorageContract.Behavior.MAY_ALIAS_INPUT);
@@ -24,7 +24,7 @@ class CpuOutputStorageContractTest {
     }
 
     @Test
-    void reportsInputIdentityForNoOpDropoutAndFreshStorageForActiveDropout() {
+    void keepsDropoutAliasingConservativeUntilItsArgumentContractIsTyped() {
         TensorOutputStorageContract noOpInference =
                 backend.outputStorageContract(OpType.DROPOUT, List.of());
         TensorOutputStorageContract noOpProbability =
@@ -42,7 +42,7 @@ class CpuOutputStorageContractTest {
         assertEquals(TensorOutputStorageContract.Behavior.UNKNOWN,
                 backend.outputStorageContract(OpType.ADD, List.of()).behavior());
         assertEquals(TensorOutputStorageContract.Behavior.UNKNOWN,
-                backend.outputStorageContract(OpType.DROPOUT, new Object[0]).behavior());
+                backend.outputStorageContract(OpType.DROPOUT, List.of()).behavior());
     }
 
     private void assertContract(OpType operation, TensorOutputStorageContract.Behavior expected) {
