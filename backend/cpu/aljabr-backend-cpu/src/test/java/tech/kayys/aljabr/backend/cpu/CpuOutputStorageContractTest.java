@@ -61,6 +61,9 @@ class CpuOutputStorageContractTest {
                 backend.outputStorageContract(OpType.CONTIGUOUS, List.of()).behavior());
         assertEquals(TensorOutputStorageContract.Behavior.UNKNOWN,
                 backend.outputStorageContract(OpType.ROPE, List.of()).behavior());
+        // Rank-2 flash attention currently allocates outside the configured output allocator.
+        assertEquals(TensorOutputStorageContract.Behavior.UNKNOWN,
+                backend.outputStorageContract(OpType.ATTENTION, List.of()).behavior());
     }
 
     private void assertContract(OpType operation, TensorOutputStorageContract.Behavior expected) {
