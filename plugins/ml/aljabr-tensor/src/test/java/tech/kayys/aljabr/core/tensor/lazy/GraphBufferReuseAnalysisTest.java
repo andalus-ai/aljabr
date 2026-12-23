@@ -3,6 +3,7 @@ package tech.kayys.aljabr.core.tensor.lazy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -12,7 +13,7 @@ import tech.kayys.aljabr.core.tensor.DType;
 class GraphBufferReuseAnalysisTest {
 
     @Test
-    void doesNotAuthorizeReuseForNonOverlappingBorrowedInputs() {
+    void doesNotAuthorizeReuseForBorrowedInputs() {
         GraphStructureKey key = key(
                 node(0, OpType.ADD, List.of(1, 2)),
                 node(1, OpType.CONSTANT, List.of()),
@@ -53,6 +54,40 @@ class GraphBufferReuseAnalysisTest {
         assertEquals(GraphBufferReuseAnalysis.Decision.BLOCKED_UNKNOWN_ALIASING,
                 result.assess(1, 4).decision());
         assertEquals(4, result.outputsWithUnknownAliasing());
+        assertEquals(4, result.outputsWithoutFreshStorageGuarantee());
+    }
+
+    @Test
+    void blocksPotentiallyAliasingViewsEvenWhenLifetimesAreDisjoint() {
+        GraphStructureKey key = key(
+                node(0, OpType.ADD, List.of(2, 4)),
+                node(1, OpType.RESHAPE, List.of(3)),
+                node(2, OpType.SILU, List.of(1)),
+                node(3, OpType.CONSTANT, List.of()),
+                node(4, OpType.CONTIGUOUS, List.of(5)),
+                node(5, OpType.CONSTANT, List.of()));
+        GraphBufferReuseAnalysis.Result result = analyze(key);
+
+        assertEquals(GraphBufferReuseAnalysis.Decision.BLOCKED_POTENTIAL_ALIASING,
+                result.assess(1, 4).decision());
+        assertEquals(1, result.outputsWithUnknownAliasing());
+        assertEquals(3, result.outputsWithoutFreshStorageGuarantee());
+    }
+
+    @Test
+    void permitsOnlyDisjointOutputsWithFreshStorageGuarantees() {
+        GraphStructureKey key = key(
+                node(0, OpType.ADD, List.of(2, 4)),
+                node(1, OpType.CONTIGUOUS, List.of(3)),
+                node(2, OpType.SILU, List.of(1)),
+                node(3, OpType.CONSTANT, List.of()),
+                node(4, OpType.CONTIGUOUS, List.of(5)),
+                node(5, OpType.CONSTANT, List.of()));
+        GraphBufferReuseAnalysis.Result result = analyze(key);
+
+        assertTrue(result.assess(1, 4).eligible());
+        assertEquals(GraphBufferReuseAnalysis.Decision.ELIGIBLE,
+                result.assess(1, 4).decision());
     }
 
     @Test
