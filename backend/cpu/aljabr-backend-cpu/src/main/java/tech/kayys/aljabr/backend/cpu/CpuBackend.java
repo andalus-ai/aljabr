@@ -137,7 +137,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
                     SUM, MEAN, MAX, SOFTMAX, LOG_SOFTMAX,
                     LAYER_NORM, RMS_NORM, BATCH_NORM,
                     INDEX_SELECT, INDEX_ADD,
-                    ATTENTION, CONV2D, MAX_POOL_2D, ADAPTIVE_AVG_POOL_2D,
+                    CONV2D, MAX_POOL_2D, ADAPTIVE_AVG_POOL_2D,
                     UPSAMPLE_NEAREST_2D, EMBEDDING,
                     CROSS_ENTROPY, BINARY_CROSS_ENTROPY ->
                     outputAllocationGuarantee == TensorAllocationGuarantee.DISTINCT_LIVE_ALLOCATIONS
