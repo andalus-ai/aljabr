@@ -10,9 +10,40 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.core.memory.HostAccessibleStorage;
+import tech.kayys.aljabr.core.memory.CpuBuffer;
+import tech.kayys.aljabr.core.backend.TensorOutputStorageContract;
+import tech.kayys.aljabr.core.tensor.lazy.OpType;
 import tech.kayys.aljabr.core.tensor.Tensor;
 
 class MetalComputeBackendOutputOwnershipTest {
+
+    @Test
+    void reportsFallbackViewAndIdentityContracts() {
+        try (MetalComputeBackend backend = new MetalComputeBackend()) {
+            assertEquals(TensorOutputStorageContract.Behavior.ALIASES_INPUT,
+                    backend.outputStorageContract(OpType.TRANSPOSE, java.util.List.of()).behavior());
+            assertEquals(TensorOutputStorageContract.Behavior.MAY_ALIAS_INPUT,
+                    backend.outputStorageContract(OpType.CAST, java.util.List.of()).behavior());
+            assertEquals(TensorOutputStorageContract.Behavior.MAY_ALIAS_INPUT,
+                    backend.outputStorageContract(OpType.DROPOUT, java.util.List.of()).behavior());
+        }
+    }
+
+    @Test
+    void reportsFreshOutputsOnlyWhenMetalStagingAllocatorGuaranteesUniqueness() {
+        try (MetalComputeBackend backend = new MetalComputeBackend()) {
+            assertEquals(TensorOutputStorageContract.Behavior.FRESH_OUTPUT,
+                    backend.outputStorageContract(OpType.ADD, java.util.List.of()).behavior());
+        }
+
+        try (MetalComputeBackend backend = new MetalComputeBackend(size -> new CpuBuffer(size))) {
+            assertEquals(TensorOutputStorageContract.Behavior.UNKNOWN,
+                    backend.outputStorageContract(OpType.ADD, java.util.List.of()).behavior());
+            // View behavior is independent of the allocator's uniqueness promise.
+            assertEquals(TensorOutputStorageContract.Behavior.ALIASES_INPUT,
+                    backend.outputStorageContract(OpType.TRANSPOSE, java.util.List.of()).behavior());
+        }
+    }
 
     @Test
     void releasesOutputBeforeCpuFallbackWhenNativeDispatchFails() {

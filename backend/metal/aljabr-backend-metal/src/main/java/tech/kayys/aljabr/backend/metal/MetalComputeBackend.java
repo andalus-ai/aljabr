@@ -8,6 +8,10 @@ import tech.kayys.aljabr.core.memory.CpuBuffer;
 import tech.kayys.aljabr.core.memory.HostAccessibleStorage;
 import tech.kayys.aljabr.core.memory.TensorStorage;
 import tech.kayys.aljabr.core.memory.TensorAllocator;
+import tech.kayys.aljabr.core.memory.TensorAllocationGuarantee;
+import tech.kayys.aljabr.core.backend.TensorOutputStorageContract;
+import tech.kayys.aljabr.core.tensor.lazy.GraphStructureKey;
+import tech.kayys.aljabr.core.tensor.lazy.OpType;
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
 import tech.kayys.aljabr.spi.provider.OperationSupport;
 import tech.kayys.aljabr.spi.provider.OperationSupportDescriptor;
@@ -63,6 +67,7 @@ public class MetalComputeBackend implements ComputeBackend {
     private final boolean isNative;
     private final boolean forceCpu;
     private final TensorAllocator hostStagingAllocator;
+    private final TensorAllocationGuarantee hostStagingAllocationGuarantee;
     private final MetalFallbackPolicy fallbackPolicy;
     private final MetalExecutionObserver executionObserver;
 
@@ -106,7 +111,20 @@ public class MetalComputeBackend implements ComputeBackend {
             MetalRuntimePolicy runtimePolicy,
             MetalFallbackPolicy fallbackPolicy,
             MetalExecutionObserver executionObserver) {
-        this.hostStagingAllocator = hostStagingAllocator != null ? hostStagingAllocator : CpuBuffer::new;
+        this.hostStagingAllocator = hostStagingAllocator != null
+                ? hostStagingAllocator
+                : new TensorAllocator() {
+                    @Override
+                    public TensorStorage allocate(long sizeBytes) {
+                        return new CpuBuffer(sizeBytes);
+                    }
+
+                    @Override
+                    public TensorAllocationGuarantee allocationGuarantee() {
+                        return TensorAllocationGuarantee.DISTINCT_LIVE_ALLOCATIONS;
+                    }
+                };
+        this.hostStagingAllocationGuarantee = this.hostStagingAllocator.allocationGuarantee();
         this.fallbackPolicy = Objects.requireNonNull(fallbackPolicy, "fallbackPolicy");
         this.executionObserver = Objects.requireNonNull(executionObserver, "executionObserver");
         Objects.requireNonNull(runtimePolicy, "runtimePolicy");
@@ -142,6 +160,28 @@ public class MetalComputeBackend implements ComputeBackend {
         this.cpuFallback = new CpuBackend();
         LOG.infof("Initialized MetalComputeBackend [Device: %s, Unified Memory: %s]",
                 metalBinding.deviceName(), metalBinding.isUnifiedMemory());
+    }
+
+    /**
+     * Reports storage behavior shared by native execution and CPU fallback.
+     *
+     * <p>Alias contracts are inherited from the CPU implementation because
+     * unsupported native paths delegate to it. A fresh-output contract is
+     * retained only when the Metal staging allocator explicitly guarantees
+     * disjoint concurrently-live allocations; native dispatch and fallback
+     * must both satisfy that guarantee before graph planning may rely on it.</p>
+     */
+    @Override
+    public TensorOutputStorageContract outputStorageContract(
+            OpType operation, List<GraphStructureKey.Argument> arguments) {
+        Objects.requireNonNull(operation, "operation");
+        TensorOutputStorageContract fallbackContract =
+                cpuFallback.outputStorageContract(operation, arguments);
+        if (fallbackContract.behavior() == TensorOutputStorageContract.Behavior.FRESH_OUTPUT
+                && hostStagingAllocationGuarantee != TensorAllocationGuarantee.DISTINCT_LIVE_ALLOCATIONS) {
+            return TensorOutputStorageContract.unknown();
+        }
+        return fallbackContract;
     }
 
     /**
