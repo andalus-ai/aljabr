@@ -85,9 +85,11 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
      */
     @Override
     public tech.kayys.aljabr.core.backend.TensorOutputStorageContract outputStorageContract(
-            tech.kayys.aljabr.core.tensor.lazy.OpType operation, Object[] arguments) {
+            tech.kayys.aljabr.core.tensor.lazy.OpType operation,
+            List<tech.kayys.aljabr.core.tensor.lazy.GraphStructureKey.Argument> arguments) {
         Objects.requireNonNull(operation, "operation");
-        Object[] args = arguments == null ? new Object[0] : arguments;
+        List<tech.kayys.aljabr.core.tensor.lazy.GraphStructureKey.Argument> args =
+                arguments == null ? List.of() : arguments;
         return switch (operation) {
             // These operations construct retained views over the input storage.
             case SLICE, TRANSPOSE ->
@@ -99,13 +101,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             case RESHAPE, FLATTEN ->
                     tech.kayys.aljabr.core.backend.TensorOutputStorageContract.mayAliasInput(0);
             // Inference dropout is a no-op and returns the input handle itself.
-            case DROPOUT -> args.length >= 2
-                    && args[0] instanceof Number probability
-                    && args[1] instanceof Boolean training
-                    ? (!training || probability.floatValue() == 0f
-                            ? tech.kayys.aljabr.core.backend.TensorOutputStorageContract.aliasesInput(0)
-                            : tech.kayys.aljabr.core.backend.TensorOutputStorageContract.freshOutput())
-                    : tech.kayys.aljabr.core.backend.TensorOutputStorageContract.unknown();
+            case DROPOUT -> tech.kayys.aljabr.core.backend.TensorOutputStorageContract.mayAliasInput(0);
             default -> tech.kayys.aljabr.core.backend.TensorOutputStorageContract.unknown();
         };
     }
