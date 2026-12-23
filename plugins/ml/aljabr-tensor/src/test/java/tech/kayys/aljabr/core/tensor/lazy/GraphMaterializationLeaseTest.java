@@ -83,6 +83,24 @@ class GraphMaterializationLeaseTest {
         assertEquals("root,intermediate", releaseOrder.toString());
     }
 
+    @Test
+    void acquiresAndClosesDeepGraphWithoutRecursiveTraversal() {
+        AtomicInteger leafReleases = new AtomicInteger();
+        GraphNode leaf = GraphNode.constant(tensor(leafReleases));
+        GraphNode root = leaf;
+        int depth = 20_000;
+        for (int i = 0; i < depth; i++) {
+            root = operation(OpType.RELU, List.of(root));
+        }
+
+        GraphMaterializationLease lease = GraphMaterializationLease.acquire(root);
+        assertEquals(1, root.materializationLeaseCount());
+        assertEquals(0, leaf.materializationLeaseCount());
+        lease.close();
+        assertEquals(0, root.materializationLeaseCount());
+        assertEquals(0, leafReleases.get());
+    }
+
     private static GraphNode operation(OpType op, List<GraphNode> inputs) {
         return new GraphNode(op, inputs, new Object[0], new Shape(2, 2), DType.F32);
     }
