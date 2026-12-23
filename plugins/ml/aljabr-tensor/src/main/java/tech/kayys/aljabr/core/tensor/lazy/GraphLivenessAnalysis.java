@@ -24,8 +24,9 @@ public final class GraphLivenessAnalysis {
     /**
      * Analyzes a graph key against the deterministic plan compiled from that key.
      *
-     * @throws IllegalArgumentException if either argument is null or the plan
-     *         does not match the graph's canonical dependency-first order
+     * @throws NullPointerException if either argument is null
+     * @throws IllegalArgumentException if the plan does not match the graph's
+     *         canonical dependency-first order
      */
     public static Result analyze(GraphStructureKey key, GraphExecutionPlan plan) {
         Objects.requireNonNull(key, "key");
@@ -84,7 +85,9 @@ public final class GraphLivenessAnalysis {
                 LiveInterval interval = intervalsByNodeId.get(nodeId);
                 if (interval.nodeId() != nodeId
                         || interval.endStep() >= executionStepCount
-                        || interval.graphOutput() != (nodeId == rootNodeId)) {
+                        || interval.graphOutput() != (nodeId == rootNodeId)
+                        || (nodeId == rootNodeId
+                                && interval.endStep() != executionStepCount - 1)) {
                     throw new IllegalArgumentException("Liveness intervals must be ordered by node ID");
                 }
             }
