@@ -41,9 +41,9 @@ class BatchNorm2dTest {
     void acceptsBackendSupportedBoundaryValues() {
         try (BatchNorm2d zeroMomentum = new BatchNorm2d(null, 4, 0f, 0f, false, false);
                 BatchNorm2d fullMomentum = new BatchNorm2d(null, 2, 1.0e-5f, 1f, false, false)) {
-            assertEquals(0f, zeroMomentum.eps());
-            assertEquals(0f, zeroMomentum.momentum());
-            assertEquals(1f, fullMomentum.momentum());
+            assertEquals(0f, zeroMomentum.eps(), 0f);
+            assertEquals(0f, zeroMomentum.momentum(), 0f);
+            assertEquals(1f, fullMomentum.momentum(), 0f);
         }
     }
 }
