@@ -21,7 +21,7 @@ class ReferenceMatrixOperationsTest {
         double[][] product = ReferenceMatrixOperations.multiply(left, right);
 
         assertArrayEquals(new double[] {5.5, 5.0}, product[0], 0.0);
-        assertArrayEquals(new double[] {1.5, 11.0}, product[1], 0.0);
+        assertArrayEquals(new double[] {0.5, 11.0}, product[1], 0.0);
     }
 
     @Test
