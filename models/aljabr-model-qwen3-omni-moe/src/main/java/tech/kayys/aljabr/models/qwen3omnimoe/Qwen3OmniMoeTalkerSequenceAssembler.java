@@ -105,10 +105,12 @@ public final class Qwen3OmniMoeTalkerSequenceAssembler {
 
             int[] assistantIds = new int[ASSISTANT_PREFIX_LENGTH];
             Arrays.fill(assistantIds, tokenIds.ttsPad());
-            Tensor assistantTokenIds = own(owned, TensorFactory.of(
-                    assistantIds, backend, ASSISTANT_PREFIX_LENGTH));
             Tensor inputEmbeds = own(owned, Tensor.cat(List.of(userEmbeds, assistantPrefix), 0));
-            Tensor inputIds = own(owned, Tensor.cat(List.of(userIds, assistantTokenIds), 0));
+            int[] userTokenIds = userIds.toIntArray();
+            int[] inputTokenIds = Arrays.copyOf(userTokenIds, userTokenIds.length + ASSISTANT_PREFIX_LENGTH);
+            System.arraycopy(assistantIds, 0, inputTokenIds, userTokenIds.length, ASSISTANT_PREFIX_LENGTH);
+            Tensor inputIds = own(owned, TensorFactory.of(
+                    inputTokenIds, backend, inputTokenIds.length));
             int[] mask = new int[userCount + ASSISTANT_PREFIX_LENGTH];
             Arrays.fill(mask, 1);
             Tensor attentionMask = own(owned, TensorFactory.of(mask, backend, mask.length));
