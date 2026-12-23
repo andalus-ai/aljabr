@@ -68,6 +68,39 @@ class GraphLivenessAnalysisTest {
     }
 
     @Test
+    void countsPeakLogicalValuesWithInclusiveEndpoints() {
+        GraphStructureKey chain = key(
+                node(0, List.of(1)),
+                node(1, List.of(2)),
+                node(2, List.of()));
+        GraphLivenessAnalysis.Result result =
+                GraphLivenessAnalysis.analyze(chain, GraphExecutionPlan.from(chain));
+
+        // A consumer's output overlaps its input at the consumer step.
+        assertEquals(2, result.peakLiveValueCount());
+    }
+
+    @Test
+    void countsSharedValuesOnlyOnceAtThePeak() {
+        GraphStructureKey diamond = key(
+                node(0, List.of(1, 2)),
+                node(1, List.of(3)),
+                node(2, List.of(3)),
+                node(3, List.of()));
+        GraphLivenessAnalysis.Result result =
+                GraphLivenessAnalysis.analyze(diamond, GraphExecutionPlan.from(diamond));
+
+        assertEquals(3, result.peakLiveValueCount());
+    }
+
+    @Test
+    void singleNodeGraphHasOneLiveValue() {
+        GraphStructureKey single = key(node(0, List.of()));
+        assertEquals(1, GraphLivenessAnalysis.analyze(single, GraphExecutionPlan.from(single))
+                .peakLiveValueCount());
+    }
+
+    @Test
     void resultAndIntervalsAreImmutable() {
         GraphStructureKey key = key(node(0, List.of()));
         GraphLivenessAnalysis.Result result =
