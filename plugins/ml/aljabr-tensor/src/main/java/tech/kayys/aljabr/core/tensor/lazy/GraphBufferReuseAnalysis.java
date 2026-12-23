@@ -9,10 +9,11 @@ import java.util.Objects;
  * physical buffer slot.
  *
  * <p>Non-overlapping lifetimes are necessary, but not sufficient, for reuse.
- * Both values must also be executor-managed and have a proven non-aliasing
- * storage contract. Current operation metadata does not prove that contract
- * for computed outputs, so this analysis deliberately reports those pairs as
- * blocked rather than authorizing reuse.</p>
+ * Both values must also be executor-managed and have operation contracts
+ * proving independently owned storage. At present, CONTIGUOUS provides that
+ * guarantee; RESHAPE is explicitly marked as potentially aliasing, and other
+ * computed operations remain unknown. Only proven-fresh outputs can pass
+ * this gate.</p>
  *
  * <p>This class is diagnostic only. It does not allocate, assign, or reuse
  * buffers and has no backend dependency.</p>
