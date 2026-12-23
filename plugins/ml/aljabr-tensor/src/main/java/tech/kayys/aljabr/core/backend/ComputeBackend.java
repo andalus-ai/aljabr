@@ -44,7 +44,7 @@ public interface ComputeBackend extends AutoCloseable {
      * for every valid execution covered by that contract.</p>
      */
     default TensorOutputStorageContract outputStorageContract(
-            tech.kayys.aljabr.core.tensor.lazy.OpType operation, Object[] arguments) {
+            tech.kayys.aljabr.core.tensor.lazy.OpType operation, java.util.List<tech.kayys.aljabr.core.tensor.lazy.GraphStructureKey.Argument> arguments) {
         java.util.Objects.requireNonNull(operation, "operation");
         return TensorOutputStorageContract.unknown();
     }
