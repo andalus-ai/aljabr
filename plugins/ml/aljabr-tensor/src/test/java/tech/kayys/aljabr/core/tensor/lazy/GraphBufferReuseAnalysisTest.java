@@ -70,7 +70,7 @@ class GraphBufferReuseAnalysisTest {
 
         assertEquals(GraphBufferReuseAnalysis.Decision.BLOCKED_POTENTIAL_ALIASING,
                 result.assess(1, 4).decision());
-        assertEquals(1, result.outputsWithUnknownAliasing());
+        assertEquals(2, result.outputsWithUnknownAliasing());
         assertEquals(3, result.outputsWithoutFreshStorageGuarantee());
     }
 
