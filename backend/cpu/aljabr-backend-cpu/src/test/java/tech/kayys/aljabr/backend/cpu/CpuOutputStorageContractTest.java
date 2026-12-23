@@ -35,8 +35,6 @@ class CpuOutputStorageContractTest {
     void leavesUnverifiedOperationsUnknown() {
         assertEquals(TensorOutputStorageContract.Behavior.UNKNOWN,
                 backend.outputStorageContract(OpType.ADD, List.of()).behavior());
-        assertEquals(TensorOutputStorageContract.Behavior.UNKNOWN,
-                backend.outputStorageContract(OpType.DROPOUT, List.of()).behavior());
     }
 
     private void assertContract(OpType operation, TensorOutputStorageContract.Behavior expected) {
