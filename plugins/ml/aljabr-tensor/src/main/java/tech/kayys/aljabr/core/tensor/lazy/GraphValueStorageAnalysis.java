@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+import tech.kayys.aljabr.core.backend.ComputeBackend;
+import tech.kayys.aljabr.core.backend.TensorOutputStorageContract;
+
 /**
  * Classifies graph values by the ownership responsibility visible to the
  * graph executor, without making backend-specific allocation assumptions.
@@ -11,8 +14,8 @@ import java.util.Objects;
  * <p>CONSTANT nodes are borrowed from their caller. Non-constant nodes produce
  * materializations managed by the graph lifecycle. A managed output is not
  * necessarily backed by unique storage: a backend may return a view or alias.
- * Such relationships remain UNKNOWN until an operation/backend contract
- * explicitly describes them.</p>
+ * Backend-aware analysis records only relationships explicitly guaranteed by
+ * the selected backend; all unreported behavior remains UNKNOWN.</p>
  *
  * <p>This analysis is descriptive only. It does not retain, release, allocate,
  * or reuse tensor storage.</p>
@@ -29,6 +32,15 @@ public final class GraphValueStorageAnalysis {
      * @throws IllegalArgumentException if the key cannot produce a valid plan
      */
     public static Result analyze(GraphStructureKey key) {
+        return analyze(key, null);
+    }
+
+    /**
+     * Classifies values using the selected backend's explicit output-storage
+     * contracts. Passing no backend retains the backend-independent UNKNOWN
+     * behavior.
+     */
+    public static Result analyze(GraphStructureKey key, ComputeBackend backend) {
         Objects.requireNonNull(key, "key");
         // Reuse the canonical graph validation (IDs, edges, reachability and cycles).
         GraphExecutionPlan.from(key);
@@ -37,10 +49,36 @@ public final class GraphValueStorageAnalysis {
         for (GraphStructureKey.Node node : key.nodes()) {
             if (node.operation() == OpType.CONSTANT) {
                 values.add(new ValueStorage(node.id(),
-                        StorageKind.BORROWED_INPUT, AliasKnowledge.NOT_APPLICABLE));
+                        StorageKind.BORROWED_INPUT, AliasKnowledge.NOT_APPLICABLE, -1));
             } else {
+                TensorOutputStorageContract contract = backend == null
+                        ? TensorOutputStorageContract.unknown()
+                        : Objects.requireNonNull(backend.outputStorageContract(
+                                node.operation(), node.arguments()),
+                                "backend output storage contract");
+                int aliasInputNodeId = -1;
+                AliasKnowledge knowledge = switch (contract.behavior()) {
+                    case FRESH_OUTPUT -> AliasKnowledge.UNIQUE_STORAGE;
+                    case ALIASES_INPUT -> {
+                        if (contract.inputIndex() >= node.inputIds().size()) {
+                            throw new IllegalArgumentException("Backend storage contract references missing input "
+                                    + contract.inputIndex() + " for node " + node.id());
+                        }
+                        aliasInputNodeId = node.inputIds().get(contract.inputIndex());
+                        yield AliasKnowledge.ALIASES_INPUT;
+                    }
+                    case MAY_ALIAS_INPUT -> {
+                        if (contract.inputIndex() >= node.inputIds().size()) {
+                            throw new IllegalArgumentException("Backend storage contract references missing input "
+                                    + contract.inputIndex() + " for node " + node.id());
+                        }
+                        aliasInputNodeId = node.inputIds().get(contract.inputIndex());
+                        yield AliasKnowledge.MAY_ALIAS_INPUT;
+                    }
+                    case UNKNOWN -> AliasKnowledge.UNKNOWN;
+                };
                 values.add(new ValueStorage(node.id(),
-                        StorageKind.EXECUTOR_MANAGED_OUTPUT, AliasKnowledge.UNKNOWN));
+                        StorageKind.EXECUTOR_MANAGED_OUTPUT, knowledge, aliasInputNodeId));
             }
         }
         return new Result(values);
@@ -54,10 +92,16 @@ public final class GraphValueStorageAnalysis {
         EXECUTOR_MANAGED_OUTPUT
     }
 
-    /** What this backend-independent analysis knows about backing-storage aliasing. */
+    /** What the analysis knows about backing-storage aliasing. */
     public enum AliasKnowledge {
         /** A borrowed input is not an output alias produced by this graph node. */
         NOT_APPLICABLE,
+        /** Backend guarantees storage independent from every graph input. */
+        UNIQUE_STORAGE,
+        /** Output is backed by the selected input's storage. */
+        ALIASES_INPUT,
+        /** Output may be backed by the selected input's storage. */
+        MAY_ALIAS_INPUT,
         /** Output may be fresh, a view, or an alias; no safe assumption is available. */
         UNKNOWN
     }
@@ -66,7 +110,8 @@ public final class GraphValueStorageAnalysis {
     public record ValueStorage(
             int nodeId,
             StorageKind storageKind,
-            AliasKnowledge aliasKnowledge) {
+            AliasKnowledge aliasKnowledge,
+            int aliasInputNodeId) {
         public ValueStorage {
             if (nodeId < 0) {
                 throw new IllegalArgumentException("nodeId must be non-negative");
@@ -77,6 +122,11 @@ public final class GraphValueStorageAnalysis {
                     != (aliasKnowledge == AliasKnowledge.NOT_APPLICABLE)) {
                 throw new IllegalArgumentException(
                         "Borrowed inputs and output alias knowledge must be classified consistently");
+            }
+            boolean referencesInput = aliasKnowledge == AliasKnowledge.ALIASES_INPUT
+                    || aliasKnowledge == AliasKnowledge.MAY_ALIAS_INPUT;
+            if (referencesInput ? aliasInputNodeId < 0 : aliasInputNodeId != -1) {
+                throw new IllegalArgumentException("Alias input ID must be present only for input alias contracts");
             }
         }
 
