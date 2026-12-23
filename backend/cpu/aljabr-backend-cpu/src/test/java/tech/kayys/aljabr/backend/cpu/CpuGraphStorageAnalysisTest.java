@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.backend.cpu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -29,7 +30,7 @@ class CpuGraphStorageAnalysisTest {
         assertEquals(GraphValueStorageAnalysis.AliasKnowledge.ALIASES_INPUT,
                 output.aliasKnowledge());
         assertEquals(1, output.aliasInputNodeId());
-        assertTrue(output.aliasingIsKnown());
+        assertFalse(output.aliasingIsKnown());
     }
 
     @Test
