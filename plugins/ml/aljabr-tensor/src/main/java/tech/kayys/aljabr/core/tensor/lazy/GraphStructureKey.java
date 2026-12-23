@@ -20,8 +20,9 @@ import tech.kayys.aljabr.core.tensor.DType;
  * graph instances and runtime values with the same structure.</p>
  *
  * <p>Unsupported argument types produce no key rather than falling back to
- * identity, mutable hash codes, or unstable string representations. This is a
- * structural identity primitive, not yet an execution-plan cache.</p>
+ * identity, mutable hash codes, or unstable string representations. The key is
+ * consumed by immutable execution-plan compilation and bounded in-memory plan
+ * caches; backend constraints and runtime tensor state remain separate.</p>
  */
 public record GraphStructureKey(List<Node> nodes, int rootId) {
 
