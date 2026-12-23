@@ -25,16 +25,10 @@ class CpuOutputStorageContractTest {
 
     @Test
     void keepsDropoutAliasingConservativeUntilItsArgumentContractIsTyped() {
-        TensorOutputStorageContract noOpInference =
-                backend.outputStorageContract(OpType.DROPOUT, List.of());
-        TensorOutputStorageContract noOpProbability =
-                backend.outputStorageContract(OpType.DROPOUT, List.of());
-        TensorOutputStorageContract active =
+        TensorOutputStorageContract contract =
                 backend.outputStorageContract(OpType.DROPOUT, List.of());
 
-        assertEquals(TensorOutputStorageContract.Behavior.MAY_ALIAS_INPUT, noOpInference.behavior());
-        assertEquals(TensorOutputStorageContract.Behavior.MAY_ALIAS_INPUT, noOpProbability.behavior());
-        assertEquals(TensorOutputStorageContract.Behavior.MAY_ALIAS_INPUT, active.behavior());
+        assertEquals(TensorOutputStorageContract.Behavior.MAY_ALIAS_INPUT, contract.behavior());
     }
 
     @Test
@@ -47,7 +41,7 @@ class CpuOutputStorageContractTest {
 
     private void assertContract(OpType operation, TensorOutputStorageContract.Behavior expected) {
         TensorOutputStorageContract contract =
-                backend.outputStorageContract(operation, new Object[0]);
+                backend.outputStorageContract(operation, List.of());
         assertEquals(expected, contract.behavior());
         assertEquals(0, contract.inputIndex());
     }
