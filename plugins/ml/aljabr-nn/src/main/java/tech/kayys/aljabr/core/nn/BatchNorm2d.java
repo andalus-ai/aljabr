@@ -24,6 +24,7 @@ public class BatchNorm2d extends NNModule {
     public BatchNorm2d(ComputeBackend backend, long numFeatures, float eps, float momentum,
             boolean affine, boolean trackRunningStats) {
         super(backend);
+        validateConfiguration(numFeatures, eps, momentum);
         this.numFeatures = numFeatures;
         this.eps = eps;
         this.momentum = momentum;
@@ -37,6 +38,18 @@ public class BatchNorm2d extends NNModule {
         if (trackRunningStats) {
             registerBuffer("running_mean", zeros(numFeatures));
             registerBuffer("running_var", ones(numFeatures));
+        }
+    }
+
+    private static void validateConfiguration(long numFeatures, float eps, float momentum) {
+        if (numFeatures <= 0) {
+            throw new IllegalArgumentException("BatchNorm2d numFeatures must be positive");
+        }
+        if (!Float.isFinite(eps) || eps < 0f) {
+            throw new IllegalArgumentException("BatchNorm2d epsilon must be finite and non-negative");
+        }
+        if (!Float.isFinite(momentum) || momentum < 0f || momentum > 1f) {
+            throw new IllegalArgumentException("BatchNorm2d momentum must be finite and in [0, 1]");
         }
     }
 
