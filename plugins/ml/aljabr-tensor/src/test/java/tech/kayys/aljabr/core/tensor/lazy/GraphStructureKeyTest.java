@@ -37,8 +37,8 @@ class GraphStructureKeyTest {
         GraphNode shared = new GraphNode(OpType.ADD, List.of(leaf, leaf),
                 new Object[0], new Shape(1), DType.F32);
 
-        GraphNode first = constant(1);
-        GraphNode second = constant(1);
+        GraphNode first = constant();
+        GraphNode second = constant();
         GraphNode duplicated = new GraphNode(OpType.ADD, List.of(first, second),
                 new Object[0], new Shape(1), DType.F32);
 
@@ -47,7 +47,7 @@ class GraphStructureKeyTest {
 
     @Test
     void treatsConstantLeavesAsShapeAndDtypeOnly() {
-        GraphNode first = constant(1);
+        GraphNode first = constant();
         GraphNode second = constant();
 
         assertEquals(GraphStructureKey.from(first), GraphStructureKey.from(second));
@@ -56,7 +56,7 @@ class GraphStructureKeyTest {
     @Test
     void snapshotsNestedArrayArgumentsIntoTheKey() {
         long[] dimensions = { 2, 3 };
-        GraphNode first = new GraphNode(OpType.RESHAPE, List.of(constant(1)),
+        GraphNode first = new GraphNode(OpType.RESHAPE, List.of(constant()),
                 new Object[] { dimensions }, new Shape(2, 3), DType.F32);
         GraphStructureKey key = GraphStructureKey.from(first).orElseThrow();
 
@@ -67,7 +67,7 @@ class GraphStructureKeyTest {
     @Test
     void declinesArgumentsWithoutStableValueSemantics() {
         Object mutable = new Object();
-        GraphNode node = new GraphNode(OpType.ADD_SCALAR, List.of(constant(1)),
+        GraphNode node = new GraphNode(OpType.ADD_SCALAR, List.of(constant()),
                 new Object[] { mutable }, new Shape(1), DType.F32);
 
         assertTrue(GraphStructureKey.from(node).isEmpty());
@@ -87,7 +87,7 @@ class GraphStructureKeyTest {
 
     @Test
     void handlesDeepGraphsIteratively() {
-        GraphNode node = constant(1);
+        GraphNode node = constant();
         for (int index = 0; index < 20_000; index++) {
             node = new GraphNode(OpType.ADD, List.of(node, node),
                     new Object[0], new Shape(1), DType.F32);
@@ -98,7 +98,7 @@ class GraphStructureKeyTest {
     }
 
     private static GraphNode graph(float scale) {
-        GraphNode input = constant(1);
+        GraphNode input = constant();
         return new GraphNode(OpType.ADD_SCALAR, List.of(input),
                 new Object[] { scale }, new Shape(1), DType.F32);
     }
