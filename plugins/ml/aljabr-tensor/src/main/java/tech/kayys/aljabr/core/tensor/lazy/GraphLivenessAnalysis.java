@@ -93,6 +93,31 @@ public final class GraphLivenessAnalysis {
             }
         }
 
+        /**
+         * Maximum number of simultaneously live logical node values at any
+         * execution step. Intervals are inclusive, so inputs and the value
+         * produced by their consumer can all be counted at the same step.
+         *
+         * <p>This is not a physical buffer count or memory estimate: borrowed
+         * inputs, aliases, views and backend allocation policies are not modeled.</p>
+         */
+        public int peakLiveValueCount() {
+            int[] changes = new int[executionStepCount];
+            for (LiveInterval interval : intervalsByNodeId) {
+                changes[interval.startStep()]++;
+                if (interval.endStep() < executionStepCount - 1) {
+                    changes[interval.endStep() + 1]--;
+                }
+            }
+            int live = 0;
+            int peak = 0;
+            for (int change : changes) {
+                live += change;
+                peak = Math.max(peak, live);
+            }
+            return peak;
+        }
+
         public LiveInterval intervalFor(int nodeId) {
             return intervalsByNodeId.get(nodeId);
         }
