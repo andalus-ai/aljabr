@@ -137,8 +137,7 @@ public final class GraphValueStorageAnalysis {
 
         /** True only when the analysis can prove this output has no alias relationship. */
         public boolean aliasingIsKnown() {
-            return aliasKnowledge == AliasKnowledge.UNIQUE_STORAGE
-                    || aliasKnowledge == AliasKnowledge.NOT_APPLICABLE;
+            return aliasKnowledge == AliasKnowledge.UNIQUE_STORAGE;
         }
     }
 
