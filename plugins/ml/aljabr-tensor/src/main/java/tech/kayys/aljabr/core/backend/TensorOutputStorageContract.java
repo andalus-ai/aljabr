@@ -4,15 +4,15 @@ package tech.kayys.aljabr.core.backend;
  * Describes the backing-storage relationship of one backend operation output.
  *
  * <p>This is a conservative execution contract, not an observation of a
- * particular tensor instance. {@link Behavior#FRESH_OUTPUT} guarantees that
- * the result does not share backing storage with any input. Alias behaviors
- * identify the input slot involved. {@link Behavior#UNKNOWN} makes no
- * allocation or aliasing promise.</p>
+ * particular tensor instance. {@link Behavior#FRESH_OUTPUT} guarantees a
+ * distinct backing allocation that does not alias any input or any other live
+ * output from this backend. Alias behaviors identify the input slot involved.
+ * {@link Behavior#UNKNOWN} makes no allocation or aliasing promise.</p>
  */
 public record TensorOutputStorageContract(Behavior behavior, int inputIndex) {
 
     public enum Behavior {
-        /** Result owns independent backing storage. */
+        /** Result owns a distinct backing allocation, independent of inputs and other live outputs. */
         FRESH_OUTPUT,
         /** Result is the same logical tensor/storage as the selected input. */
         ALIASES_INPUT,
