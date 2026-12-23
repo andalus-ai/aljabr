@@ -9,10 +9,10 @@ import java.util.Objects;
  * graph executor, without making backend-specific allocation assumptions.
  *
  * <p>CONSTANT nodes are borrowed from their caller. Non-constant nodes produce
- * materializations managed by the graph lifecycle. A managed output is not
- * necessarily backed by unique storage: a backend may return a view or alias.
- * Such relationships remain UNKNOWN until an operation/backend contract
- * explicitly describes them.</p>
+ * materializations managed by the graph lifecycle. Their backing-storage
+ * relationship is derived from the conservative operation contract: explicit
+ * fresh-materialization guarantees are recognized, view-capable operations
+ * are marked as potentially aliasing, and all other operations remain unknown.</p>
  *
  * <p>This analysis is descriptive only. It does not retain, release, allocate,
  * or reuse tensor storage.</p>
@@ -39,8 +39,8 @@ public final class GraphValueStorageAnalysis {
                 values.add(new ValueStorage(node.id(),
                         StorageKind.BORROWED_INPUT, AliasKnowledge.NOT_APPLICABLE));
             } else {
-                values.add(new ValueStorage(node.id(),
-                        StorageKind.EXECUTOR_MANAGED_OUTPUT, AliasKnowledge.UNKNOWN));
+                values.add(new ValueStorage(node.id(), StorageKind.EXECUTOR_MANAGED_OUTPUT,
+                        GraphOperationStorageContract.forOperation(node.operation()).aliasKnowledge()));
             }
         }
         return new Result(values);
@@ -54,11 +54,15 @@ public final class GraphValueStorageAnalysis {
         EXECUTOR_MANAGED_OUTPUT
     }
 
-    /** What this backend-independent analysis knows about backing-storage aliasing. */
+    /** What the operation contract establishes about output backing storage. */
     public enum AliasKnowledge {
         /** A borrowed input is not an output alias produced by this graph node. */
         NOT_APPLICABLE,
-        /** Output may be fresh, a view, or an alias; no safe assumption is available. */
+        /** The operation guarantees independently owned storage, disjoint from its inputs. */
+        FRESH_STORAGE,
+        /** The operation can return a view or otherwise share storage with an input. */
+        MAY_ALIAS_INPUT,
+        /** No safe storage relationship is guaranteed by the current contract. */
         UNKNOWN
     }
 
@@ -85,9 +89,15 @@ public final class GraphValueStorageAnalysis {
             return storageKind == StorageKind.EXECUTOR_MANAGED_OUTPUT;
         }
 
-        /** True only when the analysis can prove this output has no alias relationship. */
+        /** True only when the output is proven not to alias any input. */
         public boolean aliasingIsKnown() {
-            return aliasKnowledge != AliasKnowledge.UNKNOWN;
+            return aliasKnowledge == AliasKnowledge.FRESH_STORAGE
+                    || aliasKnowledge == AliasKnowledge.NOT_APPLICABLE;
+        }
+
+        /** True when this operation may share backing storage with an input. */
+        public boolean mayAliasInput() {
+            return aliasKnowledge == AliasKnowledge.MAY_ALIAS_INPUT;
         }
     }
 
@@ -120,10 +130,15 @@ public final class GraphValueStorageAnalysis {
             return valuesByNodeId.size() - borrowedInputCount();
         }
 
-        /** Whether any output still needs an explicit alias contract before buffer reuse. */
+        /** Whether any output's alias relationship is not proven fresh. */
         public boolean hasUnknownOutputAliasing() {
             return valuesByNodeId.stream()
-                    .anyMatch(value -> value.aliasKnowledge() == AliasKnowledge.UNKNOWN);
+                    .anyMatch(value -> value.executorManagesHandle() && !value.aliasingIsKnown());
+        }
+
+        /** Whether any output is explicitly allowed to share storage with an input. */
+        public boolean hasPotentialOutputAliasing() {
+            return valuesByNodeId.stream().anyMatch(ValueStorage::mayAliasInput);
         }
     }
 }
