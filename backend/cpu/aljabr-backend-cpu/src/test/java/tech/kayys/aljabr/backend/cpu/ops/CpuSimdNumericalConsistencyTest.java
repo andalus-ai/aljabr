@@ -36,19 +36,18 @@ class CpuSimdNumericalConsistencyTest {
             }
 
             try (Arena arena = Arena.ofConfined()) {
-                MemorySegment a = arena.allocate((long) length * Float.BYTES);
-                MemorySegment b = arena.allocate((long) length * Float.BYTES);
                 MemorySegment output = arena.allocate((long) length * Float.BYTES);
-                write(a, left);
-                write(b, right);
-
-                assertPointwise(length, left, right, output, (x, y, dst, n) -> CpuOps.add(x, y, dst, n),
+                assertPointwise(length, left, right, output,
+                        (x, y, dst, n) -> CpuOps.add(x, y, dst, n),
                         (x, y) -> x + y, "add");
-                assertPointwise(length, left, right, output, (x, y, dst, n) -> CpuOps.sub(x, y, dst, n),
+                assertPointwise(length, left, right, output,
+                        (x, y, dst, n) -> CpuOps.sub(x, y, dst, n),
                         (x, y) -> x - y, "subtract");
-                assertPointwise(length, left, right, output, (x, y, dst, n) -> CpuOps.mul(x, y, dst, n),
+                assertPointwise(length, left, right, output,
+                        (x, y, dst, n) -> CpuOps.mul(x, y, dst, n),
                         (x, y) -> x * y, "multiply");
-                assertPointwise(length, left, right, output, (x, y, dst, n) -> CpuOps.div(x, y, dst, n),
+                assertPointwise(length, left, right, output,
+                        (x, y, dst, n) -> CpuOps.div(x, y, dst, n),
                         (x, y) -> x / y, "divide");
             }
         }
@@ -97,8 +96,6 @@ class CpuSimdNumericalConsistencyTest {
             PointwiseKernel kernel,
             ScalarOperation oracle,
             String operation) {
-        // Re-create input segments for each call so the kernel is tested only
-        // against the exact arrays used by the scalar oracle.
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment a = arena.allocate((long) length * Float.BYTES);
             MemorySegment b = arena.allocate((long) length * Float.BYTES);
