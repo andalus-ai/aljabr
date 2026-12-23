@@ -8,6 +8,7 @@ dependencies {
     // public signatures without declaring an otherwise hidden dependency.
     api(project(":plugins:ml:aljabr-numerics"))
     testImplementation("org.junit.jupiter:junit-jupiter")
+    testImplementation(testFixtures(project(":plugins:ml:aljabr-numerics")))
 }
 
 val jmh by sourceSets.creating {
