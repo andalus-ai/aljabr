@@ -40,20 +40,20 @@ class GraphBufferReuseAnalysisTest {
 
     @Test
     void reportsUnknownAliasingForNonOverlappingManagedOutputs() {
-        // Dependency-first order: 3, 1, 4, 2, 0. The two constants' lifetimes
-        // are disjoint; this graph also demonstrates why managed-output
-        // lifetime analysis must not infer anything about physical storage.
+        // Dependency-first order: 3, 1, 2, 5, 4, 0. The managed
+        // intermediate values 1 and 4 have disjoint inclusive lifetimes.
         GraphStructureKey key = key(
-                node(0, OpType.ADD, List.of(1, 2)),
+                node(0, OpType.ADD, List.of(2, 4)),
                 node(1, OpType.RELU, List.of(3)),
-                node(2, OpType.SIGMOID, List.of(4)),
+                node(2, OpType.SILU, List.of(1)),
                 node(3, OpType.CONSTANT, List.of()),
-                node(4, OpType.CONSTANT, List.of()));
+                node(4, OpType.SIGMOID, List.of(5)),
+                node(5, OpType.CONSTANT, List.of()));
         GraphBufferReuseAnalysis.Result result = analyze(key);
 
         assertEquals(GraphBufferReuseAnalysis.Decision.BLOCKED_UNKNOWN_ALIASING,
-                result.assess(1, 2).decision());
-        assertEquals(2, result.outputsWithUnknownAliasing());
+                result.assess(1, 4).decision());
+        assertEquals(4, result.outputsWithUnknownAliasing());
     }
 
     @Test
