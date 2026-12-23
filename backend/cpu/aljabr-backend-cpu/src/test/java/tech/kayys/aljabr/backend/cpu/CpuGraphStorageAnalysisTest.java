@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.backend.cpu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -29,7 +30,7 @@ class CpuGraphStorageAnalysisTest {
         assertEquals(GraphValueStorageAnalysis.AliasKnowledge.ALIASES_INPUT,
                 output.aliasKnowledge());
         assertEquals(1, output.aliasInputNodeId());
-        assertTrue(output.aliasingIsKnown());
+        assertFalse(output.aliasingIsKnown());
     }
 
     @Test
@@ -64,6 +65,28 @@ class CpuGraphStorageAnalysisTest {
         assertEquals(GraphValueStorageAnalysis.AliasKnowledge.UNKNOWN,
                 output.aliasKnowledge());
         assertEquals(-1, output.aliasInputNodeId());
+    }
+
+    @Test
+    void distinguishesPossibleAliasesFromGuaranteedUniqueStorage() {
+        GraphStructureKey reshapeKey = new GraphStructureKey(List.of(
+                node(0, OpType.RESHAPE, List.of(1)),
+                node(1, OpType.CONSTANT, List.of())), 0);
+        GraphValueStorageAnalysis.ValueStorage possibleAlias =
+                GraphValueStorageAnalysis.analyze(reshapeKey, new CpuBackend()).valueFor(0);
+        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.MAY_ALIAS_INPUT,
+                possibleAlias.aliasKnowledge());
+        assertFalse(possibleAlias.aliasingIsKnown());
+
+        GraphStructureKey addKey = new GraphStructureKey(List.of(
+                node(0, OpType.ADD, List.of(1, 2)),
+                node(1, OpType.CONSTANT, List.of()),
+                node(2, OpType.CONSTANT, List.of())), 0);
+        GraphValueStorageAnalysis.ValueStorage unique =
+                GraphValueStorageAnalysis.analyze(addKey, new CpuBackend()).valueFor(0);
+        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE,
+                unique.aliasKnowledge());
+        assertTrue(unique.aliasingIsKnown());
     }
 
     private static GraphStructureKey.Node node(
