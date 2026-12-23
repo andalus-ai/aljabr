@@ -14,8 +14,8 @@ import tech.kayys.aljabr.core.backend.TensorOutputStorageContract;
  * <p>CONSTANT nodes are borrowed from their caller. Non-constant nodes produce
  * materializations managed by the graph lifecycle. A managed output is not
  * necessarily backed by unique storage: a backend may return a view or alias.
- * Such relationships remain UNKNOWN until an operation/backend contract
- * explicitly describes them.</p>
+ * Backend-aware analysis records only relationships explicitly guaranteed by
+ * the selected backend; all unreported behavior remains UNKNOWN.</p>
  *
  * <p>This analysis is descriptive only. It does not retain, release, allocate,
  * or reuse tensor storage.</p>
@@ -92,7 +92,7 @@ public final class GraphValueStorageAnalysis {
         EXECUTOR_MANAGED_OUTPUT
     }
 
-    /** What this backend-independent analysis knows about backing-storage aliasing. */
+    /** What the analysis knows about backing-storage aliasing. */
     public enum AliasKnowledge {
         /** A borrowed input is not an output alias produced by this graph node. */
         NOT_APPLICABLE,
