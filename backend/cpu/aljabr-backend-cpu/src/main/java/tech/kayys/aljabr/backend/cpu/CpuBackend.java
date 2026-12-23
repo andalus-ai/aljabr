@@ -123,15 +123,28 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             // These operations construct retained views over the input storage.
             case SLICE, TRANSPOSE ->
                     tech.kayys.aljabr.core.backend.TensorOutputStorageContract.aliasesInput(0);
-            case UNSQUEEZE, SQUEEZE ->
+            case UNSQUEEZE, SQUEEZE, RESHAPE, FLATTEN, CAST, TO, DROPOUT ->
                     tech.kayys.aljabr.core.backend.TensorOutputStorageContract.mayAliasInput(0);
-            // These may materialize when the source layout cannot be represented
-            // by the requested output layout, otherwise they return a view.
-            case RESHAPE, FLATTEN ->
-                    tech.kayys.aljabr.core.backend.TensorOutputStorageContract.mayAliasInput(0);
-            // Until graph arguments map unambiguously to the runtime dropout
-            // signature, conservatively allow for an input alias.
-            case DROPOUT -> tech.kayys.aljabr.core.backend.TensorOutputStorageContract.mayAliasInput(0);
+
+            // These CPU implementations always request a new output allocation.
+            // The allocator guarantee is also required: allocating through a pool
+            // or custom allocator is not enough unless concurrent uniqueness is
+            // explicitly part of that allocator's contract.
+            case ADD, SUB, MUL, DIV, ADD_SCALAR, MUL_SCALAR, DIV_SCALAR,
+                    BLEND, WHERE, MATMUL,
+                    RELU, SIGMOID, TANH, GELU, SILU, LOG, EXP, SIN, COS,
+                    POW, SIGN, ABS, SQRT, ZEROS_LIKE,
+                    SUM, MEAN, MAX, SOFTMAX, LOG_SOFTMAX,
+                    LAYER_NORM, RMS_NORM, BATCH_NORM,
+                    INDEX_SELECT, INDEX_ADD,
+                    CONV2D, MAX_POOL_2D, ADAPTIVE_AVG_POOL_2D,
+                    UPSAMPLE_NEAREST_2D, EMBEDDING,
+                    CROSS_ENTROPY, BINARY_CROSS_ENTROPY ->
+                    outputAllocationGuarantee == TensorAllocationGuarantee.DISTINCT_LIVE_ALLOCATIONS
+                            ? tech.kayys.aljabr.core.backend.TensorOutputStorageContract.freshOutput()
+                            : tech.kayys.aljabr.core.backend.TensorOutputStorageContract.unknown();
+
+            // Unreviewed operations deliberately remain conservative.
             default -> tech.kayys.aljabr.core.backend.TensorOutputStorageContract.unknown();
         };
     }
