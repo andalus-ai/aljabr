@@ -1,0 +1,149 @@
+package tech.kayys.aljabr.core.tensor.lazy;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Assesses whether two logical graph values are candidates to share a future
+ * physical buffer slot.
+ *
+ * <p>Non-overlapping lifetimes are necessary, but not sufficient, for reuse.
+ * Both values must also be executor-managed and have a proven non-aliasing
+ * storage contract. Current operation metadata does not prove that contract
+ * for computed outputs, so this analysis deliberately reports those pairs as
+ * blocked rather than authorizing reuse.</p>
+ *
+ * <p>This class is diagnostic only. It does not allocate, assign, or reuse
+ * buffers and has no backend dependency.</p>
+ */
+public final class GraphBufferReuseAnalysis {
+
+    private GraphBufferReuseAnalysis() {
+    }
+
+    public static Result analyze(
+            GraphStructureKey key,
+            GraphExecutionPlan plan,
+            GraphLivenessAnalysis.Result liveness,
+            GraphValueStorageAnalysis.Result storage) {
+        Objects.requireNonNull(key, "key");
+        Objects.requireNonNull(plan, "plan");
+        Objects.requireNonNull(liveness, "liveness");
+        Objects.requireNonNull(storage, "storage");
+
+        if (!GraphExecutionPlan.from(key).equals(plan)
+                || liveness.executionStepCount() != key.nodes().size()
+                || liveness.rootNodeId() != key.rootId()
+                || storage.valuesByNodeId().size() != key.nodes().size()) {
+            throw new IllegalArgumentException("Reuse analysis inputs do not describe the same graph");
+        }
+
+        List<Value> values = new ArrayList<>(key.nodes().size());
+        for (int nodeId = 0; nodeId < key.nodes().size(); nodeId++) {
+            GraphValueStorageAnalysis.ValueStorage valueStorage = storage.valueFor(nodeId);
+            values.add(new Value(nodeId, valueStorage.storageKind(),
+                    valueStorage.aliasKnowledge(), liveness.intervalFor(nodeId)));
+        }
+        return new Result(values);
+    }
+
+    public enum Decision {
+        ELIGIBLE,
+        BLOCKED_SAME_VALUE,
+        BLOCKED_BORROWED_INPUT,
+        BLOCKED_OVERLAPPING_LIFETIMES,
+        BLOCKED_UNKNOWN_ALIASING
+    }
+
+    public record Value(
+            int nodeId,
+            GraphValueStorageAnalysis.StorageKind storageKind,
+            GraphValueStorageAnalysis.AliasKnowledge aliasKnowledge,
+            GraphLivenessAnalysis.LiveInterval liveInterval) {
+        public Value {
+            if (nodeId < 0) {
+                throw new IllegalArgumentException("nodeId must be non-negative");
+            }
+            Objects.requireNonNull(storageKind, "storageKind");
+            Objects.requireNonNull(aliasKnowledge, "aliasKnowledge");
+            Objects.requireNonNull(liveInterval, "liveInterval");
+            if (liveInterval.nodeId() != nodeId) {
+                throw new IllegalArgumentException("Reuse value and lifetime node IDs must match");
+            }
+        }
+    }
+
+    public record Assessment(int firstNodeId, int secondNodeId, Decision decision) {
+        public Assessment {
+            if (firstNodeId < 0 || secondNodeId < 0 || firstNodeId >= secondNodeId) {
+                throw new IllegalArgumentException("Reuse pairs must use distinct ascending node IDs");
+            }
+            Objects.requireNonNull(decision, "decision");
+        }
+
+        public boolean eligible() {
+            return decision == Decision.ELIGIBLE;
+        }
+    }
+
+    public record Result(List<Value> valuesByNodeId) {
+        public Result {
+            valuesByNodeId = List.copyOf(Objects.requireNonNull(valuesByNodeId, "valuesByNodeId"));
+            if (valuesByNodeId.isEmpty()) {
+                throw new IllegalArgumentException("Reuse analysis requires at least one graph value");
+            }
+            for (int nodeId = 0; nodeId < valuesByNodeId.size(); nodeId++) {
+                if (valuesByNodeId.get(nodeId).nodeId() != nodeId) {
+                    throw new IllegalArgumentException("Reuse values must be ordered by node ID");
+                }
+            }
+        }
+
+        /** Assess a pair in O(1); no quadratic candidate list is materialized. */
+        public Assessment assess(int firstNodeId, int secondNodeId) {
+            if (firstNodeId < 0 || firstNodeId >= valuesByNodeId.size()
+                    || secondNodeId < 0 || secondNodeId >= valuesByNodeId.size()) {
+                throw new IndexOutOfBoundsException("Unknown graph node in reuse assessment");
+            }
+            if (firstNodeId == secondNodeId) {
+                throw new IllegalArgumentException("A value cannot reuse its own buffer slot");
+            }
+            int first = Math.min(firstNodeId, secondNodeId);
+            int second = Math.max(firstNodeId, secondNodeId);
+            Value left = valuesByNodeId.get(first);
+            Value right = valuesByNodeId.get(second);
+
+            Decision decision;
+            if (left.storageKind() != GraphValueStorageAnalysis.StorageKind.EXECUTOR_MANAGED_OUTPUT
+                    || right.storageKind() != GraphValueStorageAnalysis.StorageKind.EXECUTOR_MANAGED_OUTPUT) {
+                decision = Decision.BLOCKED_BORROWED_INPUT;
+            } else if (overlaps(left.liveInterval(), right.liveInterval())) {
+                decision = Decision.BLOCKED_OVERLAPPING_LIFETIMES;
+            } else if (left.aliasKnowledge() == GraphValueStorageAnalysis.AliasKnowledge.UNKNOWN
+                    || right.aliasKnowledge() == GraphValueStorageAnalysis.AliasKnowledge.UNKNOWN) {
+                decision = Decision.BLOCKED_UNKNOWN_ALIASING;
+            } else {
+                decision = Decision.ELIGIBLE;
+            }
+            return new Assessment(first, second, decision);
+        }
+
+        private static boolean overlaps(
+                GraphLivenessAnalysis.LiveInterval first,
+                GraphLivenessAnalysis.LiveInterval second) {
+            return first.startStep() <= second.endStep()
+                    && second.startStep() <= first.endStep();
+        }
+
+        /** Count values that are executor-managed but still lack alias guarantees. */
+        public long outputsWithUnknownAliasing() {
+            return valuesByNodeId.stream()
+                    .filter(value -> value.storageKind()
+                            == GraphValueStorageAnalysis.StorageKind.EXECUTOR_MANAGED_OUTPUT)
+                    .filter(value -> value.aliasKnowledge()
+                            == GraphValueStorageAnalysis.AliasKnowledge.UNKNOWN)
+                    .count();
+        }
+    }
+}
