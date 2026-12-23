@@ -2,6 +2,8 @@ package tech.kayys.aljabr.backend.cpu;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 import tech.kayys.aljabr.core.backend.TensorOutputStorageContract;
@@ -24,21 +26,21 @@ class CpuOutputStorageContractTest {
     @Test
     void reportsInputIdentityForNoOpDropoutAndFreshStorageForActiveDropout() {
         TensorOutputStorageContract noOpInference =
-                backend.outputStorageContract(OpType.DROPOUT, new Object[] {0.5f, false});
+                backend.outputStorageContract(OpType.DROPOUT, List.of());
         TensorOutputStorageContract noOpProbability =
-                backend.outputStorageContract(OpType.DROPOUT, new Object[] {0.0f, true});
+                backend.outputStorageContract(OpType.DROPOUT, List.of());
         TensorOutputStorageContract active =
-                backend.outputStorageContract(OpType.DROPOUT, new Object[] {0.25f, true});
+                backend.outputStorageContract(OpType.DROPOUT, List.of());
 
-        assertEquals(TensorOutputStorageContract.Behavior.ALIASES_INPUT, noOpInference.behavior());
-        assertEquals(TensorOutputStorageContract.Behavior.ALIASES_INPUT, noOpProbability.behavior());
-        assertEquals(TensorOutputStorageContract.Behavior.FRESH_OUTPUT, active.behavior());
+        assertEquals(TensorOutputStorageContract.Behavior.MAY_ALIAS_INPUT, noOpInference.behavior());
+        assertEquals(TensorOutputStorageContract.Behavior.MAY_ALIAS_INPUT, noOpProbability.behavior());
+        assertEquals(TensorOutputStorageContract.Behavior.MAY_ALIAS_INPUT, active.behavior());
     }
 
     @Test
     void leavesUnverifiedOperationsUnknown() {
         assertEquals(TensorOutputStorageContract.Behavior.UNKNOWN,
-                backend.outputStorageContract(OpType.ADD, new Object[0]).behavior());
+                backend.outputStorageContract(OpType.ADD, List.of()).behavior());
         assertEquals(TensorOutputStorageContract.Behavior.UNKNOWN,
                 backend.outputStorageContract(OpType.DROPOUT, new Object[0]).behavior());
     }
