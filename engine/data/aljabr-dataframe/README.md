@@ -300,3 +300,39 @@ Capture allocation data with:
 
 The benchmark provides a repeatable measurement point; it does not assert a
 performance threshold or imply a measured speedup.
+
+
+## Join planning and materialization benchmarks
+
+The JMH suite separates three costs: row-selection planning, typed column
+materialization from precomputed selections, and the end-to-end public LEFT
+join. The planning comparison keeps key lookup and iteration semantics the
+same while comparing boxed `List<Integer>` row indexes with primitive buffers.
+Trial setup constructs the input frames and materialization selections outside
+the timed methods. The matrix varies input size (10k/50k rows) and duplicate
+factor (1/4), which controls output cardinality. Results are consumed through
+JMH's Blackhole; no speedup is assumed in advance.
+
+```bash
+./gradlew :engine:data:aljabr-dataframe:jmh -Pjmh.include=JoinBenchmark
+```
+
+Capture allocation data:
+
+```bash
+./gradlew :engine:data:aljabr-dataframe:jmh \\
+  -Pjmh.include=JoinBenchmark -Pjmh.prof=gc
+```
+
+For a focused run:
+
+```bash
+./gradlew :engine:data:aljabr-dataframe:jmh \\
+  -Pjmh.include=JoinBenchmark \\
+  -Pjmh.params=rowCount=50000,duplicateFactor=4
+```
+
+The planning methods are benchmark-only algorithm baselines, not alternate
+runtime implementations. The materialization method excludes join planning,
+and the end-to-end method includes both. Compare all three before attributing
+an end-to-end change to one stage.
