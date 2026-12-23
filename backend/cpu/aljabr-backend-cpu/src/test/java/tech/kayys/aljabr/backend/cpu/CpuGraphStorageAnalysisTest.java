@@ -67,6 +67,28 @@ class CpuGraphStorageAnalysisTest {
         assertEquals(-1, output.aliasInputNodeId());
     }
 
+    @Test
+    void distinguishesPossibleAliasesFromGuaranteedUniqueStorage() {
+        GraphStructureKey reshapeKey = new GraphStructureKey(List.of(
+                node(0, OpType.RESHAPE, List.of(1)),
+                node(1, OpType.CONSTANT, List.of())), 0);
+        GraphValueStorageAnalysis.ValueStorage possibleAlias =
+                GraphValueStorageAnalysis.analyze(reshapeKey, new CpuBackend()).valueFor(0);
+        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.MAY_ALIAS_INPUT,
+                possibleAlias.aliasKnowledge());
+        assertFalse(possibleAlias.aliasingIsKnown());
+
+        GraphStructureKey addKey = new GraphStructureKey(List.of(
+                node(0, OpType.ADD, List.of(1, 2)),
+                node(1, OpType.CONSTANT, List.of()),
+                node(2, OpType.CONSTANT, List.of())), 0);
+        GraphValueStorageAnalysis.ValueStorage unique =
+                GraphValueStorageAnalysis.analyze(addKey, new CpuBackend()).valueFor(0);
+        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE,
+                unique.aliasKnowledge());
+        assertTrue(unique.aliasingIsKnown());
+    }
+
     private static GraphStructureKey.Node node(
             int id, OpType operation, List<Integer> inputs) {
         return new GraphStructureKey.Node(id, operation, List.of(1L), DType.F32,
