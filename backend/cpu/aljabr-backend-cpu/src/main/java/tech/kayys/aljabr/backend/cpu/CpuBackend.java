@@ -132,7 +132,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
             // explicitly part of that allocator's contract.
             case ADD, SUB, MUL, DIV, ADD_SCALAR, MUL_SCALAR, DIV_SCALAR,
                     BLEND, WHERE, MATMUL,
-                    RELU, SIGMOID, TANH, GELU, SILU, LOG, EXP, SIN, COS,
+                    RELU, SIGMOID, TANH, GELU, SILU, LOG, EXP,
                     POW, SIGN, ABS, SQRT, ZEROS_LIKE,
                     SUM, MEAN, MAX, SOFTMAX, LOG_SOFTMAX,
                     LAYER_NORM, RMS_NORM, BATCH_NORM,
