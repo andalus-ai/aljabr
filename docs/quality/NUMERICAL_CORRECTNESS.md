@@ -125,3 +125,24 @@ Backend test reports should identify the operation, dtype, provider, tolerance,
 and whether the check used an independent reference, invariant, or parity
 comparison. Do not describe a provider as validated for an operation that was
 not exercised.
+
+
+## CI quality gates
+
+The `.github/workflows/numerical-validation.yml` workflow provides a focused
+correctness gate for pull requests and pushes affecting the numerical
+foundation, tensor, linear algebra, CPU backend, or this policy:
+
+- Pull-request gate: numerics, linear algebra, tensor, and CPU backend test
+  tasks on JDK 25.
+- Scheduled/manual soak: reruns those same suites three times with Gradle
+  `--rerun-tasks` and retains JUnit/HTML diagnostics as workflow artifacts.
+- Hardware-specific Metal validation remains in `metal-ci.yml`; this CPU
+  workflow does not count provider fallbacks as native accelerator passes.
+
+The autograd finite-difference validation test is present, but the autograd
+module is excluded from the default Gradle project graph because its current
+integration dependencies are not yet available in-tree or published. It must
+not be reported as part of this default CI gate until that module can be built
+reliably. When that dependency boundary is resolved, add its test task to the
+focused gate explicitly.
