@@ -1,7 +1,7 @@
 package tech.kayys.aljabr.core.tensor.lazy;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -63,9 +63,9 @@ class GraphMemoryEstimateTest {
         GraphValueStorageAnalysis.Result storage = GraphValueStorageAnalysis.analyze(key);
         GraphStructureKey other = key(node(0, OpType.CONSTANT, List.of(), 2L, DType.F32));
 
-        assertFalse(GraphMemoryEstimate.analyze(other, plan, liveness, storage)
-                .valueFor(0).logicalBytes().isEmpty());
-        // A same-sized graph is structurally indistinguishable by design; shape is part of its key.
+        assertThrows(IllegalArgumentException.class,
+                () -> GraphMemoryEstimate.analyze(other, plan, liveness, storage));
+        // The shape is part of the key, so its plan and analyses must be rebuilt.
         assertEquals(8L, GraphMemoryEstimate.analyze(other, GraphExecutionPlan.from(other),
                 GraphLivenessAnalysis.analyze(other, GraphExecutionPlan.from(other)),
                 GraphValueStorageAnalysis.analyze(other)).valueFor(0).logicalBytes().orElseThrow());
