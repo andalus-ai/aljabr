@@ -33,6 +33,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     private final OffHeapBufferPool pool;
     private final PoolOwnership poolOwnership;
     private final TensorAllocator outputAllocator;
+    private final TensorAllocationGuarantee outputAllocationGuarantee;
     private final AtomicBoolean closed = new AtomicBoolean();
     private final CpuAttentionExecution attentionExecution;
     private final CpuSpatialExecution spatialExecution;
@@ -70,13 +71,43 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         if (pool == null && poolOwnership == PoolOwnership.OWNED) {
             throw new IllegalArgumentException("An owned pool must not be null");
         }
-        this.outputAllocator = outputAllocator != null ? outputAllocator : this::allocate;
+        if (outputAllocator != null) {
+            this.outputAllocator = outputAllocator;
+            this.outputAllocationGuarantee = outputAllocator.allocationGuarantee();
+        } else {
+            // Without a pool, allocate() creates a new CpuBuffer for every
+            // request. A pool may recycle released buffers, but its concurrent
+            // uniqueness guarantee has not yet been made part of its contract.
+            this.outputAllocator = new TensorAllocator() {
+                @Override
+                public TensorStorage allocate(long sizeBytes) {
+                    return CpuBackend.this.allocate(sizeBytes);
+                }
+
+                @Override
+                public TensorAllocationGuarantee allocationGuarantee() {
+                    return pool == null
+                            ? TensorAllocationGuarantee.DISTINCT_LIVE_ALLOCATIONS
+                            : TensorAllocationGuarantee.UNKNOWN;
+                }
+            };
+            this.outputAllocationGuarantee = this.outputAllocator.allocationGuarantee();
+        }
         this.attentionExecution = new CpuAttentionExecution(this, this::allocateOutput, this::out);
         this.spatialExecution = new CpuSpatialExecution(this::allocateOutput, this::out);
         this.reductionExecution = new CpuReductionExecution(this::allocateOutput, this::out);
         this.normalizationExecution = new CpuNormalizationExecution(this::allocateOutput, this::out);
         this.indexSelectExecution = new CpuIndexSelectExecution(this);
         this.indexAddExecution = new CpuIndexAddExecution(this);
+    }
+
+    /**
+     * Returns the configured allocator's guarantee for concurrently live
+     * output allocations. This does not imply that every operation allocates:
+     * view-producing and identity operations still have their own contracts.
+     */
+    public TensorAllocationGuarantee outputAllocationGuarantee() {
+        return outputAllocationGuarantee;
     }
 
     /**
