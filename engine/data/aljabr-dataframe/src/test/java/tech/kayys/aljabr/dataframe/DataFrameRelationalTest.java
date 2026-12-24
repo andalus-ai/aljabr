@@ -161,9 +161,9 @@ class DataFrameRelationalTest {
     @Test
     void joinPreservesDuplicateMatchOrderAcrossPrimitiveBufferGrowth() {
         int rows = 257;
-        Long[] leftIds = new Long[rows];
-        Long[] rightIds = new Long[rows];
-        Long[] leftValues = new Long[rows];
+        long[] leftIds = new long[rows];
+        long[] rightIds = new long[rows];
+        long[] leftValues = new long[rows];
         for (int i = 0; i < rows; i++) {
             leftIds[i] = 7L;
             rightIds[i] = 7L;
