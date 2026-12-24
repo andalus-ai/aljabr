@@ -19,13 +19,27 @@ The following classifications are implemented by `CpuBackend.outputStorageContra
 | `RESHAPE` | `MAY_ALIAS_INPUT(0)` | Can preserve existing storage/layout, but may materialize through `contiguous` when source layout cannot represent the requested shape. |
 | `FLATTEN` | `MAY_ALIAS_INPUT(0)` | Returns a shape view for view-compatible strides; otherwise delegates to reshape and may materialize. |
 | `DROPOUT` | `MAY_ALIAS_INPUT(0)` | Inference or zero-probability dropout returns the input handle. Active dropout allocates a result. Graph arguments are not yet mapped sufficiently to narrow this condition. |
-| All other operations | `UNKNOWN` | No operation-level guarantee is asserted yet, even where current code appears to allocate a result. |
+| `CAST`, `TO` | `MAY_ALIAS_INPUT(0)` | Identity paths are possible; do not infer a fresh allocation from the operation name. |
+| Arithmetic, activations, reductions, normalization, spatial, indexing and loss operations listed in the CPU switch | `FRESH_OUTPUT` only with `DISTINCT_LIVE_ALLOCATIONS`; otherwise `UNKNOWN` | Classification is conditional on the configured allocator and the operation's implementation. See the switch for the exact set; this is not a blanket guarantee for the operation family. |
+| All other operations (including `ATTENTION`, `ROPE`, `CONTIGUOUS`) | `UNKNOWN` | No operation-level guarantee is asserted. |
 
-### Why arithmetic and native-looking operations remain UNKNOWN
+### Allocator-dependent guarantees
 
-A source path that calls an output allocator is not, by itself, a sufficient `FRESH_OUTPUT` guarantee. CPU permits an injected `TensorAllocator`, and the graph contract currently has no allocator lease/uniqueness contract proving that two simultaneously live results cannot receive overlapping backing storage. The analysis must not infer allocator behavior from the default allocator or operation name.
+The default unpooled CPU backend declares `DISTINCT_LIVE_ALLOCATIONS`. A pooled backend or injected allocator is conservative unless its allocator explicitly guarantees distinct live allocations. The backend checks the guarantee before reporting `FRESH_OUTPUT` for operations listed in its switch. This is an allocator contract, not proof that every kernel path uses that allocator.
 
-Promoting an operation to `FRESH_OUTPUT` requires evidence for every supported dtype/layout/path and a backend allocation contract guaranteeing storage independent of inputs and every other live backend output.
+When adding or changing a kernel, audit all successful paths (including zero-size, identity, dtype and layout branches) and ensure the result is allocated through the guaranteed allocator. If any path can alias or bypass it, downgrade the contract until that path is covered. Graph `OpType` and direct backend methods are not identical: `SIN` and `COS` are not graph enum constants.
+
+### CPU / Metal contract matrix
+
+| Operation category | CPU | Metal |
+|---|---|---|
+| Slice, transpose | `ALIASES_INPUT(0)` | `UNKNOWN` (CPU fallback) |
+| Reshape, flatten, squeeze, unsqueeze | `MAY_ALIAS_INPUT(0)` | `UNKNOWN` (CPU fallback) |
+| Cast, device transfer, dropout | `MAY_ALIAS_INPUT(0)` | `UNKNOWN` |
+| Explicitly listed CPU allocating kernels | Conditional `FRESH_OUTPUT` | `UNKNOWN` (native or fallback) |
+| Attention, RoPE, contiguous and unreviewed operations | `UNKNOWN` | `UNKNOWN` |
+
+This matrix summarizes declared contracts, not native kernel coverage. Metal's fallback may preserve storage relationships, but the public Metal backend does not yet declare those relationships. The CPU switch remains the authoritative list for its conditional fresh-output cases.
 
 ## Metal backend
 
