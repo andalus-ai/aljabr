@@ -93,7 +93,7 @@ public final class GraphValueStorageAnalysis {
             case MAY_ALIAS_INPUT -> node.inputIds().isEmpty()
                     ? TensorOutputStorageContract.unknown()
                     : TensorOutputStorageContract.mayAliasInput(0);
-            case NOT_APPLICABLE, UNIQUE_STORAGE, ALIASES_INPUT, UNKNOWN ->
+            case NOT_APPLICABLE, ALIASES_INPUT, UNKNOWN ->
                     TensorOutputStorageContract.unknown();
         };
     }
