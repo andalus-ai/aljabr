@@ -9,10 +9,11 @@ import java.util.Objects;
  * physical buffer slot.
  *
  * <p>Non-overlapping lifetimes are necessary, but not sufficient, for reuse.
- * Both values must also be executor-managed and have a proven non-aliasing
- * storage contract. Current operation metadata does not prove that contract
- * for computed outputs, so this analysis deliberately reports those pairs as
- * blocked rather than authorizing reuse.</p>
+ * Both values must also be executor-managed and have operation contracts
+ * proving independently owned storage. At present, CONTIGUOUS provides that
+ * guarantee; RESHAPE is explicitly marked as potentially aliasing, and other
+ * computed operations remain unknown. Only proven-fresh outputs can pass
+ * this gate.</p>
  *
  * <p>This class is diagnostic only. It does not allocate, assign, or reuse
  * buffers and has no backend dependency.</p>
@@ -53,6 +54,7 @@ public final class GraphBufferReuseAnalysis {
         BLOCKED_SAME_VALUE,
         BLOCKED_BORROWED_INPUT,
         BLOCKED_OVERLAPPING_LIFETIMES,
+        BLOCKED_POTENTIAL_ALIASING,
         BLOCKED_ALIASING,
         BLOCKED_UNKNOWN_ALIASING
     }
@@ -121,8 +123,11 @@ public final class GraphBufferReuseAnalysis {
                 decision = Decision.BLOCKED_BORROWED_INPUT;
             } else if (overlaps(left.liveInterval(), right.liveInterval())) {
                 decision = Decision.BLOCKED_OVERLAPPING_LIFETIMES;
-            } else if (left.aliasKnowledge() == GraphValueStorageAnalysis.AliasKnowledge.UNKNOWN
-                    || right.aliasKnowledge() == GraphValueStorageAnalysis.AliasKnowledge.UNKNOWN) {
+            } else if (left.aliasKnowledge() == GraphValueStorageAnalysis.AliasKnowledge.MAY_ALIAS_INPUT
+                    || right.aliasKnowledge() == GraphValueStorageAnalysis.AliasKnowledge.MAY_ALIAS_INPUT) {
+                decision = Decision.BLOCKED_POTENTIAL_ALIASING;
+            } else if (left.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE
+                    || right.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE) {
                 decision = Decision.BLOCKED_UNKNOWN_ALIASING;
             } else if (left.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE
                     || right.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE) {
@@ -140,7 +145,17 @@ public final class GraphBufferReuseAnalysis {
                     && second.startStep() <= first.endStep();
         }
 
-        /** Count values that are executor-managed but still lack alias guarantees. */
+        /** Count outputs whose storage is not proven fresh and independent. */
+        public long outputsWithoutFreshStorageGuarantee() {
+            return valuesByNodeId.stream()
+                    .filter(value -> value.storageKind()
+                            == GraphValueStorageAnalysis.StorageKind.EXECUTOR_MANAGED_OUTPUT)
+                    .filter(value -> value.aliasKnowledge()
+                            != GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE)
+                    .count();
+        }
+
+        /** Count outputs for which no operation-level alias relationship is known. */
         public long outputsWithUnknownAliasing() {
             return valuesByNodeId.stream()
                     .filter(value -> value.storageKind()

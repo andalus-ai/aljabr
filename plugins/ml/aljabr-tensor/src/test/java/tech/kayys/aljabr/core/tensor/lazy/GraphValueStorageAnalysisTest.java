@@ -30,21 +30,40 @@ class GraphValueStorageAnalysisTest {
                 result.valueFor(1).storageKind());
         assertFalse(result.valueFor(1).executorManagesHandle());
         assertTrue(result.valueFor(0).executorManagesHandle());
+        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.UNKNOWN,
+                result.valueFor(0).aliasKnowledge());
     }
 
     @Test
-    void doesNotAssumeComputedOutputsHaveUniqueBackingStorage() {
+    void recognizesTheBackendContractForFreshContiguousMaterialization() {
         GraphStructureKey key = key(
-                node(0, OpType.RESHAPE, List.of(1)),
+                node(0, OpType.CONTIGUOUS, List.of(1)),
                 node(1, OpType.CONSTANT, List.of()));
 
         GraphValueStorageAnalysis.ValueStorage output =
                 GraphValueStorageAnalysis.analyze(key).valueFor(0);
 
-        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.UNKNOWN,
+        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE,
+                output.aliasKnowledge());
+        assertTrue(output.aliasingIsKnown());
+        assertFalse(output.mayAliasInput());
+    }
+
+    @Test
+    void marksReshapeAsPotentiallyAliasingRatherThanAssumingViewOrCopy() {
+        GraphStructureKey key = key(
+                node(0, OpType.RESHAPE, List.of(1)),
+                node(1, OpType.CONSTANT, List.of()));
+
+        GraphValueStorageAnalysis.Result result = GraphValueStorageAnalysis.analyze(key);
+        GraphValueStorageAnalysis.ValueStorage output = result.valueFor(0);
+
+        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.MAY_ALIAS_INPUT,
                 output.aliasKnowledge());
         assertFalse(output.aliasingIsKnown());
-        assertTrue(GraphValueStorageAnalysis.analyze(key).hasUnknownOutputAliasing());
+        assertTrue(output.mayAliasInput());
+        assertTrue(result.hasPotentialOutputAliasing());
+        assertTrue(result.hasUnknownOutputAliasing());
     }
 
     @Test
@@ -56,6 +75,7 @@ class GraphValueStorageAnalysisTest {
         assertEquals(1, result.borrowedInputCount());
         assertEquals(0, result.executorManagedOutputCount());
         assertFalse(result.hasUnknownOutputAliasing());
+        assertFalse(result.hasPotentialOutputAliasing());
     }
 
     @Test

@@ -12,10 +12,10 @@ import tech.kayys.aljabr.core.backend.TensorOutputStorageContract;
  * graph executor, without making backend-specific allocation assumptions.
  *
  * <p>CONSTANT nodes are borrowed from their caller. Non-constant nodes produce
- * materializations managed by the graph lifecycle. A managed output is not
- * necessarily backed by unique storage: a backend may return a view or alias.
- * Backend-aware analysis records only relationships explicitly guaranteed by
- * the selected backend; all unreported behavior remains UNKNOWN.</p>
+ * materializations managed by the graph lifecycle. Their backing-storage
+ * relationship is derived from the conservative operation contract: explicit
+ * fresh-materialization guarantees are recognized, view-capable operations
+ * are marked as potentially aliasing, and all other operations remain unknown.</p>
  *
  * <p>This analysis is descriptive only. It does not retain, release, allocate,
  * or reuse tensor storage.</p>
@@ -135,9 +135,15 @@ public final class GraphValueStorageAnalysis {
             return storageKind == StorageKind.EXECUTOR_MANAGED_OUTPUT;
         }
 
-        /** True only when the analysis can prove this output has no alias relationship. */
+        /** True only when the output is proven not to alias any input. */
         public boolean aliasingIsKnown() {
-            return aliasKnowledge == AliasKnowledge.UNIQUE_STORAGE;
+            return aliasKnowledge == AliasKnowledge.FRESH_STORAGE
+                    || aliasKnowledge == AliasKnowledge.NOT_APPLICABLE;
+        }
+
+        /** True when this operation may share backing storage with an input. */
+        public boolean mayAliasInput() {
+            return aliasKnowledge == AliasKnowledge.MAY_ALIAS_INPUT;
         }
     }
 
@@ -170,10 +176,15 @@ public final class GraphValueStorageAnalysis {
             return valuesByNodeId.size() - borrowedInputCount();
         }
 
-        /** Whether any output still needs an explicit alias contract before buffer reuse. */
+        /** Whether any output's alias relationship is not proven fresh. */
         public boolean hasUnknownOutputAliasing() {
             return valuesByNodeId.stream()
-                    .anyMatch(value -> value.aliasKnowledge() == AliasKnowledge.UNKNOWN);
+                    .anyMatch(value -> value.executorManagesHandle() && !value.aliasingIsKnown());
+        }
+
+        /** Whether any output is explicitly allowed to share storage with an input. */
+        public boolean hasPotentialOutputAliasing() {
+            return valuesByNodeId.stream().anyMatch(ValueStorage::mayAliasInput);
         }
     }
 }
