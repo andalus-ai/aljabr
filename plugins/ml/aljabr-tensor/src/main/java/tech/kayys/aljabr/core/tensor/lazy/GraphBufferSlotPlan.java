@@ -32,7 +32,7 @@ public final class GraphBufferSlotPlan {
 
         boolean sharingAllowed = storage.valuesByNodeId().stream().noneMatch(value ->
                 value.storageKind() == GraphValueStorageAnalysis.StorageKind.EXECUTOR_MANAGED_OUTPUT
-                        && value.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE);
+                        && value.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE);
 
         int[] slotByNode = new int[key.nodes().size()];
         Arrays.fill(slotByNode, -1);
@@ -42,7 +42,7 @@ public final class GraphBufferSlotPlan {
             GraphMemoryEstimate.ValueMemory size = memory.valueFor(nodeId);
             DType dtype = key.nodes().get(nodeId).outputDType();
             if (value.storageKind() != GraphValueStorageAnalysis.StorageKind.EXECUTOR_MANAGED_OUTPUT
-                    || value.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE
+                    || value.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE
                     || size.logicalBytes().isEmpty() || dtype == null) {
                 continue;
             }
