@@ -311,7 +311,7 @@ final class CpuNormalizationExecution {
                 }
             }
 
-            float inverseStd = (float) (1d / Math.sqrt(variance + eps));
+            double inverseStd = 1d / Math.sqrt(variance + eps);
             float gamma = scale == null ? 1f
                     : scale.get(ValueLayout.JAVA_FLOAT, Math.multiplyExact(channel, Float.BYTES));
             float beta = shift == null ? 0f
@@ -322,7 +322,7 @@ final class CpuNormalizationExecution {
                 for (long spatial = 0; spatial < spatialSize; spatial++) {
                     long logicalIndex = Math.addExact(base, spatial);
                     float value = CpuTensorLayoutAccess.readLogical(source, dimensions, layout, logicalIndex);
-                    float normalized = (float) ((value - mean) * inverseStd) * gamma + beta;
+                    float normalized = (float) (((value - mean) * inverseStd) * gamma + beta);
                     destination.set(ValueLayout.JAVA_FLOAT,
                             Math.multiplyExact(logicalIndex, Float.BYTES), normalized);
                 }

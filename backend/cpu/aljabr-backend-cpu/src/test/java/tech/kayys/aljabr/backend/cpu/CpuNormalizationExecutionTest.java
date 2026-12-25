@@ -77,6 +77,15 @@ class CpuNormalizationExecutionTest {
     }
 
     @Test
+    void batchNormKeepsTinyInputNormalizationInDoublePrecision() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {-1.0e-39f, 1.0e-39f}, backend, 2, 1);
+                Tensor output = backend.batchNorm(input, null, null, null, null, false, 0.1f, 0f)) {
+            assertArrayEquals(new float[] {-1f, 1f}, output.toFloatArray(), 1.0e-5f);
+        }
+    }
+
+    @Test
     void batchNormUsesBatchAndSpatialStatisticsPerChannel() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 2, 2);
