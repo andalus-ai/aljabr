@@ -205,14 +205,13 @@ public final class DataFrame {
                     if (!matchedRight[r]) { leftRows.add(-1); rightRows.add(r); }
         }
 
-        int[] leftSelection = leftRows.toArray();
-        int[] rightSelection = rightRows.toArray();
+        int outputRows = leftRows.size();
         LinkedHashMap<String, Series> output = new LinkedHashMap<>();
         for (String name : columnNames()) {
             Column values = unique.contains(name)
                     ? ColumnOps.takeCoalesced(column(name).values(), right.column(name).values(),
-                            leftSelection, rightSelection)
-                    : ColumnOps.takeNullable(column(name).values(), leftSelection);
+                            leftRows.values(), rightRows.values(), outputRows)
+                    : ColumnOps.takeNullable(column(name).values(), leftRows.values(), outputRows);
             output.put(name, new Series(name, values));
         }
         for (String name : right.columnNames()) {
@@ -224,7 +223,7 @@ public final class DataFrame {
                 while (output.containsKey(outputName)) outputName = name + "_right" + suffix++;
             }
             output.put(outputName, new Series(outputName,
-                    ColumnOps.takeNullable(right.column(name).values(), rightSelection)));
+                    ColumnOps.takeNullable(right.column(name).values(), rightRows.values(), outputRows)));
         }
         return DataFrame.of(output.values().toArray(Series[]::new));
     }
@@ -257,8 +256,12 @@ public final class DataFrame {
             return values[index];
         }
 
-        int[] toArray() {
-            return Arrays.copyOf(values, size);
+        /**
+         * Returns the backing buffer for read-only consumption up to {@link #size()}.
+         * The builder is no longer mutated after join planning completes.
+         */
+        int[] values() {
+            return values;
         }
     }
 
