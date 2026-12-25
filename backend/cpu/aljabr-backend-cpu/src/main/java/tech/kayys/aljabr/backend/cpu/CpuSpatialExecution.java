@@ -100,7 +100,7 @@ final class CpuSpatialExecution {
                         biasSegment, biasDimensions, biasLayout, outputChannel);
                 for (long outputY = 0; outputY < outputHeight; outputY++) {
                     for (long outputX = 0; outputX < outputWidth; outputX++) {
-                        float accumulator = biasValue;
+                        double accumulator = biasValue;
                         for (long inputChannelInGroup = 0;
                                 inputChannelInGroup < channelsPerGroup; inputChannelInGroup++) {
                             long inputChannel = inputChannelStart + inputChannelInGroup;
@@ -119,14 +119,14 @@ final class CpuSpatialExecution {
                                             inputSegment, inputDimensions, inputLayout, inputIndex);
                                     float weightValue = CpuTensorLayoutAccess.readLogical(
                                             weightSegment, weightDimensions, weightLayout, weightIndex);
-                                    accumulator += inputValue * weightValue;
+                                    accumulator += (double) inputValue * weightValue;
                                 }
                             }
                         }
                         long outputIndex = ((n * outputChannels + outputChannel)
                                 * outputHeight + outputY) * outputWidth + outputX;
                         outputSegment.set(ValueLayout.JAVA_FLOAT,
-                                outputIndex * Float.BYTES, accumulator);
+                                outputIndex * Float.BYTES, (float) accumulator);
                     }
                 }
             }
