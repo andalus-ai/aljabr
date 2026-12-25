@@ -53,7 +53,7 @@ class CpuGraphStorageAnalysisTest {
     }
 
     @Test
-    void keepsBackendUnknownOperationsConservative() {
+    void recognizesCpuFreshAddOutput() {
         GraphStructureKey key = new GraphStructureKey(List.of(
                 node(0, OpType.ADD, List.of(1, 2)),
                 node(1, OpType.CONSTANT, List.of()),
@@ -62,7 +62,7 @@ class CpuGraphStorageAnalysisTest {
         GraphValueStorageAnalysis.ValueStorage output =
                 GraphValueStorageAnalysis.analyze(key, new CpuBackend()).valueFor(0);
 
-        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.UNKNOWN,
+        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE,
                 output.aliasKnowledge());
         assertEquals(-1, output.aliasInputNodeId());
     }
@@ -84,7 +84,7 @@ class CpuGraphStorageAnalysisTest {
                 node(2, OpType.CONSTANT, List.of())), 0);
         GraphValueStorageAnalysis.ValueStorage unique =
                 GraphValueStorageAnalysis.analyze(addKey, new CpuBackend()).valueFor(0);
-        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE,
+        assertEquals(GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE,
                 unique.aliasKnowledge());
         assertTrue(unique.aliasingIsKnown());
     }

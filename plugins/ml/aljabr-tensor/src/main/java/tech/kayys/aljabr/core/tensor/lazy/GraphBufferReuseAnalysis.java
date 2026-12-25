@@ -126,8 +126,11 @@ public final class GraphBufferReuseAnalysis {
             } else if (left.aliasKnowledge() == GraphValueStorageAnalysis.AliasKnowledge.MAY_ALIAS_INPUT
                     || right.aliasKnowledge() == GraphValueStorageAnalysis.AliasKnowledge.MAY_ALIAS_INPUT) {
                 decision = Decision.BLOCKED_POTENTIAL_ALIASING;
-            } else if (left.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE
-                    || right.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE) {
+            } else if (left.aliasKnowledge() == GraphValueStorageAnalysis.AliasKnowledge.ALIASES_INPUT
+                    || right.aliasKnowledge() == GraphValueStorageAnalysis.AliasKnowledge.ALIASES_INPUT) {
+                decision = Decision.BLOCKED_ALIASING;
+            } else if (left.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE
+                    || right.aliasKnowledge() != GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE) {
                 decision = Decision.BLOCKED_UNKNOWN_ALIASING;
             } else {
                 decision = Decision.ELIGIBLE;
@@ -148,7 +151,7 @@ public final class GraphBufferReuseAnalysis {
                     .filter(value -> value.storageKind()
                             == GraphValueStorageAnalysis.StorageKind.EXECUTOR_MANAGED_OUTPUT)
                     .filter(value -> value.aliasKnowledge()
-                            != GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE)
+                            != GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE)
                     .count();
         }
 
