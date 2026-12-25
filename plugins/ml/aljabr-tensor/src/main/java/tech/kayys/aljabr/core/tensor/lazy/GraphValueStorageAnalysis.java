@@ -37,8 +37,8 @@ public final class GraphValueStorageAnalysis {
 
     /**
      * Classifies values using the selected backend's explicit output-storage
-     * contracts. Passing no backend retains the backend-independent UNKNOWN
-     * behavior.
+     * contracts. The backend-independent operation contract is retained
+     * whenever the selected backend reports UNKNOWN.
      */
     public static Result analyze(GraphStructureKey key, ComputeBackend backend) {
         Objects.requireNonNull(key, "key");
@@ -52,13 +52,16 @@ public final class GraphValueStorageAnalysis {
                         StorageKind.BORROWED_INPUT, AliasKnowledge.NOT_APPLICABLE, -1));
             } else {
                 TensorOutputStorageContract contract = backend == null
-                        ? TensorOutputStorageContract.unknown()
+                        ? operationContract(node)
                         : Objects.requireNonNull(backend.outputStorageContract(
                                 node.operation(), node.arguments()),
                                 "backend output storage contract");
+                if (contract.behavior() == TensorOutputStorageContract.Behavior.UNKNOWN) {
+                    contract = operationContract(node);
+                }
                 int aliasInputNodeId = -1;
                 AliasKnowledge knowledge = switch (contract.behavior()) {
-                    case FRESH_OUTPUT -> AliasKnowledge.UNIQUE_STORAGE;
+                    case FRESH_OUTPUT -> AliasKnowledge.FRESH_STORAGE;
                     case ALIASES_INPUT -> {
                         if (contract.inputIndex() >= node.inputIds().size()) {
                             throw new IllegalArgumentException("Backend storage contract references missing input "
@@ -84,6 +87,17 @@ public final class GraphValueStorageAnalysis {
         return new Result(values);
     }
 
+    private static TensorOutputStorageContract operationContract(GraphStructureKey.Node node) {
+        return switch (GraphOperationStorageContract.forOperation(node.operation()).aliasKnowledge()) {
+            case FRESH_STORAGE -> TensorOutputStorageContract.freshOutput();
+            case MAY_ALIAS_INPUT -> node.inputIds().isEmpty()
+                    ? TensorOutputStorageContract.unknown()
+                    : TensorOutputStorageContract.mayAliasInput(0);
+            case NOT_APPLICABLE, ALIASES_INPUT, UNKNOWN ->
+                    TensorOutputStorageContract.unknown();
+        };
+    }
+
     /** Responsibility for the value's tensor handle lifecycle. */
     public enum StorageKind {
         /** Caller-owned leaf; graph execution must not release the input. */
@@ -97,7 +111,7 @@ public final class GraphValueStorageAnalysis {
         /** A borrowed input is not an output alias produced by this graph node. */
         NOT_APPLICABLE,
         /** Backend guarantees storage independent from every graph input. */
-        UNIQUE_STORAGE,
+        FRESH_STORAGE,
         /** Output is backed by the selected input's storage. */
         ALIASES_INPUT,
         /** Output may be backed by the selected input's storage. */
