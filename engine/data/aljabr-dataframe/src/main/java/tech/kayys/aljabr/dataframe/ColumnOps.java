@@ -68,7 +68,7 @@ final class ColumnOps {
     }
 
     static Column takeCoalesced(Column left, Column right, int[] leftIndices, int[] rightIndices) {
-        return takeCoalesced(left, right, leftIndices, rightIndices, size);
+        return takeCoalesced(left, right, leftIndices, rightIndices, leftIndices.length);
     }
 
     /**
