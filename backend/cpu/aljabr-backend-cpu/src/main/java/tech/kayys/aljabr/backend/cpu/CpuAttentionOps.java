@@ -16,6 +16,19 @@ final class CpuAttentionOps {
     private CpuAttentionOps() {
     }
 
+    static double dotDouble(MemorySegment left, long leftByteOffset,
+            MemorySegment right, long rightByteOffset, int length) {
+        double result = 0d;
+        for (int dimension = 0; dimension < length; dimension++) {
+            double a = left.get(ValueLayout.JAVA_FLOAT,
+                    leftByteOffset + (long) dimension * Float.BYTES);
+            double b = right.get(ValueLayout.JAVA_FLOAT,
+                    rightByteOffset + (long) dimension * Float.BYTES);
+            result += a * b;
+        }
+        return result;
+    }
+
     static float dot(MemorySegment left, long leftByteOffset,
             MemorySegment right, long rightByteOffset, int length) {
         int bound = SPECIES.loopBound(length);
