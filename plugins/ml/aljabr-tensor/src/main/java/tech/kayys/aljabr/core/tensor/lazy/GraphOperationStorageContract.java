@@ -19,7 +19,7 @@ import java.util.Objects;
 public final class GraphOperationStorageContract {
 
     private static final GraphOperationStorageContract FRESH =
-            new GraphOperationStorageContract(GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE);
+            new GraphOperationStorageContract(GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE);
     private static final GraphOperationStorageContract MAY_ALIAS =
             new GraphOperationStorageContract(GraphValueStorageAnalysis.AliasKnowledge.MAY_ALIAS_INPUT);
     private static final GraphOperationStorageContract UNKNOWN =
@@ -52,7 +52,7 @@ public final class GraphOperationStorageContract {
 
     /** Whether this operation guarantees a new, non-aliasing storage allocation. */
     public boolean guaranteesFreshStorage() {
-        return aliasKnowledge == GraphValueStorageAnalysis.AliasKnowledge.FRESH_STORAGE;
+        return aliasKnowledge == GraphValueStorageAnalysis.AliasKnowledge.UNIQUE_STORAGE;
     }
 
     /** Whether this operation can return storage shared with one of its inputs. */
