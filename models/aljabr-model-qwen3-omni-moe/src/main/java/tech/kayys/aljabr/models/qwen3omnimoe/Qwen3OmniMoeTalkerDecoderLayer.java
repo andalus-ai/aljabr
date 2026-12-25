@@ -3,6 +3,8 @@ package tech.kayys.aljabr.models.qwen3omnimoe;
 import java.util.Map;
 import java.util.Objects;
 
+import tech.kayys.aljabr.cache.KVCacheAttentionBackend;
+import tech.kayys.aljabr.cache.KVCacheSession;
 import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.nn.GroupedQueryAttention;
 import tech.kayys.aljabr.core.nn.Linear;
@@ -11,6 +13,7 @@ import tech.kayys.aljabr.core.nn.RMSNorm;
 import tech.kayys.aljabr.core.nn.RotaryEmbedding;
 import tech.kayys.aljabr.core.nn.RotaryEmbeddingConfig;
 import tech.kayys.aljabr.core.tensor.Tensor;
+import tech.kayys.aljabr.core.tensor.TensorFactory;
 
 /**
  * One pre-normalized Qwen3-Omni Talker decoder block.
@@ -170,7 +173,7 @@ public final class Qwen3OmniMoeTalkerDecoderLayer extends NNModule {
      * only after every layer has completed the position.
      */
     public Tensor forwardIncremental(Tensor hiddenStates,
-            tech.kayys.aljabr.cache.KVCacheSession cacheSession,
+            KVCacheSession cacheSession,
             int position, int layerIndex) {
         Objects.requireNonNull(hiddenStates, "hiddenStates");
         Objects.requireNonNull(cacheSession, "cacheSession");
@@ -213,22 +216,9 @@ public final class Qwen3OmniMoeTalkerDecoderLayer extends NNModule {
                 cacheSession.write(layerIndex, position,
                         rotatedKey.toFloatArray(), 0, valueHeadsTensor.toFloatArray(), 0);
                 int sequenceLength = position + 1;
-                int cacheElements = Math.multiplyExact(sequenceLength,
-                        Math.multiplyExact(keyValueHeads, headDimension));
-                float[] cachedKeys = new float[cacheElements];
-                float[] cachedValues = new float[cacheElements];
-                cacheSession.readKeyRangeForAttention(
-                        layerIndex, 0, sequenceLength, cachedKeys, 0);
-                cacheSession.readValueRangeForAttention(
-                        layerIndex, 0, sequenceLength, cachedValues, 0);
-                try (Tensor keySequence = tech.kayys.aljabr.core.tensor.TensorFactory.of(
-                             cachedKeys, computeBackend(), 1, sequenceLength, keyValueHeads, headDimension);
-                     Tensor valueSequence = tech.kayys.aljabr.core.tensor.TensorFactory.of(
-                             cachedValues, computeBackend(), 1, sequenceLength, keyValueHeads, headDimension);
-                     Tensor cachedKeyHeads = keySequence.transpose(1, 2);
-                     Tensor cachedValueHeads = valueSequence.transpose(1, 2);
-                     Tensor attended = attention.forward(
-                             rotatedQuery, cachedKeyHeads, cachedValueHeads, null, false);
+                Tensor attended = attentionFromCache(
+                        rotatedQuery, cacheSession, layerIndex, position, sequenceLength);
+                try (attended;
                      Tensor mergedHeads = attended.transpose(1, 2);
                      Tensor merged = mergedHeads.reshape(new long[]{1, queryWidth});
                      Tensor projected = outputProjection.forward(merged);
@@ -238,6 +228,48 @@ public final class Qwen3OmniMoeTalkerDecoderLayer extends NNModule {
                     return afterAttention.add(feedForward);
                 }
             }
+        }
+    }
+
+    /**
+     * Uses a backend's cache-native attention capability when available. The
+     * portable fallback materializes the visible K/V prefix as dense tensors.
+     */
+    private Tensor attentionFromCache(
+            Tensor rotatedQuery,
+            KVCacheSession cacheSession,
+            int layerIndex,
+            int position,
+            int sequenceLength) {
+        if (computeBackend() instanceof KVCacheAttentionBackend cacheAttention) {
+            float[] queryValues = rotatedQuery.toFloatArray();
+            float[] outputValues = new float[queryValues.length];
+            for (int head = 0; head < queryHeads; head++) {
+                int offset = Math.multiplyExact(head, headDimension);
+                float[] queryHead = java.util.Arrays.copyOfRange(
+                        queryValues, offset, offset + headDimension);
+                float[] outputHead = cacheAttention.attentionFromCache(
+                        cacheSession, layerIndex, queryHead, head, queryHeads,
+                        position, 0, sequenceLength, false);
+                System.arraycopy(outputHead, 0, outputValues, offset, headDimension);
+            }
+            return TensorFactory.of(outputValues, computeBackend(),
+                    1, queryHeads, 1, headDimension);
+        }
+
+        int cacheElements = Math.multiplyExact(sequenceLength,
+                Math.multiplyExact(keyValueHeads, headDimension));
+        float[] cachedKeys = new float[cacheElements];
+        float[] cachedValues = new float[cacheElements];
+        cacheSession.readKeyRangeForAttention(layerIndex, 0, sequenceLength, cachedKeys, 0);
+        cacheSession.readValueRangeForAttention(layerIndex, 0, sequenceLength, cachedValues, 0);
+        try (Tensor keySequence = TensorFactory.of(
+                     cachedKeys, computeBackend(), 1, sequenceLength, keyValueHeads, headDimension);
+             Tensor valueSequence = TensorFactory.of(
+                     cachedValues, computeBackend(), 1, sequenceLength, keyValueHeads, headDimension);
+             Tensor cachedKeyHeads = keySequence.transpose(1, 2);
+             Tensor cachedValueHeads = valueSequence.transpose(1, 2)) {
+            return attention.forward(rotatedQuery, cachedKeyHeads, cachedValueHeads, null, false);
         }
     }
 

@@ -1,0 +1,142 @@
+name: Numerical Validation
+
+on:
+  pull_request:
+    paths:
+      - "plugins/ml/aljabr-numerics/**"
+      - "plugins/ml/aljabr-linear-algebra/**"
+      - "plugins/ml/aljabr-tensor/**"
+      - "backend/cpu/aljabr-backend-cpu/**"
+      - "backend/testing/**"
+      - "docs/quality/NUMERICAL_CORRECTNESS.md"
+      - "docs/quality/BACKEND_NUMERICAL_VALIDATION.md"
+      - "gradle/**"
+      - "gradlew"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/numerical-validation.yml"
+  push:
+    branches: [main]
+    paths:
+      - "plugins/ml/aljabr-numerics/**"
+      - "plugins/ml/aljabr-linear-algebra/**"
+      - "plugins/ml/aljabr-tensor/**"
+      - "backend/cpu/aljabr-backend-cpu/**"
+      - "backend/testing/**"
+      - "docs/quality/NUMERICAL_CORRECTNESS.md"
+      - "docs/quality/BACKEND_NUMERICAL_VALIDATION.md"
+      - "gradle/**"
+      - "gradlew"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/numerical-validation.yml"
+  schedule:
+    - cron: "23 3 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: numerical-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: -Xmx3G
+
+jobs:
+  pull-request-gate:
+    name: Numerical correctness (JDK 25)
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Run numerical foundation, tensor, decomposition, and CPU backend tests
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace \
+            :plugins:ml:aljabr-numerics:test \
+            :plugins:ml:aljabr-linear-algebra:test \
+            :plugins:ml:aljabr-tensor:test \
+            :backend:cpu:aljabr-backend-cpu:test
+
+      - name: Upload numerical test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: numerical-validation-pr-reports
+          if-no-files-found: warn
+          retention-days: 7
+          path: |
+            plugins/ml/aljabr-numerics/build/test-results/test/**
+            plugins/ml/aljabr-numerics/build/reports/tests/test/**
+            plugins/ml/aljabr-linear-algebra/build/test-results/test/**
+            plugins/ml/aljabr-linear-algebra/build/reports/tests/test/**
+            plugins/ml/aljabr-tensor/build/test-results/test/**
+            plugins/ml/aljabr-tensor/build/reports/tests/test/**
+            backend/cpu/aljabr-backend-cpu/build/test-results/test/**
+            backend/cpu/aljabr-backend-cpu/build/reports/tests/test/**
+            build/reports/problems/**
+
+  scheduled-soak:
+    name: Repeated numerical regression suite
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: gradle
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Repeat deterministic numerical suite three times
+        shell: bash
+        run: |
+          set -euo pipefail
+          for iteration in 1 2 3; do
+            echo "Numerical validation iteration ${iteration}/3"
+            ./gradlew --no-daemon --stacktrace --rerun-tasks \
+              :plugins:ml:aljabr-numerics:test \
+              :plugins:ml:aljabr-linear-algebra:test \
+              :plugins:ml:aljabr-tensor:test \
+              :backend:cpu:aljabr-backend-cpu:test
+          done
+
+      - name: Upload scheduled soak reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: numerical-validation-soak-reports-${{ github.run_id }}
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            plugins/ml/aljabr-numerics/build/test-results/test/**
+            plugins/ml/aljabr-numerics/build/reports/tests/test/**
+            plugins/ml/aljabr-linear-algebra/build/test-results/test/**
+            plugins/ml/aljabr-linear-algebra/build/reports/tests/test/**
+            plugins/ml/aljabr-tensor/build/test-results/test/**
+            plugins/ml/aljabr-tensor/build/reports/tests/test/**
+            backend/cpu/aljabr-backend-cpu/build/test-results/test/**
+            backend/cpu/aljabr-backend-cpu/build/reports/tests/test/**
+            build/reports/problems/**

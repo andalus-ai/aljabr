@@ -25,6 +25,24 @@ class ArenaTensorAllocatorTest {
     }
 
     @Test
+    void guaranteesDisjointStorageForSimultaneouslyLiveAllocations() {
+        assertEquals(TensorAllocationGuarantee.DISTINCT_LIVE_ALLOCATIONS,
+                allocator.allocationGuarantee());
+
+        ArenaTensorStorage first = allocator.allocate(64L);
+        ArenaTensorStorage second = allocator.allocate(64L);
+        try {
+            assertTrue(first != second);
+            assertTrue(first.segment().address() != second.segment().address());
+            assertTrue(first.segment().scope().isAlive());
+            assertTrue(second.segment().scope().isAlive());
+        } finally {
+            first.release();
+            second.release();
+        }
+    }
+
+    @Test
     void retainsNativeMemoryUntilFinalOwnerReleasesIt() {
         ArenaTensorStorage storage = allocator.allocate(128L, 64L);
         MemorySegment segment = storage.segment();
