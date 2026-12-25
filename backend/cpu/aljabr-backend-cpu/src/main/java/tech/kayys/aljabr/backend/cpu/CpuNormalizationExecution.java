@@ -258,7 +258,7 @@ final class CpuNormalizationExecution {
 
         // Preflight every candidate before mutating caller-owned running statistics.
         // F32 inputs can have a finite F64 variance that is not representable as F32.
-        if (training && means != null && momentum > 0f) {
+        if (elements > 0 && training && means != null && momentum > 0f) {
             for (long channel = 0; channel < channels; channel++) {
                 double sum = 0d;
                 for (long batch = 0; batch < batches; batch++) {
