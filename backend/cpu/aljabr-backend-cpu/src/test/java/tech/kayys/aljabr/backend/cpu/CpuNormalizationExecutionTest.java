@@ -1,9 +1,11 @@
 package tech.kayys.aljabr.backend.cpu;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
@@ -176,6 +178,46 @@ class CpuNormalizationExecutionTest {
             assertArrayEquals(new float[] {-1, -1, 1, 1}, output.toFloatArray(), 1.0e-6f);
             assertArrayEquals(new float[] {1, 1.5f}, runningMean.toFloatArray(), 1.0e-6f);
             assertArrayEquals(new float[] {1.5f, 1.5f}, runningVar.toFloatArray(), 1.0e-6f);
+        }
+    }
+
+    @Test
+    void batchNormRejectsInvalidEvaluationStatisticsBeforeAllocatingOutput() {
+        AtomicInteger allocations = new AtomicInteger();
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1, 2, 3, 4}, backend, 2, 2);
+                Tensor runningMean = TensorFactory.of(new float[] {0, 0}, backend, 2);
+                Tensor runningVar = TensorFactory.of(new float[] {1, -1}, backend, 2)) {
+            CpuNormalizationExecution execution = new CpuNormalizationExecution(
+                    bytes -> {
+                        allocations.incrementAndGet();
+                        throw new AssertionError("output must not be allocated for invalid statistics");
+                    },
+                    (shape, storage) -> null);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> execution.batchNorm(input, null, null, runningMean, runningVar,
+                            false, 0.1f, 1.0e-5f));
+            assertEquals(0, allocations.get());
+        }
+    }
+
+    @Test
+    void batchNormRejectsZeroVarianceWithZeroEpsilonBeforeAllocatingOutput() {
+        AtomicInteger allocations = new AtomicInteger();
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {7, 3, 7, 3}, backend, 2, 2)) {
+            CpuNormalizationExecution execution = new CpuNormalizationExecution(
+                    bytes -> {
+                        allocations.incrementAndGet();
+                        throw new AssertionError("output must not be allocated for zero denominator");
+                    },
+                    (shape, storage) -> null);
+
+            assertThrows(IllegalArgumentException.class,
+                    () -> execution.batchNorm(input, null, null, null, null,
+                            false, 0.1f, 0f));
+            assertEquals(0, allocations.get());
         }
     }
 }
