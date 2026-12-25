@@ -10,6 +10,16 @@ import tech.kayys.aljabr.core.tensor.TensorFactory;
 class CpuSpatialExecutionTest {
 
     @Test
+    void convolutionPreservesSmallResidualAcrossCancellation() {
+        try (CpuBackend backend = new CpuBackend();
+                Tensor input = TensorFactory.of(new float[] {1.0e8f, 1f, -1.0e8f}, backend, 1, 3, 1, 1);
+                Tensor weight = TensorFactory.of(new float[] {1f, 1f, 1f}, backend, 1, 3, 1, 1);
+                Tensor output = backend.conv2d(input, weight, null, 1, 0, 1, 1)) {
+            assertArrayEquals(new float[] {1f}, output.toFloatArray(), 0f);
+        }
+    }
+
+    @Test
     void convolutionUsesNchwInputAndOihwWeights() {
         try (CpuBackend backend = new CpuBackend();
                 Tensor input = TensorFactory.of(new float[] {
