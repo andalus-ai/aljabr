@@ -35,6 +35,21 @@ import java.util.List;
 public interface ComputeBackend extends AutoCloseable {
 
     /**
+     * Returns the storage relationship guaranteed by this backend for an
+     * operation output. The default is deliberately UNKNOWN: graph planners
+     * must not infer fresh allocation or view semantics from operation names.
+     *
+     * <p>The arguments use the same immutable operation-argument representation
+     * as the graph node. Backends should report a guarantee only when it holds
+     * for every valid execution covered by that contract.</p>
+     */
+    default TensorOutputStorageContract outputStorageContract(
+            tech.kayys.aljabr.core.tensor.lazy.OpType operation, java.util.List<tech.kayys.aljabr.core.tensor.lazy.GraphStructureKey.Argument> arguments) {
+        java.util.Objects.requireNonNull(operation, "operation");
+        return TensorOutputStorageContract.unknown();
+    }
+
+    /**
      * Releases resources owned by this backend instance. Stateless backends
      * need not override this method. Provider sessions close each distinct
      * backend instance they own when the session is closed.

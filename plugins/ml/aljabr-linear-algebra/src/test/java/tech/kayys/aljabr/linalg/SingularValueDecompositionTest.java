@@ -314,36 +314,21 @@ class SingularValueDecompositionTest {
         assertMatrixClose(Matrix.identity(3), svd.v().transpose().multiply(svd.v()), 1.0e-10);
     }
 
-    @Test void rejectsNonFiniteEntriesWithOriginalMatrixCoordinates() {
-        Matrix nan = Matrix.of(new double[][]{{1.0, Double.NaN}, {2.0, 3.0}});
+    @Test void matrixRejectsNonFiniteEntriesWithOriginalCoordinates() {
         IllegalArgumentException nanError = assertThrows(IllegalArgumentException.class,
-                () -> SingularValueDecomposition.factor(nan));
+                () -> Matrix.of(new double[][]{{1.0, Double.NaN}, {2.0, 3.0}}));
         assertTrue(nanError.getMessage().contains("NaN"));
-        assertTrue(nanError.getMessage().contains("(0, 1)"));
+        assertTrue(nanError.getMessage().contains("matrix[0][1]"));
 
-        Matrix positiveInfinity = Matrix.of(new double[][]{{1.0}, {Double.POSITIVE_INFINITY}});
         IllegalArgumentException positiveInfinityError = assertThrows(IllegalArgumentException.class,
-                () -> SingularValueDecomposition.factor(positiveInfinity));
+                () -> Matrix.of(new double[][]{{1.0}, {Double.POSITIVE_INFINITY}}));
         assertTrue(positiveInfinityError.getMessage().contains("Infinity"));
-        assertTrue(positiveInfinityError.getMessage().contains("(1, 0)"));
+        assertTrue(positiveInfinityError.getMessage().contains("matrix[1][0]"));
 
-        Matrix negativeInfinity = Matrix.of(new double[][]{{Double.NEGATIVE_INFINITY, 1.0}});
         IllegalArgumentException negativeInfinityError = assertThrows(IllegalArgumentException.class,
-                () -> SingularValueDecomposition.factor(negativeInfinity));
+                () -> Matrix.of(new double[][]{{Double.NEGATIVE_INFINITY, 1.0}}));
         assertTrue(negativeInfinityError.getMessage().contains("-Infinity"));
-        assertTrue(negativeInfinityError.getMessage().contains("(0, 0)"));
-    }
-
-    @Test void reportsNonFiniteWideMatrixCoordinatesBeforeTranspose() {
-        Matrix wide = Matrix.of(new double[][]{
-                {1.0, 2.0, 3.0},
-                {4.0, Double.NaN, 6.0}
-        });
-
-        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
-                () -> SingularValueDecomposition.factor(wide));
-
-        assertTrue(error.getMessage().contains("(1, 1)"));
+        assertTrue(negativeInfinityError.getMessage().contains("matrix[0][0]"));
     }
 
     @Test void rejectsNullMatrixAndToleranceArguments() {

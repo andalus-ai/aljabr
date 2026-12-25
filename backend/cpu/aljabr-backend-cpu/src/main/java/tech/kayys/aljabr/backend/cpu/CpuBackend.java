@@ -33,6 +33,7 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
     private final OffHeapBufferPool pool;
     private final PoolOwnership poolOwnership;
     private final TensorAllocator outputAllocator;
+    private final TensorAllocationGuarantee outputAllocationGuarantee;
     private final AtomicBoolean closed = new AtomicBoolean();
     private final CpuAttentionExecution attentionExecution;
     private final CpuSpatialExecution spatialExecution;
@@ -70,13 +71,82 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         if (pool == null && poolOwnership == PoolOwnership.OWNED) {
             throw new IllegalArgumentException("An owned pool must not be null");
         }
-        this.outputAllocator = outputAllocator != null ? outputAllocator : this::allocate;
+        if (outputAllocator != null) {
+            this.outputAllocator = outputAllocator;
+            this.outputAllocationGuarantee = outputAllocator.allocationGuarantee();
+        } else {
+            // Without a pool, allocate() creates a new CpuBuffer for every
+            // request. A pool may recycle released buffers, but its concurrent
+            // uniqueness guarantee has not yet been made part of its contract.
+            this.outputAllocator = new TensorAllocator() {
+                @Override
+                public TensorStorage allocate(long sizeBytes) {
+                    return CpuBackend.this.allocate(sizeBytes);
+                }
+
+                @Override
+                public TensorAllocationGuarantee allocationGuarantee() {
+                    return pool == null
+                            ? TensorAllocationGuarantee.DISTINCT_LIVE_ALLOCATIONS
+                            : TensorAllocationGuarantee.UNKNOWN;
+                }
+            };
+            this.outputAllocationGuarantee = this.outputAllocator.allocationGuarantee();
+        }
         this.attentionExecution = new CpuAttentionExecution(this, this::allocateOutput, this::out);
         this.spatialExecution = new CpuSpatialExecution(this::allocateOutput, this::out);
         this.reductionExecution = new CpuReductionExecution(this::allocateOutput, this::out);
         this.normalizationExecution = new CpuNormalizationExecution(this::allocateOutput, this::out);
         this.indexSelectExecution = new CpuIndexSelectExecution(this);
         this.indexAddExecution = new CpuIndexAddExecution(this);
+    }
+
+    /**
+     * Returns the configured allocator's guarantee for concurrently live
+     * output allocations. This does not imply that every operation allocates:
+     * view-producing and identity operations still have their own contracts.
+     */
+    public TensorAllocationGuarantee outputAllocationGuarantee() {
+        return outputAllocationGuarantee;
+    }
+
+    /**
+     * CPU storage guarantees for graph operations whose implementations are
+     * explicitly view-producing or conditionally return their input.
+     */
+    @Override
+    public tech.kayys.aljabr.core.backend.TensorOutputStorageContract outputStorageContract(
+            tech.kayys.aljabr.core.tensor.lazy.OpType operation,
+            List<tech.kayys.aljabr.core.tensor.lazy.GraphStructureKey.Argument> arguments) {
+        Objects.requireNonNull(operation, "operation");
+        return switch (operation) {
+            // These operations construct retained views over the input storage.
+            case SLICE, TRANSPOSE ->
+                    tech.kayys.aljabr.core.backend.TensorOutputStorageContract.aliasesInput(0);
+            case UNSQUEEZE, SQUEEZE, RESHAPE, FLATTEN, CAST, TO, DROPOUT ->
+                    tech.kayys.aljabr.core.backend.TensorOutputStorageContract.mayAliasInput(0);
+
+            // These CPU implementations always request a new output allocation.
+            // The allocator guarantee is also required: allocating through a pool
+            // or custom allocator is not enough unless concurrent uniqueness is
+            // explicitly part of that allocator's contract.
+            case ADD, SUB, MUL, DIV, ADD_SCALAR, MUL_SCALAR, DIV_SCALAR,
+                    BLEND, WHERE, MATMUL,
+                    RELU, SIGMOID, TANH, GELU, SILU, LOG, EXP,
+                    POW, SIGN, ABS, SQRT, ZEROS_LIKE,
+                    SUM, MEAN, MAX, SOFTMAX, LOG_SOFTMAX,
+                    LAYER_NORM, RMS_NORM, BATCH_NORM,
+                    INDEX_SELECT, INDEX_ADD,
+                    CONV2D, MAX_POOL_2D, ADAPTIVE_AVG_POOL_2D,
+                    UPSAMPLE_NEAREST_2D, EMBEDDING,
+                    CROSS_ENTROPY, BINARY_CROSS_ENTROPY ->
+                    outputAllocationGuarantee == TensorAllocationGuarantee.DISTINCT_LIVE_ALLOCATIONS
+                            ? tech.kayys.aljabr.core.backend.TensorOutputStorageContract.freshOutput()
+                            : tech.kayys.aljabr.core.backend.TensorOutputStorageContract.unknown();
+
+            // Unreviewed operations deliberately remain conservative.
+            default -> tech.kayys.aljabr.core.backend.TensorOutputStorageContract.unknown();
+        };
     }
 
     @Override

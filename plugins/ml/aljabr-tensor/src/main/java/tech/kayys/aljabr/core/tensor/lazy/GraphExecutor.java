@@ -4,21 +4,28 @@ import tech.kayys.aljabr.core.backend.ComputeBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.autograd.AutogradContext;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
-import java.util.Set;
 
 /**
- * Topologically sorts and evaluates a GraphNode DAG.
+ * Evaluates GraphNode DAGs using reusable, backend-independent execution plans.
  * @author bhangun
  */
 public class GraphExecutor {
 
     private final ComputeBackend backend;
+    private final GraphExecutionPlanCache planCache;
 
     public GraphExecutor(ComputeBackend backend) {
+        this(backend, GraphExecutionPlanCache.DEFAULT_CAPACITY);
+    }
+
+    /** Creates an executor with a configurable per-instance execution-plan cache. */
+    public GraphExecutor(ComputeBackend backend, int planCacheCapacity) {
         this.backend = backend;
+        this.planCache = new GraphExecutionPlanCache(planCacheCapacity);
     }
 
     public Tensor evaluate(GraphNode root) {
@@ -26,10 +33,7 @@ public class GraphExecutor {
             return root.getMaterializedData();
         }
 
-        List<GraphNode> topoOrder = new ArrayList<>();
-        Set<GraphNode> visited = new HashSet<>();
-
-        buildTopoOrder(root, visited, topoOrder);
+        List<GraphNode> topoOrder = executionOrder(root);
 
         List<GraphNode> materializedNodes = new ArrayList<>();
         List<Tensor> materializedTensors = new ArrayList<>();
@@ -89,8 +93,7 @@ public class GraphExecutor {
             evaluate(root);
         }
 
-        List<GraphNode> topoOrder = new ArrayList<>();
-        buildTopoOrder(root, new HashSet<>(), topoOrder);
+        List<GraphNode> topoOrder = executionOrder(root);
         java.util.IdentityHashMap<GraphNode, Tensor> gradients = new java.util.IdentityHashMap<>();
         // Leaf contributions are staged by Tensor identity. Different CONSTANT
         // graph nodes may refer to the same leaf (for example x.mul(x)).
@@ -382,16 +385,104 @@ public class GraphExecutor {
         releaseAll(all);
     }
 
-    private void buildTopoOrder(GraphNode node, Set<GraphNode> visited, List<GraphNode> topoOrder) {
-        if (visited.contains(node))
-            return;
-        visited.add(node);
-
-        for (GraphNode input : node.getInputs()) {
-            buildTopoOrder(input, visited, topoOrder);
+    /**
+     * Resolves a cached structural plan against this graph instance.
+     *
+     * <p>The cached plan contains only breadth-first node IDs. This method
+     * creates a fresh graph-local binding on every execution, so cached plans
+     * never retain or transfer ownership of graph nodes or tensors. Graphs
+     * with unsupported structural arguments use the iterative uncached path.</p>
+     */
+    private List<GraphNode> executionOrder(GraphNode root) {
+        java.util.Optional<GraphStructureKey> key = GraphStructureKey.from(root);
+        if (key.isEmpty()) {
+            List<GraphNode> fallback = new ArrayList<>();
+            buildTopoOrder(root, fallback);
+            return fallback;
         }
 
-        topoOrder.add(node);
+        GraphExecutionPlan plan = planCache.getOrCompile(key.get());
+        List<GraphNode> breadthFirst = breadthFirstNodes(root);
+        if (breadthFirst.size() != key.get().nodes().size()) {
+            throw new IllegalStateException("Graph changed while its execution plan was being bound");
+        }
+
+        List<GraphNode> ordered = new ArrayList<>(plan.topologicalOrder().size());
+        for (int nodeId : plan.topologicalOrder()) {
+            ordered.add(breadthFirst.get(nodeId));
+        }
+        return ordered;
+    }
+
+    private static List<GraphNode> breadthFirstNodes(GraphNode root) {
+        IdentityHashMap<GraphNode, Integer> ids = new IdentityHashMap<>();
+        ArrayDeque<GraphNode> pending = new ArrayDeque<>();
+        List<GraphNode> ordered = new ArrayList<>();
+        ids.put(root, 0);
+        ordered.add(root);
+        pending.add(root);
+
+        while (!pending.isEmpty()) {
+            GraphNode current = pending.remove();
+            for (GraphNode input : current.getInputs()) {
+                if (!ids.containsKey(input)) {
+                    ids.put(input, ordered.size());
+                    ordered.add(input);
+                    pending.add(input);
+                }
+            }
+        }
+        return ordered;
+    }
+
+    /**
+     * Builds a dependency-first order without using the Java call stack.
+     *
+     * <p>Identity-based visitation preserves DAG sharing and avoids treating
+     * structurally equal but distinct graph nodes as the same node.</p>
+     */
+    private void buildTopoOrder(GraphNode root, List<GraphNode> topoOrder) {
+        IdentityHashMap<GraphNode, Boolean> visited = new IdentityHashMap<>();
+        ArrayDeque<TraversalFrame> pending = new ArrayDeque<>();
+        visited.put(root, Boolean.TRUE);
+        pending.push(new TraversalFrame(root));
+
+        while (!pending.isEmpty()) {
+            TraversalFrame frame = pending.peek();
+            List<GraphNode> inputs = frame.node().getInputs();
+
+            if (frame.nextInputIndex() < inputs.size()) {
+                GraphNode input = inputs.get(frame.nextInputIndex());
+                frame.advance();
+                if (visited.put(input, Boolean.TRUE) == null) {
+                    pending.push(new TraversalFrame(input));
+                }
+            } else {
+                pending.pop();
+                topoOrder.add(frame.node());
+            }
+        }
+    }
+
+    private static final class TraversalFrame {
+        private final GraphNode node;
+        private int nextInputIndex;
+
+        private TraversalFrame(GraphNode node) {
+            this.node = node;
+        }
+
+        private GraphNode node() {
+            return node;
+        }
+
+        private int nextInputIndex() {
+            return nextInputIndex;
+        }
+
+        private void advance() {
+            nextInputIndex++;
+        }
     }
 
     private Tensor executeNode(GraphNode node) {

@@ -1,9 +1,15 @@
 # ADR-0006: Lazy Graph Materialization Lifetime and Ownership
 
-- **Status:** Proposed
+- **Status:** Implementation present in source; full conformance verification pending
 - **Date:** 2026-11-21
 - **Decision owners:** Aljabr maintainers
 - **Scope:** Tensor lazy execution, graph materialization, optimizer rewrites, and lazy tensor lifecycle
+
+## Implementation status note (2026-12-22)
+
+The current `main` source tree contains the package-private `GraphMaterializationLease`, integration in `LazyTensor`, and focused tests including `GraphMaterializationLeaseTest`, `LazyTensorGraphLeaseIntegrationTest`, `LazyTensorLifecycleConcurrencyTest`, and `LazyTensorReleaseTest`.
+
+This establishes that the proposed mechanism has been implemented in source. It does **not** establish that every conformance case in this ADR currently passes: no Gradle test task was executed as part of the 2026-12-22 jitNN comparison. Keep the remaining acceptance criteria as verification requirements and update this status only after the focused test suite has been run on the supported JDK/build baseline.
 
 ## Context
 

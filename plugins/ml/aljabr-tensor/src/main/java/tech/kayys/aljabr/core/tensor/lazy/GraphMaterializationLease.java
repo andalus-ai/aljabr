@@ -2,6 +2,7 @@ package tech.kayys.aljabr.core.tensor.lazy;
 
 import tech.kayys.aljabr.core.tensor.Tensor;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -50,19 +51,34 @@ final class GraphMaterializationLease implements AutoCloseable {
         }
         List<GraphNode> ordered = new ArrayList<>();
         Set<GraphNode> visited = Collections.newSetFromMap(new IdentityHashMap<>());
-        visit(root, visited, ordered);
+        ArrayDeque<TraversalFrame> pending = new ArrayDeque<>();
+        visited.add(root);
+        pending.push(new TraversalFrame(root));
+        while (!pending.isEmpty()) {
+            TraversalFrame frame = pending.peek();
+            List<GraphNode> inputs = frame.node.getInputs();
+            if (frame.nextInput < inputs.size()) {
+                GraphNode input = inputs.get(frame.nextInput++);
+                if (visited.add(input)) {
+                    pending.push(new TraversalFrame(input));
+                }
+            } else {
+                pending.pop();
+                if (frame.node.getOp() != OpType.CONSTANT) {
+                    ordered.add(frame.node);
+                }
+            }
+        }
         return new GraphMaterializationLease(ordered);
     }
 
-    private static void visit(GraphNode node, Set<GraphNode> visited, List<GraphNode> ordered) {
-        if (!visited.add(node)) {
-            return;
-        }
-        for (GraphNode input : node.getInputs()) {
-            visit(input, visited, ordered);
-        }
-        if (node.getOp() != OpType.CONSTANT) {
-            ordered.add(node);
+    /** Explicit DFS frame, so graph depth does not consume the Java call stack. */
+    private static final class TraversalFrame {
+        private final GraphNode node;
+        private int nextInput;
+
+        private TraversalFrame(GraphNode node) {
+            this.node = node;
         }
     }
 

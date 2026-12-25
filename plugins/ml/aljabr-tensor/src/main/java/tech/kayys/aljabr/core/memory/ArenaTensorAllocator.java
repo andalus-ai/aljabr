@@ -17,6 +17,11 @@ public final class ArenaTensorAllocator implements TensorAllocator {
     public static final ArenaTensorAllocator INSTANCE = new ArenaTensorAllocator();
 
     @Override
+    public TensorAllocationGuarantee allocationGuarantee() {
+        return TensorAllocationGuarantee.DISTINCT_LIVE_ALLOCATIONS;
+    }
+
+    @Override
     public ArenaTensorStorage allocate(long sizeBytes) {
         return allocate(sizeBytes, 1L);
     }

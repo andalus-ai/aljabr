@@ -20,6 +20,20 @@ public interface TensorAllocator {
     TensorStorage allocate(long sizeBytes);
 
     /**
+     * Describes whether simultaneously live allocations are guaranteed to
+     * have disjoint backing storage.
+     *
+     * <p>The default is conservative for source and binary compatibility:
+     * custom allocators must explicitly opt in after ensuring that an
+     * allocation never aliases an input or another outstanding allocation.
+     * A pool may still opt in when it only recycles storage after its final
+     * ownership reference has been released.</p>
+     */
+    default TensorAllocationGuarantee allocationGuarantee() {
+        return TensorAllocationGuarantee.UNKNOWN;
+    }
+
+    /**
      * Allocates storage with the requested byte alignment.
      *
      * <p>The default implementation preserves compatibility with existing

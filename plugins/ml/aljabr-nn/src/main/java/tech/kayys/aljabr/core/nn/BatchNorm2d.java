@@ -24,6 +24,7 @@ public class BatchNorm2d extends NNModule {
     public BatchNorm2d(ComputeBackend backend, long numFeatures, float eps, float momentum,
             boolean affine, boolean trackRunningStats) {
         super(backend);
+        validateConfiguration(numFeatures, eps, momentum);
         this.numFeatures = numFeatures;
         this.eps = eps;
         this.momentum = momentum;
@@ -40,6 +41,18 @@ public class BatchNorm2d extends NNModule {
         }
     }
 
+    private static void validateConfiguration(long numFeatures, float eps, float momentum) {
+        if (numFeatures <= 0) {
+            throw new IllegalArgumentException("BatchNorm2d numFeatures must be positive");
+        }
+        if (!Float.isFinite(eps) || eps < 0f) {
+            throw new IllegalArgumentException("BatchNorm2d epsilon must be finite and non-negative");
+        }
+        if (!Float.isFinite(momentum) || momentum < 0f || momentum > 1f) {
+            throw new IllegalArgumentException("BatchNorm2d momentum must be finite and in [0, 1]");
+        }
+    }
+
     /** @deprecated Use {@link #BatchNorm2d(ComputeBackend, long)}. */
     @Deprecated(since = "0.2.0", forRemoval = true)
     public BatchNorm2d(long numFeatures) {
@@ -53,6 +66,12 @@ public class BatchNorm2d extends NNModule {
     @Override
     public Tensor forward(Tensor input) {
         validateInputBackend(input);
+        if (input.shape().rank() != 4) {
+            throw new IllegalArgumentException("BatchNorm2d input must have rank 4");
+        }
+        if (input.shape().dims()[1] != numFeatures) {
+            throw new IllegalArgumentException("BatchNorm2d input channel dimension must equal numFeatures");
+        }
         Tensor weight = affine ? parameters.get("weight") : null;
         Tensor bias = affine ? parameters.get("bias") : null;
         Tensor runningMean = trackRunningStats ? buffers.get("running_mean") : null;
