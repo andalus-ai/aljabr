@@ -37,8 +37,8 @@ public final class GraphValueStorageAnalysis {
 
     /**
      * Classifies values using the selected backend's explicit output-storage
-     * contracts. Passing no backend retains the backend-independent UNKNOWN
-     * behavior.
+     * contracts. The backend-independent operation contract is retained
+     * whenever the selected backend reports UNKNOWN.
      */
     public static Result analyze(GraphStructureKey key, ComputeBackend backend) {
         Objects.requireNonNull(key, "key");
@@ -52,10 +52,13 @@ public final class GraphValueStorageAnalysis {
                         StorageKind.BORROWED_INPUT, AliasKnowledge.NOT_APPLICABLE, -1));
             } else {
                 TensorOutputStorageContract contract = backend == null
-                        ? TensorOutputStorageContract.unknown()
+                        ? operationContract(node)
                         : Objects.requireNonNull(backend.outputStorageContract(
                                 node.operation(), node.arguments()),
                                 "backend output storage contract");
+                if (contract.behavior() == TensorOutputStorageContract.Behavior.UNKNOWN) {
+                    contract = operationContract(node);
+                }
                 int aliasInputNodeId = -1;
                 AliasKnowledge knowledge = switch (contract.behavior()) {
                     case FRESH_OUTPUT -> AliasKnowledge.FRESH_STORAGE;
@@ -82,6 +85,17 @@ public final class GraphValueStorageAnalysis {
             }
         }
         return new Result(values);
+    }
+
+    private static TensorOutputStorageContract operationContract(GraphStructureKey.Node node) {
+        return switch (GraphOperationStorageContract.forOperation(node.operation()).aliasKnowledge()) {
+            case FRESH_STORAGE -> TensorOutputStorageContract.freshOutput();
+            case MAY_ALIAS_INPUT -> node.inputIds().isEmpty()
+                    ? TensorOutputStorageContract.unknown()
+                    : TensorOutputStorageContract.mayAliasInput(0);
+            case NOT_APPLICABLE, UNIQUE_STORAGE, ALIASES_INPUT, UNKNOWN ->
+                    TensorOutputStorageContract.unknown();
+        };
     }
 
     /** Responsibility for the value's tensor handle lifecycle. */
