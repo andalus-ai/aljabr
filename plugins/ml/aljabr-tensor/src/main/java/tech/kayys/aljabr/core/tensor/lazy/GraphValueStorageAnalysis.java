@@ -58,7 +58,7 @@ public final class GraphValueStorageAnalysis {
                                 "backend output storage contract");
                 int aliasInputNodeId = -1;
                 AliasKnowledge knowledge = switch (contract.behavior()) {
-                    case FRESH_OUTPUT -> AliasKnowledge.UNIQUE_STORAGE;
+                    case FRESH_OUTPUT -> AliasKnowledge.FRESH_STORAGE;
                     case ALIASES_INPUT -> {
                         if (contract.inputIndex() >= node.inputIds().size()) {
                             throw new IllegalArgumentException("Backend storage contract references missing input "
@@ -97,7 +97,7 @@ public final class GraphValueStorageAnalysis {
         /** A borrowed input is not an output alias produced by this graph node. */
         NOT_APPLICABLE,
         /** Backend guarantees storage independent from every graph input. */
-        UNIQUE_STORAGE,
+        FRESH_STORAGE,
         /** Output is backed by the selected input's storage. */
         ALIASES_INPUT,
         /** Output may be backed by the selected input's storage. */
