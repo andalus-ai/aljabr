@@ -464,6 +464,31 @@ class GroupedDataFrameTest {
     }
 
     @Test
+    void combinedVarianceAndStandardDeviationMatchStandaloneResults() {
+        BitSet nulls = new BitSet();
+        nulls.set(4);
+        DataFrame frame = DataFrame.of(
+                Series.of("group", "a", "a", "a", "b", "c"),
+                new Series("value", LongColumn.nullable(new long[]{1L, 2L, 3L, 7L, 0L}, nulls)));
+        var grouped = frame.groupBy("group");
+        DataFrame result = grouped.aggregate(
+                Aggregation.sampleStandardDeviation("value"),
+                Aggregation.populationVariance("value"),
+                Aggregation.sampleVariance("value"),
+                Aggregation.populationStandardDeviation("value"));
+        for (int row = 0; row < result.rowCount(); row++) {
+            assertEquals(grouped.sampleStandardDeviation("value").row(row).get("value_sample_standard_deviation"),
+                    result.row(row).get("value_sample_standard_deviation"));
+            assertEquals(grouped.populationVariance("value").row(row).get("value_population_variance"),
+                    result.row(row).get("value_population_variance"));
+            assertEquals(grouped.sampleVariance("value").row(row).get("value_sample_variance"),
+                    result.row(row).get("value_sample_variance"));
+            assertEquals(grouped.populationStandardDeviation("value").row(row).get("value_population_standard_deviation"),
+                    result.row(row).get("value_population_standard_deviation"));
+        }
+    }
+
+    @Test
     void groupedVarianceRejectsNonNumericColumns() {
         DataFrame frame = DataFrame.of(Series.of("group", "a"), Series.of("label", "x"));
         var grouped = frame.groupBy("group");
