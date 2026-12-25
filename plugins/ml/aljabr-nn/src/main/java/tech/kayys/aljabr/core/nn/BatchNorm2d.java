@@ -66,6 +66,12 @@ public class BatchNorm2d extends NNModule {
     @Override
     public Tensor forward(Tensor input) {
         validateInputBackend(input);
+        if (input.shape().rank() != 4) {
+            throw new IllegalArgumentException("BatchNorm2d input must have rank 4");
+        }
+        if (input.shape().dims()[1] != numFeatures) {
+            throw new IllegalArgumentException("BatchNorm2d input channel dimension must equal numFeatures");
+        }
         Tensor weight = affine ? parameters.get("weight") : null;
         Tensor bias = affine ? parameters.get("bias") : null;
         Tensor runningMean = trackRunningStats ? buffers.get("running_mean") : null;
