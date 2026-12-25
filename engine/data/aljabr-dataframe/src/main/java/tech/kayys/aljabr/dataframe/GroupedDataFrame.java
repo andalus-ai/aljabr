@@ -218,6 +218,10 @@ public final class GroupedDataFrame {
 
     private DataFrame groupedStandardDeviation(String column, boolean sample) {
         DataFrame variance = groupedVariance(column, sample);
+        return standardDeviationFromVariance(variance, column, sample);
+    }
+
+    private DataFrame standardDeviationFromVariance(DataFrame variance, String column, boolean sample) {
         String varianceName = column + (sample ? "_sample_variance" : "_population_variance");
         String resultName = column + (sample ? "_sample_standard_deviation" : "_population_standard_deviation");
         Series values = variance.column(varianceName);
@@ -487,6 +491,10 @@ public final class GroupedDataFrame {
         }
 
         List<Series> output = groupedKeys();
+        // Cache each variance within this aggregate call, including when standard
+        // deviation is requested before variance.
+        java.util.Map<String, DataFrame> populationVariances = new java.util.HashMap<>();
+        java.util.Map<String, DataFrame> sampleVariances = new java.util.HashMap<>();
         for (int aggregationIndex = 0; aggregationIndex < aggregationCount; aggregationIndex++) {
             Aggregation descriptor = requested[aggregationIndex];
             String resultName = descriptor.resultName();
@@ -534,10 +542,18 @@ public final class GroupedDataFrame {
                     }
                     output.add(new Series(resultName, DoubleColumn.nullable(values, nulls)));
                 }
-                case POPULATION_VARIANCE -> output.add(populationVariance(descriptor.column()).column(resultName));
-                case SAMPLE_VARIANCE -> output.add(sampleVariance(descriptor.column()).column(resultName));
-                case POPULATION_STANDARD_DEVIATION -> output.add(populationStandardDeviation(descriptor.column()).column(resultName));
-                case SAMPLE_STANDARD_DEVIATION -> output.add(sampleStandardDeviation(descriptor.column()).column(resultName));
+                case POPULATION_VARIANCE, SAMPLE_VARIANCE, POPULATION_STANDARD_DEVIATION, SAMPLE_STANDARD_DEVIATION -> {
+                    boolean sample = descriptor.kind() == Aggregation.Kind.SAMPLE_VARIANCE
+                            || descriptor.kind() == Aggregation.Kind.SAMPLE_STANDARD_DEVIATION;
+                    boolean standardDeviation = descriptor.kind() == Aggregation.Kind.POPULATION_STANDARD_DEVIATION
+                            || descriptor.kind() == Aggregation.Kind.SAMPLE_STANDARD_DEVIATION;
+                    var cache = sample ? sampleVariances : populationVariances;
+                    DataFrame variance = cache.computeIfAbsent(descriptor.column(),
+                            column -> groupedVariance(column, sample));
+                    DataFrame result = standardDeviation
+                            ? standardDeviationFromVariance(variance, descriptor.column(), sample) : variance;
+                    output.add(result.column(resultName));
+                }
                 case MEDIAN -> output.add(median(descriptor.column()).column(resultName));
                 case QUANTILE -> output.add(quantile(descriptor.column(), descriptor.probability()).column(resultName));
             }
