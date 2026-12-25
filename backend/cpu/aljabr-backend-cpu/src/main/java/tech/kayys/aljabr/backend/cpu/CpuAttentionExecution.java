@@ -323,7 +323,7 @@ final class CpuAttentionExecution {
                     if (runningMax != Double.POSITIVE_INFINITY) {
                         java.util.Arrays.fill(weightedValues, 0d);
                         denominator = 0d;
-                        runningMax = Float.POSITIVE_INFINITY;
+                        runningMax = Double.POSITIVE_INFINITY;
                     }
                     denominator += 1d;
                     for (int d = 0; d < dimension; d++) {
