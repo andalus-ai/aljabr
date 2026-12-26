@@ -7,7 +7,7 @@ version="${1:-0.1.0-alpha.1}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 repo="$work/maven"
-mkdir -p "$repo" "$work/consumer"
+mkdir -p "$repo" "$work/consumer/src/main/java"
 
 cd "$root"
 ./gradlew --no-daemon "-Dmaven.repo.local=$repo" "-PaljabrVersion=$version" publishToMavenLocal
@@ -28,6 +28,12 @@ dependencies {
     implementation("tech.kayys.aljabr:aljabr-tensor:$aljabrVersion")
     implementation("tech.kayys.aljabr:aljabr-backend-cpu:$aljabrVersion")
 }
+tasks.register<JavaExec>("runConsumer") {
+    dependsOn(tasks.named("classes"))
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass.set("ConsumerSmoke")
+    jvmArgs("--add-modules=jdk.incubator.vector", "--enable-native-access=ALL-UNNAMED")
+}
 tasks.register("verifyConsumer") {
     doLast {
         val artifacts = configurations.runtimeClasspath.get().resolvedConfiguration.resolvedArtifacts
@@ -39,5 +45,27 @@ tasks.register("verifyConsumer") {
     }
 }
 EOF
+cat > "$work/consumer/src/main/java/ConsumerSmoke.java" <<'EOF'
+import java.util.Arrays;
+import tech.kayys.aljabr.backend.cpu.CpuBackend;
+import tech.kayys.aljabr.core.tensor.Tensor;
+
+public final class ConsumerSmoke {
+    public static void main(String[] args) {
+        try (CpuBackend cpu = new CpuBackend();
+             Tensor a = Tensor.of(new float[] {1, 2, 3}, cpu, 3);
+             Tensor b = Tensor.of(new float[] {4, 5, 6}, cpu, 3);
+             Tensor result = a.add(b)) {
+            float[] actual = result.toFloatArray();
+            float[] expected = {5, 7, 9};
+            if (!Arrays.equals(actual, expected)) {
+                throw new AssertionError("Expected " + Arrays.toString(expected)
+                        + " but got " + Arrays.toString(actual));
+            }
+            System.out.println("CPU tensor addition passed: " + Arrays.toString(actual));
+        }
+    }
+}
+EOF
 "$root/gradlew" --no-daemon -p "$work/consumer" \
-    "-PsmokeRepo=$repo" "-PaljabrVersion=$version" verifyConsumer
+    "-PsmokeRepo=$repo" "-PaljabrVersion=$version" verifyConsumer runConsumer
