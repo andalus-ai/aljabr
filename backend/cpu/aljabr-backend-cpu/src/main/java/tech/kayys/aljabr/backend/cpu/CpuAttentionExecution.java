@@ -95,7 +95,7 @@ final class CpuAttentionExecution {
         HostAccessibleStorage output=outputAllocator.apply(Math.multiplyExact(outputShape.numel(),Float.BYTES));
         MemorySegment q=CpuTensorLayoutAccess.contiguousF32(Q), k=CpuTensorLayoutAccess.contiguousF32(K),
                 v=CpuTensorLayoutAccess.contiguousF32(V), out=output.segment();
-        float scale=(float)(1.0/Math.sqrt(headDim));
+        double scale=1.0/Math.sqrt(headDim);
         int groupCount = Math.toIntExact(Math.multiplyExact(batch, heads));
         try {
             if (shouldParallelizeAttention(groupCount, queryLength, keyLength, headDim)) {
@@ -189,7 +189,7 @@ final class CpuAttentionExecution {
         MemorySegment q = CpuTensorLayoutAccess.contiguousF32(Q),
                 k = CpuTensorLayoutAccess.contiguousF32(K),
                 v = CpuTensorLayoutAccess.contiguousF32(V), out = output.segment();
-        float scale = (float) (1.0 / Math.sqrt(headDim));
+        double scale = 1.0 / Math.sqrt(headDim);
         int groupCount = Math.toIntExact(Math.multiplyExact(batch, queryHeads));
         int queriesPerKeyValueHead = Math.toIntExact(queryHeads / keyValueHeads);
         try {
@@ -277,7 +277,7 @@ final class CpuAttentionExecution {
             long queryLength,
             long keyLength,
             long headDim,
-            float scale,
+            double scale,
             boolean causal) {
         int dimension = Math.toIntExact(headDim);
         long qBase = (long) group * queryLength * dimension;
@@ -286,7 +286,7 @@ final class CpuAttentionExecution {
 
         for (long qi = 0; qi < queryLength; qi++) {
             java.util.Arrays.fill(weightedValues, 0d);
-            float runningMax = Float.NEGATIVE_INFINITY;
+            double runningMax = Double.NEGATIVE_INFINITY;
             double denominator = 0d;
             long causalLimit = keyLength - queryLength + qi;
             long maskRowOffset = maskBatchOffset + qi * keyLength * Float.BYTES;
@@ -303,27 +303,27 @@ final class CpuAttentionExecution {
                     continue;
                 }
 
-                float score = CpuAttentionOps.dot(
+                double score = CpuAttentionOps.dotDouble(
                         q, (qBase + qi * dimension) * Float.BYTES,
                         k, (kBase + ki * dimension) * Float.BYTES,
                         dimension) * scale + additive;
 
-                if (Float.isNaN(score)) {
+                if (Double.isNaN(score)) {
                     throw new IllegalArgumentException(
                             "attention scores must not be NaN");
                 }
-                if (score == Float.NEGATIVE_INFINITY) {
+                if (score == Double.NEGATIVE_INFINITY) {
                     // A negative-infinity score contributes no probability,
                     // just like an explicitly masked key.
                     continue;
                 }
-                if (score == Float.POSITIVE_INFINITY) {
+                if (score == Double.POSITIVE_INFINITY) {
                     // The limiting softmax distribution is uniform over all
                     // positive-infinity scores and zero over every finite score.
-                    if (runningMax != Float.POSITIVE_INFINITY) {
+                    if (runningMax != Double.POSITIVE_INFINITY) {
                         java.util.Arrays.fill(weightedValues, 0d);
                         denominator = 0d;
-                        runningMax = Float.POSITIVE_INFINITY;
+                        runningMax = Double.POSITIVE_INFINITY;
                     }
                     denominator += 1d;
                     for (int d = 0; d < dimension; d++) {
@@ -333,16 +333,16 @@ final class CpuAttentionExecution {
                     }
                     continue;
                 }
-                if (runningMax == Float.POSITIVE_INFINITY) {
+                if (runningMax == Double.POSITIVE_INFINITY) {
                     // Finite scores have zero probability once a +infinity
                     // score has appeared in this row.
                     continue;
                 }
 
-                float nextMax;
+                double nextMax;
                 double previousScale;
                 double currentScale;
-                if (Float.isFinite(score)) {
+                if (Double.isFinite(score)) {
                     if (score > runningMax) {
                         previousScale = Math.exp(runningMax - score);
                         currentScale = 1d;
@@ -355,7 +355,7 @@ final class CpuAttentionExecution {
                 } else {
                     // Preserve the existing exceptional-value behavior.
                     nextMax = Math.max(runningMax, score);
-                    previousScale = runningMax == Float.NEGATIVE_INFINITY
+                    previousScale = runningMax == Double.NEGATIVE_INFINITY
                             ? 0d : Math.exp(runningMax - nextMax);
                     currentScale = Math.exp(score - nextMax);
                 }
