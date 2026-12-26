@@ -186,6 +186,26 @@ class DataFrameRelationalTest {
     }
 
     @Test
+    void joinCopiesOnlyTheUsedPrefixOfOverAllocatedSelectionBuffers() {
+        DataFrame left = DataFrame.of(
+                Series.of("id", 1L, 2L, 3L, 4L),
+                Series.of("left_value", "a", "b", "c", "d"));
+        DataFrame right = DataFrame.of(
+                Series.of("id", 2L, 4L, 5L),
+                Series.of("right_value", "x", "y", "z"));
+
+        DataFrame joined = left.join(right, JoinType.INNER, "id");
+
+        assertEquals(2, joined.rowCount());
+        assertEquals(2L, joined.row(0).get("id"));
+        assertEquals("b", joined.row(0).get("left_value"));
+        assertEquals("x", joined.row(0).get("right_value"));
+        assertEquals(4L, joined.row(1).get("id"));
+        assertEquals("d", joined.row(1).get("left_value"));
+        assertEquals("y", joined.row(1).get("right_value"));
+    }
+
+    @Test
     void decimalJoinKeysMatchAcrossDifferentScales() {
         DataFrame left = DataFrame.of(
                 Series.of("amount", new java.math.BigDecimal("1.0")),

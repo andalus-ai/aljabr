@@ -7,11 +7,20 @@ final class ColumnOps {
     private ColumnOps() {}
 
     static Column takeNullable(Column source, int[] indices) {
+        return takeNullable(source, indices, indices.length);
+    }
+
+    /**
+     * Copies the first {@code size} indexes from a possibly over-allocated selection buffer.
+     * The caller owns the buffer and must not mutate it during this operation.
+     */
+    static Column takeNullable(Column source, int[] indices, int size) {
+        checkSelectionSize(indices, size);
         return switch (source.dataType()) {
             case INT64 -> {
-                long[] values = new long[indices.length];
-                BitSet nulls = new BitSet(indices.length);
-                for (int i = 0; i < indices.length; i++) {
+                long[] values = new long[size];
+                BitSet nulls = new BitSet(size);
+                for (int i = 0; i < size; i++) {
                     int index = indices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
                     else values[i] = ((LongColumn) source).getLong(index);
@@ -19,9 +28,9 @@ final class ColumnOps {
                 yield LongColumn.nullable(values, nulls);
             }
             case FLOAT64 -> {
-                double[] values = new double[indices.length];
-                BitSet nulls = new BitSet(indices.length);
-                for (int i = 0; i < indices.length; i++) {
+                double[] values = new double[size];
+                BitSet nulls = new BitSet(size);
+                for (int i = 0; i < size; i++) {
                     int index = indices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
                     else values[i] = ((DoubleColumn) source).getDouble(index);
@@ -29,8 +38,8 @@ final class ColumnOps {
                 yield DoubleColumn.nullable(values, nulls);
             }
             case DECIMAL -> {
-                java.math.BigDecimal[] values = new java.math.BigDecimal[indices.length];
-                for (int i = 0; i < indices.length; i++) {
+                java.math.BigDecimal[] values = new java.math.BigDecimal[size];
+                for (int i = 0; i < size; i++) {
                     int index = indices[i];
                     if (index >= 0 && !source.isNull(index))
                         values[i] = ((DecimalColumn) source).getDecimal(index);
@@ -38,18 +47,18 @@ final class ColumnOps {
                 yield DecimalColumn.nullable(values);
             }
             case BOOLEAN -> {
-                BitSet values = new BitSet(indices.length);
-                BitSet nulls = new BitSet(indices.length);
-                for (int i = 0; i < indices.length; i++) {
+                BitSet values = new BitSet(size);
+                BitSet nulls = new BitSet(size);
+                for (int i = 0; i < size; i++) {
                     int index = indices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
                     else if (((BooleanColumn) source).getBoolean(index)) values.set(i);
                 }
-                yield BooleanColumn.fromBitmaps(values, nulls, indices.length);
+                yield BooleanColumn.fromBitmaps(values, nulls, size);
             }
             case STRING -> {
-                String[] values = new String[indices.length];
-                for (int i = 0; i < indices.length; i++) {
+                String[] values = new String[size];
+                for (int i = 0; i < size; i++) {
                     int index = indices[i];
                     if (index >= 0 && !source.isNull(index)) values[i] = (String) source.getObject(index);
                 }
@@ -59,12 +68,23 @@ final class ColumnOps {
     }
 
     static Column takeCoalesced(Column left, Column right, int[] leftIndices, int[] rightIndices) {
+        return takeCoalesced(left, right, leftIndices, rightIndices, leftIndices.length);
+    }
+
+    /**
+     * Coalesces the first {@code size} pairs from possibly over-allocated join selection buffers.
+     * The caller owns both buffers and must not mutate them during this operation.
+     */
+    static Column takeCoalesced(
+            Column left, Column right, int[] leftIndices, int[] rightIndices, int size) {
+        checkSelectionSize(leftIndices, size);
+        checkSelectionSize(rightIndices, size);
         if (left.dataType() != right.dataType()) throw new IllegalArgumentException("Cannot coalesce different column types");
         return switch (left.dataType()) {
             case INT64 -> {
-                long[] values = new long[leftIndices.length];
-                BitSet nulls = new BitSet(leftIndices.length);
-                for (int i = 0; i < leftIndices.length; i++) {
+                long[] values = new long[size];
+                BitSet nulls = new BitSet(size);
+                for (int i = 0; i < size; i++) {
                     Column source = leftIndices[i] >= 0 ? left : right;
                     int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
@@ -73,8 +93,8 @@ final class ColumnOps {
                 yield LongColumn.nullable(values, nulls);
             }
             case DECIMAL -> {
-                java.math.BigDecimal[] values = new java.math.BigDecimal[leftIndices.length];
-                for (int i = 0; i < leftIndices.length; i++) {
+                java.math.BigDecimal[] values = new java.math.BigDecimal[size];
+                for (int i = 0; i < size; i++) {
                     Column source = leftIndices[i] >= 0 ? left : right;
                     int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
                     if (index >= 0 && !source.isNull(index))
@@ -83,9 +103,9 @@ final class ColumnOps {
                 yield DecimalColumn.nullable(values);
             }
             case FLOAT64 -> {
-                double[] values = new double[leftIndices.length];
-                BitSet nulls = new BitSet(leftIndices.length);
-                for (int i = 0; i < leftIndices.length; i++) {
+                double[] values = new double[size];
+                BitSet nulls = new BitSet(size);
+                for (int i = 0; i < size; i++) {
                     Column source = leftIndices[i] >= 0 ? left : right;
                     int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
@@ -94,19 +114,19 @@ final class ColumnOps {
                 yield DoubleColumn.nullable(values, nulls);
             }
             case BOOLEAN -> {
-                BitSet values = new BitSet(leftIndices.length);
-                BitSet nulls = new BitSet(leftIndices.length);
-                for (int i = 0; i < leftIndices.length; i++) {
+                BitSet values = new BitSet(size);
+                BitSet nulls = new BitSet(size);
+                for (int i = 0; i < size; i++) {
                     Column source = leftIndices[i] >= 0 ? left : right;
                     int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
                     if (index < 0 || source.isNull(index)) nulls.set(i);
                     else if (((BooleanColumn) source).getBoolean(index)) values.set(i);
                 }
-                yield BooleanColumn.fromBitmaps(values, nulls, leftIndices.length);
+                yield BooleanColumn.fromBitmaps(values, nulls, size);
             }
             case STRING -> {
-                String[] values = new String[leftIndices.length];
-                for (int i = 0; i < leftIndices.length; i++) {
+                String[] values = new String[size];
+                for (int i = 0; i < size; i++) {
                     Column source = leftIndices[i] >= 0 ? left : right;
                     int index = leftIndices[i] >= 0 ? leftIndices[i] : rightIndices[i];
                     if (index >= 0 && !source.isNull(index)) values[i] = (String) source.getObject(index);
@@ -114,6 +134,12 @@ final class ColumnOps {
                 yield StringColumn.of(values);
             }
         };
+    }
+
+    private static void checkSelectionSize(int[] indices, int size) {
+        if (size < 0 || size > indices.length) {
+            throw new IllegalArgumentException("Selection size must be between 0 and the buffer length");
+        }
     }
 
     static Column replace(Column source, Object target, Object replacement) {
