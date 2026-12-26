@@ -22,7 +22,6 @@ import java.util.Map;
  * to a specific tensor backend (LibTorch, Accelerate, etc.). Implementations cast
  * to the concrete tensor type internally.
  *
- * @see SafetensorLoaderFacade
  * @author bhangun
  */
 public interface SafetensorEngine {
