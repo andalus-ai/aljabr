@@ -207,7 +207,7 @@ public final class HuggingFaceDiffusionArtifactResolver implements DiffusionArti
     private static String normalizeEtag(String value) {
         String result = value == null ? "" : value.trim();
         if (result.startsWith("W/")) result = result.substring(2);
-        if (result.length() >= 2 && result.startsWith("\\"") && result.endsWith("\\""))
+        if (result.length() >= 2 && result.startsWith("\"") && result.endsWith("\""))
             result = result.substring(1, result.length() - 1);
         return result;
     }
