@@ -74,7 +74,7 @@ public final class T5 {
         private final Linear lmHead;
 
         T5Model(int dModel, int nHeads, int nLayers, int dFF, int vocabSize) {
-            this.sharedEmbed  = register("embed",    new Embedding(vocabSize, dModel));
+            this.sharedEmbed  = register("embed",    new Embedding(null, vocabSize, dModel));
             this.encoderBlocks = new T5Block[nLayers];
             this.decoderBlocks = new T5Block[nLayers];
             for (int i = 0; i < nLayers; i++) {
@@ -188,7 +188,7 @@ public final class T5 {
             float[] src = x.toFloatArray(), dst = new float[B*H*T*D];
             for (int b=0;b<B;b++) for (int t=0;t<T;t++) for (int h=0;h<H;h++) for (int d=0;d<D;d++)
                 dst[b*H*T*D+h*T*D+t*D+d] = src[b*T*H*D+t*H*D+h*D+d];
-            return Tensor.of(dst, B, H, T, D);
+            return Tensor.of(dst, null, B, H, T, D);
         }
     }
 }
