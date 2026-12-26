@@ -61,7 +61,7 @@ public final class GPT2 {
                 float dropout) {
             super(backend);
             this.tokenEmbed = register("token_embed", backend == null
-                    ? new Embedding(vocabSize, dModel)
+                    ? new Embedding(null, vocabSize, dModel)
                     : new Embedding(backend, vocabSize, dModel));
             this.posEnc = register("pos_enc", new PositionalEncoding(backend, dModel, maxSeqLen));
             this.blocks = new TransformerBlock[nLayers];
