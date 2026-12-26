@@ -197,19 +197,16 @@ final class CpuNormalizationExecution {
         rejectSharedStorage(runningVar, weight, "runningVar", "weight");
         rejectSharedStorage(runningVar, bias, "runningVar", "bias");
         long elements = input.numel();
-        HostAccessibleStorage output = outputAllocator.apply(Math.multiplyExact(elements, (long) Float.BYTES));
-        if (elements == 0) return outputFactory.create(input.shape(), output);
-
-        MemorySegment source = seg(input);
-        MemorySegment destination = output.segment();
+        MemorySegment source = elements == 0 ? null : seg(input);
         MemorySegment scale = weight == null ? null : seg(weight);
         MemorySegment shift = bias == null ? null : seg(bias);
         MemorySegment means = runningMean == null ? null : seg(runningMean);
         MemorySegment variances = runningVar == null ? null : seg(runningVar);
         TensorLayout layout = input.layout();
 
-        // Validate every running-statistics entry before training mutates any channel.
-        if (training && means != null) {
+        // Validate every running-statistics entry before allocating output or
+        // mutating any channel. This applies in evaluation as well as training.
+        if (means != null) {
             for (long channel = 0; channel < channels; channel++) {
                 long parameterOffset = Math.multiplyExact(channel, Float.BYTES);
                 float oldMean = means.get(ValueLayout.JAVA_FLOAT, parameterOffset);
@@ -221,9 +218,47 @@ final class CpuNormalizationExecution {
             }
         }
 
+        // With zero epsilon, a zero population variance makes the denominator
+        // zero. Reject it before allocating output or updating running state.
+        if (elements > 0 && eps == 0f) {
+            for (long channel = 0; channel < channels; channel++) {
+                double variance;
+                if (!training && means != null) {
+                    variance = variances.get(ValueLayout.JAVA_FLOAT,
+                            Math.multiplyExact(channel, Float.BYTES));
+                } else {
+                    double sum = 0d;
+                    for (long batch = 0; batch < batches; batch++) {
+                        long base = Math.multiplyExact(
+                                Math.addExact(Math.multiplyExact(batch, channels), channel), spatialSize);
+                        for (long spatial = 0; spatial < spatialSize; spatial++) {
+                            sum += CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
+                                    Math.addExact(base, spatial));
+                        }
+                    }
+                    double mean = sum / samplesPerChannel;
+                    double squaredDifferenceSum = 0d;
+                    for (long batch = 0; batch < batches; batch++) {
+                        long base = Math.multiplyExact(
+                                Math.addExact(Math.multiplyExact(batch, channels), channel), spatialSize);
+                        for (long spatial = 0; spatial < spatialSize; spatial++) {
+                            double difference = CpuTensorLayoutAccess.readLogical(source, dimensions, layout,
+                                    Math.addExact(base, spatial)) - mean;
+                            squaredDifferenceSum += difference * difference;
+                        }
+                    }
+                    variance = squaredDifferenceSum / samplesPerChannel;
+                }
+                if (variance == 0d) {
+                    throw new IllegalArgumentException(
+                            "BatchNorm variance plus epsilon must be positive for every channel");
+                }
+            }
+        }
+
         // Preflight every candidate before mutating caller-owned running statistics.
         // F32 inputs can have a finite F64 variance that is not representable as F32.
-        if (training && means != null && momentum > 0f) {
+        if (elements > 0 && training && means != null && momentum > 0f) {
             for (long channel = 0; channel < channels; channel++) {
                 double sum = 0d;
                 for (long batch = 0; batch < batches; batch++) {
@@ -260,6 +295,10 @@ final class CpuNormalizationExecution {
                 }
             }
         }
+
+        HostAccessibleStorage output = outputAllocator.apply(Math.multiplyExact(elements, (long) Float.BYTES));
+        if (elements == 0) return outputFactory.create(input.shape(), output);
+        MemorySegment destination = output.segment();
 
         for (long channel = 0; channel < channels; channel++) {
             double mean;
