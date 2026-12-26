@@ -1,55 +1,74 @@
 name: Deploy Aljabr
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 0.1.0 or 0.1.0-SNAPSHOT)'
+        description: 'Optional version to set before deployment (for example 0.2.0 or 0.2.0-SNAPSHOT)'
         required: false
+        type: string
       publish_remote:
-        description: 'Publish to remote repository (GitHub Packages)'
+        description: 'Publish to GitHub Packages instead of Maven Local'
         required: false
-        default: 'false'
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: deploy-aljabr-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   deploy:
+    name: Deploy (JDK 25)
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Set up JDK 17
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '25'
+          cache: gradle
 
-      - name: Make deploy script executable
-        run: chmod +x aljabr/scripts/deploy.sh
-
-      - name: Run Aljabr deploy (publish to mavenLocal or remote)
+      - name: Validate deployment inputs
+        shell: bash
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ inputs.version }}
         run: |
-          ARGS=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.version }}" ]; then
-            ARGS="$ARGS -v ${{ github.event.inputs.version }}"
+          set -euo pipefail
+          if [[ -n "$VERSION" && ! "$VERSION" =~ ^[0-9]+\\.[0-9]+\\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid deployment version: $VERSION" >&2
+            exit 1
           fi
-          if [ "${{ github.event.inputs.publish_remote }}" != 'true' ]; then
-            ARGS="$ARGS --local-maven"
-          fi
-          echo "Running: aljabr/scripts/deploy.sh $ARGS"
-          aljabr/scripts/deploy.sh $ARGS
+          test -x scripts/deploy.sh || chmod +x scripts/deploy.sh
 
-      - name: Upload mavenLocal cache (optional)
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: maven-local-repo
-          path: ~/.m2/repository
-          retention-days: 3
+      - name: Deploy
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          PUBLISH_REMOTE: ${{ inputs.publish_remote }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GRADLE_OPTS: -Xmx3G
+        run: |
+          set -euo pipefail
+          args=(--no-push)
+          if [[ -n "$VERSION" ]]; then
+            args+=(-v "$VERSION")
+          fi
+          if [[ "$PUBLISH_REMOTE" == "true" ]]; then
+            args+=(--github)
+          else
+            args+=(--local-maven)
+          fi
+          ./scripts/deploy.sh "${args[@]}"
