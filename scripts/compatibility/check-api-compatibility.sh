@@ -9,7 +9,7 @@ current_version="${2:-${ALJABR_CURRENT_VERSION:-0.1.0-SNAPSHOT}}"
 mode="${ALJABR_API_COMPATIBILITY_MODE:-report}"
 repository="${ALJABR_MAVEN_REPOSITORY_URL:-https://maven.pkg.github.com/bhangun/aljabr}"
 japicmp_version="0.27.0"
-japicmp_url="https://repo.maven.apache.org/maven2/com/github/siom79/japicmp/${japicmp_version}/japicmp-${japicmp_version}-jar-with-dependencies.jar"
+japicmp_url="https://repo.maven.apache.org/maven2/com/github/siom79/japicmp/japicmp/${japicmp_version}/japicmp-${japicmp_version}-jar-with-dependencies.jar"
 
 if [[ "$mode" != "report" && "$mode" != "fail" ]]; then
   echo "ALJABR_API_COMPATIBILITY_MODE must be 'report' or 'fail' (got: $mode)" >&2
@@ -34,6 +34,7 @@ reports="$root/build/reports/api-compatibility"
 mkdir -p "$reports"
 
 japicmp_jar="$work/japicmp.jar"
+echo "Downloading japicmp ${japicmp_version} from $japicmp_url"
 curl --fail --silent --show-error --location "$japicmp_url" --output "$japicmp_jar"
 
 # Project path and Maven artifactId pairs. Keep this list focused on the stable,
