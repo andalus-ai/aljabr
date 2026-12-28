@@ -111,7 +111,7 @@ jobs:
 
       # Preserve JUnit XML and HTML reports when a test worker crashes or cannot
       # execute a test class; these are needed to diagnose failures beyond Gradle's summary.
-      - name: Audit published public API compatibility
+      - name: Audit published public API compatibility (baseline report)
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
