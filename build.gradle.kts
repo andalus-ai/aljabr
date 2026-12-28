@@ -89,7 +89,10 @@ subprojects {
         // Model-common tests execute Whisper through the CPU backend, which uses Vector API.
         ":models:aljabr-model-common",
         // BERT tests execute CPU tensor operations through the backend dependency.
-        ":models:aljabr-model-bert"
+        ":models:aljabr-model-bert",
+        // Diffusion execution modules exercise the CPU backend in tests.
+        ":models:diffusion:aljabr-diffusion-execution-loop",
+        ":models:diffusion:aljabr-diffusion-execution-euler"
     )
 
     // Only these optional provider modules call restricted FFM native-linker APIs
