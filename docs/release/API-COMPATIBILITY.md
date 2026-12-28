@@ -9,7 +9,7 @@ Aljabr uses the published `0.2.0-alpha.1` artifacts as its first compatibility b
 - New APIs may be added compatibly. Do not remove or change public signatures merely to eliminate deprecation warnings.
 - A removal or incompatible signature change requires an explicitly planned breaking release, migration guidance, and a reviewed compatibility report.
 - Exclusions are exceptional. Every exclusion supplied through `ALJABR_API_COMPATIBILITY_EXCLUDES` must have a written rationale in the PR; do not exclude entire packages to make a check pass.
-- The initial module set is intentionally focused on tensor, CPU backend, NN/autograd/optimizers, numerics/linear algebra, core, and core SPI. Extend it as more artifacts become stable public contracts.
+- The initial module set is intentionally focused on tensor, CPU backend, NN/optimizers, numerics/linear algebra, core, and core SPI. Extend it as more artifacts become stable public contracts.
 
 ## Run
 
