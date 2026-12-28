@@ -61,7 +61,9 @@ class GraphMemoryEstimateTest {
         GraphLivenessAnalysis.Result liveness =
                 GraphLivenessAnalysis.analyze(key, plan);
         GraphValueStorageAnalysis.Result storage = GraphValueStorageAnalysis.analyze(key);
-        GraphStructureKey other = key(node(0, OpType.CONSTANT, List.of(), 2L, DType.F32));
+        GraphStructureKey other = key(
+                node(0, OpType.ADD, List.of(1, 1), 2L, DType.F32),
+                node(1, OpType.CONSTANT, List.of(), 2L, DType.F32));
 
         assertThrows(IllegalArgumentException.class,
                 () -> GraphMemoryEstimate.analyze(other, plan, liveness, storage));

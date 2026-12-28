@@ -177,15 +177,36 @@ class MetalFallbackPolicyTest {
                     "Native Metal device is required for this test");
             try (Tensor condition = TensorFactory.of(new byte[] {1, 0, 1}, backend, DType.I8, 3, 1);
                     Tensor selectedBase = TensorFactory.of(new float[] {1f, 2f, 3f, 4f, 5f, 6f}, backend, 2, 3);
-                    Tensor selected = selectedBase.transpose(0, 1);
                     Tensor otherwiseBase = TensorFactory.of(
-                            new float[] {10f, 11f, 12f, 20f, 21f, 22f, 30f, 31f, 32f}, backend, 3, 3);
-                    Tensor otherwise = otherwiseBase.slice(new long[] {0, 1}, new long[] {3, 2});
-                    Tensor output = backend.where(condition, selected, otherwise)) {
-                assertEquals(new tech.kayys.aljabr.core.tensor.Shape(3, 2), output.shape());
-                assertArrayEquals(new float[] {1f, 12f, 2f, 22f, 3f, 32f}, output.toFloatArray(), 0f);
-                assertEquals(backend, output.backend());
-                assertEquals(MetalExecutionEvent.ExecutionPath.METAL_NATIVE, events.get(0).executionPath());
+                            new float[] {10f, 11f, 12f, 20f, 21f, 22f, 30f, 31f, 32f}, backend, 3, 3)) {
+                selectedBase.storage().retain();
+                otherwiseBase.storage().retain();
+                try (Tensor selected = new tech.kayys.aljabr.core.tensor.DefaultTensor(
+                                new tech.kayys.aljabr.core.tensor.Shape(3, 2),
+                                DType.F32,
+                                backend.deviceType(),
+                                selectedBase.storage(),
+                                backend,
+                                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                                        new tech.kayys.aljabr.core.tensor.Shape(3, 2),
+                                        new long[] {1, 3},
+                                        0));
+                        Tensor otherwise = new tech.kayys.aljabr.core.tensor.DefaultTensor(
+                                new tech.kayys.aljabr.core.tensor.Shape(3, 2),
+                                DType.F32,
+                                backend.deviceType(),
+                                otherwiseBase.storage(),
+                                backend,
+                                new tech.kayys.aljabr.core.tensor.TensorLayout(
+                                        new tech.kayys.aljabr.core.tensor.Shape(3, 2),
+                                        new long[] {3, 1},
+                                        1));
+                        Tensor output = backend.where(condition, selected, otherwise)) {
+                    assertEquals(new tech.kayys.aljabr.core.tensor.Shape(3, 2), output.shape());
+                    assertArrayEquals(new float[] {1f, 4f, 21f, 22f, 3f, 6f}, output.toFloatArray(), 0f);
+                    assertEquals(backend, output.backend());
+                    assertEquals(MetalExecutionEvent.ExecutionPath.METAL_NATIVE, events.get(0).executionPath());
+                }
             }
         } finally {
             if (previousCpu == null) System.clearProperty("aljabr.kernel.force.cpu");

@@ -66,7 +66,7 @@ public final class AljabrSdk {
                     + " declared " + declaredType.getName() + " but created "
                     + capability.getClass().getName());
         }
-        builder.register(capability);
+        builder.register((Class) declaredType, capability);
     }
 
     /**
@@ -164,14 +164,34 @@ public final class AljabrSdk {
         }
 
         /**
-         * Registers a capability instance.
+         * Registers a capability instance under its runtime class.
          *
          * @param capability capability instance
          * @return this builder
          * @throws IllegalArgumentException when its type or identifier is already registered
          */
+        @SuppressWarnings("unchecked")
         public Builder register(SdkCapability capability) {
             Objects.requireNonNull(capability, "capability");
+            return register((Class<SdkCapability>) capability.getClass(), capability);
+        }
+
+        /**
+         * Registers a capability instance under an explicit capability contract type.
+         *
+         * @param capabilityType capability interface or class
+         * @param capability capability instance
+         * @param <C> capability type
+         * @return this builder
+         * @throws IllegalArgumentException when its type or identifier is already registered
+         */
+        public <C extends SdkCapability> Builder register(Class<C> capabilityType, C capability) {
+            Objects.requireNonNull(capabilityType, "capabilityType");
+            Objects.requireNonNull(capability, "capability");
+            if (!capabilityType.isInstance(capability)) {
+                throw new IllegalArgumentException("Capability " + capability.getClass().getName()
+                        + " is not an instance of " + capabilityType.getName());
+            }
             String id = Objects.requireNonNull(capability.id(), "capability id").trim();
             if (id.isEmpty()) {
                 throw new IllegalArgumentException("SDK capability id must not be blank");
@@ -181,19 +201,16 @@ public final class AljabrSdk {
                         "SDK capability id must not contain leading or trailing whitespace");
             }
 
-            @SuppressWarnings("unchecked")
-            Class<? extends SdkCapability> type =
-                    (Class<? extends SdkCapability>) capability.getClass();
-            if (capabilities.containsKey(type)) {
+            if (capabilities.containsKey(capabilityType)) {
                 throw new IllegalArgumentException("SDK capability type already registered: "
-                        + type.getName());
+                        + capabilityType.getName());
             }
-            Class<? extends SdkCapability> previous = identifiers.putIfAbsent(id, type);
+            Class<? extends SdkCapability> previous = identifiers.putIfAbsent(id, capabilityType);
             if (previous != null) {
                 throw new IllegalArgumentException("SDK capability id '" + id
                         + "' is already used by " + previous.getName());
             }
-            capabilities.put(type, capability);
+            capabilities.put(capabilityType, capability);
             return this;
         }
 

@@ -58,9 +58,7 @@ public final class OnlineMultivariateStatistics {
                 normalizedMeans[i] *= ratio;
                 for (int j = 0; j < dimension; j++) {
                     coMoments[i][j] *= ratio;
-                    if (j != i) {
-                        coMoments[j][i] *= ratio;
-                    }
+                    coMoments[j][i] *= ratio;
                 }
                 scales[i] = magnitude;
             }

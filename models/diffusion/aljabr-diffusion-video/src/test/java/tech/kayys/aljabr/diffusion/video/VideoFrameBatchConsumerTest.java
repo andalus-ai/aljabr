@@ -193,9 +193,9 @@ class VideoFrameBatchConsumerTest {
                     return new TestBatch(chunk.firstFrame().sequenceIndex());
                 });
 
-        long count = VideoFrameBatchConsumer.consume(source, batch -> { }, context);
+        assertThrows(java.util.concurrent.CancellationException.class,
+                () -> VideoFrameBatchConsumer.consume(source, batch -> { }, context));
 
-        assertEquals(1, count);
         assertEquals(1, packed.get(), "cancellation must be checked before requesting the next chunk");
         assertEquals(List.of(new VideoBatchProgress(1, OptionalLong.empty())), progress);
     }

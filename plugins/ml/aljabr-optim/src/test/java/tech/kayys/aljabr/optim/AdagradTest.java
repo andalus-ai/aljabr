@@ -134,8 +134,9 @@ class AdagradTest {
                     optimizer.reset();
                     optimizer.step(Map.of("weight", parameter), Map.of("weight", gradient));
 
+                    double firstStep = 0.1 * 0.5 / (Math.sqrt(0.5 * 0.5) + 0.01);
                     double freshAccumulator = 0.5 * 0.5;
-                    double expected = 1.0 - 0.1 * 0.5 / (Math.sqrt(freshAccumulator) + 0.01);
+                    double expected = (1.0 - firstStep) - 0.1 * 0.5 / (Math.sqrt(freshAccumulator) + 0.01);
                     assertThat(parameter.tensor().toFloatArray()[0]).isCloseTo((float) expected, offset(1.0e-6f));
                     assertThat(optimizer.learningRate()).isEqualTo(0.1f);
                     assertThat(optimizer.epsilon()).isEqualTo(0.01f);

@@ -65,7 +65,7 @@ class VideoFrameBatchTransformsTest {
     @Test
     void rejectsInvalidNormalizationAndNonFiniteOutput() {
         assertThrows(IllegalArgumentException.class,
-                () -> VideoFrameBatchTransforms.normalize(new float[] {0}, new float[] {1}));
+                () -> VideoFrameBatchTransforms.normalize(new float[] {}, new float[] {}));
         assertThrows(IllegalArgumentException.class,
                 () -> VideoFrameBatchTransforms.normalize(new float[] {0, 0}, new float[] {1, 0}));
         assertThrows(IllegalArgumentException.class,

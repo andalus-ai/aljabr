@@ -10,7 +10,7 @@ class SvgTimeValueTest {
     @Test
     void parsesSvgUnitAndClockValues() {
         assertEquals(new BigDecimal("2.5"), SvgTimeValue.parseSvg("2.5s").seconds());
-        assertEquals(new BigDecimal("0.25"), SvgTimeValue.parseSvg("250ms").seconds());
+        assertEquals(new BigDecimal("0.250"), SvgTimeValue.parseSvg("250ms").seconds());
         assertEquals(new BigDecimal("3723.5"), SvgTimeValue.parseSvg("1:02:03.5").seconds());
         assertEquals(new BigDecimal("123.25"), SvgTimeValue.parseSvg("2:03.25").seconds());
     }

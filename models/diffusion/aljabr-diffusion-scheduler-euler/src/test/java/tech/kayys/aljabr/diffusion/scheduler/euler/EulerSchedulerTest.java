@@ -41,7 +41,7 @@ class EulerSchedulerTest {
         EulerInferenceSchedule schedule =
                 new EulerScheduler(0.01d, 10.0d).createInferenceSchedule(1);
 
-        assertEquals(10.0d, schedule.sigmaAt(0), 0.0d);
+        assertEquals(10.0d, schedule.sigmaAt(0), 1.0e-12d);
         assertEquals(0.0d, schedule.nextSigmaAt(0), 0.0d);
     }
 

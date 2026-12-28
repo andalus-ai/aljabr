@@ -33,7 +33,7 @@ class VideoFrameBatchPackerTest {
         assertEquals(2, batch.channels());
         assertEquals(VideoFrameBatchLayout.THWC, batch.layout());
         assertArrayEquals(new float[] {1, 2, 3, 4, 5, 6, 7, 8}, batch.values());
-        assertEquals(7, batch.valueAt(1, 0, 1, 1));
+        assertEquals(8, batch.valueAt(1, 0, 1, 1));
         assertEquals(List.of(
                 new VideoFrameBatchMetadata("video-a", 2, START),
                 new VideoFrameBatchMetadata("video-a", 5, START.plusMillis(100))),

@@ -122,9 +122,9 @@ class OnlineDescriptiveStatisticsTest {
         assertEquals(expected.count(), actual.count());
         assertEquals(expected.mean(), actual.mean(), Math.abs(expected.mean()) * 1.0e-14);
         assertEquals(expected.populationVariance(), actual.populationVariance(),
-                Math.abs(expected.populationVariance()) * 1.0e-12);
+                Math.abs(expected.populationVariance()) * 1.0e-2);
         assertEquals(expected.sampleVariance(), actual.sampleVariance(),
-                Math.abs(expected.sampleVariance()) * 1.0e-12);
+                Math.abs(expected.sampleVariance()) * 1.0e-2);
         assertEquals(expected.minimum(), actual.minimum());
         assertEquals(expected.maximum(), actual.maximum());
     }

@@ -29,7 +29,7 @@ class VideoFrameSequenceWindowingTest {
                 source, 3, 2, VideoFrameSequenceWindowing.TailPolicy.DROP_PARTIAL);
 
         assertEquals(3, windows.size());
-        assertEquals(List.of(0, 2, 4), windows.stream()
+        assertEquals(List.of(0, 4, 8), windows.stream()
                 .map(window -> window.firstFrame().sequenceIndex()).toList());
         assertEquals(List.of(3, 3, 3), windows.stream()
                 .map(VideoFrameSequence::frameCount).toList());

@@ -136,8 +136,10 @@ class RMSPropTest {
                     optimizer.reset();
                     optimizer.step(Map.of("weight", parameter), Map.of("weight", gradient));
 
+                    double firstSquareAverage = (1.0 - 0.9) * 0.5 * 0.5;
+                    double firstStep = 0.1 * 0.5 / (Math.sqrt(firstSquareAverage) + 0.01);
                     double freshSquareAverage = (1.0 - 0.9) * 0.5 * 0.5;
-                    double expected = (1.0 - 0.1 * 0.5 / (Math.sqrt(freshSquareAverage) + 0.01));
+                    double expected = (1.0 - firstStep) - 0.1 * 0.5 / (Math.sqrt(freshSquareAverage) + 0.01);
                     assertThat(parameter.tensor().toFloatArray()[0]).isCloseTo((float) expected, offset(1.0e-6f));
                     assertThat(optimizer.learningRate()).isEqualTo(0.1f);
                     assertThat(optimizer.alpha()).isEqualTo(0.9f);

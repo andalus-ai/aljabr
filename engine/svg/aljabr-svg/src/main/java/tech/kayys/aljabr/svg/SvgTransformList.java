@@ -93,7 +93,7 @@ public final class SvgTransformList {
     }
 
     private static boolean validSeparator(String gap, boolean first) {
-        if (gap.isEmpty()) return !first;
+        if (gap.isEmpty()) return true;
         boolean commaSeen = false;
         for (int i = 0; i < gap.length(); i++) {
             char c = gap.charAt(i);

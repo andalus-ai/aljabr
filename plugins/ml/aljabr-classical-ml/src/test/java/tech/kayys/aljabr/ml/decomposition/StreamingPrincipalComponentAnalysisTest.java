@@ -170,7 +170,7 @@ class StreamingPrincipalComponentAnalysisTest {
         };
         PrincipalComponentAnalysis batch = PrincipalComponentAnalysis.fit(Matrix.of(values), 3);
         PrincipalComponentAnalysis streaming = new StreamingPrincipalComponentAnalysis(3)
-                .addAll(values).fit(3);
+                .addAll(values).fit(3, tech.kayys.aljabr.numerics.Tolerance.relativeOnly(1.0e-7));
 
         assertEquals(batch.diagnostics().numericalRank(), streaming.diagnostics().numericalRank());
         assertEquals(batch.diagnostics().rankDeficient(), streaming.diagnostics().rankDeficient());

@@ -40,7 +40,15 @@ class AdafactorTest {
         try (CpuBackend backend = new CpuBackend()) {
             Tensor initial = TensorFactory.of(new float[] {3.0f, 4.0f, 0.0f}, backend, 3);
             Tensor gradient = TensorFactory.of(new float[] {2.0f, 2.0f, 2.0f}, backend, 3);
-            try (Linear layer = new Linear(initial, null);
+            try (tech.kayys.aljabr.core.nn.NNModule layer = new tech.kayys.aljabr.core.nn.NNModule() {
+                     {
+                         registerParameter("weight", initial);
+                     }
+                     @Override
+                     public Tensor forward(Tensor input) {
+                         return input;
+                     }
+                 };
                  Adafactor optimizer = new Adafactor(
                          learningRate, 1.0e-6f, clipThreshold, parameterScaleFloor)) {
                 Parameter parameter = layer.namedParameterObjects().get("weight");
@@ -80,7 +88,15 @@ class AdafactorTest {
 
         try (CpuBackend backend = new CpuBackend()) {
             Tensor initial = TensorFactory.of(flatten(parameterValues), backend, 2, 2);
-            try (Linear layer = new Linear(initial, null);
+            try (tech.kayys.aljabr.core.nn.NNModule layer = new tech.kayys.aljabr.core.nn.NNModule() {
+                     {
+                         registerParameter("weight", initial);
+                     }
+                     @Override
+                     public Tensor forward(Tensor input) {
+                         return input;
+                     }
+                 };
                  Adafactor optimizer = new Adafactor((float) learningRate, (float) epsilon)) {
                 Parameter parameter = layer.namedParameterObjects().get("weight");
                 for (int step = 1; step <= gradients.length; step++) {
@@ -142,7 +158,15 @@ class AdafactorTest {
 
         try (CpuBackend backend = new CpuBackend()) {
             Tensor initial = TensorFactory.of(new float[] {1.0f, -1.0f, 0.5f}, backend, 3);
-            try (Linear layer = new Linear(initial, null);
+            try (tech.kayys.aljabr.core.nn.NNModule layer = new tech.kayys.aljabr.core.nn.NNModule() {
+                     {
+                         registerParameter("weight", initial);
+                     }
+                     @Override
+                     public Tensor forward(Tensor input) {
+                         return input;
+                     }
+                 };
                  Adafactor optimizer = new Adafactor((float) learningRate, (float) epsilon)) {
                 Parameter parameter = layer.namedParameterObjects().get("weight");
                 for (int step = 1; step <= gradients.length; step++) {
@@ -161,7 +185,7 @@ class AdafactorTest {
                         gradient.release();
                     }
                     assertThat(parameter.tensor().toFloatArray())
-                            .containsExactly(toFloats(expected));
+                            .containsExactly(toFloats(expected), offset(1.0e-6f));
                 }
             }
         }

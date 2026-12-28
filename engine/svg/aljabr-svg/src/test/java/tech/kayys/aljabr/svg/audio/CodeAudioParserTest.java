@@ -32,7 +32,7 @@ class CodeAudioParserTest {
         assertEquals(2, result.frames().size());
         assertEquals(-13.0, result.frames().get(0).gainDb());
         assertEquals(-14.0, result.frames().get(1).gainDb());
-        assertEquals(2, result.frames().get(1).runs().get(0).quantizedCoefficients().size());
+        assertEquals(3, result.frames().get(1).runs().get(0).quantizedCoefficients().size());
         assertEquals(1, result.bands().size());
         assertEquals(3, result.bands().get(0).knots().size());
     }

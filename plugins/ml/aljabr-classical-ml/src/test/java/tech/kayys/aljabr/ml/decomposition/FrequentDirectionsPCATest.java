@@ -73,7 +73,7 @@ class FrequentDirectionsPCATest {
         assertThrows(IllegalArgumentException.class, () -> empty.add(new double[] {1.0}));
         assertThrows(IllegalArgumentException.class,
                 () -> empty.add(new double[] {1.0, Double.NaN, 3.0}));
-        assertThrows(IllegalArgumentException.class, () -> new FrequentDirectionsPCA(2, 2, 1));
+        assertThrows(IllegalArgumentException.class, () -> new FrequentDirectionsPCA(2, 3, 1));
         assertThrows(IllegalArgumentException.class, () -> new FrequentDirectionsPCA(3, 1, 1));
         assertThrows(IllegalArgumentException.class, () -> new FrequentDirectionsPCA(3, 2, 2));
         assertThrows(IllegalArgumentException.class,
