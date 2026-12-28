@@ -42,7 +42,6 @@ modules=(
   "plugins:ml:aljabr-tensor|aljabr-tensor"
   "backend:cpu:aljabr-backend-cpu|aljabr-backend-cpu"
   "plugins:ml:aljabr-nn|aljabr-nn"
-  "plugins:ml:aljabr-autograd|aljabr-autograd"
   "plugins:ml:aljabr-optim|aljabr-optim"
   "plugins:ml:aljabr-numerics|aljabr-numerics"
   "plugins:ml:aljabr-linear-algebra|aljabr-linear-algebra"
