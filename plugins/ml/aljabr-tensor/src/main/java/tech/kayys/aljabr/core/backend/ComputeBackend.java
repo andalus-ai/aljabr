@@ -50,6 +50,23 @@ public interface ComputeBackend extends AutoCloseable {
     }
 
     /**
+     * Reports physical allocation requirements for an operation output.
+     * Logical bytes are an estimate, not a capacity guarantee. Backends must
+     * return unknown requirements unless they can guarantee the properties
+     * for all executions covered by the supplied operation and arguments.
+     * Reuse permission does not establish lifetime or synchronization safety.
+     */
+    default StorageAllocationRequirements outputAllocationRequirements(
+            tech.kayys.aljabr.core.tensor.lazy.OpType operation,
+            java.util.List<tech.kayys.aljabr.core.tensor.lazy.GraphStructureKey.Argument> arguments,
+            java.util.OptionalLong logicalBytes) {
+        java.util.Objects.requireNonNull(operation, "operation");
+        java.util.Objects.requireNonNull(arguments, "arguments");
+        java.util.Objects.requireNonNull(logicalBytes, "logicalBytes");
+        return StorageAllocationRequirements.unknown();
+    }
+
+    /**
      * Releases resources owned by this backend instance. Stateless backends
      * need not override this method. Provider sessions close each distinct
      * backend instance they own when the session is closed.
