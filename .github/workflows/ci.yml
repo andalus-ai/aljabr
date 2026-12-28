@@ -40,6 +40,10 @@ on:
       - "gradlew"
   workflow_dispatch:
 
+permissions:
+  contents: read
+  packages: read
+
 jobs:
   build-and-test:
     name: Build & Test (Java 25)
@@ -107,6 +111,13 @@ jobs:
 
       # Preserve JUnit XML and HTML reports when a test worker crashes or cannot
       # execute a test class; these are needed to diagnose failures beyond Gradle's summary.
+      - name: Audit published public API compatibility
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALJABR_API_COMPATIBILITY_MODE: report
+        run: bash scripts/compatibility/check-api-compatibility.sh 0.2.0-alpha.1
+
       - name: Upload test diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -117,6 +128,7 @@ jobs:
             **/build/test-results/test/**
             **/build/reports/tests/test/**
             build/reports/problems/**
+            build/reports/api-compatibility/**
 
   publish-snapshot:
     name: Publish Snapshot to Maven Local
