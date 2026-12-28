@@ -163,7 +163,7 @@ class GgufTensorPayloadTransformerTest {
         }
 
         ByteBuffer encoded = ByteBuffer.wrap(Files.readAllBytes(target)).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(0.0f, Float.float16ToFloat(encoded.getShort()));
+        assertEquals(0.0f, Float.float16ToFloat(encoded.getShort()), 0.0f);
         while (encoded.hasRemaining()) assertEquals((byte) 0x88, encoded.get());
     }
 
@@ -227,7 +227,7 @@ class GgufTensorPayloadTransformerTest {
         }
 
         ByteBuffer encoded = ByteBuffer.wrap(Files.readAllBytes(target)).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(0.0f, Float.float16ToFloat(encoded.getShort()));
+        assertEquals(0.0f, Float.float16ToFloat(encoded.getShort()), 0.0f);
         while (encoded.hasRemaining()) assertEquals(0, encoded.get());
     }
 
@@ -287,7 +287,7 @@ class GgufTensorPayloadTransformerTest {
         }
 
         ByteBuffer encoded = ByteBuffer.wrap(Files.readAllBytes(target)).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(0.0f, Float.float16ToFloat(encoded.getShort()));
+        assertEquals(0.0f, Float.float16ToFloat(encoded.getShort()), 0.0f);
         assertEquals(0xFFFF_FFFF, encoded.getInt());
         while (encoded.hasRemaining()) assertEquals((byte) 0, encoded.get());
     }
@@ -389,7 +389,7 @@ class GgufTensorPayloadTransformerTest {
         }
 
         ByteBuffer encoded = ByteBuffer.wrap(Files.readAllBytes(target)).order(ByteOrder.LITTLE_ENDIAN);
-        assertEquals(0.0f, Float.float16ToFloat(encoded.getShort()));
+        assertEquals(0.0f, Float.float16ToFloat(encoded.getShort()), 0.0f);
         assertEquals(Float.float16ToFloat(Float.floatToFloat16(-3.25f)),
                 Float.float16ToFloat(encoded.getShort()));
         assertEquals(0, encoded.getInt());

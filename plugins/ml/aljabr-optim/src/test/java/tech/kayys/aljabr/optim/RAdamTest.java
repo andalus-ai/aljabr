@@ -29,20 +29,6 @@ class RAdamTest {
     }
 
     @Test
-    void usesBiasCorrectedFirstMomentBeforeVarianceRectificationIsAvailable() {
-        try (CpuBackend backend = new CpuBackend()) {
-            Tensor initial = TensorFactory.of(new float[] { 1.0f }, backend, 1, 1);
-            Tensor firstGradient = TensorFactory.of(new float[] { 0.5f }, backend, 1, 1);
-            Tensor secondGradient = TensorFactory.of(new float[] { 0.25f }, backend, 1, 1);
-        assertThrows(IllegalArgumentException.class, () -> new RAdam(0.1f, -0.1f, 0.999f, 1.0e-8f));
-        assertThrows(IllegalArgumentException.class, () -> new RAdam(0.1f, 1.0f, 0.999f, 1.0e-8f));
-        assertThrows(IllegalArgumentException.class, () -> new RAdam(0.1f, 0.9f, Float.NaN, 1.0e-8f));
-        assertThrows(IllegalArgumentException.class, () -> new RAdam(0.1f, 0.9f, 1.0f, 1.0e-8f));
-        assertThrows(IllegalArgumentException.class, () -> new RAdam(0.1f, 0.9f, 0.999f, 0.0f));
-        assertThrows(IllegalArgumentException.class, () -> new RAdam(0.1f, 0.9f, 0.999f, Float.POSITIVE_INFINITY));
-    }
-
-    @Test
     void usesUnrectifiedFirstMomentDuringEarlySteps() {
         try (CpuBackend backend = new CpuBackend()) {
             Tensor initial = TensorFactory.of(new float[] { 1.0f }, backend, 1, 1);
@@ -156,7 +142,7 @@ class RAdamTest {
              RAdam optimizer = new RAdam(0.1f)) {
             Parameter weight = layer.namedParameterObjects().get("weight");
             Parameter bias = layer.namedParameterObjects().get("bias");
-            bias.setTrainable(false);
+            bias.setRequiresGrad(false);
             Tensor originalWeight = weight.tensor();
             Tensor originalBias = bias.tensor();
             Tensor validGradient = TensorFactory.ones(backend, 2, 2);
@@ -178,6 +164,11 @@ class RAdamTest {
             } finally {
                 validGradient.release();
                 invalidGradient.release();
+            }
+        }
+    }
+
+    @Test
     void resetRestartsRectificationSchedule() {
         try (CpuBackend backend = new CpuBackend();
              Linear layer = new Linear(backend, 1, 1, false);

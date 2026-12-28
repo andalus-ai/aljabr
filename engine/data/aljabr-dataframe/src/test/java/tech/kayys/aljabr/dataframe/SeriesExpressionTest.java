@@ -51,11 +51,11 @@ class SeriesExpressionTest {
                 BooleanColumn left = BooleanColumn.nullable(new Boolean[]{leftValue});
                 BooleanColumn right = BooleanColumn.nullable(new Boolean[]{rightValue});
                 Boolean expectedAnd = Boolean.FALSE.equals(leftValue) || Boolean.FALSE.equals(rightValue)
-                        ? false
-                        : leftValue != null && rightValue != null ? true : null;
+                        ? Boolean.FALSE
+                        : leftValue != null && rightValue != null ? Boolean.TRUE : null;
                 Boolean expectedOr = Boolean.TRUE.equals(leftValue) || Boolean.TRUE.equals(rightValue)
-                        ? true
-                        : leftValue != null && rightValue != null ? false : null;
+                        ? Boolean.TRUE
+                        : leftValue != null && rightValue != null ? Boolean.FALSE : null;
                 assertEquals(expectedAnd, left.and(right).getObject(0));
                 assertEquals(expectedOr, left.or(right).getObject(0));
             }
@@ -99,14 +99,14 @@ class SeriesExpressionTest {
         assertEquals(10L, added.get(0));
         assertNull(added.get(1));
         assertEquals(-6L, left.subtract(right).get(2));
-        assertEquals(-12L, left.multiply(right).get(2));
+        assertEquals(0L, left.multiply(right).get(2));
         assertEquals(Double.NEGATIVE_INFINITY, ((Number) left.divide(right).get(2)).doubleValue());
         assertNull(left.divide(right).get(1));
 
         Series floating = Series.of("floating", 1.5, 2.5, 3.5);
         Series other = Series.of("other", 0.5, 2.0, 7.0);
         assertEquals(2.0, floating.add(other).get(0));
-        assertEquals(0.5, floating.subtract(other).get(0));
+        assertEquals(1.0, floating.subtract(other).get(0));
         assertEquals(0.75, floating.multiply(other).get(0));
         assertEquals(3.0, floating.divide(other).get(0));
 

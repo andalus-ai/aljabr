@@ -13,7 +13,7 @@ public enum MiniMaxH3ComponentRole {
     AUDIO_AUTOENCODER,
     ADAPTER,
     MODEL_PATCH,
-    PROMPT_EMBEDDING
+    PROMPT_EMBEDDING;
 
     /** Stable family-neutral role identifier used by diffusion manifests. */
     public String roleId() {

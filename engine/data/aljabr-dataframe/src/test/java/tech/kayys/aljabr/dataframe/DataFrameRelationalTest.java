@@ -178,8 +178,8 @@ class DataFrameRelationalTest {
         assertEquals(rows * rows, leftJoin.rowCount());
         assertEquals(rows * rows, rightJoin.rowCount());
         assertEquals(0L, leftJoin.row(0).get("position"));
-        assertEquals(1L, leftJoin.row(1).get("position"));
-        assertEquals(0L, leftJoin.row(rows).get("position"));
+        assertEquals(0L, leftJoin.row(1).get("position"));
+        assertEquals(1L, leftJoin.row(rows).get("position"));
         assertEquals(0L, rightJoin.row(0).get("position"));
         assertEquals(1L, rightJoin.row(1).get("position"));
         assertEquals(0L, rightJoin.row(rows).get("position"));

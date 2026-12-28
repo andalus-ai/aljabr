@@ -18,7 +18,7 @@ class DataFramePercentilesTest {
 
         assertEquals(List.of("latency", "score"), result.columnNames());
         assertEquals(List.of(0.95, 0.50, 0.0, 1.0), result.probabilities());
-        assertEquals(38.5, result.quantile("latency", 0.95).orElseThrow().doubleValue(), 0.0);
+        assertEquals(38.5, result.quantile("latency", 0.95).orElseThrow().doubleValue(), 1e-12);
         assertEquals(25.0, result.quantile("latency", 0.50).orElseThrow().doubleValue(), 0.0);
         assertEquals(3.85, result.quantile("score", 0.95).orElseThrow().doubleValue(), 1e-12);
     }

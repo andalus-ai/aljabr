@@ -18,7 +18,7 @@ import java.util.Set;
  * by a separate artifact-location resolver, not by this format adapter.
  */
 public final class SafetensorsDiffusionComponentLoader
-        implements DiffusionComponentLoader<SafetensorsDiffusionComponent> {
+        implements DiffusionComponentLoader<SafetensorsDiffusionComponentLoader.SafetensorsDiffusionComponent> {
 
     public static final String FORMAT = "safetensors";
 

@@ -67,14 +67,15 @@ class BuiltInCapabilityDiscoveryTest {
         assertEquals(Set.of(
                 "safetensors -> gguf",
                 "gguf -> gguf",
+                "onnx -> gguf",
                 "safetensors -> safetensors",
                 "gguf -> safetensors"), routes);
         assertTrue(tech.kayys.aljabr.spi.model.ir.ModelConversionExecutors
                 .find(executors, "onnx", "safetensors").isEmpty(),
                 "An ONNX descriptor reader alone must not imply a runnable conversion route");
         assertTrue(tech.kayys.aljabr.spi.model.ir.ModelConversionExecutors
-                .find(executors, "onnx", "gguf").isEmpty(),
-                "An ONNX descriptor reader alone must not imply a runnable conversion route");
+                .find(executors, "onnx", "gguf").isPresent(),
+                "Built-in ONNX to GGUF conversion executor should be discoverable");
     }
 
 }

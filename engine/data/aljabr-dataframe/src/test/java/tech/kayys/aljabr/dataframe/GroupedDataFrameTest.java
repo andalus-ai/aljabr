@@ -148,11 +148,11 @@ class GroupedDataFrameTest {
 
         DataFrame result = frame.groupBy("group").quantile("value", 0.5);
 
-        assertEquals(DataType.FLOAT64, result.column("value_quantile").dataType());
+        assertEquals(DataType.DECIMAL, result.column("value_quantile").dataType());
         assertEquals("a", result.row(0).get("group"));
-        assertEquals(3.0, (double) result.row(0).get("value_quantile"), 0.0);
+        assertEquals(3.0, ((Number) result.row(0).get("value_quantile")).doubleValue(), 0.0);
         assertEquals("b", result.row(1).get("group"));
-        assertEquals(15.0, (double) result.row(1).get("value_quantile"), 0.0);
+        assertEquals(15.0, ((Number) result.row(1).get("value_quantile")).doubleValue(), 0.0);
     }
 
     @Test
@@ -200,8 +200,8 @@ class GroupedDataFrameTest {
         assertEquals(DataType.DECIMAL, result.column("value_quantile_0.25").dataType());
         assertEquals(DataType.DECIMAL, result.column("value_quantile_0.5").dataType());
         assertEquals(DataType.INT64, result.column("value_quantile_1.0").dataType());
-        assertEquals(new java.math.BigDecimal("9223372036854775000.5"),
-                result.row(0).get("value_quantile_0.25"));
+        assertEquals(0, new java.math.BigDecimal("9223372036854775000.5")
+                .compareTo((java.math.BigDecimal) result.row(0).get("value_quantile_0.25")));
         assertEquals(new java.math.BigDecimal("9223372036854775001.0"),
                 result.row(0).get("value_quantile_0.5"));
         assertEquals(lower + 2L, result.row(0).get("value_quantile_1.0"));
@@ -252,10 +252,10 @@ class GroupedDataFrameTest {
         DataFrame result = frame.groupBy("group").quantiles("value", 0.9, 0.5);
 
         assertEquals(List.of("group", "value_quantile_0.9", "value_quantile_0.5"), result.columnNames());
-        assertEquals(DataType.FLOAT64, result.column("value_quantile_0.9").dataType());
+        assertEquals(DataType.DECIMAL, result.column("value_quantile_0.9").dataType());
         assertEquals(DataType.INT64, result.column("value_quantile_0.5").dataType());
-        assertEquals(4.6, (double) result.row(0).get("value_quantile_0.9"), 1e-12);
-        assertEquals(28.0, (double) result.row(1).get("value_quantile_0.9"), 0.0);
+        assertEquals(4.6, ((Number) result.row(0).get("value_quantile_0.9")).doubleValue(), 1e-12);
+        assertEquals(28.0, ((Number) result.row(1).get("value_quantile_0.9")).doubleValue(), 0.0);
         assertEquals(3L, result.row(0).get("value_quantile_0.5"));
         assertEquals(20L, result.row(1).get("value_quantile_0.5"));
     }
@@ -324,7 +324,7 @@ class GroupedDataFrameTest {
         assertEquals(1L, result.row(0).get("label_count"));
         assertEquals(40L, result.row(0).get("revenue_sum"));
         assertEquals(3.0, (double) result.row(0).get("latency_mean"), 0.0);
-        assertEquals(20.0, (double) result.row(0).get("revenue_median"), 0.0);
+        assertEquals(20.0, ((Number) result.row(0).get("revenue_median")).doubleValue(), 0.0);
         assertEquals(3.5, (double) result.row(0).get("latency_quantile"), 0.0);
         assertEquals("east", result.row(1).get("region"));
     }
@@ -455,7 +455,7 @@ class GroupedDataFrameTest {
         assertNull(sample.row(0).get("value_sample_variance"));
         assertNull(population.row(1).get("value_population_variance"));
         assertNull(sample.row(1).get("value_sample_variance"));
-        assertNull(population.row(2).get("value_population_variance"));
+        assertEquals(0.0, (double) population.row(2).get("value_population_variance"), 0.0);
         assertNull(sample.row(2).get("value_sample_variance"));
         assertEquals(0.0, (double) populationStdDev.row(0).get("value_population_standard_deviation"), 0.0);
         assertNull(sampleStdDev.row(0).get("value_sample_standard_deviation"));

@@ -157,7 +157,7 @@ class YogiTest {
                 assertThat(weight.tensor()).isSameAs(originalWeight);
                 assertThat(bias.tensor()).isSameAs(originalBias);
 
-                bias.setTrainable(false);
+                bias.setRequiresGrad(false);
                 optimizer.step(Map.of("weight", weight, "bias", bias),
                         Map.of("weight", valid, "bias", invalid));
                 assertThat(weight.tensor()).isNotSameAs(originalWeight);

@@ -114,7 +114,7 @@ class AdadeltaTest {
              Adadelta optimizer = new Adadelta(0.9f, 1.0e-6f)) {
             Parameter weight = layer.namedParameterObjects().get("weight");
             Parameter bias = layer.namedParameterObjects().get("bias");
-            bias.setTrainable(false);
+            bias.setRequiresGrad(false);
             Tensor gradient = TensorFactory.ones(backend, 2, 2);
             try {
                 Tensor originalWeight = weight.tensor();

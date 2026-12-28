@@ -377,6 +377,13 @@ public final class DataFrame {
     }
 
     /**
+     * Removes rows containing nulls in any column.
+     */
+    public DataFrame dropNulls() {
+        return dropNulls(columnNames().toArray(String[]::new));
+    }
+
+    /**
      * Removes rows containing nulls in the selected columns. With no arguments,
      * every column is checked. An empty subset retains all rows.
      */
@@ -388,7 +395,7 @@ public final class DataFrame {
             column(name);
             if (!unique.add(name)) throw new IllegalArgumentException("Duplicate null-check column: " + name);
         }
-        if (checked.length == 0) checked = columnNames().toArray(String[]::new);
+        if (checked.length == 0) return this;
         java.util.BitSet selected = new java.util.BitSet(rowCount);
         for (int row = 0; row < rowCount; row++) {
             boolean complete = true;

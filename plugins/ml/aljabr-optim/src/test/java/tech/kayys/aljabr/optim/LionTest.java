@@ -120,7 +120,7 @@ class LionTest {
              Lion optimizer = new Lion(0.1f)) {
             Parameter weight = layer.namedParameterObjects().get("weight");
             Parameter bias = layer.namedParameterObjects().get("bias");
-            bias.setTrainable(false);
+            bias.setRequiresGrad(false);
             Tensor gradient = TensorFactory.ones(backend, 2, 2);
             try {
                 Tensor originalWeight = weight.tensor();

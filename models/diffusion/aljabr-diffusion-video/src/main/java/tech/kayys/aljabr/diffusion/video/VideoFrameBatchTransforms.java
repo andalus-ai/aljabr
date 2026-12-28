@@ -39,7 +39,7 @@ public final class VideoFrameBatchTransforms {
     public static VideoFrameBatchTransform affine(float scale, float offset) {
         requireFinite(scale, "scale");
         requireFinite(offset, "offset");
-        return input -> mapValues(input, value -> value * scale + offset);
+        return input -> mapValues(input, (value, channel) -> value * scale + offset);
     }
 
     /**

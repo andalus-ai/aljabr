@@ -17,13 +17,16 @@ class CpuBatchedAttentionTest {
                 1.0e8f, 1f, -1.0e8f,
                 0f, 0f, 0f
         }, backend, 1, 1, 2, 3);
-        Tensor value = TensorFactory.of(new float[] {0f, 10f}, backend, 1, 1, 2, 1);
+        Tensor value = TensorFactory.of(new float[] {
+                0f, 0f, 0f,
+                10f, 0f, 0f
+        }, backend, 1, 1, 2, 3);
         Tensor output = null;
         try {
             output = backend.attention(query, key, value, null, false);
             double score = 1d / Math.sqrt(3d);
-            float expected = (float) (10d / (1d + Math.exp(-score)));
-            assertArrayEquals(new float[] {expected}, output.toFloatArray(), 1.0e-5f);
+            float expected = (float) (10d / (1d + Math.exp(score)));
+            assertArrayEquals(new float[] {expected, 0f, 0f}, output.toFloatArray(), 1.0e-5f);
         } finally {
             if (output != null) output.release();
             value.release();

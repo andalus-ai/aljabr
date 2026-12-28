@@ -125,15 +125,15 @@ class GgufValidatorTest {
     @Test
     void acceptsNonLlamaArchitectureWithItsOwnDimensionMetadata() throws Exception {
         GgufModel model = new GgufModel();
-        model.addMeta("general.architecture", GgufMetaValue.ofString("qwen2"));
-        model.addMeta("qwen2.block_count", GgufMetaValue.ofUInt32(32));
-        model.addMeta("qwen2.embedding_length", GgufMetaValue.ofUInt32(4096));
-        model.addMeta("qwen2.attention.head_count", GgufMetaValue.ofUInt32(32));
-        model.addMeta("qwen2.attention.head_count_kv", GgufMetaValue.ofUInt32(8));
+        model.addMeta("general.architecture", GgufMetaValue.ofString("falcon"));
+        model.addMeta("falcon.block_count", GgufMetaValue.ofUInt32(32));
+        model.addMeta("falcon.embedding_length", GgufMetaValue.ofUInt32(4096));
+        model.addMeta("falcon.attention.head_count", GgufMetaValue.ofUInt32(32));
+        model.addMeta("falcon.attention.head_count_kv", GgufMetaValue.ofUInt32(8));
         model.setTensorData(new byte[0]);
 
         GgufValidator.ValidationResult result = GgufValidator.validate(
-                write(model, "valid-qwen2-dimensions.gguf"));
+                write(model, "valid-falcon-dimensions.gguf"));
 
         assertTrue(result.valid(), result.errors().toString());
     }
@@ -226,11 +226,11 @@ class GgufValidatorTest {
     void extendsDefaultArchitectureSchemasWithoutReplacingLlamaProfile() throws Exception {
         GgufArchitectureSchemaRegistry schemas = GgufArchitectureSchemaRegistry.defaults()
                 .toBuilder()
-                .register("qwen2", List.of("block_count", "embedding_length"))
+                .register("custom_arch", List.of("block_count", "embedding_length"))
                 .build();
 
         assertTrue(schemas.schemaFor("llama").isPresent());
-        assertTrue(schemas.schemaFor("qwen2").isPresent());
+        assertTrue(schemas.schemaFor("custom_arch").isPresent());
     }
 
     @Test

@@ -233,7 +233,7 @@ class AdafactorTest {
              Adafactor optimizer = new Adafactor(0.01f)) {
             Parameter weight = layer.namedParameterObjects().get("weight");
             Parameter bias = layer.namedParameterObjects().get("bias");
-            bias.setTrainable(false);
+            bias.setRequiresGrad(false);
             Tensor gradient = TensorFactory.ones(backend, 2, 2);
             try {
                 Tensor originalWeight = weight.tensor();
@@ -262,7 +262,11 @@ class AdafactorTest {
                 try {
                     optimizer.step(Map.of("weight", parameter), Map.of("weight", gradient));
                     optimizer.reset();
-                    double[] expected = parameter.tensor().toFloatArray();
+                    float[] afterReset = parameter.tensor().toFloatArray();
+                    double[] expected = new double[afterReset.length];
+                    for (int i = 0; i < afterReset.length; i++) {
+                        expected[i] = afterReset[i];
+                    }
                     double[] g = {0.5, 1, -0.5, 2};
                     double[] row = {(g[0] * g[0] + g[1] * g[1]) / 2.0,
                             (g[2] * g[2] + g[3] * g[3]) / 2.0};
