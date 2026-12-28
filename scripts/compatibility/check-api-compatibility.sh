@@ -99,7 +99,7 @@ for entry in "${modules[@]}"; do
   fi
 
   args=(--old "$old_jar" --new "$new_jar" --access-modifier public
-        --only-incompatible --ignore-missing-classes --markdown
+        --only-modified --ignore-missing-classes --markdown
         --html-file "$html_report")
   if [[ -n "${ALJABR_API_COMPATIBILITY_EXCLUDES:-}" ]]; then
     args+=(--exclude "$ALJABR_API_COMPATIBILITY_EXCLUDES")
