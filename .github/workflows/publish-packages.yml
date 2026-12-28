@@ -76,3 +76,8 @@ jobs:
         run: |
           set -euo pipefail
           ./gradlew --no-daemon --stacktrace -PaljabrVersion="${{ steps.version.outputs.value }}" publish -x test
+      - name: Verify published consumer
+        env:
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/release/published-consumer-smoke-test.sh "${{ steps.version.outputs.value }}"
