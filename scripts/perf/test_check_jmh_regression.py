@@ -82,6 +82,14 @@ class JmhRegressionCheckerTest(unittest.TestCase):
         )
         self.assertEqual(unit_change.returncode, 2)
 
+    def test_missing_or_malformed_mode_is_rejected(self):
+        for mode in (None, [], "unknown"):
+            with self.subTest(mode=mode):
+                result = self.run_checker(
+                    [entry(mode=mode)], [entry()]
+                )
+                self.assertEqual(result.returncode, 2)
+
     def test_duplicate_results_are_rejected(self):
         result = self.run_checker([entry(), entry()], [entry()])
         self.assertEqual(result.returncode, 2)
