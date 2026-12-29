@@ -10,7 +10,7 @@ Use the runner to execute a supported JMH task, write its JSON result, and
 capture the matching provenance sidecar in one command:
 
 ```bash
-scripts/perf/run-jmh-baseline.sh \
+bash scripts/perf/run-jmh-baseline.sh \
   --task :plugins:ml:aljabr-linear-algebra:jmh \
   --backend cpu \
   --device "Apple M4" \
