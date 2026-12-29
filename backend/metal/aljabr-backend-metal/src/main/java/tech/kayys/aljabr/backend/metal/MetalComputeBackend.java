@@ -38,6 +38,16 @@ public class MetalComputeBackend implements ComputeBackend {
      * no additional retain is performed because the fallback result is an
      * internal intermediate and must not be released separately.</p>
      */
+    private Tensor borrowForCpu(Tensor tensor) {
+        if (tensor == null || tensor.backend() == cpuFallback) {
+            return tensor;
+        }
+        TensorStorage storage = tensor.storage();
+        storage.retain();
+        return new DefaultTensor(
+                tensor.shape(), tensor.dtype(), DeviceType.CPU, storage, cpuFallback, tensor.layout());
+    }
+
     private Tensor wrap(Tensor cpuRes) {
         Objects.requireNonNull(cpuRes, "CPU fallback result must not be null");
         try {
@@ -746,18 +756,29 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor attention(Tensor Q, Tensor K, Tensor V, Tensor additiveMask, boolean causal) {
-        if (additiveMask == null && !causal) {
-            return attention(Q, K, V);
-        }
-        // Masked attention currently uses the CPU reference implementation.
-        // The result is wrapped to preserve this backend's tensor ownership contract.
-        return fallback("attention", () -> wrap(cpuFallback.attention(Q, K, V, additiveMask, causal)));
+        // Rank-4 masked/non-causal [B, H, S, D] attention uses the CPU reference
+        // implementation until Metal's [B, T, H, D] flashAttention supports it.
+        return fallback("attention", () -> {
+            try (Tensor qCpu = borrowForCpu(Q);
+                 Tensor kCpu = borrowForCpu(K);
+                 Tensor vCpu = borrowForCpu(V);
+                 Tensor maskCpu = borrowForCpu(additiveMask)) {
+                return wrap(cpuFallback.attention(qCpu, kCpu, vCpu, maskCpu, causal));
+            }
+        });
     }
 
     @Override
     public Tensor attention(Tensor Q, Tensor K, Tensor V) {
-        if (!isNative)
-            return fallback("attention", () -> wrap(cpuFallback.attention(Q, K, V)));
+        if (!isNative) {
+            return fallback("attention", () -> {
+                try (Tensor qCpu = borrowForCpu(Q);
+                     Tensor kCpu = borrowForCpu(K);
+                     Tensor vCpu = borrowForCpu(V)) {
+                    return wrap(cpuFallback.attention(qCpu, kCpu, vCpu));
+                }
+            });
+        }
 
         int B = (int) Q.shape().dim(0);
         int T = (int) Q.shape().dim(1);
@@ -789,7 +810,13 @@ public class MetalComputeBackend implements ComputeBackend {
                                 (float) (1.0 / Math.sqrt(D)), 1, 0.0f);
                     }
                 },
-                () -> fallback("attention", () -> wrap(cpuFallback.attention(Q, K, V))),
+                () -> fallback("attention", () -> {
+                    try (Tensor qCpu = borrowForCpu(Q);
+                         Tensor kCpu = borrowForCpu(K);
+                         Tensor vCpu = borrowForCpu(V)) {
+                        return wrap(cpuFallback.attention(qCpu, kCpu, vCpu));
+                    }
+                }),
                 output -> new DefaultTensor(shapeOut, Q.dtype(), Q.device(), output, this));
     }
 

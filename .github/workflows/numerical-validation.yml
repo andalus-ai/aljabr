@@ -5,6 +5,11 @@ on:
     paths:
       - "plugins/ml/aljabr-numerics/**"
       - "plugins/ml/aljabr-linear-algebra/**"
+      - "plugins/ml/aljabr-signal/**"
+      - "plugins/ml/aljabr-classical-ml/**"
+      - "plugins/ml/aljabr-optim/**"
+      - "plugins/ml/aljabr-autograd/**"
+      - "plugins/ml/aljabr-autograd-nn/**"
       - "plugins/ml/aljabr-tensor/**"
       - "backend/cpu/aljabr-backend-cpu/**"
       - "backend/testing/**"
@@ -20,6 +25,11 @@ on:
     paths:
       - "plugins/ml/aljabr-numerics/**"
       - "plugins/ml/aljabr-linear-algebra/**"
+      - "plugins/ml/aljabr-signal/**"
+      - "plugins/ml/aljabr-classical-ml/**"
+      - "plugins/ml/aljabr-optim/**"
+      - "plugins/ml/aljabr-autograd/**"
+      - "plugins/ml/aljabr-autograd-nn/**"
       - "plugins/ml/aljabr-tensor/**"
       - "backend/cpu/aljabr-backend-cpu/**"
       - "backend/testing/**"
@@ -64,12 +74,17 @@ jobs:
       - name: Validate Gradle wrapper
         uses: gradle/actions/wrapper-validation@v4
 
-      - name: Run numerical foundation, tensor, decomposition, and CPU backend tests
+      - name: Run numerical foundation, signal, ML, autograd, tensor, decomposition, and CPU backend tests
         run: |
           set -euo pipefail
           ./gradlew --no-daemon --stacktrace \
             :plugins:ml:aljabr-numerics:test \
             :plugins:ml:aljabr-linear-algebra:test \
+            :plugins:ml:aljabr-signal:test \
+            :plugins:ml:aljabr-classical-ml:test \
+            :plugins:ml:aljabr-optim:test \
+            :plugins:ml:aljabr-autograd:test \
+            :plugins:ml:aljabr-autograd-nn:test \
             :plugins:ml:aljabr-tensor:test \
             :backend:cpu:aljabr-backend-cpu:test
 
@@ -85,6 +100,16 @@ jobs:
             plugins/ml/aljabr-numerics/build/reports/tests/test/**
             plugins/ml/aljabr-linear-algebra/build/test-results/test/**
             plugins/ml/aljabr-linear-algebra/build/reports/tests/test/**
+            plugins/ml/aljabr-signal/build/test-results/test/**
+            plugins/ml/aljabr-signal/build/reports/tests/test/**
+            plugins/ml/aljabr-classical-ml/build/test-results/test/**
+            plugins/ml/aljabr-classical-ml/build/reports/tests/test/**
+            plugins/ml/aljabr-optim/build/test-results/test/**
+            plugins/ml/aljabr-optim/build/reports/tests/test/**
+            plugins/ml/aljabr-autograd/build/test-results/test/**
+            plugins/ml/aljabr-autograd/build/reports/tests/test/**
+            plugins/ml/aljabr-autograd-nn/build/test-results/test/**
+            plugins/ml/aljabr-autograd-nn/build/reports/tests/test/**
             plugins/ml/aljabr-tensor/build/test-results/test/**
             plugins/ml/aljabr-tensor/build/reports/tests/test/**
             backend/cpu/aljabr-backend-cpu/build/test-results/test/**
@@ -119,6 +144,11 @@ jobs:
             ./gradlew --no-daemon --stacktrace --rerun-tasks \
               :plugins:ml:aljabr-numerics:test \
               :plugins:ml:aljabr-linear-algebra:test \
+              :plugins:ml:aljabr-signal:test \
+              :plugins:ml:aljabr-classical-ml:test \
+              :plugins:ml:aljabr-optim:test \
+              :plugins:ml:aljabr-autograd:test \
+              :plugins:ml:aljabr-autograd-nn:test \
               :plugins:ml:aljabr-tensor:test \
               :backend:cpu:aljabr-backend-cpu:test
           done
@@ -135,6 +165,16 @@ jobs:
             plugins/ml/aljabr-numerics/build/reports/tests/test/**
             plugins/ml/aljabr-linear-algebra/build/test-results/test/**
             plugins/ml/aljabr-linear-algebra/build/reports/tests/test/**
+            plugins/ml/aljabr-signal/build/test-results/test/**
+            plugins/ml/aljabr-signal/build/reports/tests/test/**
+            plugins/ml/aljabr-classical-ml/build/test-results/test/**
+            plugins/ml/aljabr-classical-ml/build/reports/tests/test/**
+            plugins/ml/aljabr-optim/build/test-results/test/**
+            plugins/ml/aljabr-optim/build/reports/tests/test/**
+            plugins/ml/aljabr-autograd/build/test-results/test/**
+            plugins/ml/aljabr-autograd/build/reports/tests/test/**
+            plugins/ml/aljabr-autograd-nn/build/test-results/test/**
+            plugins/ml/aljabr-autograd-nn/build/reports/tests/test/**
             plugins/ml/aljabr-tensor/build/test-results/test/**
             plugins/ml/aljabr-tensor/build/reports/tests/test/**
             backend/cpu/aljabr-backend-cpu/build/test-results/test/**

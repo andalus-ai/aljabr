@@ -70,6 +70,7 @@ val metalDispatchTraceEnabled = System.getenv("ALJABR_METAL_TRACE_BATCH_DISPATCH
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
+    jvmArgs("--add-modules=jdk.incubator.vector")
     testLogging {
         // Show detailed assertion messages and the failing source line in CI.
         // This is especially important for native numerical-parity failures,
