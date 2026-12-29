@@ -80,7 +80,7 @@ jobs:
       - name: Validate JMH baseline runner shell syntax
         run: |
           bash -n scripts/perf/run-jmh-baseline.sh
-          scripts/perf/run-jmh-baseline.sh --help >/dev/null
+          bash scripts/perf/run-jmh-baseline.sh --help >/dev/null
 
       - name: Test JMH provenance capture
         run: python3 -m unittest scripts/perf/test_capture_jmh_metadata.py
