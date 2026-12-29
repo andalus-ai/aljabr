@@ -96,7 +96,8 @@ class BaselineRegistryValidationTest(unittest.TestCase):
         self.assertEqual(MODULE.validate_registry(self.registry_path), [])
 
     def test_result_hash_mismatch_fails(self):
-        self.result_path.write_text("[]\n", encoding="utf-8")
+        self.result[0]["primaryMetric"]["score"] = 1.26
+        self.result_path.write_text(json.dumps(self.result, indent=2) + "\n", encoding="utf-8")
         self.assertTrue(any("SHA-256" in error for error in MODULE.validate_registry(self.registry_path)))
 
     def test_dirty_source_must_be_provisional(self):
