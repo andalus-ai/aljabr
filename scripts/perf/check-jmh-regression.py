@@ -19,11 +19,11 @@ class BenchmarkDataError(ValueError):
 
 
 def _benchmark_key(entry: dict[str, Any], index: int, path: str) -> str:
+    if not isinstance(entry, dict):
+        raise BenchmarkDataError(f"{path}: entry {index} must be an object")
     benchmark = entry.get("benchmark")
     if not isinstance(benchmark, str) or not benchmark.strip():
         raise BenchmarkDataError(f"{path}: entry {index} has no valid 'benchmark' name")
-    if not isinstance(entry, dict):
-        raise BenchmarkDataError(f"{path}: entry {index} must be an object")
     params = entry.get("params", {})
     if params is None:
         params = {}
@@ -85,12 +85,20 @@ def _load_provenance(meta_path: Path, result_path: Path) -> dict[str, Any]:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise BenchmarkDataError(f"{meta_path}: cannot read provenance JSON: {exc}") from exc
-    if not isinstance(meta, dict) or meta.get("schemaVersion") != 1:
+    if (
+        not isinstance(meta, dict)
+        or isinstance(meta.get("schemaVersion"), bool)
+        or meta.get("schemaVersion") != 1
+    ):
         raise BenchmarkDataError(f"{meta_path}: unsupported or missing provenance schemaVersion")
     result_info = meta.get("result")
     if not isinstance(result_info, dict) or not isinstance(result_info.get("sha256"), str):
         raise BenchmarkDataError(f"{meta_path}: missing result.sha256")
-    actual_sha = hashlib.sha256(result_path.read_bytes()).hexdigest()
+    try:
+        result_bytes = result_path.read_bytes()
+    except OSError as exc:
+        raise BenchmarkDataError(f"{result_path}: cannot read JMH result for provenance: {exc}") from exc
+    actual_sha = hashlib.sha256(result_bytes).hexdigest()
     if result_info["sha256"] != actual_sha:
         raise BenchmarkDataError(
             f"{meta_path}: result.sha256 mismatch for {result_path.name} "
@@ -187,8 +195,9 @@ def validate_provenance(
         ("baseline", base_meta, base_configs),
         ("current", cur_meta, cur_configs),
     ):
-        count = meta.get("result", {}).get("benchmarkCount")
-        if count != len(configs):
+        result_info = meta.get("result")
+        count = result_info.get("benchmarkCount") if isinstance(result_info, dict) else None
+        if isinstance(count, bool) or not isinstance(count, int) or count != len(configs):
             raise BenchmarkDataError(
                 f"{label} provenance benchmarkCount={count!r} "
                 f"does not match {len(configs)} benchmark configs"
