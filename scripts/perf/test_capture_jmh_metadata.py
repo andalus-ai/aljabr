@@ -1,9 +1,16 @@
 #!/usr/bin/env python3
 """Unit tests for JMH provenance capture."""
-import hashlib, json, tempfile, unittest
+import hashlib, importlib.util, json, sys, tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
-from capture_jmh_metadata import benchmark_configuration, capture, java_properties
+MODULE_PATH = Path(__file__).with_name("capture-jmh-metadata.py")
+SPEC = importlib.util.spec_from_file_location("capture_jmh_metadata", MODULE_PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules[SPEC.name] = MODULE
+SPEC.loader.exec_module(MODULE)
+benchmark_configuration = MODULE.benchmark_configuration
+capture = MODULE.capture
+java_properties = MODULE.java_properties
 
 class JmhProvenanceTest(unittest.TestCase):
     def test_benchmark_configuration_preserves_settings(self):
