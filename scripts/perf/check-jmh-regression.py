@@ -50,7 +50,7 @@ def load_benchmarks(path: str) -> dict[str, dict[str, Any]]:
         if key in result:
             raise BenchmarkDataError(f"{path}: duplicate benchmark result: {key}")
         mode = entry.get("mode")
-        if mode not in SUPPORTED_MODES:
+        if not isinstance(mode, str) or mode not in SUPPORTED_MODES:
             raise BenchmarkDataError(
                 f"{path}: {key} has unsupported or missing JMH mode {mode!r}"
             )
