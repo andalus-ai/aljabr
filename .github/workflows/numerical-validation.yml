@@ -14,6 +14,7 @@ on:
       - "backend/cpu/aljabr-backend-cpu/**"
       - "backend/testing/**"
       - "scripts/perf/**"
+      - "benchmarks/baselines/**"
       - "docs/quality/NUMERICAL_CORRECTNESS.md"
       - "docs/quality/BACKEND_NUMERICAL_VALIDATION.md"
       - "gradle/**"
@@ -34,6 +35,7 @@ on:
       - "plugins/ml/aljabr-tensor/**"
       - "backend/cpu/aljabr-backend-cpu/**"
       - "backend/testing/**"
+      - "benchmarks/baselines/**"
       - "docs/quality/NUMERICAL_CORRECTNESS.md"
       - "docs/quality/BACKEND_NUMERICAL_VALIDATION.md"
       - "gradle/**"
@@ -77,6 +79,11 @@ jobs:
 
       - name: Test JMH regression checker
         run: python3 -m unittest scripts/perf/test_check_jmh_regression.py
+
+      - name: Validate registered JMH baselines
+        run: |
+          python3 -m unittest scripts/perf/test_validate_jmh_baseline_registry.py
+          python3 scripts/perf/validate-jmh-baseline-registry.py
       - name: Validate JMH baseline runner shell syntax
         run: |
           bash -n scripts/perf/run-jmh-baseline.sh
