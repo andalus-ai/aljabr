@@ -78,6 +78,9 @@ jobs:
       - name: Test JMH regression checker
         run: python3 -m unittest scripts/perf/test_check_jmh_regression.py
 
+      - name: Test JMH provenance capture
+        run: python3 -m unittest scripts/perf/test_capture_jmh_metadata.py
+
       - name: Run numerical foundation, signal, ML, autograd, tensor, decomposition, and CPU backend tests
         run: |
           set -euo pipefail
