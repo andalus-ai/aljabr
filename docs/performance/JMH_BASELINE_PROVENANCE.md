@@ -39,7 +39,27 @@ Do not use a laptop result as a CI regression gate for a different runner class.
 Only enable a threshold gate after the same controlled runner, runtime, and
 benchmark configuration demonstrate acceptable variance across repeated runs.
 
-The existing `check-jmh-regression.py` validates benchmark/mode/unit consistency
-but does not yet consume provenance sidecars. Until compatibility validation is
-added, inspect both sidecars and confirm environments match before treating a
-comparison as a regression.
+The `check-jmh-regression.py` checker consumes provenance sidecars automatically
+when both default sidecars are present. Use `--require-provenance` to make their
+presence mandatory, or pass explicit paths with `--baseline-meta` and
+`--current-meta`.
+
+When sidecars are used, the checker verifies the schema version and SHA-256 of
+each exact JMH JSON file, requires matching backend/device, host OS/architecture,
+and Java runtime version, and verifies that each sidecar contains exactly one
+configuration entry for every JMH result. It fails closed when required
+benchmark settings (threads, forks, warmup iterations, measurement iterations)
+are missing or differ. It does not normalize away environmental differences:
+keep separate baselines for different devices, operating systems, architectures,
+Java versions, and backends.
+
+Example:
+
+```bash
+python3 scripts/perf/check-jmh-regression.py \
+  baseline.json current.json --require-provenance --max-regression 0.10
+``
+
+If either sidecar is absent and provenance is not explicitly required, the
+checker retains its legacy benchmark-only comparison mode. Do not use that mode
+for a release or CI performance gate.
