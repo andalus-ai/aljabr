@@ -334,7 +334,7 @@ class MetalFallbackPolicyTest {
                 Tensor value = TensorFactory.of(
                         new float[] {2f, 3f, 5f, 7f}, new tech.kayys.aljabr.backend.cpu.CpuBackend(), 1, 1, 2, 2);
                 Tensor output = backend.attention(query, key, value, null, false)) {
-            assertArrayEquals(new float[] {2f, 3f, 5f, 7f}, query.toFloatArray(), 0f);
+            assertArrayEquals(new float[] {1f, 0f, 0f, 1f}, query.toFloatArray(), 0f);
             assertArrayEquals(new float[] {2f, 3f, 5f, 7f}, value.toFloatArray(), 0f);
             assertEquals(new tech.kayys.aljabr.core.tensor.Shape(1, 1, 2, 2), output.shape());
         } finally {

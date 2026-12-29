@@ -2,6 +2,7 @@
 """Compare JMH JSON results and fail closed on incomplete or invalid comparisons."""
 
 import argparse
+import hashlib
 import json
 import math
 import sys
@@ -71,6 +72,84 @@ def load_benchmarks(path: str) -> dict[str, dict[str, Any]]:
         normalized["_validated_unit"] = unit
         result[key] = normalized
     return result
+
+
+def _load_provenance(meta_path: Path, result_path: Path) -> dict[str, Any]:
+    try:
+        meta = json.loads(meta_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        raise BenchmarkDataError(f"{meta_path}: cannot read provenance JSON: {exc}") from exc
+    if not isinstance(meta, dict) or meta.get("schemaVersion") != 1:
+        raise BenchmarkDataError(f"{meta_path}: unsupported or missing provenance schemaVersion")
+    result_info = meta.get("result")
+    if not isinstance(result_info, dict) or not isinstance(result_info.get("sha256"), str):
+        raise BenchmarkDataError(f"{meta_path}: missing result.sha256")
+    actual_sha = hashlib.sha256(result_path.read_bytes()).hexdigest()
+    if result_info["sha256"] != actual_sha:
+        raise BenchmarkDataError(
+            f"{meta_path}: result.sha256 mismatch for {result_path.name} "
+            f"(metadata={result_info['sha256']}, actual={actual_sha})"
+        )
+    return meta
+
+
+def _benchmark_config_map(meta: dict[str, Any], meta_path: Path) -> dict[str, dict[str, Any]]:
+    execution = meta.get("execution")
+    if not isinstance(execution, dict) or not isinstance(execution.get("benchmarks"), list):
+        raise BenchmarkDataError(f"{meta_path}: missing execution.benchmarks")
+    configs: dict[str, dict[str, Any]] = {}
+    for index, entry in enumerate(execution["benchmarks"]):
+        key = _benchmark_key(entry, index, str(meta_path))
+        configs[key] = entry
+    return configs
+
+
+def validate_provenance(
+    baseline_path: Path,
+    current_path: Path,
+    baseline_meta_path: Path,
+    current_meta_path: Path,
+) -> None:
+    """Validate that baseline and current JMH results share compatible provenance."""
+    base_meta = _load_provenance(baseline_meta_path, baseline_path)
+    cur_meta = _load_provenance(current_meta_path, current_path)
+
+    base_exec = base_meta.get("execution") or {}
+    cur_exec = cur_meta.get("execution") or {}
+    for field in ("backend", "device"):
+        if base_exec.get(field) != cur_exec.get(field):
+            raise BenchmarkDataError(
+                f"Provenance mismatch for execution.{field}: "
+                f"baseline={base_exec.get(field)!r}, current={cur_exec.get(field)!r}"
+            )
+
+    base_host = base_meta.get("host") or {}
+    cur_host = cur_meta.get("host") or {}
+    for field in ("system", "machine"):
+        if base_host.get(field) != cur_host.get(field):
+            raise BenchmarkDataError(
+                f"Provenance mismatch for host.{field}: "
+                f"baseline={base_host.get(field)!r}, current={cur_host.get(field)!r}"
+            )
+
+    base_java = base_meta.get("java") or {}
+    cur_java = cur_meta.get("java") or {}
+    if base_java.get("java.version") != cur_java.get("java.version"):
+        raise BenchmarkDataError(
+            f"Provenance mismatch for java.version: "
+            f"baseline={base_java.get('java.version')!r}, current={cur_java.get('java.version')!r}"
+        )
+
+    base_configs = _benchmark_config_map(base_meta, baseline_meta_path)
+    cur_configs = _benchmark_config_map(cur_meta, current_meta_path)
+    for name in sorted(set(base_configs) & set(cur_configs)):
+        for field in ("threads", "forks", "warmupIterations", "measurementIterations"):
+            if base_configs[name].get(field) != cur_configs[name].get(field):
+                raise BenchmarkDataError(
+                    f"Provenance mismatch for {name} ({field}): "
+                    f"baseline={base_configs[name].get(field)!r}, "
+                    f"current={cur_configs[name].get(field)!r}"
+                )
 
 
 def compare(baseline: dict[str, dict], current: dict[str, dict], threshold: float) -> int:
@@ -147,11 +226,44 @@ def main() -> int:
         default=0.10,
         help="Maximum allowed relative regression (default: 0.10 = 10%%)",
     )
+    parser.add_argument(
+        "--baseline-meta",
+        type=Path,
+        help="Optional provenance sidecar for baseline (default: BASELINE.metadata.json if present)",
+    )
+    parser.add_argument(
+        "--current-meta",
+        type=Path,
+        help="Optional provenance sidecar for current (default: CURRENT.metadata.json if present)",
+    )
+    parser.add_argument(
+        "--require-provenance",
+        action="store_true",
+        help="Fail if provenance sidecar files are missing or incompatible",
+    )
     args = parser.parse_args()
     if not math.isfinite(args.max_regression) or not 0 <= args.max_regression < 1:
         parser.error("--max-regression must be finite and in [0, 1)")
 
+    baseline_path = Path(args.baseline)
+    current_path = Path(args.current)
+    base_meta = args.baseline_meta or baseline_path.with_name(baseline_path.stem + ".metadata.json")
+    cur_meta = args.current_meta or current_path.with_name(current_path.stem + ".metadata.json")
+
     try:
+        if args.require_provenance:
+            if not base_meta.is_file():
+                raise BenchmarkDataError(f"Missing baseline provenance sidecar: {base_meta}")
+            if not cur_meta.is_file():
+                raise BenchmarkDataError(f"Missing current provenance sidecar: {cur_meta}")
+            validate_provenance(baseline_path, current_path, base_meta, cur_meta)
+        elif args.baseline_meta or args.current_meta or (base_meta.is_file() and cur_meta.is_file()):
+            if not base_meta.is_file():
+                raise BenchmarkDataError(f"Missing baseline provenance sidecar: {base_meta}")
+            if not cur_meta.is_file():
+                raise BenchmarkDataError(f"Missing current provenance sidecar: {cur_meta}")
+            validate_provenance(baseline_path, current_path, base_meta, cur_meta)
+
         baseline = load_benchmarks(args.baseline)
         current = load_benchmarks(args.current)
     except BenchmarkDataError as exc:

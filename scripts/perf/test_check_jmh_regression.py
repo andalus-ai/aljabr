@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Black-box tests for check-jmh-regression.py using only the Python stdlib."""
 
+import hashlib
 import json
 import subprocess
 import sys
@@ -108,6 +109,109 @@ class JmhRegressionCheckerTest(unittest.TestCase):
                     [entry()], [entry()], "--max-regression", threshold
                 )
                 self.assertEqual(result.returncode, 2)
+
+    def _write_with_meta(
+        self,
+        directory: Path,
+        name: str,
+        entries: list,
+        backend: str = "cpu",
+        device: str = "Apple M4",
+        forks: int = 1,
+        sha_override: str | None = None,
+    ) -> tuple[Path, Path]:
+        result_path = directory / f"{name}.json"
+        raw = json.dumps(entries).encode("utf-8")
+        result_path.write_bytes(raw)
+        meta_path = directory / f"{name}.metadata.json"
+        meta = {
+            "schemaVersion": 1,
+            "result": {
+                "file": result_path.name,
+                "sha256": sha_override or hashlib.sha256(raw).hexdigest(),
+                "benchmarkCount": len(entries),
+            },
+            "host": {"system": "Darwin", "machine": "arm64"},
+            "java": {"java.version": "25"},
+            "execution": {
+                "backend": backend,
+                "device": device,
+                "benchmarks": [
+                    {
+                        "benchmark": e["benchmark"],
+                        "mode": e["mode"],
+                        "params": e.get("params", {}),
+                        "threads": 1,
+                        "forks": forks,
+                        "warmupIterations": 3,
+                        "measurementIterations": 5,
+                    }
+                    for e in entries
+                ],
+            },
+        }
+        meta_path.write_text(json.dumps(meta), encoding="utf-8")
+        return result_path, meta_path
+
+    def test_compatible_provenance_passes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            base, _ = self._write_with_meta(tmp_dir, "baseline", [entry(score=100.0)])
+            cur, _ = self._write_with_meta(tmp_dir, "current", [entry(score=102.0)])
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(base), str(cur), "--require-provenance"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_provenance_rejects_device_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            base, _ = self._write_with_meta(tmp_dir, "baseline", [entry()], device="Apple M4")
+            cur, _ = self._write_with_meta(tmp_dir, "current", [entry()], device="x86_64 EPYC")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(base), str(cur), "--require-provenance"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("execution.device", result.stderr)
+
+    def test_provenance_rejects_sha256_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            base, _ = self._write_with_meta(tmp_dir, "baseline", [entry()])
+            cur, _ = self._write_with_meta(tmp_dir, "current", [entry()], sha_override="0" * 64)
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(base), str(cur), "--require-provenance"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("sha256 mismatch", result.stderr)
+
+    def test_provenance_rejects_benchmark_config_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            base, _ = self._write_with_meta(tmp_dir, "baseline", [entry()], forks=1)
+            cur, _ = self._write_with_meta(tmp_dir, "current", [entry()], forks=3)
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(base), str(cur), "--require-provenance"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("forks", result.stderr)
+
+    def test_require_provenance_fails_when_sidecar_missing(self):
+        result = self.run_checker([entry()], [entry()], "--require-provenance")
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("Missing baseline provenance sidecar", result.stderr)
 
 
 if __name__ == "__main__":
