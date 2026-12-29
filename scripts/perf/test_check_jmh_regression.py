@@ -208,6 +208,62 @@ class JmhRegressionCheckerTest(unittest.TestCase):
             self.assertEqual(result.returncode, 2)
             self.assertIn("forks", result.stderr)
 
+    def test_provenance_rejects_missing_benchmark_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            base, base_meta = self._write_with_meta(tmp_dir, "baseline", [entry()])
+            cur, cur_meta = self._write_with_meta(tmp_dir, "current", [entry()])
+            metadata = json.loads(cur_meta.read_text(encoding="utf-8"))
+            metadata["execution"]["benchmarks"] = []
+            cur_meta.write_text(json.dumps(metadata), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(base), str(cur), "--require-provenance"],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("inventory does not match", result.stderr)
+
+    def test_provenance_rejects_duplicate_config_entries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            base, _ = self._write_with_meta(tmp_dir, "baseline", [entry()])
+            cur, cur_meta = self._write_with_meta(tmp_dir, "current", [entry()])
+            metadata = json.loads(cur_meta.read_text(encoding="utf-8"))
+            metadata["execution"]["benchmarks"].append(metadata["execution"]["benchmarks"][0])
+            metadata["result"]["benchmarkCount"] = 2
+            cur_meta.write_text(json.dumps(metadata), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(base), str(cur), "--require-provenance"],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("duplicate provenance benchmark config", result.stderr)
+
+    def test_provenance_rejects_missing_configuration_fields(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_dir = Path(tmp)
+            base, _ = self._write_with_meta(tmp_dir, "baseline", [entry()])
+            cur, cur_meta = self._write_with_meta(tmp_dir, "current", [entry()])
+            metadata = json.loads(cur_meta.read_text(encoding="utf-8"))
+            del metadata["execution"]["benchmarks"][0]["forks"]
+            cur_meta.write_text(json.dumps(metadata), encoding="utf-8")
+            result = subprocess.run(
+                [sys.executable, str(SCRIPT), str(base), str(cur), "--require-provenance"],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(result.returncode, 2)
+            self.assertIn("Missing required benchmark provenance field", result.stderr)
+
+    def test_checker_rejects_boolean_scores(self):
+        result = self.run_checker([entry(score=True)], [entry()])
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("not boolean", result.stderr)
+
+    def test_checker_rejects_non_object_params(self):
+        result = self.run_checker([entry(params=[])], [entry()])
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("params must be an object", result.stderr)
+
     def test_require_provenance_fails_when_sidecar_missing(self):
         result = self.run_checker([entry()], [entry()], "--require-provenance")
         self.assertEqual(result.returncode, 2)

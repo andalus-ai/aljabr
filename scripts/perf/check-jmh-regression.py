@@ -19,10 +19,14 @@ class BenchmarkDataError(ValueError):
 
 
 def _benchmark_key(entry: dict[str, Any], index: int, path: str) -> str:
+    if not isinstance(entry, dict):
+        raise BenchmarkDataError(f"{path}: entry {index} must be an object")
     benchmark = entry.get("benchmark")
     if not isinstance(benchmark, str) or not benchmark.strip():
         raise BenchmarkDataError(f"{path}: entry {index} has no valid 'benchmark' name")
-    params = entry.get("params") or {}
+    params = entry.get("params", {})
+    if params is None:
+        params = {}
     if not isinstance(params, dict):
         raise BenchmarkDataError(f"{path}: entry {index} params must be an object")
     suffix = ",".join(
@@ -58,6 +62,8 @@ def load_benchmarks(path: str) -> dict[str, dict[str, Any]]:
         metric = entry.get("primaryMetric")
         if not isinstance(metric, dict) or "score" not in metric:
             raise BenchmarkDataError(f"{path}: {key} has no primaryMetric.score")
+        if isinstance(metric["score"], bool):
+            raise BenchmarkDataError(f"{path}: {key} score must be numeric, not boolean")
         try:
             score = float(metric["score"])
         except (TypeError, ValueError) as exc:
@@ -79,12 +85,20 @@ def _load_provenance(meta_path: Path, result_path: Path) -> dict[str, Any]:
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
         raise BenchmarkDataError(f"{meta_path}: cannot read provenance JSON: {exc}") from exc
-    if not isinstance(meta, dict) or meta.get("schemaVersion") != 1:
+    if (
+        not isinstance(meta, dict)
+        or isinstance(meta.get("schemaVersion"), bool)
+        or meta.get("schemaVersion") != 1
+    ):
         raise BenchmarkDataError(f"{meta_path}: unsupported or missing provenance schemaVersion")
     result_info = meta.get("result")
     if not isinstance(result_info, dict) or not isinstance(result_info.get("sha256"), str):
         raise BenchmarkDataError(f"{meta_path}: missing result.sha256")
-    actual_sha = hashlib.sha256(result_path.read_bytes()).hexdigest()
+    try:
+        result_bytes = result_path.read_bytes()
+    except OSError as exc:
+        raise BenchmarkDataError(f"{result_path}: cannot read JMH result for provenance: {exc}") from exc
+    actual_sha = hashlib.sha256(result_bytes).hexdigest()
     if result_info["sha256"] != actual_sha:
         raise BenchmarkDataError(
             f"{meta_path}: result.sha256 mismatch for {result_path.name} "
@@ -99,7 +113,11 @@ def _benchmark_config_map(meta: dict[str, Any], meta_path: Path) -> dict[str, di
         raise BenchmarkDataError(f"{meta_path}: missing execution.benchmarks")
     configs: dict[str, dict[str, Any]] = {}
     for index, entry in enumerate(execution["benchmarks"]):
+        if not isinstance(entry, dict):
+            raise BenchmarkDataError(f"{meta_path}: execution.benchmarks[{index}] must be an object")
         key = _benchmark_key(entry, index, str(meta_path))
+        if key in configs:
+            raise BenchmarkDataError(f"{meta_path}: duplicate provenance benchmark config: {key}")
         configs[key] = entry
     return configs
 
@@ -114,26 +132,44 @@ def validate_provenance(
     base_meta = _load_provenance(baseline_meta_path, baseline_path)
     cur_meta = _load_provenance(current_meta_path, current_path)
 
-    base_exec = base_meta.get("execution") or {}
-    cur_exec = cur_meta.get("execution") or {}
+    base_exec = base_meta.get("execution")
+    cur_exec = cur_meta.get("execution")
+    if not isinstance(base_exec, dict) or not isinstance(cur_exec, dict):
+        raise BenchmarkDataError("Provenance metadata must contain execution objects")
     for field in ("backend", "device"):
+        if not isinstance(base_exec.get(field), str) or not base_exec[field].strip():
+            raise BenchmarkDataError(f"Baseline provenance is missing execution.{field}")
+        if not isinstance(cur_exec.get(field), str) or not cur_exec[field].strip():
+            raise BenchmarkDataError(f"Current provenance is missing execution.{field}")
         if base_exec.get(field) != cur_exec.get(field):
             raise BenchmarkDataError(
                 f"Provenance mismatch for execution.{field}: "
                 f"baseline={base_exec.get(field)!r}, current={cur_exec.get(field)!r}"
             )
 
-    base_host = base_meta.get("host") or {}
-    cur_host = cur_meta.get("host") or {}
+    base_host = base_meta.get("host")
+    cur_host = cur_meta.get("host")
+    if not isinstance(base_host, dict) or not isinstance(cur_host, dict):
+        raise BenchmarkDataError("Provenance metadata must contain host objects")
     for field in ("system", "machine"):
+        if not isinstance(base_host.get(field), str) or not base_host[field].strip():
+            raise BenchmarkDataError(f"Baseline provenance is missing host.{field}")
+        if not isinstance(cur_host.get(field), str) or not cur_host[field].strip():
+            raise BenchmarkDataError(f"Current provenance is missing host.{field}")
         if base_host.get(field) != cur_host.get(field):
             raise BenchmarkDataError(
                 f"Provenance mismatch for host.{field}: "
                 f"baseline={base_host.get(field)!r}, current={cur_host.get(field)!r}"
             )
 
-    base_java = base_meta.get("java") or {}
-    cur_java = cur_meta.get("java") or {}
+    base_java = base_meta.get("java")
+    cur_java = cur_meta.get("java")
+    if not isinstance(base_java, dict) or not isinstance(cur_java, dict):
+        raise BenchmarkDataError("Provenance metadata must contain java objects")
+    if not isinstance(base_java.get("java.version"), str) or not base_java["java.version"].strip():
+        raise BenchmarkDataError("Baseline provenance is missing java.java.version")
+    if not isinstance(cur_java.get("java.version"), str) or not cur_java["java.version"].strip():
+        raise BenchmarkDataError("Current provenance is missing java.java.version")
     if base_java.get("java.version") != cur_java.get("java.version"):
         raise BenchmarkDataError(
             f"Provenance mismatch for java.version: "
@@ -142,13 +178,43 @@ def validate_provenance(
 
     base_configs = _benchmark_config_map(base_meta, baseline_meta_path)
     cur_configs = _benchmark_config_map(cur_meta, current_meta_path)
-    for name in sorted(set(base_configs) & set(cur_configs)):
-        for field in ("threads", "forks", "warmupIterations", "measurementIterations"):
-            if base_configs[name].get(field) != cur_configs[name].get(field):
+    base_results = load_benchmarks(str(baseline_path))
+    cur_results = load_benchmarks(str(current_path))
+    for label, configs, results in (
+        ("baseline", base_configs, base_results),
+        ("current", cur_configs, cur_results),
+    ):
+        if set(configs) != set(results):
+            missing = sorted(set(results) - set(configs))
+            extra = sorted(set(configs) - set(results))
+            raise BenchmarkDataError(
+                f"{label} provenance benchmark inventory does not match JMH results "
+                f"(missing configs={missing}, extra configs={extra})"
+            )
+    for label, meta, configs in (
+        ("baseline", base_meta, base_configs),
+        ("current", cur_meta, cur_configs),
+    ):
+        result_info = meta.get("result")
+        count = result_info.get("benchmarkCount") if isinstance(result_info, dict) else None
+        if isinstance(count, bool) or not isinstance(count, int) or count != len(configs):
+            raise BenchmarkDataError(
+                f"{label} provenance benchmarkCount={count!r} "
+                f"does not match {len(configs)} benchmark configs"
+            )
+    required_fields = ("threads", "forks", "warmupIterations", "measurementIterations")
+    for name in sorted(base_configs):
+        for field in required_fields:
+            base_value = base_configs[name].get(field)
+            cur_value = cur_configs[name].get(field)
+            if base_value is None or cur_value is None:
+                raise BenchmarkDataError(
+                    f"Missing required benchmark provenance field {field!r} for {name}"
+                )
+            if base_value != cur_value:
                 raise BenchmarkDataError(
                     f"Provenance mismatch for {name} ({field}): "
-                    f"baseline={base_configs[name].get(field)!r}, "
-                    f"current={cur_configs[name].get(field)!r}"
+                    f"baseline={base_value!r}, current={cur_value!r}"
                 )
 
 
