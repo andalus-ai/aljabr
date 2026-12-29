@@ -33,25 +33,23 @@ tasks.register<JavaExec>("jmh") {
     dependsOn(jmh.classesTaskName)
     classpath = jmh.runtimeClasspath
     mainClass.set("org.openjdk.jmh.Main")
-    args("-f", "1", "-wi", "3", "-i", "5", "-w", "1s", "-r", "1s")
+    val configuredArgs = providers.gradleProperty("jmhArgs").orNull
+    if (configuredArgs.isNullOrBlank()) {
+        args("-f", "1", "-wi", "3", "-i", "5", "-w", "1s", "-r", "1s")
 
-    // Optional selectors keep the default benchmark suite reproducible while
-    // allowing focused SVD runs and allocation profiling without editing the
-    // build script.
-    providers.gradleProperty("jmh.include").orNull?.let { args(it) }
-    providers.gradleProperty("jmh.prof").orNull?.let {
-        args("-prof", it)
-    }
-    providers.gradleProperty("jmh.params").orNull
-        ?.split(",")
-        ?.map(String::trim)
-        ?.filter(String::isNotEmpty)
-        ?.forEach { args("-p", it) }
-    providers.gradleProperty("jmh.result").orNull?.let {
-        args("-rf", it)
-    }
-    providers.gradleProperty("jmh.output").orNull?.let {
-        args("-rff", it)
+        // Optional selectors preserve focused SVD runs and allocation profiling.
+        providers.gradleProperty("jmh.include").orNull?.let { args(it) }
+        providers.gradleProperty("jmh.prof").orNull?.let { args("-prof", it) }
+        providers.gradleProperty("jmh.params").orNull
+            ?.split(",")
+            ?.map(String::trim)
+            ?.filter(String::isNotEmpty)
+            ?.forEach { args("-p", it) }
+        providers.gradleProperty("jmh.result").orNull?.let { args("-rf", it) }
+        providers.gradleProperty("jmh.output").orNull?.let { args("-rff", it) }
+    } else {
+        // Shared entry point used by scripts/perf/run-jmh-baseline.sh.
+        args(configuredArgs.trim().split(Regex("\\s+")).filter(String::isNotBlank))
     }
 }
 

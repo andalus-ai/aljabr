@@ -77,6 +77,10 @@ jobs:
 
       - name: Test JMH regression checker
         run: python3 -m unittest scripts/perf/test_check_jmh_regression.py
+      - name: Validate JMH baseline runner shell syntax
+        run: |
+          bash -n scripts/perf/run-jmh-baseline.sh
+          bash scripts/perf/run-jmh-baseline.sh --help >/dev/null
 
       - name: Test JMH provenance capture
         run: python3 -m unittest scripts/perf/test_capture_jmh_metadata.py
