@@ -1,0 +1,84 @@
+# Versioned JMH baselines
+
+This directory stores reviewed, machine-specific JMH reference measurements.
+Each result JSON must remain paired with its provenance sidecar. The registry
+is the index; it does not replace the full JMH result or metadata.
+
+## Current baseline
+
+| ID | Status | Benchmark | Configuration | Result |
+|---|---|---|---|---:|
+| `svd-apple-m4-cpu-tall-256-random` | Provisional | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / random | 464.401 ms/op |
+
+The full measurement reports a score error of 26.175 ms/op and a confidence
+interval of 438.225–490.576 ms/op. See the JSON for raw measurement iterations
+and secondary metrics.
+
+## Why this entry is provisional
+
+The captured sidecar identifies source commit
+`30d9b8b335c4c2c362f80d351f80bc0a8948bf4f`, but records
+`source.workingTreeClean=false`. The artifacts are preserved byte-for-byte
+and their SHA-256 matches, but the source state was not clean at capture time.
+Do not use this entry as a release gate or claim it represents a clean,
+reproducible source snapshot.
+
+Promote it only after rerunning the same benchmark from a clean checkout,
+capturing a new sidecar, verifying the exact result hash, and reviewing
+repeat-run variance. Keep the original provisional entry available for history
+rather than silently replacing its measurement.
+
+## Directory layout
+
+- `registry.json`: machine-readable inventory and benchmark identity.
+- `apple-m4-cpu/*.json`: raw JMH result and its `.metadata.json` sidecar.
+
+## Capture and compare
+
+Run the repository's baseline runner from the checkout root. For this exact
+configuration, use separate `-p` arguments for each parameter:
+
+```bash
+bash scripts/perf/run-jmh-baseline.sh \
+  --task :plugins:ml:aljabr-linear-algebra:jmh \
+  --backend cpu \
+  --device "Apple M4" \
+  --output build/baselines/svd-apple-m4-tall-256-random.json \
+  --jmh-arg '.*SingularValueDecompositionBenchmark.factorWithDiagnostics$' \
+  --jmh-arg '-p' --jmh-arg 'shape=tall' \
+  --jmh-arg '-p' --jmh-arg 'dimension=256' \
+  --jmh-arg '-p' --jmh-arg 'spectrum=random'
+```
+
+Compare a new result with a selected baseline using the regression checker and
+require provenance:
+
+```bash
+python3 scripts/perf/check-jmh-regression.py \
+  benchmarks/baselines/apple-m4-cpu/svd-apple-m4-tall-256-random.json \
+  build/baselines/svd-apple-m4-tall-256-random.json \
+  --baseline-meta benchmarks/baselines/apple-m4-cpu/svd-apple-m4-tall-256-random.metadata.json \
+  --current-meta build/baselines/svd-apple-m4-tall-256-random.metadata.json \
+  --require-provenance
+```
+
+The checker requires compatible backend/device, host OS/architecture, Java
+version, benchmark configuration, and matching result hashes. A baseline is
+specific to its machine and runtime; do not compare an Apple M4 laptop result
+against a different CI runner or backend.
+
+## Promotion policy
+
+Before promoting a provisional baseline:
+
+1. Capture from a clean Git working tree and record the exact source commit.
+2. Keep JDK, JVM arguments, Gradle/JMH settings, backend, device, and benchmark
+   parameters fixed.
+3. Capture multiple independent runs to estimate normal variance.
+4. Review the raw JMH results and provenance sidecars.
+5. Update `registry.json` only after review. Do not enable an automated CI
+   threshold merely because a baseline has been registered.
+
+These baselines are reference data, not ordinary test fixtures. CI should not
+rewrite them, and shared hosted runners should not enforce laptop-specific
+performance thresholds.
