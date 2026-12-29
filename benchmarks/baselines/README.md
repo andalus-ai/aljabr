@@ -18,8 +18,8 @@ and secondary metrics.
 
 The captured sidecar identifies source commit
 `30d9b8b335c4c2c362f80d351f80bc0a8948bf4f`, but records
-`source.workingTreeClean=false`. The artifacts are preserved byte-for-byte
-and their SHA-256 matches, but the source state was not clean at capture time.
+`source.workingTreeClean=false`. The JMH result file's SHA-256 matches the value recorded in its sidecar.
+The source state was not clean at capture time.
 Do not use this entry as a release gate or claim it represents a clean,
 reproducible source snapshot.
 
