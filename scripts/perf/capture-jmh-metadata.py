@@ -10,7 +10,7 @@ def command_output(command: list[str], cwd: Path | None = None) -> str | None:
         completed = subprocess.run(command, cwd=cwd, text=True, capture_output=True, check=False)
     except (OSError, subprocess.SubprocessError):
         return None
-    return completed.stdout.strip() if completed.returncode == 0 else None
+    return (completed.stdout + chr(10) + completed.stderr).strip() if completed.returncode == 0 else None
 
 def java_properties() -> dict[str, str]:
     output = command_output(["java", "-XshowSettings:properties", "-version"]) or ""
