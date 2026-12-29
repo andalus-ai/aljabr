@@ -320,4 +320,26 @@ class MetalFallbackPolicyTest {
         }
     }
 
+
+    @Test
+    @ResourceLock("system-properties")
+    void cpuAttentionFallbackDoesNotCloseCallerOwnedCpuInputs() {
+        String previous = System.getProperty("aljabr.kernel.force.cpu");
+        System.setProperty("aljabr.kernel.force.cpu", "true");
+        try (MetalComputeBackend backend = new MetalComputeBackend();
+                Tensor query = TensorFactory.of(
+                        new float[] {1f, 0f, 0f, 1f}, new tech.kayys.aljabr.backend.cpu.CpuBackend(), 1, 1, 2, 2);
+                Tensor key = TensorFactory.of(
+                        new float[] {1f, 0f, 0f, 1f}, new tech.kayys.aljabr.backend.cpu.CpuBackend(), 1, 1, 2, 2);
+                Tensor value = TensorFactory.of(
+                        new float[] {2f, 3f, 5f, 7f}, new tech.kayys.aljabr.backend.cpu.CpuBackend(), 1, 1, 2, 2);
+                Tensor output = backend.attention(query, key, value, null, false)) {
+            assertArrayEquals(new float[] {2f, 3f, 5f, 7f}, query.toFloatArray(), 0f);
+            assertArrayEquals(new float[] {2f, 3f, 5f, 7f}, value.toFloatArray(), 0f);
+            assertEquals(new tech.kayys.aljabr.core.tensor.Shape(1, 1, 2, 2), output.shape());
+        } finally {
+            if (previous == null) System.clearProperty("aljabr.kernel.force.cpu");
+            else System.setProperty("aljabr.kernel.force.cpu", previous);
+        }
+    }
 }

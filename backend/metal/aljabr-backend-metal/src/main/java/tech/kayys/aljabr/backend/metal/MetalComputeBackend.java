@@ -39,13 +39,29 @@ public class MetalComputeBackend implements ComputeBackend {
      * internal intermediate and must not be released separately.</p>
      */
     private Tensor borrowForCpu(Tensor tensor) {
-        if (tensor == null || tensor.backend() == cpuFallback) {
-            return tensor;
+        if (tensor == null) {
+            return null;
         }
-        TensorStorage storage = tensor.storage();
+
+        final TensorStorage storage;
+        try {
+            storage = tensor.storage();
+        } catch (UnsupportedOperationException storageNotExposed) {
+            // Tensor.contiguous() promises a newly owned tensor with independent
+            // storage, so the fallback scope may safely close this materialized copy.
+            return tensor.contiguous();
+        }
+
+        // Always create an independently owned alias, including when the input
+        // already uses cpuFallback. The caller closes this alias, never its input.
         storage.retain();
-        return new DefaultTensor(
-                tensor.shape(), tensor.dtype(), DeviceType.CPU, storage, cpuFallback, tensor.layout());
+        try {
+            return new DefaultTensor(
+                    tensor.shape(), tensor.dtype(), DeviceType.CPU, storage, cpuFallback, tensor.layout());
+        } catch (RuntimeException | Error constructionFailure) {
+            storage.release();
+            throw constructionFailure;
+        }
     }
 
     private Tensor wrap(Tensor cpuRes) {
