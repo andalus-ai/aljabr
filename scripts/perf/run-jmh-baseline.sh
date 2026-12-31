@@ -46,6 +46,7 @@ done
 
 cd "$ROOT"
 [[ -x "$GRADLE" ]] || { echo "Gradle wrapper is not executable: $GRADLE" >&2; exit 2; }
+[[ "$OUTPUT" = /* ]] || OUTPUT="$ROOT/$OUTPUT"
 mkdir -p "$(dirname "$OUTPUT")"
 
 if (("${#JMH_ARGS[@]}" == 0)); then

@@ -7,7 +7,7 @@ root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 baseline_version="${1:-0.2.0-alpha.1}"
 current_version="${2:-${ALJABR_CURRENT_VERSION:-0.1.0-SNAPSHOT}}"
 mode="${ALJABR_API_COMPATIBILITY_MODE:-report}"
-repository="${ALJABR_MAVEN_REPOSITORY_URL:-https://maven.pkg.github.com/bhangun/aljabr}"
+repository="${ALJABR_MAVEN_REPOSITORY_URL:-https://maven.pkg.github.com/${GITHUB_REPOSITORY:-andalus-ai/aljabr}}"
 japicmp_version="0.27.0"
 japicmp_url="https://repo.maven.apache.org/maven2/com/github/siom79/japicmp/japicmp/${japicmp_version}/japicmp-${japicmp_version}-jar-with-dependencies.jar"
 
@@ -68,16 +68,16 @@ summary="$reports/summary.md"
 {
   echo "# Public API compatibility"
   echo
-  echo "- Baseline: `$baseline_version`"
-  echo "- Candidate: `$current_version`"
-  echo "- Mode: `$mode`"
+  echo "- Baseline: \`$baseline_version\`"
+  echo "- Candidate: \`$current_version\`"
+  echo "- Mode: \`$mode\`"
   echo
 } > "$summary"
 
 for entry in "${modules[@]}"; do
   project_path="${entry%%|*}"
   artifact="${entry##*|}"
-  project_dir="$root/${project_path//:/\/}"
+  project_dir="$root/${project_path//://}"
   old_jar="$work/$artifact-$baseline_version.jar"
   new_jar="$project_dir/build/libs/$artifact-$current_version.jar"
   report="$reports/$artifact.md"
