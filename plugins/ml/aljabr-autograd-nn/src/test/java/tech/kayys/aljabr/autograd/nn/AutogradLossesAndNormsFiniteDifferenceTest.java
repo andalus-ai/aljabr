@@ -75,6 +75,52 @@ class AutogradLossesAndNormsFiniteDifferenceTest {
     }
 
     @Test
+    void crossEntropyWithLogitsMatchesFiniteDifferencesAndHandlesLargeShifts() {
+        CpuBackend backend = new CpuBackend();
+        float[] logits = {
+                100.2f, 99.5f, 100.8f, 99.1f,
+                -50.1f, -49.2f, -50.6f, -49.8f
+        }; // [2, 4] — tests log-softmax max-shift numerical stability
+        int[] targetIndices = { 2, 1 };
+        float[] dlogits = { 0.1f, -0.2f, 0.15f, -0.05f, -0.1f, 0.25f, -0.15f, 0.05f };
+        float eps = 1.0e-2f;
+
+        Tensor l = TensorFactory.of(logits, backend, 2, 4);
+        try (AutogradContext ctx = new AutogradContext()) {
+            Variable lv = ctx.variable(l, true);
+            Variable loss = AutogradLosses.crossEntropyWithLogits(lv, targetIndices);
+            float expected = crossEntropy(logits, targetIndices, 2, 4);
+            assertEquals(expected, loss.value().item(), 1.0e-4f, "CrossEntropy forward");
+            loss.backward();
+            float analytic = dot(lv.grad().toFloatArray(), dlogits);
+            float upper = crossEntropy(perturb(logits, dlogits, eps), targetIndices, 2, 4);
+            float lower = crossEntropy(perturb(logits, dlogits, -eps), targetIndices, 2, 4);
+            assertEquals((upper - lower) / (2.0f * eps), analytic, 3.0e-3f, "CrossEntropy grad");
+        } finally {
+            l.release();
+            backend.close();
+        }
+    }
+
+    private static float crossEntropy(float[] logits, int[] targets, int rows, int cols) {
+        double sum = 0.0;
+        for (int r = 0; r < rows; r++) {
+            int base = r * cols;
+            float max = Float.NEGATIVE_INFINITY;
+            for (int c = 0; c < cols; c++) {
+                max = Math.max(max, logits[base + c]);
+            }
+            double expSum = 0.0;
+            for (int c = 0; c < cols; c++) {
+                expSum += Math.exp(logits[base + c] - max);
+            }
+            double logZ = Math.log(expSum);
+            sum += -(logits[base + targets[r]] - max - logZ);
+        }
+        return (float) (sum / rows);
+    }
+
+    @Test
     void rmsNormAndLayerNormMatchFiniteDifferences() {
         CpuBackend backend = new CpuBackend();
         float[] x = { 0.5f, -1.0f, 1.5f, -0.2f, 0.8f, 0.3f }; // [2, 3]

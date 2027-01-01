@@ -71,6 +71,24 @@ public final class Variable {
      */
     public Variable softmax(int dim) {
         context.ensureOpen();
+        Variable shifted = detachedMaxShift(dim);
+        Variable expValues = shifted.exp();
+        return expValues.div(expValues.sum(dim, true));
+    }
+
+    /**
+     * Numerically stable differentiable log-softmax over {@code dim} composed from
+     * primitive autograd operations using a detached max shift:
+     * {@code (x - max(x)) - log(sum(exp(x - max(x))))}.
+     */
+    public Variable logSoftmax(int dim) {
+        context.ensureOpen();
+        Variable shifted = detachedMaxShift(dim);
+        Variable logSumExp = shifted.exp().sum(dim, true).log();
+        return shifted.sub(logSumExp);
+    }
+
+    private Variable detachedMaxShift(int dim) {
         Tensor detachedMax;
         Tensor maxValues = value.max(dim, true);
         try {
@@ -81,9 +99,7 @@ public final class Variable {
         }
         context.own(detachedMax);
         detachedMax.setRequiresGrad(false);
-        Variable shifted = this.sub(new Variable(context, detachedMax));
-        Variable expValues = shifted.exp();
-        return expValues.div(expValues.sum(dim, true));
+        return this.sub(new Variable(context, detachedMax));
     }
 
     private Variable binary(Variable other, TensorBinary operation) {

@@ -46,6 +46,7 @@ class CrossBackendAutogradParityTest {
             verifySwiGluParity(cpu, metal);
             verifyMhaParity(cpu, metal);
             verifyBceLossParity(cpu, metal);
+            verifyCrossEntropyLossParity(cpu, metal);
             verifyEmbeddingParity(cpu, metal);
         } finally {
             restore("aljabr.metal.enable_elementwise_kernels", prevKernels);
@@ -214,6 +215,31 @@ class CrossBackendAutogradParityTest {
         float[][] metalRes = runBce(metal, logits, targets);
         assertArrayClose("BCE loss", cpuRes[0], metalRes[0]);
         assertArrayClose("BCE dlogits", cpuRes[1], metalRes[1]);
+    }
+
+    private static void verifyCrossEntropyLossParity(ComputeBackend cpu, ComputeBackend metal) {
+        float[] logits = {
+                0.7f, -1.2f, 0.4f, 1.6f,
+                -0.3f, 0.9f, -0.5f, 0.2f
+        };
+        int[] targets = { 3, 1 };
+        float[][] cpuRes = runCrossEntropy(cpu, logits, targets);
+        float[][] metalRes = runCrossEntropy(metal, logits, targets);
+        assertArrayClose("CE loss", cpuRes[0], metalRes[0]);
+        assertArrayClose("CE dlogits", cpuRes[1], metalRes[1]);
+    }
+
+    private static float[][] runCrossEntropy(ComputeBackend backend, float[] logits, int[] targets) {
+        Tensor lt = TensorFactory.of(logits, backend, 2, 4);
+        try (AutogradContext ctx = new AutogradContext()) {
+            Variable lv = ctx.variable(lt, true);
+            Variable loss = AutogradLosses.crossEntropyWithLogits(lv, targets);
+            float[] lossVal = { loss.value().item() };
+            loss.backward();
+            return new float[][]{ lossVal, lv.grad().toFloatArray() };
+        } finally {
+            lt.release();
+        }
     }
 
     private static float[][] runBce(ComputeBackend backend, float[] logits, float[] targets) {

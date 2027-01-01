@@ -1,8 +1,12 @@
 package tech.kayys.aljabr.autograd.nn;
 
+import java.util.Arrays;
 import java.util.Objects;
 
+import tech.kayys.aljabr.autograd.AutogradContext;
 import tech.kayys.aljabr.autograd.Variable;
+import tech.kayys.aljabr.core.tensor.Tensor;
+import tech.kayys.aljabr.core.tensor.TensorFactory;
 
 /**
  * Differentiable loss functions built directly on {@link Variable} operations.
@@ -37,5 +41,77 @@ public final class AutogradLosses {
         Objects.requireNonNull(targets, "targets must not be null");
         Variable stableLogExp = logits.abs().mul(-1.0f).exp().add(1.0f).log();
         return logits.relu().sub(logits.mul(targets)).add(stableLogExp).mean();
+    }
+
+    /**
+     * Numerically stable multi-class cross-entropy loss with logits and soft/one-hot
+     * target probabilities along the last dimension:
+     * {@code -mean_samples(sum_classes(targets * logSoftmax(logits, -1)))}.
+     *
+     * <p>Accepts logits of rank &ge; 2 (e.g. {@code [batch, classes]} or
+     * {@code [batch, seq, vocab]}) and {@code targets} with the exact same shape.</p>
+     */
+    public static Variable crossEntropyWithLogits(Variable logits, Variable targets) {
+        Objects.requireNonNull(logits, "logits must not be null");
+        Objects.requireNonNull(targets, "targets must not be null");
+        long[] dims = logits.value().shape().dims();
+        if (dims.length < 2) {
+            throw new IllegalArgumentException(
+                    "crossEntropyWithLogits requires logits rank >= 2, got " + Arrays.toString(dims));
+        }
+        long[] targetDims = targets.value().shape().dims();
+        if (!Arrays.equals(dims, targetDims)) {
+            throw new IllegalArgumentException(
+                    "crossEntropyWithLogits requires logits and targets to have identical shape; got "
+                            + Arrays.toString(dims) + " vs " + Arrays.toString(targetDims));
+        }
+        int lastDim = dims.length - 1;
+        Variable logProbs = logits.logSoftmax(lastDim);
+        return targets.mul(logProbs).sum(lastDim, false).mean().mul(-1.0f);
+    }
+
+    /**
+     * Numerically stable multi-class cross-entropy loss with logits and integer
+     * class indices (one index per leading sample position).
+     *
+     * <p>For logits of shape {@code [..., numClasses]}, {@code targetClassIndices.length}
+     * must equal the product of all leading dimensions, and each index must be in
+     * {@code [0, numClasses)}.</p>
+     */
+    public static Variable crossEntropyWithLogits(Variable logits, int[] targetClassIndices) {
+        Objects.requireNonNull(logits, "logits must not be null");
+        Objects.requireNonNull(targetClassIndices, "targetClassIndices must not be null");
+        long[] dims = logits.value().shape().dims();
+        if (dims.length < 2) {
+            throw new IllegalArgumentException(
+                    "crossEntropyWithLogits requires logits rank >= 2, got " + Arrays.toString(dims));
+        }
+        int numClasses = Math.toIntExact(dims[dims.length - 1]);
+        long sampleCountLong = 1;
+        for (int i = 0; i < dims.length - 1; i++) {
+            sampleCountLong *= dims[i];
+        }
+        if (sampleCountLong > Integer.MAX_VALUE) {
+            throw new IllegalArgumentException("Too many samples for int[] targets: " + sampleCountLong);
+        }
+        int sampleCount = (int) sampleCountLong;
+        if (targetClassIndices.length != sampleCount) {
+            throw new IllegalArgumentException(
+                    "Expected " + sampleCount + " target class indices for logits shape "
+                            + Arrays.toString(dims) + ", got " + targetClassIndices.length);
+        }
+        float[] oneHot = new float[sampleCount * numClasses];
+        for (int s = 0; s < sampleCount; s++) {
+            int cls = targetClassIndices[s];
+            if (cls < 0 || cls >= numClasses) {
+                throw new IllegalArgumentException(
+                        "Target class index " + cls + " out of range [0, " + numClasses + ") at sample " + s);
+            }
+            oneHot[s * numClasses + cls] = 1.0f;
+        }
+        AutogradContext ctx = logits.autogradContext();
+        Tensor oneHotTensor = TensorFactory.of(oneHot, logits.value().backend(), dims);
+        Variable targets = ctx.constant(oneHotTensor);
+        return crossEntropyWithLogits(logits, targets);
     }
 }

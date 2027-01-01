@@ -79,6 +79,10 @@
   - `DifferentiableAttention`: Enforced strict rank, `headDim`, `seqK == seqV`, `additiveMask` rank/trailing dim, MHA batch/seq/embedDim match, and square `[embedDim, embedDim]` projections.
   - Split causal attention finite-difference test into independent `dQ`, `dK`, and `dV` checks; added `DifferentiableEmbedding` rank-2 weight and out-of-range index validation tests.
   - `MetalComputeBackend`: Added `indexSelect` and `indexAdd` CPU fallback overrides using `borrowForCpu(...)` in `try`-with-resources; `CrossBackendAutogradParityTest` passes on Apple M4 for RMSNorm, LayerNorm, SwiGLU, MHA, BCEWithLogits, and Embedding (`indexSelect` + `indexAdd`).
+- [x] Added multi-class transformer training loss and end-to-end training smoke test:
+  - `Variable.logSoftmax(int dim)` (extracted shared `detachedMaxShift(int dim)` helper reused by `softmax` and `logSoftmax`).
+  - `AutogradLosses.crossEntropyWithLogits` supporting both soft/one-hot `Variable` targets and `int[]` class indices (rank ≥ 2, e.g. `[batch, classes]` or `[batch, seq, vocab]`).
+  - Added large-shift finite-difference test (`AutogradLossesAndNormsFiniteDifferenceTest`), CPU vs Metal parity check (`CrossBackendAutogradParityTest`), and `MiniTransformerTrainingTest` (Embedding → RMSNorm → Causal MHA → Residual → RMSNorm → SwiGLU → Residual → LM Head → Cross-Entropy → Backward → SGD; >50% loss reduction over 12 steps).
 - [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights (synthetic suites `MetalQ4KProductionDispatchCorrectnessTest`, `MetalQ4KDispatchIsolationTest`, and `MetalQ4KTripleWrapperIsolationTest` all passed on Apple M4; no local `Q4_K`/`Q6_K` GGUF model on this host yet).
 - [x] Publish `0.2.0-alpha.2` to `andalus-ai` GitHub Packages (`run 53132905254`, `Publish to GitHub Packages` succeeded). Updated `ci.yml`, `check-api-compatibility.sh`, and `published-consumer-smoke-test.sh` to target `0.2.0-alpha.2` / `andalus-ai/aljabr`.
 - [ ] Run the full 3x `--rerun-tasks` numerical soak and Metal CI on release candidate tags.
