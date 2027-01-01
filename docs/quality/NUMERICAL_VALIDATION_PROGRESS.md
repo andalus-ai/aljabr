@@ -77,3 +77,17 @@
 - [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights (synthetic suites `MetalQ4KProductionDispatchCorrectnessTest`, `MetalQ4KDispatchIsolationTest`, and `MetalQ4KTripleWrapperIsolationTest` all passed on Apple M4; no local `Q4_K`/`Q6_K` GGUF model on this host yet).
 - [ ] Publish `0.2.0-alpha.2` (or `v*` release tag) to `andalus-ai` GitHub Packages to unblock `Audit published public API compatibility` in `Aljabr CI` (`Numerical Validation` and `Aljabr Core CI` are green).
 - [ ] Run the full 3x `--rerun-tasks` numerical soak and Metal CI on release candidate tags.
+
+## Next development milestones
+
+| Priority | Work | Expected outcome |
+|---|---|---|
+| **P0** | Release publication and compatibility | Reproducible Maven consumption |
+| **P1** | Real-weight Metal `Q4_K`/`Q6_K` parity | Production inference confidence |
+| **P1** | Full numerical soak and Metal release validation | Release confidence |
+| **P2** | `DataFrame ↔ Tensor ↔ Matrix` interoperability | Unified data workflow |
+| **P2** | CSV, Parquet, Arrow I/O | Practical dataset ingestion |
+| **P2** | Classical ML pipeline contract | Scikit-learn-like usability |
+| **P3** | Differentiable transformer components | Better training foundations |
+| **P3** | CUDA backend parity | Broader hardware support |
+| **P3** | JBang and notebook integration | Better developer experience |
