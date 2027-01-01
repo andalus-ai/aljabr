@@ -53,4 +53,25 @@ class CompensatedSumTest {
 
         assertEquals(Double.MAX_VALUE, sum.value());
     }
+
+    @Test
+    void allowPolicyPropagatesNonFiniteValuesAndRetainsPrecision() {
+        CompensatedSum cancellation = new CompensatedSum(NonFinitePolicy.ALLOW);
+        cancellation.add(1.0e16);
+        cancellation.add(1.0);
+        cancellation.add(-1.0e16);
+        assertEquals(1.0, cancellation.value());
+
+        CompensatedSum nan = new CompensatedSum(NonFinitePolicy.ALLOW);
+        nan.add(1.0);
+        nan.add(Double.NaN);
+        nan.add(2.0);
+        assertEquals(Double.NaN, nan.value());
+
+        CompensatedSum inf = new CompensatedSum(NonFinitePolicy.ALLOW);
+        inf.add(Double.POSITIVE_INFINITY);
+        assertEquals(Double.POSITIVE_INFINITY, inf.value());
+        inf.add(Double.NEGATIVE_INFINITY);
+        assertEquals(Double.NaN, inf.value());
+    }
 }

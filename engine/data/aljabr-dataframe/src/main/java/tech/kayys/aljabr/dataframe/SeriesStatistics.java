@@ -2,6 +2,8 @@ package tech.kayys.aljabr.dataframe;
 
 import java.util.Optional;
 import java.util.OptionalDouble;
+import tech.kayys.aljabr.numerics.CompensatedSum;
+import tech.kayys.aljabr.numerics.NonFinitePolicy;
 
 /**
  * Descriptive statistics for one numeric Series.
@@ -42,7 +44,7 @@ public record SeriesStatistics(
         long count = 0;
         long integerSum = 0;
         java.math.BigDecimal decimalSum = java.math.BigDecimal.ZERO;
-        CompensatedSum floatingSum = new CompensatedSum();
+        CompensatedSum floatingSum = new CompensatedSum(NonFinitePolicy.ALLOW);
         Object minimum = null, maximum = null;
         double runningMean = 0.0;
 
@@ -124,7 +126,7 @@ public record SeriesStatistics(
                                     java.math.MathContext.DECIMAL128).doubleValue())
                     : OptionalDouble.empty();
         } else {
-            CompensatedSum centeredSquares = new CompensatedSum();
+            CompensatedSum centeredSquares = new CompensatedSum(NonFinitePolicy.ALLOW);
             for (int i = 0; i < series.size(); i++) {
                 if (series.isNull(i)) continue;
                 double delta = ((Number) series.get(i)).doubleValue() - mean;

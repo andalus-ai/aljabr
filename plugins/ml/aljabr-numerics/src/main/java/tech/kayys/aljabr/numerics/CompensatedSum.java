@@ -1,5 +1,7 @@
 package tech.kayys.aljabr.numerics;
 
+import java.util.Objects;
+
 /**
  * Compensated accumulator for finite double-precision sums and dot products.
  *
@@ -7,16 +9,45 @@ package tech.kayys.aljabr.numerics;
  * addition can lose. {@link #addProduct(double, double)} also recovers the
  * rounding residual of each finite product using {@link Math#fma(double, double, double)}.</p>
  *
- * <p>This accumulator improves rounding error; it does not extend the
- * representable range of {@code double}. An addition whose intermediate
- * state is not representable is rejected without changing the accumulator.</p>
+ * <p>By default ({@link NonFinitePolicy#REJECT}), this accumulator rejects
+ * non-finite operands and unrepresentable intermediates without changing the
+ * accumulator state. When constructed with {@link NonFinitePolicy#ALLOW},
+ * non-finite inputs and IEEE-754 overflows propagate using standard floating-point
+ * rules.</p>
  */
 public final class CompensatedSum {
+    private final NonFinitePolicy nonFinitePolicy;
     private double sum;
     private double correction;
 
-    /** Adds one finite value. */
+    /** Creates an accumulator that rejects non-finite values and overflow. */
+    public CompensatedSum() {
+        this(NonFinitePolicy.REJECT);
+    }
+
+    /** Creates an accumulator with the specified non-finite value policy. */
+    public CompensatedSum(NonFinitePolicy nonFinitePolicy) {
+        this.nonFinitePolicy = Objects.requireNonNull(nonFinitePolicy, "nonFinitePolicy");
+    }
+
+    /** Adds one value according to this accumulator's {@link NonFinitePolicy}. */
     public void add(double value) {
+        if (nonFinitePolicy == NonFinitePolicy.ALLOW) {
+            if (!Double.isFinite(value) || !Double.isFinite(sum)) {
+                sum += value;
+                correction = 0.0;
+                return;
+            }
+            double next = sum + value;
+            if (Math.abs(sum) >= Math.abs(value)) {
+                correction += (sum - next) + value;
+            } else {
+                correction += (value - next) + sum;
+            }
+            sum = next;
+            return;
+        }
+
         if (!Double.isFinite(value)) {
             throw new IllegalArgumentException("summands must be finite");
         }
@@ -44,6 +75,20 @@ public final class CompensatedSum {
      * residual when the rounded product is representable.
      */
     public void addProduct(double left, double right) {
+        if (nonFinitePolicy == NonFinitePolicy.ALLOW) {
+            double product = left * right;
+            if (!Double.isFinite(product)) {
+                add(product);
+                return;
+            }
+            double residual = Math.fma(left, right, -product);
+            add(product);
+            if (residual != 0.0) {
+                add(residual);
+            }
+            return;
+        }
+
         if (!Double.isFinite(left) || !Double.isFinite(right)) {
             throw new IllegalArgumentException("product operands must be finite");
         }
@@ -58,10 +103,10 @@ public final class CompensatedSum {
         }
     }
 
-    /** Returns the compensated sum, rejecting an unrepresentable result. */
+    /** Returns the compensated sum, rejecting an unrepresentable result under {@link NonFinitePolicy#REJECT}. */
     public double value() {
         double result = sum + correction;
-        if (!Double.isFinite(result)) {
+        if (nonFinitePolicy == NonFinitePolicy.REJECT && !Double.isFinite(result)) {
             throw new IllegalArgumentException("sum is not representable in double precision");
         }
         return result;

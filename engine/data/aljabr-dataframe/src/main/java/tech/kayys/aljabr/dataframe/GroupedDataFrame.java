@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import tech.kayys.aljabr.numerics.CompensatedSum;
+import tech.kayys.aljabr.numerics.NonFinitePolicy;
 
 /** Immutable grouped view with first-seen ordering and null-aware aggregation. */
 public final class GroupedDataFrame {
@@ -88,7 +90,7 @@ public final class GroupedDataFrame {
             BitSet nulls = new BitSet(groups.size());
             for (int group = 0; group < groups.size(); group++) {
                 boolean found = false;
-                CompensatedSum sum = new CompensatedSum();
+                CompensatedSum sum = new CompensatedSum(NonFinitePolicy.ALLOW);
                 Group rows = groups.get(group);
                 for (int p = 0; p < rows.size; p++) {
                     int row = rows.rows[p];
@@ -128,7 +130,7 @@ public final class GroupedDataFrame {
                 if (count == 0) nulls.set(group);
                 else means[group] = decimalMean(sum, count);
             } else {
-                CompensatedSum sum = new CompensatedSum();
+                CompensatedSum sum = new CompensatedSum(NonFinitePolicy.ALLOW);
                 for (int p = 0; p < rows.size; p++) {
                     int row = rows.rows[p];
                     if (!values.isNull(row)) {
@@ -440,7 +442,7 @@ public final class GroupedDataFrame {
                     && inputs[aggregation].dataType() == DataType.FLOAT64)
                     || descriptor.kind() == Aggregation.Kind.MEAN) {
                 for (int group = 0; group < groupCount; group++)
-                    floatingSums[aggregation][group] = new CompensatedSum();
+                    floatingSums[aggregation][group] = new CompensatedSum(NonFinitePolicy.ALLOW);
             }
         }
 
