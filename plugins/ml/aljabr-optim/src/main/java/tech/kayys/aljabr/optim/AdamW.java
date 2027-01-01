@@ -1,8 +1,11 @@
 package tech.kayys.aljabr.optim;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import tech.kayys.aljabr.core.nn.Parameter;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.autograd.AutogradContext;
@@ -45,9 +48,14 @@ public final class AdamW implements Optimizer, AutoCloseable {
         Objects.requireNonNull(gradients, "gradients must not be null");
 
         boolean hasGradient = false;
+        Set<Parameter> seenParameters = Collections.newSetFromMap(new IdentityHashMap<>());
         for (Map.Entry<String, Parameter> entry : parameters.entrySet()) {
             String name = Objects.requireNonNull(entry.getKey(), "parameter name must not be null");
             Parameter parameter = Objects.requireNonNull(entry.getValue(), "parameter " + name);
+            if (!seenParameters.add(parameter)) {
+                throw new IllegalArgumentException(
+                        "The same parameter handle is registered under multiple names: " + name);
+            }
             Tensor gradient = gradients.get(name);
             if (gradient != null && parameter.isTrainable()) {
                 parameter.validateGradient(gradient);

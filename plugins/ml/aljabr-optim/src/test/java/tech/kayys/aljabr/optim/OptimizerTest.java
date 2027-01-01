@@ -399,4 +399,44 @@ class OptimizerTest {
             }
         }
     }
+
+    @Test
+    void sgdRejectsTheSameParameterHandleUnderMultipleNamesBeforeUpdating() {
+        CpuBackend backend = new CpuBackend();
+        try (Linear layer = new Linear(backend, 2, 2, false)) {
+            Parameter parameter = layer.namedParameterObjects().get("weight");
+            Tensor original = parameter.tensor();
+            Tensor gradient = TensorFactory.ones(backend, 2, 2);
+
+            try {
+                assertThrows(IllegalArgumentException.class, () -> new SGD(0.1f).step(
+                        Map.of("weight", parameter, "weightAlias", parameter),
+                        Map.of("weight", gradient, "weightAlias", gradient)));
+                assertThat(parameter.tensor()).isSameAs(original);
+            } finally {
+                gradient.release();
+            }
+        }
+    }
+
+    @Test
+    void adamWRejectsTheSameParameterHandleUnderMultipleNamesBeforeUpdating() {
+        CpuBackend backend = new CpuBackend();
+        try (Linear layer = new Linear(backend, 2, 2, false);
+             AdamW optimizer = new AdamW(0.01f, 0.9f, 0.999f, 1.0e-8f, 0.01f)) {
+            Parameter parameter = layer.namedParameterObjects().get("weight");
+            Tensor original = parameter.tensor();
+            Tensor gradient = TensorFactory.ones(backend, 2, 2);
+
+            try {
+                assertThrows(IllegalArgumentException.class, () -> optimizer.step(
+                        Map.of("weight", parameter, "weightAlias", parameter),
+                        Map.of("weight", gradient, "weightAlias", gradient)));
+                assertThat(parameter.tensor()).isSameAs(original);
+            } finally {
+                gradient.release();
+            }
+        }
+    }
+
 }
