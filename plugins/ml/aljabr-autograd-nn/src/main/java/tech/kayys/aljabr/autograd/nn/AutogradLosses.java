@@ -35,10 +35,29 @@ public final class AutogradLosses {
     /**
      * Numerically stable binary cross-entropy with logits:
      * {@code mean(max(z, 0) - z * y + log(1 + exp(-|z|)))}.
+     *
+     * <p>Requires {@code logits} and {@code targets} to have identical shapes,
+     * and every target value to be finite and within {@code [0, 1]}.</p>
      */
     public static Variable binaryCrossEntropyWithLogits(Variable logits, Variable targets) {
         Objects.requireNonNull(logits, "logits must not be null");
         Objects.requireNonNull(targets, "targets must not be null");
+        long[] logitDims = logits.value().shape().dims();
+        long[] targetDims = targets.value().shape().dims();
+        if (!Arrays.equals(logitDims, targetDims)) {
+            throw new IllegalArgumentException(
+                    "binaryCrossEntropyWithLogits requires logits and targets to have identical shape; got "
+                            + Arrays.toString(logitDims) + " vs " + Arrays.toString(targetDims));
+        }
+        float[] targetValues = targets.value().toFloatArray();
+        for (int i = 0; i < targetValues.length; i++) {
+            float y = targetValues[i];
+            if (!Float.isFinite(y) || y < 0.0f || y > 1.0f) {
+                throw new IllegalArgumentException(
+                        "binaryCrossEntropyWithLogits target at index " + i
+                                + " must be finite and in [0, 1], got " + y);
+            }
+        }
         Variable stableLogExp = logits.abs().mul(-1.0f).exp().add(1.0f).log();
         return logits.relu().sub(logits.mul(targets)).add(stableLogExp).mean();
     }
@@ -89,18 +108,16 @@ public final class AutogradLosses {
         int numClasses = Math.toIntExact(dims[dims.length - 1]);
         long sampleCountLong = 1;
         for (int i = 0; i < dims.length - 1; i++) {
-            sampleCountLong *= dims[i];
+            sampleCountLong = Math.multiplyExact(sampleCountLong, dims[i]);
         }
-        if (sampleCountLong > Integer.MAX_VALUE) {
-            throw new IllegalArgumentException("Too many samples for int[] targets: " + sampleCountLong);
-        }
-        int sampleCount = (int) sampleCountLong;
+        int sampleCount = Math.toIntExact(sampleCountLong);
         if (targetClassIndices.length != sampleCount) {
             throw new IllegalArgumentException(
                     "Expected " + sampleCount + " target class indices for logits shape "
                             + Arrays.toString(dims) + ", got " + targetClassIndices.length);
         }
-        float[] oneHot = new float[sampleCount * numClasses];
+        int oneHotSize = Math.multiplyExact(sampleCount, numClasses);
+        float[] oneHot = new float[oneHotSize];
         for (int s = 0; s < sampleCount; s++) {
             int cls = targetClassIndices[s];
             if (cls < 0 || cls >= numClasses) {

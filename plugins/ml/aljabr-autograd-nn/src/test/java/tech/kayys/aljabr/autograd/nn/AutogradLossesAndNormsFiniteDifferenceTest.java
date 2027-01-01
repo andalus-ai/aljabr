@@ -9,6 +9,7 @@ import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** Central finite-difference checks for losses and differentiable norm layers. */
 class AutogradLossesAndNormsFiniteDifferenceTest {
@@ -71,6 +72,30 @@ class AutogradLossesAndNormsFiniteDifferenceTest {
             y.release();
             l.release();
             backend.close();
+        }
+    }
+
+    @Test
+    void binaryCrossEntropyValidatesTargetShapeAndRange() {
+        try (CpuBackend backend = new CpuBackend()) {
+            Tensor logits = TensorFactory.of(new float[]{ 0.5f, -0.5f, 1.0f, -1.0f }, backend, 2, 2);
+            Tensor wrongShape = TensorFactory.of(new float[]{ 0.0f, 1.0f, 0.0f, 1.0f }, backend, 4);
+            Tensor negative = TensorFactory.of(new float[]{ -0.1f, 0.5f, 0.5f, 1.0f }, backend, 2, 2);
+            Tensor aboveOne = TensorFactory.of(new float[]{ 0.0f, 1.1f, 0.5f, 1.0f }, backend, 2, 2);
+            Tensor nanTarget = TensorFactory.of(new float[]{ Float.NaN, 0.5f, 0.5f, 1.0f }, backend, 2, 2);
+            try (AutogradContext ctx = new AutogradContext()) {
+                Variable lv = ctx.variable(logits, true);
+                assertThrows(IllegalArgumentException.class,
+                        () -> AutogradLosses.binaryCrossEntropyWithLogits(lv, ctx.constant(wrongShape)));
+                assertThrows(IllegalArgumentException.class,
+                        () -> AutogradLosses.binaryCrossEntropyWithLogits(lv, ctx.constant(negative)));
+                assertThrows(IllegalArgumentException.class,
+                        () -> AutogradLosses.binaryCrossEntropyWithLogits(lv, ctx.constant(aboveOne)));
+                assertThrows(IllegalArgumentException.class,
+                        () -> AutogradLosses.binaryCrossEntropyWithLogits(lv, ctx.constant(nanTarget)));
+            } finally {
+                logits.release();
+            }
         }
     }
 

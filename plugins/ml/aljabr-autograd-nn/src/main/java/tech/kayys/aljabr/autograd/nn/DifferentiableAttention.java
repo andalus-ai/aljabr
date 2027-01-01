@@ -19,10 +19,17 @@ import tech.kayys.aljabr.core.tensor.TensorFactory;
  * large finite negative bias ({@value #MASK_FILL_VALUE}) rather than
  * {@code -Infinity} so reverse-mode gradients through {@code exp} remain
  * strictly finite without {@code 0 * (-Inf)} NaNs.</p>
+ *
+ * <p><strong>Fully masked row semantics:</strong> if every key position in a
+ * query row is masked (e.g., all-padding sequences, causal attention with
+ * {@code seqQ > seqK}, or causal-plus-padding combinations), both the output
+ * row and its reverse-mode gradients ({@code dQ}, {@code dK}, {@code dV}) are
+ * strictly zero rather than degenerating to a uniform softmax distribution.</p>
  */
 public final class DifferentiableAttention {
     /** Finite large negative mask value preventing {@code exp} gradient NaNs. */
     public static final float MASK_FILL_VALUE = -1.0e9f;
+    private static final float MASK_THRESHOLD = MASK_FILL_VALUE * 0.5f;
 
     private DifferentiableAttention() {}
 
@@ -82,17 +89,11 @@ public final class DifferentiableAttention {
             throw new IllegalArgumentException(
                     "key and value sequence lengths must match; got K=" + seqK + ", V=" + seqV);
         }
+        long[] scoreDims = qShape.dims().clone();
+        scoreDims[qRank - 1] = seqK;
+        Shape scoreShape = new Shape(scoreDims);
         if (additiveMask != null) {
-            Shape maskShape = additiveMask.value().shape();
-            if (maskShape.rank() < 1 || maskShape.rank() > qRank) {
-                throw new IllegalArgumentException(
-                        "additiveMask rank must be in [1, " + qRank + "]; got " + maskShape);
-            }
-            long maskLast = maskShape.dim(maskShape.rank() - 1);
-            if (maskLast != seqK && maskLast != 1) {
-                throw new IllegalArgumentException(
-                        "additiveMask trailing dimension must be " + seqK + " or 1; got " + maskShape);
-            }
+            validateMaskBroadcast(scoreShape, additiveMask.value().shape());
         }
         float scale = (float) Math.sqrt(headDim);
         Variable scores = query.matmul(key.transpose(kRank - 2, kRank - 1)).div(scale);
@@ -107,7 +108,19 @@ public final class DifferentiableAttention {
             scores = scores.add(causalMask);
         }
         Variable weights = scores.softmax(-1);
-        return weights.matmul(value);
+        Variable output = weights.matmul(value);
+        if (additiveMask != null || causal) {
+            Variable rowValidMask = createValidRowMaskIfNeeded(
+                    scoreShape,
+                    additiveMask,
+                    causal,
+                    query.value().backend(),
+                    query.autogradContext());
+            if (rowValidMask != null) {
+                output = output.mul(rowValidMask);
+            }
+        }
+        return output;
     }
 
     /**
@@ -254,6 +267,117 @@ public final class DifferentiableAttention {
         }
         Tensor tensor = TensorFactory.of(mask, backend, batch, 1, 1, seqK);
         return context.constant(tensor);
+    }
+
+    private static void validateMaskBroadcast(Shape scoreShape, Shape maskShape) {
+        int scoreRank = scoreShape.rank();
+        int maskRank = maskShape.rank();
+        if (maskRank < 1 || maskRank > scoreRank) {
+            throw new IllegalArgumentException(
+                    "additiveMask rank must be in [1, " + scoreRank + "]; got " + maskShape);
+        }
+        for (int i = 0; i < maskRank; i++) {
+            long maskDim = maskShape.dim(maskRank - 1 - i);
+            long scoreDim = scoreShape.dim(scoreRank - 1 - i);
+            if (maskDim != scoreDim && maskDim != 1) {
+                throw new IllegalArgumentException(
+                        "additiveMask shape " + maskShape + " is not broadcastable to attention score shape "
+                                + scoreShape + " at trailing axis -" + (i + 1));
+            }
+        }
+    }
+
+    /**
+     * Returns a detached {@code [..., seqQ, 1]} mask with {@code 1.0f} for rows
+     * containing at least one unmasked key and {@code 0.0f} for fully masked
+     * rows, or {@code null} if every row has at least one valid key.
+     */
+    private static Variable createValidRowMaskIfNeeded(
+            Shape scoreShape,
+            Variable additiveMask,
+            boolean causal,
+            ComputeBackend backend,
+            AutogradContext context) {
+        int rank = scoreShape.rank();
+        long[] scoreDims = scoreShape.dims();
+        int seqQ = Math.toIntExact(scoreDims[rank - 2]);
+        int seqK = Math.toIntExact(scoreDims[rank - 1]);
+        long batchCountLong = 1;
+        for (int d = 0; d < rank - 2; d++) {
+            batchCountLong = Math.multiplyExact(batchCountLong, scoreDims[d]);
+        }
+        int batchCount = Math.toIntExact(batchCountLong);
+        int totalRows = Math.multiplyExact(batchCount, seqQ);
+
+        float[] maskData = additiveMask == null ? null : additiveMask.value().toFloatArray();
+        long[] maskDims = additiveMask == null ? null : additiveMask.value().shape().dims();
+        long[] maskStrides = maskDims == null ? null : broadcastStrides(scoreDims, maskDims);
+        long[] batchStrides = new long[rank - 2];
+        long stride = 1;
+        for (int d = rank - 3; d >= 0; d--) {
+            batchStrides[d] = stride;
+            stride = Math.multiplyExact(stride, scoreDims[d]);
+        }
+
+        int causalOffset = seqK - seqQ;
+        boolean anyFullyMasked = false;
+        float[] rowValid = new float[totalRows];
+        for (int b = 0; b < batchCount; b++) {
+            long batchMaskBase = 0;
+            if (maskStrides != null) {
+                long rem = b;
+                for (int d = rank - 3; d >= 0; d--) {
+                    long coord = (rem / batchStrides[d]) % scoreDims[d];
+                    batchMaskBase += coord * maskStrides[d];
+                }
+            }
+            for (int q = 0; q < seqQ; q++) {
+                boolean hasValidKey = false;
+                int maxAllowedKey = q + causalOffset;
+                for (int k = 0; k < seqK; k++) {
+                    if (causal && k > maxAllowedKey) {
+                        continue;
+                    }
+                    if (maskData != null) {
+                        long mIdx = batchMaskBase + q * maskStrides[rank - 2] + k * maskStrides[rank - 1];
+                        float mVal = maskData[(int) mIdx];
+                        if (mVal <= MASK_THRESHOLD || mVal == Float.NEGATIVE_INFINITY) {
+                            continue;
+                        }
+                    }
+                    hasValidKey = true;
+                    break;
+                }
+                rowValid[b * seqQ + q] = hasValidKey ? 1.0f : 0.0f;
+                if (!hasValidKey) {
+                    anyFullyMasked = true;
+                }
+            }
+        }
+        if (!anyFullyMasked) {
+            return null;
+        }
+        long[] rowMaskDims = scoreDims.clone();
+        rowMaskDims[rank - 1] = 1;
+        Tensor tensor = TensorFactory.of(rowValid, backend, rowMaskDims);
+        return context.constant(tensor);
+    }
+
+    private static long[] broadcastStrides(long[] targetDims, long[] sourceDims) {
+        int tRank = targetDims.length;
+        int sRank = sourceDims.length;
+        long[] rawStrides = new long[sRank];
+        long stride = 1;
+        for (int i = sRank - 1; i >= 0; i--) {
+            rawStrides[i] = stride;
+            stride = Math.multiplyExact(stride, sourceDims[i]);
+        }
+        long[] result = new long[tRank];
+        int offset = tRank - sRank;
+        for (int i = 0; i < sRank; i++) {
+            result[offset + i] = sourceDims[i] == 1 ? 0L : rawStrides[i];
+        }
+        return result;
     }
 
     private static void requireSquareProjection(String name, Variable weight, long embedDim) {
