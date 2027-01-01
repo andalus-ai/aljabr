@@ -209,8 +209,13 @@ public final class OperationBackwardFunctions {
             }
             return gradients;
         } catch (RuntimeException | Error failure) {
-            for (Tensor value : gradients) {
-                if (value != null) value.release();
+            // A failed slice must remain the primary failure. Attempt every
+            // release and attach cleanup failures rather than masking it or
+            // abandoning later gradient slices.
+            try {
+                GraphExecutor.releaseAll(gradients);
+            } catch (RuntimeException | Error cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
             }
             throw failure;
         }
