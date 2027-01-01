@@ -49,9 +49,10 @@ class RegisteredMlpOptimizerTrainingTest {
             SGD optimizer = new SGD(0.05f);
             float initialLoss;
             try {
-                initialLoss = evaluateLoss(backend, hidden, output, inputValue, targetValue);
+                initialLoss = evaluateLoss(hidden, output, inputValue, targetValue);
 
                 for (int step = 0; step < 40; step++) {
+                    final int currentStep = step;
                     try (AutogradContext context = new AutogradContext()) {
                         Variable input = context.variable(inputValue, false);
                         Variable target = context.variable(targetValue, false);
@@ -71,7 +72,7 @@ class RegisteredMlpOptimizerTrainingTest {
                         parameters.forEach((name, parameter) -> {
                             Tensor gradient = parameter.tensor().grad();
                             assertThat(gradient)
-                                    .as("gradient for %s at step %s", name, step)
+                                    .as("gradient for %s at step %s", name, currentStep)
                                     .isNotNull();
                             parameter.validateGradient(gradient);
                             for (float value : gradient.toFloatArray()) {
@@ -84,7 +85,7 @@ class RegisteredMlpOptimizerTrainingTest {
                     }
                 }
 
-                float finalLoss = evaluateLoss(backend, hidden, output, inputValue, targetValue);
+                float finalLoss = evaluateLoss(hidden, output, inputValue, targetValue);
                 assertThat(finalLoss)
                         .as("registered-parameter MLP should reduce loss")
                         .isLessThan(initialLoss * 0.1f);
@@ -107,7 +108,6 @@ class RegisteredMlpOptimizerTrainingTest {
     }
 
     private static float evaluateLoss(
-            CpuBackend backend,
             Linear hidden,
             Linear output,
             Tensor inputValue,
