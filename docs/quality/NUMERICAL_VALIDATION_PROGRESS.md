@@ -26,10 +26,17 @@
    - Added/hardened `scripts/perf/check-jmh-regression.py`, `scripts/perf/capture-jmh-metadata.py`, `scripts/perf/run-jmh-baseline.sh`, and `scripts/perf/validate-jmh-baseline-registry.py` (33/33 Python unit tests passing).
    - Cleaned up duplicated/mangled content in `docs/performance/JMH_BASELINE_PROVENANCE.md`.
    - Wired optional provenance sidecar capture (`DEVICE=...`) into `scripts/perf/profile-svd.sh`.
+7. **SVD column-major storage & per-sweep descending-norm sorting** (`SingularValueDecomposition.java`):
+   - Stored working columns contiguously (`bCols[col][row]`, `vCols[col][row]`) and sorted column references by descending squared norm at the start of each Jacobi sweep (de Rijk-style ordering; zero-copy pointer swaps, overflow-safe because `bCols` is normalized by `inputScale`).
+   - Verified `:plugins:ml:aljabr-linear-algebra:test` green (`SingularValueDecompositionTest` + `SingularValueDecompositionExtremeScaleTest`) and re-benchmarked all four `tall-256` spectra with JMH `factorWithDiagnostics` (`-f 1 -wi 3 -i 5 -w 1s -r 1s` on Apple M4 / GraalVM 25):
+     - `random`: `463.732 → 185.404 ms/op` (**2.50× faster, −60.0%**), sweeps `11 → 9`
+     - `rank-deficient`: `700.748 → 291.244 ms/op` (**2.41× faster, −58.4%**), sweeps `19 → 14`
+     - `graded`: `1007.381 → 315.540 ms/op` (**3.19× faster, −68.7%**), sweeps `28 → 17`
+     - `ill-conditioned`: `1414.124 → 384.941 ms/op` (**3.67× faster, −72.8%**), sweeps `37 → 20`
 
 ## Remaining gates for `beta` / `1.0.0`
 
-- [ ] Evaluate sweep reduction for `SVD` `graded` (28 sweeps) and `ill-conditioned` (37 sweeps) without degrading `finalMaxCorrelation` (~1e-10).
+- [x] Evaluate and apply sweep reduction + contiguous column layout for `SVD` `graded` (`28 → 17` sweeps) and `ill-conditioned` (`37 → 20` sweeps) while preserving convergence tolerance.
 - [x] Register clean two-fork Apple M4 SVD baselines for all four `tall-256` spectra in `benchmarks/baselines/registry.json`:
   - `svd-apple-m4-cpu-tall-256-random-f2`: `463.732 ± 12.125 ms/op` (clean `923d09c5f`)
   - `svd-apple-m4-cpu-tall-256-rank-deficient-f2`: `700.748 ± 7.581 ms/op` (clean `923d09c5f`)

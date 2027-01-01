@@ -93,28 +93,47 @@ public final class SingularValueDecomposition {
                 inputScale = Math.max(inputScale, Math.abs(value));
             }
         }
+        // Store working columns contiguously (bCols[col][row], vCols[col][row])
+        // so inner dot products and Givens rotations stream sequentially through
+        // cache lines and auto-vectorize cleanly.
+        double[][] bCols = new double[n][m];
         if (inputScale > 0.0) {
-            for (int i = 0; i < m; i++)
-                for (int j = 0; j < n; j++) b[i][j] /= inputScale;
+            for (int i = 0; i < m; i++) {
+                double[] row = b[i];
+                for (int j = 0; j < n; j++) bCols[j][i] = row[j] / inputScale;
+            }
         }
 
-        double[][] v = new double[n][n];
-        for (int i = 0; i < n; i++) v[i][i] = 1.0;
+        double[][] vCols = new double[n][n];
+        for (int i = 0; i < n; i++) vCols[i][i] = 1.0;
 
+        double[] colNormSq = new double[n];
         double correlationTolerance = Math.max(1.0e-15, tolerance.relative());
         boolean converged = n < 2;
         double finalMaxCorrelation = 0.0;
         int completedSweeps = 0;
         for (int sweep = 0; sweep < MAX_SWEEPS && !converged; sweep++) {
+            // Sort columns by descending squared norm at the start of each sweep
+            // (de Rijk-style ordering). Because bCols is scaled by inputScale,
+            // every entry has magnitude <= 1 so normSq <= m cannot overflow.
+            // Swapping column references is zero-copy and roughly halves sweep
+            // counts for graded and ill-conditioned spectra.
+            sortColumnsByDescendingNorm(bCols, vCols, colNormSq, m, n);
+
             boolean rotated = false;
             double maxCorrelation = 0.0;
             for (int p = 0; p < n - 1; p++) {
+                double[] bpCol = bCols[p];
+                double[] vpCol = vCols[p];
                 for (int q = p + 1; q < n; q++) {
+                    double[] bqCol = bCols[q];
                     double alpha = 0.0, beta = 0.0, gamma = 0.0;
                     for (int i = 0; i < m; i++) {
-                        alpha = Math.fma(b[i][p], b[i][p], alpha);
-                        beta = Math.fma(b[i][q], b[i][q], beta);
-                        gamma = Math.fma(b[i][p], b[i][q], gamma);
+                        double bp = bpCol[i];
+                        double bq = bqCol[i];
+                        alpha = Math.fma(bp, bp, alpha);
+                        beta = Math.fma(bq, bq, beta);
+                        gamma = Math.fma(bp, bq, gamma);
                     }
                     if (alpha == 0.0 || beta == 0.0) continue;
 
@@ -137,8 +156,8 @@ public final class SingularValueDecomposition {
                     }
                     double c = 1.0 / Math.hypot(1.0, t);
                     double s = c * t;
-                    rotateColumns(b, p, q, c, s);
-                    rotateColumns(v, p, q, c, s);
+                    rotateContiguousColumns(bpCol, bqCol, c, s);
+                    rotateContiguousColumns(vpCol, vCols[q], c, s);
                     rotated = true;
                 }
             }
@@ -155,7 +174,7 @@ public final class SingularValueDecomposition {
         double[] norms = new double[n];
         for (int j = 0; j < n; j++) {
             StableNorm norm = new StableNorm();
-            for (int i = 0; i < m; i++) norm.add(b[i][j]);
+            for (double value : bCols[j]) norm.add(value);
             norms[j] = norm.value();
         }
 
@@ -182,13 +201,15 @@ public final class SingularValueDecomposition {
             if (!Double.isFinite(sigma))
                 throw new ArithmeticException("singular value is outside the finite double range");
             singularValues[j] = sigma;
-            for (int i = 0; i < n; i++) sortedV[i][j] = v[i][source];
+            double[] vSource = vCols[source];
+            for (int i = 0; i < n; i++) sortedV[i][j] = vSource[i];
             // B was divided by inputScale, so its column norm is
             // normalizedSigma. Divide by that same normalized quantity to
             // obtain a unit left singular vector. Using the rescaled sigma
             // here incorrectly scales U by 1/inputScale.
             if (normalizedSigma > normalizedCompletionThreshold && normalizedSigma > 0.0) {
-                for (int i = 0; i < m; i++) u[i][j] = b[i][source] / normalizedSigma;
+                double[] bSource = bCols[source];
+                for (int i = 0; i < m; i++) u[i][j] = bSource[i] / normalizedSigma;
             } else {
                 completeOrthonormalColumn(u, j);
             }
@@ -253,13 +274,48 @@ public final class SingularValueDecomposition {
         }
         throw new ArithmeticException("unable to complete orthonormal left singular vectors");
     }
-    private static void rotateColumns(double[][] values, int p, int q, double c, double s) {
-        for (double[] row : values) {
-            double x = row[p], y = row[q];
+    private static void sortColumnsByDescendingNorm(
+            double[][] bCols, double[][] vCols, double[] colNormSq, int m, int n) {
+        for (int j = 0; j < n; j++) {
+            double[] col = bCols[j];
+            double sum = 0.0;
+            for (int i = 0; i < m; i++) {
+                double val = col[i];
+                sum = Math.fma(val, val, sum);
+            }
+            colNormSq[j] = sum;
+        }
+        for (int i = 0; i < n - 1; i++) {
+            int best = i;
+            double bestNorm = colNormSq[i];
+            for (int j = i + 1; j < n; j++) {
+                if (colNormSq[j] > bestNorm) {
+                    bestNorm = colNormSq[j];
+                    best = j;
+                }
+            }
+            if (best != i) {
+                double[] tmpB = bCols[i];
+                bCols[i] = bCols[best];
+                bCols[best] = tmpB;
+                double[] tmpV = vCols[i];
+                vCols[i] = vCols[best];
+                vCols[best] = tmpV;
+                double tmpN = colNormSq[i];
+                colNormSq[i] = colNormSq[best];
+                colNormSq[best] = tmpN;
+            }
+        }
+    }
+
+    private static void rotateContiguousColumns(double[] colP, double[] colQ, double c, double s) {
+        for (int i = 0; i < colP.length; i++) {
+            double x = colP[i];
+            double y = colQ[i];
             // FMA performs each two-term rotation with one final rounding,
             // reducing cancellation when singular directions are clustered.
-            row[p] = Math.fma(-s, y, c * x);
-            row[q] = Math.fma(s, x, c * y);
+            colP[i] = Math.fma(-s, y, c * x);
+            colQ[i] = Math.fma(s, x, c * y);
         }
     }
 
