@@ -80,4 +80,5 @@ jobs:
         env:
           GITHUB_ACTOR: ${{ github.actor }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: bash scripts/release/published-consumer-smoke-test.sh "${{ steps.version.outputs.value }}"

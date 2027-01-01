@@ -75,14 +75,14 @@
   - `3d3ad2b0e`: Added `AutogradLosses` (`mseLoss`, `maeLoss`, `binaryCrossEntropyWithLogits`), `DifferentiableRMSNorm`, and `DifferentiableLayerNorm` with central finite-difference verification.
   - Added `DataFrameAdapter` (`toMatrix`, `toVector`, `toBinaryLabels`, `toDataFrame`) connecting `aljabr-dataframe` directly to `aljabr-classical-ml`.
 - [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights (synthetic suites `MetalQ4KProductionDispatchCorrectnessTest`, `MetalQ4KDispatchIsolationTest`, and `MetalQ4KTripleWrapperIsolationTest` all passed on Apple M4; no local `Q4_K`/`Q6_K` GGUF model on this host yet).
-- [ ] Publish `0.2.0-alpha.2` (or `v*` release tag) to `andalus-ai` GitHub Packages to unblock `Audit published public API compatibility` in `Aljabr CI` (`Numerical Validation` and `Aljabr Core CI` are green).
+- [x] Publish `0.2.0-alpha.2` to `andalus-ai` GitHub Packages (`run 53132905254`, `Publish to GitHub Packages` succeeded). Updated `ci.yml`, `check-api-compatibility.sh`, and `published-consumer-smoke-test.sh` to target `0.2.0-alpha.2` / `andalus-ai/aljabr`.
 - [ ] Run the full 3x `--rerun-tasks` numerical soak and Metal CI on release candidate tags.
 
 ## Next development milestones
 
 | Priority | Work | Expected outcome |
 |---|---|---|
-| **P0** | Release publication and compatibility | Reproducible Maven consumption (`v0.2.0-alpha.2` publish in progress) |
+| **P0** | Release publication and compatibility | **Published** `0.2.0-alpha.2` to `andalus-ai` GitHub Packages; CI baseline updated |
 | **P1** | Real-weight Metal `Q4_K`/`Q6_K` parity | Production inference confidence |
 | **P1** | Full numerical soak and Metal release validation | Release confidence |
 | **P2** | `DataFrame ↔ Tensor ↔ Matrix` interoperability | **Done** (`DataFrameAdapter` `cb061cf74`, `MatrixTensorAdapter` `cf88eefe3`) |

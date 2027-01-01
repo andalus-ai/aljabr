@@ -4,7 +4,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-version="${1:-0.2.0-alpha.1}"
+version="${1:-0.2.0-alpha.2}"
+export ALJABR_MAVEN_REPOSITORY_URL="${ALJABR_MAVEN_REPOSITORY_URL:-https://maven.pkg.github.com/${GITHUB_REPOSITORY:-andalus-ai/aljabr}}"
 if [[ -z "${GITHUB_ACTOR:-}" || -z "${GITHUB_TOKEN:-}" ]]; then
   cat >&2 <<'EOF'
 GitHub Packages credentials are required.
@@ -37,7 +38,7 @@ java {
 
 val aljabrVersion = providers.gradleProperty("aljabrVersion").get()
 val githubPackagesUrl = providers.environmentVariable("ALJABR_MAVEN_REPOSITORY_URL")
-    .orElse("https://maven.pkg.github.com/bhangun/aljabr").get()
+    .orElse("https://maven.pkg.github.com/andalus-ai/aljabr").get()
 val githubPackagesUser = providers.environmentVariable("GITHUB_ACTOR").get()
 val githubPackagesToken = providers.environmentVariable("GITHUB_TOKEN").get()
 

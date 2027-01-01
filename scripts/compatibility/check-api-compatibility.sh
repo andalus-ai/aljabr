@@ -4,7 +4,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-baseline_version="${1:-0.2.0-alpha.1}"
+baseline_version="${1:-0.2.0-alpha.2}"
 current_version="${2:-${ALJABR_CURRENT_VERSION:-0.1.0-SNAPSHOT}}"
 mode="${ALJABR_API_COMPATIBILITY_MODE:-report}"
 repository="${ALJABR_MAVEN_REPOSITORY_URL:-https://maven.pkg.github.com/${GITHUB_REPOSITORY:-andalus-ai/aljabr}}"
