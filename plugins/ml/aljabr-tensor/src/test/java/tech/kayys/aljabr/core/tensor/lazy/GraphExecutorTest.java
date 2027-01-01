@@ -519,6 +519,52 @@ class GraphExecutorTest {
                 "a failed backward pass must preserve the leaf's previously published gradient");
     }
 
+    @Test
+    void catVjpPreservesSliceFailureAndReleasesEveryEarlierGradient() {
+        Shape inputShape = new Shape(1);
+        Shape outputShape = new Shape(3);
+        AtomicInteger firstReleaseAttempts = new AtomicInteger();
+        AtomicInteger secondReleaseAttempts = new AtomicInteger();
+        IllegalStateException sliceFailure = new IllegalStateException("third CAT slice failed");
+        IllegalArgumentException cleanupFailure = new IllegalArgumentException("first gradient cleanup failed");
+        Tensor firstGradient = releaseFailingTensor(inputShape, firstReleaseAttempts, cleanupFailure);
+        Tensor secondGradient = releaseFailingTensor(inputShape, secondReleaseAttempts, null);
+        AtomicInteger sliceCalls = new AtomicInteger();
+        Tensor outputGradient = (Tensor) Proxy.newProxyInstance(
+                Tensor.class.getClassLoader(),
+                new Class<?>[] { Tensor.class },
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "shape" -> outputShape;
+                    case "slice" -> switch (sliceCalls.getAndIncrement()) {
+                        case 0 -> firstGradient;
+                        case 1 -> secondGradient;
+                        default -> throw sliceFailure;
+                    };
+                    case "toString" -> "CatOutputGradient";
+                    case "hashCode" -> System.identityHashCode(proxy);
+                    case "equals" -> proxy == args[0];
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+
+        IllegalStateException thrown = assertThrows(
+                IllegalStateException.class,
+                () -> OperationBackwardFunctions.forOperation(OpType.CAT).apply(
+                        tensor(new AtomicInteger()),
+                        outputGradient,
+                        List.of(
+                                differentiableLeaf(inputShape),
+                                differentiableLeaf(inputShape),
+                                differentiableLeaf(inputShape)),
+                        new Object[] { 0 }));
+
+        assertSame(sliceFailure, thrown, "the VJP failure must remain primary");
+        assertEquals(1, thrown.getSuppressed().length);
+        assertSame(cleanupFailure, thrown.getSuppressed()[0]);
+        assertEquals(1, firstReleaseAttempts.get(), "first partial gradient must be released");
+        assertEquals(1, secondReleaseAttempts.get(),
+                "later partial gradients must still be released after an earlier cleanup failure");
+    }
+
     private static Tensor differentiableLeaf(Shape shape) {
         return (Tensor) Proxy.newProxyInstance(
                 Tensor.class.getClassLoader(),
