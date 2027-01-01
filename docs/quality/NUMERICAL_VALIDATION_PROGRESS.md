@@ -57,9 +57,9 @@
   - `cpu-attention-r4-causal-apple-m4-h8-s256-d64`: `162.481 ± 8.052 ops/s`, `5,610 B/op` (`0.9 MB/s`, `0` GC)
   - `cpu-kvcache-attn-apple-m4-s512-d64-heap`: `7,558.014 ± 401.708 ops/s`, `2.10 MB/op` (`15.1 GB/s` alloc rate, `608` GC / `257 ms`)
   - `cpu-kvcache-attn-apple-m4-s512-d64-block-compressed`: `41.113 ± 0.590 ops/s`, `16.62 MB/op` (`651.5 MB/s`, `44` GC / `14 ms`)
-- [ ] Reduce per-query allocation in `CpuKVCacheStreamingAttention`:
-  - [x] `HeapKVCacheStorage` implements `KVCacheAttentionBlockReader` (zero-copy `readAttentionBlocks`, Apple M4 `S=512, D=64`): **`7,558 → 20,058 ops/s` (2.65× faster)**, **`2,097,985 → 846 B/op` (2,480× less alloc)**, **`15.1 GB/s → 16.2 MB/s`**, GC counts **`608 → ≈ 0`**.
-  - [ ] `BlockCompressedKVCacheStorage` / `TurboQuantProdKVCacheCodec` (`16.62 MB/op`, `41.1 ops/s`).
+- [x] Reduce per-query allocation in `CpuKVCacheStreamingAttention`:
+  - [x] `HeapKVCacheStorage` implements `KVCacheAttentionBlockReader` (zero-copy `readAttentionBlocks`, Apple M4 `S=512, D=64`): **`7,558 → 20,063 ops/s` (2.65× faster)**, **`2,097,985 → 846 B/op` (2,480× less alloc)**, **`15.1 GB/s → 16.2 MB/s`**, GC counts **`608 → ≈ 0`**.
+  - [x] `BlockCompressedKVCacheStorage` scratch buffer reuse + `TurboQuantQjlTransform.reconstruct` row-major zero-temp loop + `TurboQuantProdKVCacheCodec.decode` inline padding validation (Apple M4 `S=512, D=64`): **`41.113 → 89.339 ops/s` (2.17× faster)**, **`16.62 → 12.10 MB/op` (−27.2%)**.
 - [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights and document/resolve the B4 batch > 15 path (`MetalQ4KProductionDispatchCorrectnessTest` synthetic suite passed on Apple M4).
 - [ ] Publish `0.2.0-alpha.1` (or `v*` release tag) to `andalus-ai` GitHub Packages to unblock `Audit published public API compatibility` in `Aljabr CI`.
 - [ ] Run the full 3x `--rerun-tasks` numerical soak and Metal CI on release candidate tags.

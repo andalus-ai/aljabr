@@ -102,22 +102,45 @@ public final class TurboQuantQjlTransform {
             java.util.Arrays.fill(destination, offset, offset + dimension, 0.0f);
             return;
         }
-        int[] signs = TurboQuantBitPacking.unpackIndices(packedSigns, dimension, 1);
-        double scale = Math.sqrt(Math.PI / 2.0) * residualNorm / dimension;
-        float[] reconstructed = new float[dimension];
-        for (int column = 0; column < dimension; column++) {
-            double sum = 0.0;
-            for (int row = 0; row < dimension; row++) {
-                int sign = signs[row] == 1 ? 1 : -1;
-                sum += projection[row * dimension + column] * sign;
+        int expectedByteCount = (dimension + 7) >>> 3;
+        if (packedSigns.length != expectedByteCount) {
+            throw new IllegalArgumentException(
+                    "packed length must be " + expectedByteCount + " bytes for "
+                            + dimension + " indices at 1 bits");
+        }
+        int usedBitsInLastByte = dimension & 7;
+        if (usedBitsInLastByte != 0 && packedSigns.length > 0) {
+            int unusedMask = 0xFF ^ ((1 << usedBitsInLastByte) - 1);
+            if (((packedSigns[packedSigns.length - 1] & 0xFF) & unusedMask) != 0) {
+                throw new IllegalArgumentException("unused padding bits must be zero");
             }
-            double value = scale * sum;
+        }
+        // Accumulate row-major over the projection matrix so inner accesses are
+        // contiguous in memory and auto-vectorize cleanly.
+        double[] sums = new double[dimension];
+        for (int row = 0; row < dimension; row++) {
+            int bit = (packedSigns[row >>> 3] >>> (row & 7)) & 1;
+            int matrixOffset = row * dimension;
+            if (bit == 1) {
+                for (int column = 0; column < dimension; column++) {
+                    sums[column] += projection[matrixOffset + column];
+                }
+            } else {
+                for (int column = 0; column < dimension; column++) {
+                    sums[column] -= projection[matrixOffset + column];
+                }
+            }
+        }
+        double scale = Math.sqrt(Math.PI / 2.0) * residualNorm / dimension;
+        for (int column = 0; column < dimension; column++) {
+            double value = scale * sums[column];
             if (!Double.isFinite(value) || Math.abs(value) > Float.MAX_VALUE) {
                 throw new IllegalArgumentException("QJL reconstruction exceeds finite float range");
             }
-            reconstructed[column] = (float) value;
         }
-        System.arraycopy(reconstructed, 0, destination, offset, dimension);
+        for (int column = 0; column < dimension; column++) {
+            destination[offset + column] = (float) (scale * sums[column]);
+        }
     }
 
     private static double[] gaussianMatrix(int count, long seed) {

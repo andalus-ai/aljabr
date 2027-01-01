@@ -220,6 +220,8 @@ public final class BlockCompressedKVCacheStorage implements KVCacheStorage, KVCa
         Objects.requireNonNull(consumer, "consumer");
         int stride = checkedRange(layer, firstPosition, tokenCount);
         int completed = 0;
+        float[] blockKeys = null;
+        float[] blockValues = null;
         while (completed < tokenCount) {
             int position = firstPosition + completed;
             int blockIndex = position / blockSize;
@@ -228,8 +230,11 @@ public final class BlockCompressedKVCacheStorage implements KVCacheStorage, KVCa
             int localFirst = position - blockFirst;
             int count = Math.min(blockTokens - localFirst, tokenCount - completed);
             StoredBlock stored = layers.get(layer).get(blockIndex);
-            float[] blockKeys = new float[Math.multiplyExact(blockTokens, stride)];
-            float[] blockValues = new float[blockKeys.length];
+            int required = Math.multiplyExact(blockTokens, stride);
+            if (blockKeys == null || blockKeys.length < required) {
+                blockKeys = new float[required];
+                blockValues = new float[required];
+            }
             if (stored != null) {
                 decode(stored, layer, blockFirst, blockTokens, blockKeys, blockValues);
                 BitSet written = stored.written();
@@ -240,6 +245,9 @@ public final class BlockCompressedKVCacheStorage implements KVCacheStorage, KVCa
                         java.util.Arrays.fill(blockValues, offset, offset + stride, 0.0f);
                     }
                 }
+            } else {
+                java.util.Arrays.fill(blockKeys, 0, required, 0.0f);
+                java.util.Arrays.fill(blockValues, 0, required, 0.0f);
             }
             int offset = localFirst * stride;
             consumer.accept(position, count, blockKeys, blockValues, offset);

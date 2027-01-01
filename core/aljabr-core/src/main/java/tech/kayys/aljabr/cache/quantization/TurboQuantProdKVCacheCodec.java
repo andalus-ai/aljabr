@@ -187,10 +187,15 @@ public final class TurboQuantProdKVCacheCodec implements KVCacheCompressionCodec
         int payloadOffset = decodedMetadata.basePayloadLength();
         int outputOffset = 0;
         float[] correction = new float[headDimension];
+        byte[] signs = new byte[qjlBytesPerVector];
+        int usedBitsInLastByte = headDimension & 7;
+        int unusedMask = usedBitsInLastByte != 0 ? (0xFF ^ ((1 << usedBitsInLastByte) - 1)) : 0;
         for (int vector = 0; vector < vectorCount; vector++) {
-            byte[] signs = slice(payload, payloadOffset, qjlBytesPerVector);
+            System.arraycopy(payload, payloadOffset, signs, 0, qjlBytesPerVector);
             // Validate canonical packed bits even for a zero-norm residual.
-            TurboQuantBitPacking.unpackIndices(signs, headDimension, 1);
+            if (unusedMask != 0 && ((signs[qjlBytesPerVector - 1] & 0xFF) & unusedMask) != 0) {
+                throw new IllegalArgumentException("unused padding bits must be zero");
+            }
             qjl.reconstruct(signs, decodedMetadata.residualNorms()[vector], correction, 0);
             for (int i = 0; i < headDimension; i++) {
                 double value = (double) reconstructed[outputOffset + i] + correction[i];
