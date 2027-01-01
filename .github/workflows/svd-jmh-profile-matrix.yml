@@ -49,8 +49,9 @@ jobs:
           GRADLE_OPTS: -Xmx3G
         run: |
           set -euo pipefail
-          report_dir=plugins/ml/aljabr-linear-algebra/build/reports/jmh/svd
+          report_dir="$GITHUB_WORKSPACE/plugins/ml/aljabr-linear-algebra/build/reports/jmh/svd"
           DIMENSION="$DIMENSION" PROFILE_GC="$PROFILE_GC" OUT_DIR="$report_dir" \
+            BACKEND=cpu DEVICE="github-actions-ubuntu-latest" \
             ./scripts/perf/profile-svd.sh
 
       - name: Record environment metadata

@@ -22,6 +22,7 @@ if [[ "$PROFILE_GC" != "true" && "$PROFILE_GC" != "false" ]]; then
 fi
 
 mkdir -p "$OUT_DIR"
+OUT_DIR="$(cd "$OUT_DIR" && pwd)"
 
 profiler_args=()
 if [[ "$PROFILE_GC" == "true" ]]; then

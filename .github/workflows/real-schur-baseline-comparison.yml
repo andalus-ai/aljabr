@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          report_dir=plugins/ml/aljabr-linear-algebra/build/reports/jmh
+          report_dir="$GITHUB_WORKSPACE/plugins/ml/aljabr-linear-algebra/build/reports/jmh"
           mkdir -p "$report_dir"
 
           profiler_args=()
@@ -64,12 +64,17 @@ jobs:
             "-Pjmh.output=$report_dir/current.json" \
             "${profiler_args[@]}"
 
+          python3 scripts/perf/capture-jmh-metadata.py "$report_dir/current.json" \
+            --backend cpu \
+            --device "github-actions-ubuntu-latest" \
+            --root "$GITHUB_WORKSPACE"
+
       - name: Run benchmark on pre-optimization baseline
         shell: bash
         run: |
           set -euo pipefail
           baseline_dir="$RUNNER_TEMP/aljabr-baseline"
-          report_dir=plugins/ml/aljabr-linear-algebra/build/reports/jmh
+          report_dir="$GITHUB_WORKSPACE/plugins/ml/aljabr-linear-algebra/build/reports/jmh"
           mkdir -p "$report_dir"
 
           profiler_args=()
@@ -86,7 +91,22 @@ jobs:
               "-Pjmh.output=$report_dir/baseline.json" \
               "${profiler_args[@]}"
           )
-          cp "$baseline_dir/$report_dir/baseline.json" "$GITHUB_WORKSPACE/$report_dir/baseline.json"
+
+          python3 scripts/perf/capture-jmh-metadata.py "$report_dir/baseline.json" \
+            --backend cpu \
+            --device "github-actions-ubuntu-latest" \
+            --root "$baseline_dir"
+
+      - name: Check regression with provenance verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          report_dir="$GITHUB_WORKSPACE/plugins/ml/aljabr-linear-algebra/build/reports/jmh"
+          python3 scripts/perf/check-jmh-regression.py \
+            "$report_dir/baseline.json" \
+            "$report_dir/current.json" \
+            --require-provenance \
+            --max-regression 0.10
 
       - name: Record comparison metadata
         shell: bash
@@ -105,7 +125,9 @@ jobs:
           name: real-schur-baseline-comparison
           path: |
             plugins/ml/aljabr-linear-algebra/build/reports/jmh/current.json
+            plugins/ml/aljabr-linear-algebra/build/reports/jmh/current.metadata.json
             plugins/ml/aljabr-linear-algebra/build/reports/jmh/baseline.json
+            plugins/ml/aljabr-linear-algebra/build/reports/jmh/baseline.metadata.json
             plugins/ml/aljabr-linear-algebra/build/reports/jmh/comparison-metadata.txt
           if-no-files-found: error
           retention-days: 30
