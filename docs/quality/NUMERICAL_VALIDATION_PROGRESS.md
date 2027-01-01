@@ -45,7 +45,14 @@
 - [x] Wire `capture-jmh-metadata.py` and `check-jmh-regression.py --require-provenance` into `real-schur-baseline-comparison.yml` and `svd-jmh-profile-matrix.yml` (plus absolute `OUT_DIR` resolution in `profile-svd.sh`).
 - [x] Register clean two-fork Apple M4 CPU FlashAttention rank-2 baseline (`-prof gc`):
   - `cpu-flash-attention-r2-apple-m4-s512-d64-t4`: `444.261 ± 20.814 ops/s`, `gc.alloc.rate.norm = 147008.419 ± 5.484 B/op` (`62.278 MB/s`, `109` GC counts / `31 ms`, clean `aa19cb94c`).
-- [ ] Add `wide` / `square` SVD baselines and rank-4 / KV-cache CPU attention `-prof gc` baselines.
+- [x] Register clean two-fork Apple M4 CPU SVD v2 baselines (`c0795e0b6`, col-major + norm-sort, including `wide` and `square`):
+  - `svd-apple-m4-cpu-tall-256-random-v2`: `180.235 ± 3.144 ms/op` (`9.0` sweeps, **2.57× faster**)
+  - `svd-apple-m4-cpu-tall-256-rank-deficient-v2`: `291.623 ± 3.441 ms/op` (`14.0` sweeps, **2.40× faster**)
+  - `svd-apple-m4-cpu-tall-256-graded-v2`: `318.851 ± 6.695 ms/op` (`17.0` sweeps, **3.16× faster**)
+  - `svd-apple-m4-cpu-tall-256-ill-conditioned-v2`: `382.379 ± 4.785 ms/op` (`20.0` sweeps, **3.70× faster**)
+  - `svd-apple-m4-cpu-wide-256-random-v2`: `181.987 ± 4.239 ms/op` (`9.0` sweeps)
+  - `svd-apple-m4-cpu-square-256-random-v2`: `98.437 ± 1.716 ms/op` (`9.0` sweeps)
+- [ ] Add rank-4 / KV-cache CPU attention `-prof gc` baselines.
 - [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights and document/resolve the B4 batch > 15 path (`MetalQ4KProductionDispatchCorrectnessTest` synthetic suite passed on Apple M4).
 - [ ] Publish `0.2.0-alpha.1` (or `v*` release tag) to `andalus-ai` GitHub Packages to unblock `Audit published public API compatibility` in `Aljabr CI`.
 - [ ] Run the full 3x `--rerun-tasks` numerical soak and Metal CI on release candidate tags.

@@ -14,6 +14,12 @@ is the index; it does not replace the full JMH result or metadata.
 | `svd-apple-m4-cpu-tall-256-graded-f2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / graded (`-f 2 -w 2s -r 2s`, clean `4d8778a00`) | 1007.381 ± 32.170 ms/op |
 | `svd-apple-m4-cpu-tall-256-ill-conditioned-f2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / ill-conditioned (`-f 2 -w 2s -r 2s`, clean `4d8778a00`) | 1414.124 ± 146.657 ms/op |
 | `cpu-flash-attention-r2-apple-m4-s512-d64-t4` | Accepted | `CpuFlashAttentionRankTwoBenchmark.rankTwoFlashAttention` | Apple M4 / CPU / S=512 / D=64 / T=4 (`-f 2 -w 1s -r 1s -prof gc`, clean `aa19cb94c`) | 444.261 ± 20.814 ops/s (147008 B/op) |
+| `svd-apple-m4-cpu-tall-256-random-v2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / random (`-f 2 -w 1s -r 1s`, clean `c0795e0b6`) | 180.235 ± 3.144 ms/op |
+| `svd-apple-m4-cpu-tall-256-rank-deficient-v2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / rank-deficient (`-f 2 -w 1s -r 1s`, clean `c0795e0b6`) | 291.623 ± 3.441 ms/op |
+| `svd-apple-m4-cpu-tall-256-graded-v2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / graded (`-f 2 -w 1s -r 1s`, clean `c0795e0b6`) | 318.851 ± 6.695 ms/op |
+| `svd-apple-m4-cpu-tall-256-ill-conditioned-v2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / ill-conditioned (`-f 2 -w 1s -r 1s`, clean `c0795e0b6`) | 382.379 ± 4.785 ms/op |
+| `svd-apple-m4-cpu-wide-256-random-v2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / wide / 256 / random (`-f 2 -w 1s -r 1s`, clean `c0795e0b6`) | 181.987 ± 4.239 ms/op |
+| `svd-apple-m4-cpu-square-256-random-v2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / square / 256 / random (`-f 2 -w 1s -r 1s`, clean `c0795e0b6`) | 98.437 ± 1.716 ms/op |
 
 The full measurement reports a score error of 26.175 ms/op and a confidence
 interval of 438.225–490.576 ms/op. See the JSON for raw measurement iterations

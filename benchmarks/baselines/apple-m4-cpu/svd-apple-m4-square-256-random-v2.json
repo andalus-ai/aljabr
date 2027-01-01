@@ -1,0 +1,187 @@
+[
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "tech.kayys.aljabr.linalg.SingularValueDecompositionBenchmark.factorWithDiagnostics",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 2,
+        "jvm" : "/Library/Java/JavaVirtualMachines/graalvm-25.jdk/Contents/Home/bin/java",
+        "jvmArgs" : [
+            "-XX:ThreadPriorityPolicy=1",
+            "-XX:+UnlockExperimentalVMOptions",
+            "-XX:+EnableJVMCIProduct",
+            "-XX:+EnableJVMCI",
+            "-XX:-UnlockExperimentalVMOptions",
+            "-Dfile.encoding=UTF-8",
+            "-Duser.country=ID",
+            "-Duser.language=en",
+            "-Duser.variant"
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "Java HotSpot(TM) 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS-jvmci-b01",
+        "warmupIterations" : 3,
+        "warmupTime" : "1 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "1 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "dimension" : "256",
+            "shape" : "square",
+            "spectrum" : "random"
+        },
+        "primaryMetric" : {
+            "score" : 98.43698561818181,
+            "scoreError" : 1.7163676292552104,
+            "scoreConfidence" : [
+                96.72061798892659,
+                100.15335324743702
+            ],
+            "scorePercentiles" : {
+                "0.0" : 96.6170909090909,
+                "50.0" : 98.78928790909092,
+                "90.0" : 100.0729803,
+                "95.0" : 100.14752272727273,
+                "99.0" : 100.14752272727273,
+                "99.9" : 100.14752272727273,
+                "99.99" : 100.14752272727273,
+                "99.999" : 100.14752272727273,
+                "99.9999" : 100.14752272727273,
+                "100.0" : 100.14752272727273
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    98.92371972727273,
+                    100.14752272727273,
+                    99.15968181818182,
+                    96.81781445454546,
+                    97.93530681818181
+                ],
+                [
+                    98.65485609090909,
+                    99.40209845454545,
+                    97.74886363636364,
+                    96.6170909090909,
+                    98.96290154545454
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+            "factorizations" : {
+                "score" : 110.0,
+                "scoreError" : "NaN",
+                "scoreConfidence" : [
+                    110.0,
+                    110.0
+                ],
+                "scorePercentiles" : {
+                    "0.0" : 11.0,
+                    "50.0" : 11.0,
+                    "90.0" : 11.0,
+                    "95.0" : 11.0,
+                    "99.0" : 11.0,
+                    "99.9" : 11.0,
+                    "99.99" : 11.0,
+                    "99.999" : 11.0,
+                    "99.9999" : 11.0,
+                    "100.0" : 11.0
+                },
+                "scoreUnit" : "#",
+                "rawData" : [
+                    [
+                        11.0,
+                        11.0,
+                        11.0,
+                        11.0,
+                        11.0
+                    ],
+                    [
+                        11.0,
+                        11.0,
+                        11.0,
+                        11.0,
+                        11.0
+                    ]
+                ]
+            },
+            "finalMaxCorrelation" : {
+                "score" : 1.0990320770073243E-8,
+                "scoreError" : "NaN",
+                "scoreConfidence" : [
+                    1.0990320770073243E-8,
+                    1.0990320770073243E-8
+                ],
+                "scorePercentiles" : {
+                    "0.0" : 1.0990320770073243E-9,
+                    "50.0" : 1.0990320770073243E-9,
+                    "90.0" : 1.0990320770073243E-9,
+                    "95.0" : 1.0990320770073243E-9,
+                    "99.0" : 1.0990320770073243E-9,
+                    "99.9" : 1.0990320770073243E-9,
+                    "99.99" : 1.0990320770073243E-9,
+                    "99.999" : 1.0990320770073243E-9,
+                    "99.9999" : 1.0990320770073243E-9,
+                    "100.0" : 1.0990320770073243E-9
+                },
+                "scoreUnit" : "#",
+                "rawData" : [
+                    [
+                        1.0990320770073243E-9,
+                        1.0990320770073243E-9,
+                        1.0990320770073243E-9,
+                        1.0990320770073243E-9,
+                        1.0990320770073243E-9
+                    ],
+                    [
+                        1.0990320770073243E-9,
+                        1.0990320770073243E-9,
+                        1.0990320770073243E-9,
+                        1.0990320770073243E-9,
+                        1.0990320770073243E-9
+                    ]
+                ]
+            },
+            "sweeps" : {
+                "score" : 990.0,
+                "scoreError" : "NaN",
+                "scoreConfidence" : [
+                    990.0,
+                    990.0
+                ],
+                "scorePercentiles" : {
+                    "0.0" : 99.0,
+                    "50.0" : 99.0,
+                    "90.0" : 99.0,
+                    "95.0" : 99.0,
+                    "99.0" : 99.0,
+                    "99.9" : 99.0,
+                    "99.99" : 99.0,
+                    "99.999" : 99.0,
+                    "99.9999" : 99.0,
+                    "100.0" : 99.0
+                },
+                "scoreUnit" : "#",
+                "rawData" : [
+                    [
+                        99.0,
+                        99.0,
+                        99.0,
+                        99.0,
+                        99.0
+                    ],
+                    [
+                        99.0,
+                        99.0,
+                        99.0,
+                        99.0,
+                        99.0
+                    ]
+                ]
+            }
+        }
+    }
+]
+
+
