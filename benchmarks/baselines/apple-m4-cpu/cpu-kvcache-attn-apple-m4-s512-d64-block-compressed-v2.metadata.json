@@ -1,0 +1,69 @@
+{
+  "capturedAt": "2027-01-01T10:41:16.186785+00:00",
+  "execution": {
+    "backend": "cpu",
+    "benchmarks": [
+      {
+        "benchmark": "tech.kayys.aljabr.backend.cpu.CpuKVCacheStreamingAttentionBenchmark.streamingAttention",
+        "forks": 2,
+        "jdkVersion": "25.0.2",
+        "jvm": "/Library/Java/JavaVirtualMachines/graalvm-25.jdk/Contents/Home/bin/java",
+        "jvmArgs": [
+          "-XX:ThreadPriorityPolicy=1",
+          "-XX:+UnlockExperimentalVMOptions",
+          "-XX:+EnableJVMCIProduct",
+          "-XX:+EnableJVMCI",
+          "-XX:-UnlockExperimentalVMOptions",
+          "--add-modules=jdk.incubator.vector",
+          "-Dfile.encoding=UTF-8",
+          "-Duser.country=ID",
+          "-Duser.language=en",
+          "-Duser.variant"
+        ],
+        "measurementBatchSize": 1,
+        "measurementIterations": 5,
+        "measurementTime": "1 s",
+        "mode": "thrpt",
+        "params": {
+          "headDimension": "64",
+          "sequenceLength": "512",
+          "storageFormat": "block-compressed"
+        },
+        "threads": 1,
+        "vmName": "Java HotSpot(TM) 64-Bit Server VM",
+        "vmVersion": "25.0.2+10-LTS-jvmci-b01",
+        "warmupBatchSize": 1,
+        "warmupIterations": 3,
+        "warmupTime": "1 s"
+      }
+    ],
+    "device": "Apple M4"
+  },
+  "gradle": "------------------------------------------------------------\nGradle 9.4.0\n------------------------------------------------------------\n\nBuild time:    2026-03-04 10:36:00 UTC\nRevision:      b631911858264c0b6e4d6603d677ff5218766cee\n\nKotlin:        2.3.0\nGroovy:        4.0.29\nAnt:           Apache Ant(TM) version 1.10.15 compiled on August 25 2024\nLauncher JVM:  28-ea (Oracle Corporation 28-ea+7-355)\nDaemon JVM:    /Library/Java/JavaVirtualMachines/jdk-28.jdk/Contents/Home (no Daemon JVM specified, using current Java home)\nOS:            Mac OS X 27.3 aarch64\n\n\nWARNING: A restricted method in java.lang.System has been called\nWARNING: java.lang.System::load has been called by net.rubygrapefruit.platform.internal.NativeLibraryLoader in an unnamed module (file:/Users/bhangun/.gradle/wrapper/dists/gradle-9.4.0-bin/lcvyxq3t37f6mx9miaydrrgs/gradle-9.4.0/lib/native-platform-0.22-milestone-29.jar)\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled",
+  "host": {
+    "hostname": "aba.local",
+    "logicalCpuCount": 10,
+    "machine": "arm64",
+    "processor": "arm",
+    "release": "27.3.0",
+    "system": "Darwin",
+    "version": "Darwin Kernel Version 27.3.0: Sat Nov 14 16:56:10 PST 2026; root:xnu-13432.61.2~6/RELEASE_ARM64_T8132"
+  },
+  "java": {
+    "java.vendor": "Oracle Corporation",
+    "java.version": "25.0.2",
+    "java.vm.name": "Java HotSpot(TM) 64-Bit Server VM",
+    "java.vm.version": "25.0.2+10-LTS-jvmci-b01",
+    "os.arch": "aarch64"
+  },
+  "result": {
+    "benchmarkCount": 1,
+    "file": "cpu-kvcache-attn-apple-m4-s512-d64-block-compressed-v2.json",
+    "sha256": "7dbddd9cd4bd8a8163f292d5aebe69d4789350b4de8b79f67328430ed92ea74d"
+  },
+  "schemaVersion": 1,
+  "source": {
+    "commit": "dc251195be7db50b461bfdee29c14c9081eebcb5",
+    "workingTreeClean": true
+  }
+}

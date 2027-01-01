@@ -25,6 +25,7 @@ is the index; it does not replace the full JMH result or metadata.
 | `cpu-kvcache-attn-apple-m4-s512-d64-heap` | Accepted | `CpuKVCacheStreamingAttentionBenchmark.streamingAttention` | Apple M4 / CPU / S=512 / D=64 / heap (`-f 2 -w 1s -r 1s -prof gc`, clean `b5c6b1bf6`) | 7558.014 ± 401.708 ops/s (2.10 MB/op) |
 | `cpu-kvcache-attn-apple-m4-s512-d64-block-compressed` | Accepted | `CpuKVCacheStreamingAttentionBenchmark.streamingAttention` | Apple M4 / CPU / S=512 / D=64 / block-compressed (`-f 2 -w 1s -r 1s -prof gc`, clean `b5c6b1bf6`) | 41.113 ± 0.590 ops/s (16.62 MB/op) |
 | `cpu-kvcache-attn-apple-m4-s512-d64-heap-v2` | Accepted | `CpuKVCacheStreamingAttentionBenchmark.streamingAttention` | Apple M4 / CPU / S=512 / D=64 / heap zero-copy (`-f 2 -w 1s -r 1s -prof gc`, clean `6cb7c72e0`) | 20063.042 ± 387.823 ops/s (846 B/op) |
+| `cpu-kvcache-attn-apple-m4-s512-d64-block-compressed-v2` | Accepted | `CpuKVCacheStreamingAttentionBenchmark.streamingAttention` | Apple M4 / CPU / S=512 / D=64 / block-compressed v2 (`-f 2 -w 1s -r 1s -prof gc`, clean `dc251195b`) | 89.664 ± 0.811 ops/s (12.10 MB/op) |
 
 The full measurement reports a score error of 26.175 ms/op and a confidence
 interval of 438.225–490.576 ms/op. See the JSON for raw measurement iterations
