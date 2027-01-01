@@ -15,9 +15,10 @@ import tech.kayys.aljabr.core.tensor.TensorFactory;
  * {@code softmax((Q * K^T) / sqrt(d_k) + mask, -1) * V}.
  *
  * <p>Supports single-head and multi-head attention, causal masking, padding
- * masks, and arbitrary broadcastable additive masks. Masked positions use a
- * large finite negative bias ({@value #MASK_FILL_VALUE}) rather than
- * {@code -Infinity} so reverse-mode gradients through {@code exp} remain
+ * masks, and arbitrary broadcastable additive masks. Additive mask values must
+ * be strictly finite ({@code NaN}, {@code +Infinity}, and {@code -Infinity}
+ * are rejected before backend execution); use {@value #MASK_FILL_VALUE} for
+ * masked positions so reverse-mode gradients through {@code exp} remain
  * strictly finite without {@code 0 * (-Inf)} NaNs.</p>
  *
  * <p><strong>Fully masked row semantics:</strong> if every key position in a
@@ -89,11 +90,11 @@ public final class DifferentiableAttention {
             throw new IllegalArgumentException(
                     "key and value sequence lengths must match; got K=" + seqK + ", V=" + seqV);
         }
-        long[] scoreDims = qShape.dims().clone();
-        scoreDims[qRank - 1] = seqK;
-        Shape scoreShape = new Shape(scoreDims);
+        Shape scoreShape = broadcastScoreShape(qShape, kShape);
+        float[] additiveMaskData = null;
         if (additiveMask != null) {
             validateMaskBroadcast(scoreShape, additiveMask.value().shape());
+            additiveMaskData = validateFiniteMaskValues(additiveMask);
         }
         float scale = (float) Math.sqrt(headDim);
         Variable scores = query.matmul(key.transpose(kRank - 2, kRank - 1)).div(scale);
@@ -113,6 +114,7 @@ public final class DifferentiableAttention {
             Variable rowValidMask = createValidRowMaskIfNeeded(
                     scoreShape,
                     additiveMask,
+                    additiveMaskData,
                     causal,
                     query.value().backend(),
                     query.autogradContext());
@@ -269,6 +271,42 @@ public final class DifferentiableAttention {
         return context.constant(tensor);
     }
 
+    private static Shape broadcastScoreShape(Shape qShape, Shape kShape) {
+        int rank = qShape.rank();
+        long[] scoreDims = new long[rank];
+        for (int d = 0; d < rank - 2; d++) {
+            long qDim = qShape.dim(d);
+            long kDim = kShape.dim(d);
+            if (qDim == kDim) {
+                scoreDims[d] = qDim;
+            } else if (qDim == 1) {
+                scoreDims[d] = kDim;
+            } else if (kDim == 1) {
+                scoreDims[d] = qDim;
+            } else {
+                throw new IllegalArgumentException(
+                        "query and key batch dimensions are not broadcast-compatible at axis "
+                                + d + "; got Q=" + qShape + ", K=" + kShape);
+            }
+        }
+        scoreDims[rank - 2] = qShape.dim(rank - 2);
+        scoreDims[rank - 1] = kShape.dim(rank - 2);
+        return new Shape(scoreDims);
+    }
+
+    private static float[] validateFiniteMaskValues(Variable additiveMask) {
+        float[] maskData = additiveMask.value().toFloatArray();
+        for (int i = 0; i < maskData.length; i++) {
+            float value = maskData[i];
+            if (!Float.isFinite(value)) {
+                throw new IllegalArgumentException(
+                        "additiveMask must contain only finite values (use MASK_FILL_VALUE for masked positions); found "
+                                + value + " at index " + i);
+            }
+        }
+        return maskData;
+    }
+
     private static void validateMaskBroadcast(Shape scoreShape, Shape maskShape) {
         int scoreRank = scoreShape.rank();
         int maskRank = maskShape.rank();
@@ -295,6 +333,7 @@ public final class DifferentiableAttention {
     private static Variable createValidRowMaskIfNeeded(
             Shape scoreShape,
             Variable additiveMask,
+            float[] maskData,
             boolean causal,
             ComputeBackend backend,
             AutogradContext context) {
@@ -309,7 +348,6 @@ public final class DifferentiableAttention {
         int batchCount = Math.toIntExact(batchCountLong);
         int totalRows = Math.multiplyExact(batchCount, seqQ);
 
-        float[] maskData = additiveMask == null ? null : additiveMask.value().toFloatArray();
         long[] maskDims = additiveMask == null ? null : additiveMask.value().shape().dims();
         long[] maskStrides = maskDims == null ? null : broadcastStrides(scoreDims, maskDims);
         long[] batchStrides = new long[rank - 2];
@@ -341,7 +379,7 @@ public final class DifferentiableAttention {
                     if (maskData != null) {
                         long mIdx = batchMaskBase + q * maskStrides[rank - 2] + k * maskStrides[rank - 1];
                         float mVal = maskData[(int) mIdx];
-                        if (mVal <= MASK_THRESHOLD || mVal == Float.NEGATIVE_INFINITY) {
+                        if (mVal <= MASK_THRESHOLD) {
                             continue;
                         }
                     }

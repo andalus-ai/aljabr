@@ -161,6 +161,88 @@ class DifferentiableAttentionMaskedRowTest {
         }
     }
 
+    @Test
+    void broadcastsQueryAndKeyBatchDimensionsForMaskAndRowValidity() {
+        try (CpuBackend backend = new CpuBackend()) {
+            // Q: [1, 2, 2, 2], K/V: [2, 1, 2, 2] -> broadcasted score shape: [2, 2, 2, 2]
+            float[] q = { 0.2f, -0.1f, 0.3f, 0.4f, -0.2f, 0.5f, 0.1f, -0.3f };
+            float[] k = { 0.4f, 0.2f, -0.3f, 0.5f, 0.1f, -0.4f, 0.6f, 0.2f };
+            float[] v = { 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f };
+            // Batch 0 is completely masked across both heads/queries; batch 1 is completely unmasked
+            float[] mask = {
+                    DifferentiableAttention.MASK_FILL_VALUE, DifferentiableAttention.MASK_FILL_VALUE,
+                    0.0f, 0.0f
+            };
+            Tensor qt = TensorFactory.of(q, backend, 1, 2, 2, 2);
+            Tensor kt = TensorFactory.of(k, backend, 2, 1, 2, 2);
+            Tensor vt = TensorFactory.of(v, backend, 2, 1, 2, 2);
+            Tensor mt = TensorFactory.of(mask, backend, 2, 1, 1, 2);
+            try (AutogradContext ctx = new AutogradContext()) {
+                Variable qv = ctx.variable(qt, true);
+                Variable kv = ctx.variable(kt, true);
+                Variable vv = ctx.variable(vt, true);
+                Variable out = DifferentiableAttention.scaledDotProduct(qv, kv, vv, ctx.constant(mt), false);
+                float[] outVals = out.value().toFloatArray();
+                assertEquals(16, outVals.length, "Broadcasted output [2, 2, 2, 2] must have 16 elements");
+                // Batch 0 (indices 0..7) is fully masked -> strictly 0.0f
+                for (int i = 0; i < 8; i++) {
+                    assertEquals(0.0f, outVals[i], 0.0f, "batch 0 out[" + i + "] must be zero");
+                }
+                // Batch 1 (indices 8..15) is valid -> strictly finite and non-zero
+                for (int i = 8; i < 16; i++) {
+                    assertTrue(Float.isFinite(outVals[i]) && outVals[i] > 0.0f,
+                            "batch 1 out[" + i + "] must be finite positive, got " + outVals[i]);
+                }
+                out.sum().backward();
+                assertAllFinite("broadcast dQ", qv.grad().toFloatArray());
+                assertAllFinite("broadcast dK", kv.grad().toFloatArray());
+                assertAllFinite("broadcast dV", vv.grad().toFloatArray());
+            } finally {
+                vt.release();
+                kt.release();
+                qt.release();
+            }
+        }
+    }
+
+    @Test
+    void rejectsIncompatibleQueryKeyBatchDimensionsAndNonFiniteMasks() {
+        try (CpuBackend backend = new CpuBackend()) {
+            Tensor qBad = TensorFactory.of(new float[8], backend, 2, 1, 2, 2);
+            Tensor kBad = TensorFactory.of(new float[12], backend, 3, 1, 2, 2);
+            Tensor vBad = TensorFactory.of(new float[12], backend, 3, 1, 2, 2);
+            Tensor qOk = TensorFactory.of(new float[4], backend, 2, 2);
+            Tensor kOk = TensorFactory.of(new float[4], backend, 2, 2);
+            Tensor vOk = TensorFactory.of(new float[4], backend, 2, 2);
+            Tensor nanMask = TensorFactory.of(new float[]{ Float.NaN, 0.0f }, backend, 1, 2);
+            Tensor posInfMask = TensorFactory.of(new float[]{ Float.POSITIVE_INFINITY, 0.0f }, backend, 1, 2);
+            Tensor negInfMask = TensorFactory.of(new float[]{ Float.NEGATIVE_INFINITY, 0.0f }, backend, 1, 2);
+            try (AutogradContext ctx = new AutogradContext()) {
+                assertThrows(IllegalArgumentException.class, () ->
+                        DifferentiableAttention.scaledDotProduct(
+                                ctx.variable(qBad, false),
+                                ctx.variable(kBad, false),
+                                ctx.variable(vBad, false)));
+                Variable qv = ctx.variable(qOk, false);
+                Variable kv = ctx.variable(kOk, false);
+                Variable vv = ctx.variable(vOk, false);
+                assertThrows(IllegalArgumentException.class, () ->
+                        DifferentiableAttention.scaledDotProduct(qv, kv, vv, ctx.constant(nanMask), false));
+                assertThrows(IllegalArgumentException.class, () ->
+                        DifferentiableAttention.scaledDotProduct(qv, kv, vv, ctx.constant(posInfMask), false));
+                assertThrows(IllegalArgumentException.class, () ->
+                        DifferentiableAttention.scaledDotProduct(qv, kv, vv, ctx.constant(negInfMask), false));
+            } finally {
+                vOk.release();
+                kOk.release();
+                qOk.release();
+                vBad.release();
+                kBad.release();
+                qBad.release();
+            }
+        }
+    }
+
     private static void assertAllZero(String label, float[] values) {
         for (int i = 0; i < values.length; i++) {
             assertEquals(0.0f, values[i], 0.0f, label + "[" + i + "] must be strictly 0.0f");

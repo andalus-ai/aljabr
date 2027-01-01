@@ -37,9 +37,22 @@ public final class AutogradLosses {
      * {@code mean(max(z, 0) - z * y + log(1 + exp(-|z|)))}.
      *
      * <p>Requires {@code logits} and {@code targets} to have identical shapes,
-     * and every target value to be finite and within {@code [0, 1]}.</p>
+     * and every target value to be finite and within {@code [0, 1]}. Note that
+     * value validation reads {@code targets} to the host; on device backends
+     * where targets are already validated upstream, prefer
+     * {@link #binaryCrossEntropyWithLogits(Variable, Variable, boolean)} with
+     * {@code validateTargetValues = false} to avoid per-step transfers.</p>
      */
     public static Variable binaryCrossEntropyWithLogits(Variable logits, Variable targets) {
+        return binaryCrossEntropyWithLogits(logits, targets, true);
+    }
+
+    /**
+     * Numerically stable binary cross-entropy with logits with optional host-side
+     * target range/finiteness validation. Shape equality is always checked.
+     */
+    public static Variable binaryCrossEntropyWithLogits(
+            Variable logits, Variable targets, boolean validateTargetValues) {
         Objects.requireNonNull(logits, "logits must not be null");
         Objects.requireNonNull(targets, "targets must not be null");
         long[] logitDims = logits.value().shape().dims();
@@ -49,13 +62,15 @@ public final class AutogradLosses {
                     "binaryCrossEntropyWithLogits requires logits and targets to have identical shape; got "
                             + Arrays.toString(logitDims) + " vs " + Arrays.toString(targetDims));
         }
-        float[] targetValues = targets.value().toFloatArray();
-        for (int i = 0; i < targetValues.length; i++) {
-            float y = targetValues[i];
-            if (!Float.isFinite(y) || y < 0.0f || y > 1.0f) {
-                throw new IllegalArgumentException(
-                        "binaryCrossEntropyWithLogits target at index " + i
-                                + " must be finite and in [0, 1], got " + y);
+        if (validateTargetValues) {
+            float[] targetValues = targets.value().toFloatArray();
+            for (int i = 0; i < targetValues.length; i++) {
+                float y = targetValues[i];
+                if (!Float.isFinite(y) || y < 0.0f || y > 1.0f) {
+                    throw new IllegalArgumentException(
+                            "binaryCrossEntropyWithLogits target at index " + i
+                                    + " must be finite and in [0, 1], got " + y);
+                }
             }
         }
         Variable stableLogExp = logits.abs().mul(-1.0f).exp().add(1.0f).log();
