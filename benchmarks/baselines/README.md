@@ -13,6 +13,7 @@ is the index; it does not replace the full JMH result or metadata.
 | `svd-apple-m4-cpu-tall-256-rank-deficient-f2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / rank-deficient (`-f 2 -w 2s -r 2s`, clean `923d09c5f`) | 700.748 ± 7.581 ms/op |
 | `svd-apple-m4-cpu-tall-256-graded-f2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / graded (`-f 2 -w 2s -r 2s`, clean `4d8778a00`) | 1007.381 ± 32.170 ms/op |
 | `svd-apple-m4-cpu-tall-256-ill-conditioned-f2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / ill-conditioned (`-f 2 -w 2s -r 2s`, clean `4d8778a00`) | 1414.124 ± 146.657 ms/op |
+| `cpu-flash-attention-r2-apple-m4-s512-d64-t4` | Accepted | `CpuFlashAttentionRankTwoBenchmark.rankTwoFlashAttention` | Apple M4 / CPU / S=512 / D=64 / T=4 (`-f 2 -w 1s -r 1s -prof gc`, clean `aa19cb94c`) | 444.261 ± 20.814 ops/s (147008 B/op) |
 
 The full measurement reports a score error of 26.175 ms/op and a confidence
 interval of 438.225–490.576 ms/op. See the JSON for raw measurement iterations

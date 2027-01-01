@@ -36,7 +36,9 @@
   - `svd-apple-m4-cpu-tall-256-graded-f2`: `1007.381 ± 32.170 ms/op` (clean `4d8778a00`)
   - `svd-apple-m4-cpu-tall-256-ill-conditioned-f2`: `1414.124 ± 146.657 ms/op` (clean `4d8778a00`)
 - [x] Wire `capture-jmh-metadata.py` and `check-jmh-regression.py --require-provenance` into `real-schur-baseline-comparison.yml` and `svd-jmh-profile-matrix.yml` (plus absolute `OUT_DIR` resolution in `profile-svd.sh`).
-- [ ] Add `wide` / `square` SVD baselines and a `-prof gc` CPU attention JMH baseline.
-- [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights and document/resolve the B4 batch > 15 path.
+- [x] Register clean two-fork Apple M4 CPU FlashAttention rank-2 baseline (`-prof gc`):
+  - `cpu-flash-attention-r2-apple-m4-s512-d64-t4`: `444.261 ± 20.814 ops/s`, `gc.alloc.rate.norm = 147008.419 ± 5.484 B/op` (`62.278 MB/s`, `109` GC counts / `31 ms`, clean `aa19cb94c`).
+- [ ] Add `wide` / `square` SVD baselines and rank-4 / KV-cache CPU attention `-prof gc` baselines.
+- [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights and document/resolve the B4 batch > 15 path (`MetalQ4KProductionDispatchCorrectnessTest` synthetic suite passed on Apple M4).
 - [ ] Publish `0.2.0-alpha.1` (or `v*` release tag) to `andalus-ai` GitHub Packages to unblock `Audit published public API compatibility` in `Aljabr CI`.
 - [ ] Run the full 3x `--rerun-tasks` numerical soak and Metal CI on release candidate tags.

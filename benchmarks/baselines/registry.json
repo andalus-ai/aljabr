@@ -225,6 +225,51 @@
       "sourceCommit": "4d8778a00accc44b348a2647c2ee75827e2c7b5e",
       "sourceWorkingTreeClean": true,
       "resultSha256": "be434c046d3e36ee1dc45f7cd83408b9071fbd78898fa87932b7f694b42d0798"
+    },
+    {
+      "id": "cpu-flash-attention-r2-apple-m4-s512-d64-t4",
+      "status": "accepted",
+      "statusReason": "2-fork Apple M4 CPU baseline (3x1s warmup, 5x1s measurement, -prof gc) for rank-2 FlashAttention (S=512, D=64, T=4).",
+      "result": "apple-m4-cpu/cpu-flash-attention-r2-apple-m4-s512-d64-t4.json",
+      "metadata": "apple-m4-cpu/cpu-flash-attention-r2-apple-m4-s512-d64-t4.metadata.json",
+      "benchmark": "tech.kayys.aljabr.backend.cpu.CpuFlashAttentionRankTwoBenchmark.rankTwoFlashAttention",
+      "mode": "thrpt",
+      "parameters": {
+        "headDimension": "64",
+        "numThreads": "4",
+        "sequenceLength": "512"
+      },
+      "measurement": {
+        "score": 444.2614146032097,
+        "scoreError": 20.81360664339408,
+        "confidenceInterval": [
+          423.4478079598156,
+          465.0750212466038
+        ],
+        "unit": "ops/s",
+        "threads": 1,
+        "forks": 2,
+        "warmupIterations": 3,
+        "measurementIterations": 5,
+        "warmupTime": "1 s",
+        "measurementTime": "1 s"
+      },
+      "environment": {
+        "backend": "cpu",
+        "device": "Apple M4",
+        "hostSystem": "Darwin",
+        "hostArchitecture": "arm64",
+        "hostRelease": "27.3.0",
+        "logicalCpuCount": 10,
+        "javaVendor": "Oracle Corporation",
+        "javaVersion": "25.0.2",
+        "javaVmVersion": "25.0.2+10-LTS-jvmci-b01",
+        "gradleVersion": "9.4.0"
+      },
+      "capturedAt": "2027-01-01T09:52:18.537596+00:00",
+      "sourceCommit": "aa19cb94c5d00cb36a641fc9aeac5d1f42c7f00a",
+      "sourceWorkingTreeClean": true,
+      "resultSha256": "8210cf394558ca2f2cdf19f5d1fce20ecb0d52035e72b0cf20f56271e7c7becc"
     }
   ]
 }
