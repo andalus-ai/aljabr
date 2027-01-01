@@ -86,7 +86,8 @@
 - [x] Added `KFold` and `CrossValidation` in `aljabr-classical-ml` (reusing `SplitMix64` and `CompensatedSum` from `aljabr-numerics`) with leak-free `MlPipeline` evaluation for both regression (R²) and classification (accuracy), verified by `CrossValidationTest`.
 - [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights (synthetic suites `MetalQ4KProductionDispatchCorrectnessTest`, `MetalQ4KDispatchIsolationTest`, and `MetalQ4KTripleWrapperIsolationTest` all passed on Apple M4; no local `Q4_K`/`Q6_K` GGUF model on this host yet).
 - [x] Publish `0.2.0-alpha.2` to `andalus-ai` GitHub Packages (`run 53132905254`, `Publish to GitHub Packages` succeeded). Updated `ci.yml`, `check-api-compatibility.sh`, and `published-consumer-smoke-test.sh` to target `0.2.0-alpha.2` / `andalus-ai/aljabr`.
-- [ ] Run the full 3x `--rerun-tasks` numerical soak and Metal CI on release candidate tags.
+- [x] Run the full 3x `--rerun-tasks` numerical soak on Apple M4 (JDK 25): all 3 passes succeeded (`72/72` tasks executed per pass, `1m20s` total) across `aljabr-numerics`, `aljabr-linear-algebra`, `aljabr-signal`, `aljabr-classical-ml`, `aljabr-optim`, `aljabr-autograd`, `aljabr-autograd-nn`, `aljabr-tensor`, `aljabr-dataframe`, and `aljabr-backend-cpu`, plus `33/33` Python JMH checks and `18/18` validated baselines.
+- [ ] Run Metal CI on release candidate tags.
 
 ## Next development milestones
 
