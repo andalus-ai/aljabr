@@ -60,4 +60,19 @@ class AutogradContextLifecycleTest {
             }
         }
     }
+
+    @Test
+    void rejectsAdoptingTheSameOwnedConstantMoreThanOnce() {
+        try (CpuBackend backend = new CpuBackend()) {
+            Tensor mask = TensorFactory.of(new float[] { 1.0f, 0.0f }, backend, 2);
+            try (AutogradContext ctx = new AutogradContext()) {
+                Variable first = ctx.constant(mask);
+                assertFalse(first.requiresGrad());
+                assertThrows(IllegalArgumentException.class, () -> ctx.constant(mask));
+                assertEquals(1.0f, first.value().toFloatArray()[0], 1.0e-5f);
+            }
+            assertThrows(IllegalStateException.class, mask::toFloatArray);
+        }
+    }
+
 }
