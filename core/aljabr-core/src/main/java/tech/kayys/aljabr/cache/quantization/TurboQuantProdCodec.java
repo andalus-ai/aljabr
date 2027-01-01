@@ -1,5 +1,7 @@
 package tech.kayys.aljabr.cache.quantization;
 
+import tech.kayys.aljabr.numerics.SplitMix64;
+
 import tech.kayys.aljabr.cache.KVCacheCompressionCodec;
 import tech.kayys.aljabr.cache.KVCacheCompressionContext;
 import tech.kayys.aljabr.cache.KVCacheEncodedBlock;
@@ -289,9 +291,7 @@ public final class TurboQuantProdCodec implements KVCacheCompressionCodec {
     }
 
     private static long mix64(long value) {
-        value = (value ^ (value >>> 30)) * 0xBF58476D1CE4E5B9L;
-        value = (value ^ (value >>> 27)) * 0x94D049BB133111EBL;
-        return value ^ (value >>> 31);
+        return SplitMix64.mix64(value);
     }
 
     private record DecodedPayload(byte[] msePayload, byte[] qjlPayload) {

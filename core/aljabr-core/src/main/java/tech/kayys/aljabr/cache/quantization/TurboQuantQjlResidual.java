@@ -1,5 +1,7 @@
 package tech.kayys.aljabr.cache.quantization;
 
+import tech.kayys.aljabr.numerics.SplitMix64;
+
 import java.util.Objects;
 
 /**
@@ -190,12 +192,12 @@ public final class TurboQuantQjlResidual {
         private static final long GOLDEN_GAMMA = 0x9E3779B97F4A7C15L;
         private static final double TWO_POW_MINUS_53 = 0x1.0p-53;
 
-        private long state;
+        private final SplitMix64 random;
         private boolean hasSpare;
         private double spare;
 
         private GaussianSequence(long seed) {
-            this.state = seed;
+            this.random = new SplitMix64(seed);
         }
 
         private double nextGaussian() {
@@ -218,10 +220,7 @@ public final class TurboQuantQjlResidual {
         }
 
         private long nextLong() {
-            long value = (state += GOLDEN_GAMMA);
-            value = (value ^ (value >>> 30)) * 0xBF58476D1CE4E5B9L;
-            value = (value ^ (value >>> 27)) * 0x94D049BB133111EBL;
-            return value ^ (value >>> 31);
+            return random.nextLong();
         }
     }
 }

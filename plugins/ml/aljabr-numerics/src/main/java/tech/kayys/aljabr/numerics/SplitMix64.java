@@ -15,10 +15,14 @@ public final class SplitMix64 implements RandomSource {
 
     @Override
     public long nextLong() {
-        long z = (state += 0x9E3779B97F4A7C15L);
-        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
-        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
-        return z ^ (z >>> 31);
+        return mix64(state += 0x9E3779B97F4A7C15L);
+    }
+
+    /** Applies the SplitMix64 avalanche finalizer to {@code value}. */
+    public static long mix64(long value) {
+        value = (value ^ (value >>> 30)) * 0xBF58476D1CE4E5B9L;
+        value = (value ^ (value >>> 27)) * 0x94D049BB133111EBL;
+        return value ^ (value >>> 31);
     }
 
     @Override
