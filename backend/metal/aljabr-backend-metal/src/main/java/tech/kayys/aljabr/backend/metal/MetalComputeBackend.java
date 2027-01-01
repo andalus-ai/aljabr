@@ -838,7 +838,7 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor softmax(Tensor a) {
-        if (!isNative || a.dtype() != DType.F32)
+        if (!isNative || a.dtype() != DType.F32 || !metalBinding.nativeElementwiseKernelsAvailable())
             return fallback("softmax", () -> wrap(cpuFallback.softmax(a)));
 
         Shape shape = a.shape();
@@ -965,7 +965,7 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor silu(Tensor a) {
-        if (!isNative || a.dtype() != DType.F32)
+        if (!isNative || a.dtype() != DType.F32 || !metalBinding.nativeElementwiseKernelsAvailable())
             return fallback("silu", () -> wrap(cpuFallback.silu(a)));
 
         Shape shape = a.shape();
@@ -1006,7 +1006,7 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor gelu(Tensor a) {
-        if (!isNative || a.dtype() != DType.F32)
+        if (!isNative || a.dtype() != DType.F32 || !metalBinding.nativeElementwiseKernelsAvailable())
             return fallback("gelu", () -> wrap(cpuFallback.gelu(a)));
 
         Shape shape = a.shape();
@@ -1022,15 +1022,21 @@ public class MetalComputeBackend implements ComputeBackend {
 
     @Override
     public Tensor softmax(Tensor a, int dim) {
-        if (!isNative || a.dtype() != DType.F32)
+        if (!isNative || a.dtype() != DType.F32 || !metalBinding.nativeElementwiseKernelsAvailable())
             return fallback("softmax", () -> wrap(cpuFallback.softmax(a, dim)));
 
-        if (dim == a.shape().rank() - 1) {
+        int rank = a.shape().rank();
+        int normalizedDim = dim < 0 ? dim + rank : dim;
+        if (normalizedDim < 0 || normalizedDim >= rank) {
+            return fallback("softmax", () -> wrap(cpuFallback.softmax(a, dim)));
+        }
+
+        if (normalizedDim == rank - 1) {
             int rows = 1;
-            for (int i = 0; i < dim; i++) {
+            for (int i = 0; i < normalizedDim; i++) {
                 rows *= a.shape().dim(i);
             }
-            int cols = (int) a.shape().dim(dim);
+            int cols = (int) a.shape().dim(normalizedDim);
             final int rowCount = rows;
 
             HostAccessibleStorage bufferOut = allocateHostStorage(rowCount * cols * 4L);
@@ -1098,7 +1104,8 @@ public class MetalComputeBackend implements ComputeBackend {
         validateNativeNormParameter(bias, normalizedWidth, "bias");
         TensorLayout inputLayout = input.layout();
         if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0
-                || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0)
+                || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0
+                || !metalBinding.nativeElementwiseKernelsAvailable())
             return fallback("layerNorm", () -> wrap(cpuFallback.layerNorm(input, normalizedShape, weight, bias, eps)));
 
         long sizeBytes = checkedNativeFloatBufferSize(checkedNativeElementCount(shape));
@@ -1125,7 +1132,8 @@ public class MetalComputeBackend implements ComputeBackend {
         validateNativeNormParameter(weight, dimensions[1], "weight");
         TensorLayout inputLayout = input.layout();
         if (!isNative || input.dtype() != DType.F32 || shape.numel() == 0
-                || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0)
+                || !inputLayout.isContiguous() || inputLayout.storageOffset() != 0
+                || !metalBinding.nativeElementwiseKernelsAvailable())
             return fallback("rmsNorm", () -> wrap(cpuFallback.rmsNorm(input, weight, eps)));
 
         final int rowCount = dimensions[0];

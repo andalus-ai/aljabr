@@ -203,11 +203,32 @@ public final class SingularValueDecomposition {
      * orthonormal even when the input matrix is rank deficient.
      */
     private static void completeOrthonormalColumn(double[][] u, int column) {
+        int rows = u.length;
+        // Start from the canonical basis direction with the smallest squared
+        // projection onto the existing orthonormal columns. By averaging, at
+        // least one row has residual norm squared >= 1 - column / rows, so
+        // orthogonalization succeeds on the first attempt for full-rank spans.
+        int bestBasis = 0;
+        double minProjectionSq = Double.POSITIVE_INFINITY;
+        for (int row = 0; row < rows; row++) {
+            double projectionSq = 0.0;
+            double[] uRow = u[row];
+            for (int previous = 0; previous < column; previous++) {
+                double val = uRow[previous];
+                projectionSq = Math.fma(val, val, projectionSq);
+            }
+            if (projectionSq < minProjectionSq) {
+                minProjectionSq = projectionSq;
+                bestBasis = row;
+            }
+        }
+
         // Reuse one candidate vector across basis attempts. Completion is
         // uncommon, but allocating a fresh row-sized array for every rejected
         // basis direction creates avoidable garbage for rank-deficient input.
-        double[] candidate = new double[u.length];
-        for (int basis = 0; basis < u.length; basis++) {
+        double[] candidate = new double[rows];
+        for (int attempt = 0; attempt < rows; attempt++) {
+            int basis = (bestBasis + attempt) % rows;
             Arrays.fill(candidate, 0.0);
             candidate[basis] = 1.0;
             // Re-orthogonalize twice (modified Gram-Schmidt) to limit loss
@@ -216,9 +237,9 @@ public final class SingularValueDecomposition {
             for (int pass = 0; pass < 2; pass++) {
                 for (int previous = 0; previous < column; previous++) {
                     double projection = 0.0;
-                    for (int row = 0; row < u.length; row++)
+                    for (int row = 0; row < rows; row++)
                         projection = Math.fma(u[row][previous], candidate[row], projection);
-                    for (int row = 0; row < u.length; row++)
+                    for (int row = 0; row < rows; row++)
                         candidate[row] = Math.fma(-projection, u[row][previous], candidate[row]);
                 }
             }
@@ -226,7 +247,7 @@ public final class SingularValueDecomposition {
             for (double value : candidate) candidateNorm.add(value);
             double norm = candidateNorm.value();
             if (norm > 1.0e-12) {
-                for (int row = 0; row < u.length; row++) u[row][column] = candidate[row] / norm;
+                for (int row = 0; row < rows; row++) u[row][column] = candidate[row] / norm;
                 return;
             }
         }

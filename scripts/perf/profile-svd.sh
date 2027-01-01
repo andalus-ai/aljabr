@@ -8,6 +8,8 @@ GRADLE=${GRADLE:-./gradlew}
 DIMENSION=${DIMENSION:-256}
 PROFILE_GC=${PROFILE_GC:-true}
 OUT_DIR=${OUT_DIR:-plugins/ml/aljabr-linear-algebra/build/reports/jmh/svd}
+BACKEND=${BACKEND:-cpu}
+DEVICE=${DEVICE:-}
 
 if [[ "$DIMENSION" != "64" && "$DIMENSION" != "256" ]]; then
   echo "DIMENSION must be 64 or 256 (received: $DIMENSION)" >&2
@@ -37,6 +39,11 @@ for shape in tall wide; do
       -Pjmh.result=json \
       "-Pjmh.output=$output" \
       "${profiler_args[@]}"
+    if [[ -n "$DEVICE" ]]; then
+      python3 scripts/perf/capture-jmh-metadata.py "$output" \
+        --backend "$BACKEND" \
+        --device "$DEVICE"
+    fi
   done
 done
 

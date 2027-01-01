@@ -90,6 +90,67 @@ class AutogradFiniteDifferenceValidationTest {
         }
     }
 
+    @Test
+    void directionalDerivativeMatchesForMatmulTransposeMeanSubAndScalars() {
+        CpuBackend backend = new CpuBackend();
+        float[] aValues = { 0.4f, -0.7f, 1.1f, 0.2f, -0.5f, 0.8f }; // [2, 3]
+        float[] bValues = { -0.6f, 0.9f, 0.3f, 0.5f, -0.4f, 0.7f }; // [2, 3] (used transposed as [3, 2])
+        float[] biasValues = { 0.2f, -0.35f }; // [2]
+        float[] da = { 0.2f, -0.15f, 0.3f, -0.25f, 0.1f, 0.35f };
+        float[] db = { -0.3f, 0.25f, -0.1f, 0.2f, 0.4f, -0.2f };
+        float[] dbias = { 0.15f, -0.4f };
+        float epsilon = 1.0e-3f;
+
+        Tensor a = TensorFactory.of(aValues, backend, 2, 3);
+        Tensor b = TensorFactory.of(bValues, backend, 2, 3);
+        Tensor bias = TensorFactory.of(biasValues, backend, 2);
+        try (AutogradContext context = new AutogradContext()) {
+            Variable av = context.variable(a);
+            Variable bv = context.variable(b);
+            Variable biasv = context.variable(bias);
+            // Exercises matmul, transpose, addBias, scalar add/mul/div, sub, fan-out, and mean.
+            Variable proj = av.matmul(bv.transpose(0, 1)).addBias(biasv);
+            Variable scaled = proj.mul(1.5f).add(-0.25f).div(2.0f);
+            scaled.mul(proj).sub(proj).mean().backward();
+
+            float analytic = dot(av.grad().toFloatArray(), da)
+                    + dot(bv.grad().toFloatArray(), db)
+                    + dot(biasv.grad().toFloatArray(), dbias);
+            float upper = evaluateComposite(
+                    perturb(aValues, da, epsilon),
+                    perturb(bValues, db, epsilon),
+                    perturb(biasValues, dbias, epsilon));
+            float lower = evaluateComposite(
+                    perturb(aValues, da, -epsilon),
+                    perturb(bValues, db, -epsilon),
+                    perturb(biasValues, dbias, -epsilon));
+            float numerical = (upper - lower) / (2.0f * epsilon);
+
+            assertEquals(numerical, analytic, 5.0e-3f,
+                    "composite reverse-mode directional derivative should match central differences");
+        } finally {
+            bias.release();
+            b.release();
+            a.release();
+            backend.close();
+        }
+    }
+
+    private static float evaluateComposite(float[] a, float[] b, float[] bias) {
+        double sum = 0.0;
+        for (int row = 0; row < 2; row++) {
+            for (int col = 0; col < 2; col++) {
+                double proj = bias[col];
+                for (int k = 0; k < 3; k++) {
+                    proj += (double) a[row * 3 + k] * b[col * 3 + k];
+                }
+                double scaled = (proj * 1.5 - 0.25) / 2.0;
+                sum += scaled * proj - proj;
+            }
+        }
+        return (float) (sum / 4.0);
+    }
+
     private static float evaluate(CpuBackend backend, float[] xValues, float[] yValues) {
         Tensor x = TensorFactory.of(xValues, backend, xValues.length);
         Tensor y = TensorFactory.of(yValues, backend, yValues.length);
