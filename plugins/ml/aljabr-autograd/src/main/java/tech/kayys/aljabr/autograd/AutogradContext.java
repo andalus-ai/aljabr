@@ -25,6 +25,7 @@ import tech.kayys.aljabr.core.tensor.Tensor;
 public final class AutogradContext implements AutoCloseable {
     private final List<Tensor> ownedTensors = new ArrayList<>();
     private final Map<Tensor, Boolean> originalRequiresGrad = new IdentityHashMap<>();
+    private final Map<Tensor, Boolean> ownedTensorIdentities = new IdentityHashMap<>();
     private boolean backwardCompleted;
     private boolean closed;
 
@@ -68,6 +69,9 @@ public final class AutogradContext implements AutoCloseable {
         ensureOpen();
         Objects.requireNonNull(tensor, "owned tensor must not be null");
         if (originalRequiresGrad.containsKey(tensor)) throw new IllegalArgumentException("A borrowed leaf tensor cannot be adopted as an intermediate");
+        if (ownedTensorIdentities.put(tensor, Boolean.TRUE) != null) {
+            throw new IllegalArgumentException("Tensor is already owned by this autograd context");
+        }
         ownedTensors.add(tensor);
         return tensor;
     }
@@ -121,6 +125,7 @@ public final class AutogradContext implements AutoCloseable {
             }
         }
         ownedTensors.clear();
+        ownedTensorIdentities.clear();
         for (Map.Entry<Tensor, Boolean> entry : originalRequiresGrad.entrySet()) {
             try { entry.getKey().setRequiresGrad(entry.getValue()); }
             catch (RuntimeException | Error restoreFailure) {
