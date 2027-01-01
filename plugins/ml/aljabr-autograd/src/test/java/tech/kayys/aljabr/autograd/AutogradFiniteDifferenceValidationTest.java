@@ -136,6 +136,63 @@ class AutogradFiniteDifferenceValidationTest {
         }
     }
 
+    @Test
+    void directionalDerivativeMatchesForActivationsAndElementwiseMath() {
+        CpuBackend backend = new CpuBackend();
+        // Keep values away from 0/kinks for finite-difference differentiability.
+        float[] xValues = { 0.8f, 1.3f, 0.55f, 1.1f };
+        float[] dx = { 0.2f, -0.3f, 0.4f, -0.15f };
+        float epsilon = 1.0e-3f;
+
+        assertUnaryMatchesFiniteDiff(backend, "relu", xValues, dx, epsilon,
+                Variable::relu, x -> Math.max(0.0, x));
+        assertUnaryMatchesFiniteDiff(backend, "silu", xValues, dx, epsilon,
+                Variable::silu, x -> x / (1.0 + Math.exp(-x)));
+        assertUnaryMatchesFiniteDiff(backend, "sigmoid", xValues, dx, epsilon,
+                Variable::sigmoid, x -> 1.0 / (1.0 + Math.exp(-x)));
+        assertUnaryMatchesFiniteDiff(backend, "tanh", xValues, dx, epsilon,
+                Variable::tanh, Math::tanh);
+        assertUnaryMatchesFiniteDiff(backend, "exp", xValues, dx, epsilon,
+                Variable::exp, Math::exp);
+        assertUnaryMatchesFiniteDiff(backend, "log", xValues, dx, epsilon,
+                Variable::log, Math::log);
+        assertUnaryMatchesFiniteDiff(backend, "sqrt", xValues, dx, epsilon,
+                Variable::sqrt, Math::sqrt);
+        assertUnaryMatchesFiniteDiff(backend, "abs", new float[]{ -0.8f, 1.3f, -0.55f, 1.1f },
+                dx, epsilon, Variable::abs, Math::abs);
+        assertUnaryMatchesFiniteDiff(backend, "pow", xValues, dx, epsilon,
+                v -> v.pow(2.5f), x -> Math.pow(x, 2.5));
+        backend.close();
+    }
+
+    private static void assertUnaryMatchesFiniteDiff(
+            CpuBackend backend,
+            String name,
+            float[] xValues,
+            float[] dx,
+            float epsilon,
+            java.util.function.Function<Variable, Variable> op,
+            java.util.function.DoubleUnaryOperator ref) {
+        Tensor x = TensorFactory.of(xValues, backend, xValues.length);
+        try (AutogradContext context = new AutogradContext()) {
+            Variable xv = context.variable(x);
+            op.apply(xv).sum().backward();
+            float analytic = dot(xv.grad().toFloatArray(), dx);
+
+            double upper = 0.0;
+            double lower = 0.0;
+            for (int i = 0; i < xValues.length; i++) {
+                upper += ref.applyAsDouble(xValues[i] + epsilon * dx[i]);
+                lower += ref.applyAsDouble(xValues[i] - epsilon * dx[i]);
+            }
+            float numerical = (float) ((upper - lower) / (2.0 * epsilon));
+            assertEquals(numerical, analytic, 5.0e-3f,
+                    "unary directional derivative mismatch for " + name);
+        } finally {
+            x.release();
+        }
+    }
+
     private static float evaluateComposite(float[] a, float[] b, float[] bias) {
         double sum = 0.0;
         for (int row = 0; row < 2; row++) {

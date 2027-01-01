@@ -42,7 +42,21 @@ public final class Variable {
     public Variable matmul(Variable other) { return binary(other, Tensor::matmul); }
     public Variable transpose(int dim0, int dim1) { context.ensureOpen(); return context.result(value.transpose(dim0, dim1)); }
     public Variable sum() { context.ensureOpen(); return context.result(value.sum()); }
+    public Variable sum(int dim, boolean keepDim) { context.ensureOpen(); return context.result(value.sum(dim, keepDim)); }
     public Variable mean() { context.ensureOpen(); return context.result(value.mean()); }
+    public Variable mean(int dim, boolean keepDim) { context.ensureOpen(); return context.result(value.mean(dim, keepDim)); }
+    public Variable max() { context.ensureOpen(); return context.result(value.max()); }
+
+    public Variable relu() { context.ensureOpen(); return context.result(value.relu()); }
+    public Variable silu() { context.ensureOpen(); return context.result(value.silu()); }
+    public Variable gelu() { context.ensureOpen(); return context.result(value.gelu()); }
+    public Variable sigmoid() { context.ensureOpen(); return context.result(value.sigmoid()); }
+    public Variable tanh() { context.ensureOpen(); return context.result(value.tanh()); }
+    public Variable exp() { context.ensureOpen(); return context.result(value.exp()); }
+    public Variable log() { context.ensureOpen(); return context.result(value.log()); }
+    public Variable sqrt() { context.ensureOpen(); return context.result(value.sqrt()); }
+    public Variable abs() { context.ensureOpen(); return context.result(value.abs()); }
+    public Variable pow(float exponent) { context.ensureOpen(); return context.result(value.pow(exponent)); }
 
     private Variable binary(Variable other, TensorBinary operation) {
         requireCompatibleContext(other);
