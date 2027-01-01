@@ -2,6 +2,8 @@ package tech.kayys.aljabr.autograd;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.FutureTask;
+
 import tech.kayys.aljabr.backend.cpu.CpuBackend;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.TensorFactory;
@@ -60,4 +62,45 @@ class AutogradContextLifecycleTest {
             }
         }
     }
+
+    @Test
+    void rejectsAdoptingTheSameOwnedConstantMoreThanOnce() {
+        try (CpuBackend backend = new CpuBackend()) {
+            Tensor mask = TensorFactory.of(new float[] { 1.0f, 0.0f }, backend, 2);
+            try (AutogradContext ctx = new AutogradContext()) {
+                Variable first = ctx.constant(mask);
+                assertFalse(first.requiresGrad());
+                assertThrows(IllegalArgumentException.class, () -> ctx.constant(mask));
+                assertEquals(1.0f, first.value().toFloatArray()[0], 1.0e-5f);
+            }
+            assertThrows(IllegalStateException.class, mask::toFloatArray);
+        }
+    }
+
+
+    @Test
+    void rejectsAccessFromANonOwnerThread() throws Exception {
+        try (CpuBackend backend = new CpuBackend()) {
+            Tensor x = TensorFactory.of(new float[] { 2.0f }, backend, 1);
+            try {
+                try (AutogradContext ctx = new AutogradContext()) {
+                    ctx.variable(x, true);
+                    FutureTask<Class<?>> access = new FutureTask<>(() -> {
+                        try {
+                            ctx.variable(x, true);
+                            return null;
+                        } catch (IllegalStateException expected) {
+                            return expected.getClass();
+                        }
+                    });
+                    Thread worker = new Thread(access, "autograd-context-lifecycle-test");
+                    worker.start();
+                    assertEquals(IllegalStateException.class, access.get());
+                }
+            } finally {
+                x.release();
+            }
+        }
+    }
+
 }
