@@ -82,12 +82,12 @@
 
 | Priority | Work | Expected outcome |
 |---|---|---|
-| **P0** | Release publication and compatibility | Reproducible Maven consumption |
+| **P0** | Release publication and compatibility | Reproducible Maven consumption (`v0.2.0-alpha.2` publish in progress) |
 | **P1** | Real-weight Metal `Q4_K`/`Q6_K` parity | Production inference confidence |
 | **P1** | Full numerical soak and Metal release validation | Release confidence |
-| **P2** | `DataFrame ↔ Tensor ↔ Matrix` interoperability | Unified data workflow |
-| **P2** | CSV, Parquet, Arrow I/O | Practical dataset ingestion |
-| **P2** | Classical ML pipeline contract | Scikit-learn-like usability |
-| **P3** | Differentiable transformer components | Better training foundations |
+| **P2** | `DataFrame ↔ Tensor ↔ Matrix` interoperability | **Done** (`DataFrameAdapter` `cb061cf74`, `MatrixTensorAdapter` `cf88eefe3`) |
+| **P2** | CSV, Parquet, Arrow I/O | CSV **done** (`CsvDataFrameIO` `753c27923`); Parquet/Arrow open |
+| **P2** | Classical ML pipeline contract | **Done** (`MlPipeline` `6ca4b359b`) |
+| **P3** | Differentiable transformer components | `AutogradLosses`, `RMSNorm`, `LayerNorm`, `SwiGLU` verified; attention/embedding open |
 | **P3** | CUDA backend parity | Broader hardware support |
 | **P3** | JBang and notebook integration | Better developer experience |
