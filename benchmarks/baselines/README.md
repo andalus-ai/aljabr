@@ -4,11 +4,13 @@ This directory stores reviewed, machine-specific JMH reference measurements.
 Each result JSON must remain paired with its provenance sidecar. The registry
 is the index; it does not replace the full JMH result or metadata.
 
-## Current baseline
+## Current baselines
 
 | ID | Status | Benchmark | Configuration | Result |
 |---|---|---|---|---:|
-| `svd-apple-m4-cpu-tall-256-random` | Provisional | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / random | 464.401 ms/op |
+| `svd-apple-m4-cpu-tall-256-random` | Provisional | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / random (`-f 1`, dirty tree) | 464.401 ms/op |
+| `svd-apple-m4-cpu-tall-256-random-f2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / random (`-f 2 -w 2s -r 2s`, clean `923d09c5f`) | 463.732 ± 12.125 ms/op |
+| `svd-apple-m4-cpu-tall-256-rank-deficient-f2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / rank-deficient (`-f 2 -w 2s -r 2s`, clean `923d09c5f`) | 700.748 ± 7.581 ms/op |
 
 The full measurement reports a score error of 26.175 ms/op and a confidence
 interval of 438.225–490.576 ms/op. See the JSON for raw measurement iterations

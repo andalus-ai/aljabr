@@ -45,6 +45,96 @@
       "sourceCommit": "30d9b8b335c4c2c362f80d351f80bc0a8948bf4f",
       "sourceWorkingTreeClean": false,
       "resultSha256": "f2784a20c0a2abba9c4344c073dfdd32965fd15e94ee83a56ec439ab17eec02e"
+    },
+    {
+      "id": "svd-apple-m4-cpu-tall-256-random-f2",
+      "status": "accepted",
+      "statusReason": "Captured from a clean working tree (commit 923d09c5f) with 2 forks, 3x2s warmup, 5x2s measurement.",
+      "result": "apple-m4-cpu/svd-apple-m4-tall-256-random-clean.json",
+      "metadata": "apple-m4-cpu/svd-apple-m4-tall-256-random-clean.metadata.json",
+      "benchmark": "tech.kayys.aljabr.linalg.SingularValueDecompositionBenchmark.factorWithDiagnostics",
+      "mode": "avgt",
+      "parameters": {
+        "dimension": "256",
+        "shape": "tall",
+        "spectrum": "random"
+      },
+      "measurement": {
+        "score": 463.73155832000003,
+        "scoreError": 12.125276113322304,
+        "confidenceInterval": [
+          451.60628220667775,
+          475.8568344333223
+        ],
+        "unit": "ms/op",
+        "threads": 1,
+        "forks": 2,
+        "warmupIterations": 3,
+        "measurementIterations": 5,
+        "warmupTime": "2 s",
+        "measurementTime": "2 s"
+      },
+      "environment": {
+        "backend": "cpu",
+        "device": "Apple M4",
+        "hostSystem": "Darwin",
+        "hostArchitecture": "arm64",
+        "hostRelease": "27.3.0",
+        "logicalCpuCount": 10,
+        "javaVendor": "Oracle Corporation",
+        "javaVersion": "25.0.2",
+        "javaVmVersion": "25.0.2+10-LTS-jvmci-b01",
+        "gradleVersion": "9.4.0"
+      },
+      "capturedAt": "2027-01-01T09:22:01.402493+00:00",
+      "sourceCommit": "923d09c5fddad4e4cabfdc2e8b931adfce9a8629",
+      "sourceWorkingTreeClean": true,
+      "resultSha256": "348203e092dbc5317282b90b4c8ec0fd09f503868ab7646126e80c4ee9fd7939"
+    },
+    {
+      "id": "svd-apple-m4-cpu-tall-256-rank-deficient-f2",
+      "status": "accepted",
+      "statusReason": "Captured from a clean working tree (commit 923d09c5f) after completeOrthonormalColumn minimum-projection optimization (2 forks, 3x2s warmup, 5x2s measurement).",
+      "result": "apple-m4-cpu/svd-apple-m4-tall-256-rank-deficient-clean.json",
+      "metadata": "apple-m4-cpu/svd-apple-m4-tall-256-rank-deficient-clean.metadata.json",
+      "benchmark": "tech.kayys.aljabr.linalg.SingularValueDecompositionBenchmark.factorWithDiagnostics",
+      "mode": "avgt",
+      "parameters": {
+        "dimension": "256",
+        "shape": "tall",
+        "spectrum": "rank-deficient"
+      },
+      "measurement": {
+        "score": 700.7483597,
+        "scoreError": 7.581217247214183,
+        "confidenceInterval": [
+          693.1671424527858,
+          708.3295769472143
+        ],
+        "unit": "ms/op",
+        "threads": 1,
+        "forks": 2,
+        "warmupIterations": 3,
+        "measurementIterations": 5,
+        "warmupTime": "2 s",
+        "measurementTime": "2 s"
+      },
+      "environment": {
+        "backend": "cpu",
+        "device": "Apple M4",
+        "hostSystem": "Darwin",
+        "hostArchitecture": "arm64",
+        "hostRelease": "27.3.0",
+        "logicalCpuCount": 10,
+        "javaVendor": "Oracle Corporation",
+        "javaVersion": "25.0.2",
+        "javaVmVersion": "25.0.2+10-LTS-jvmci-b01",
+        "gradleVersion": "9.4.0"
+      },
+      "capturedAt": "2027-01-01T09:22:47.417380+00:00",
+      "sourceCommit": "923d09c5fddad4e4cabfdc2e8b931adfce9a8629",
+      "sourceWorkingTreeClean": true,
+      "resultSha256": "bb3de1a5b48ab4f718cfdb4976a45aa1a298852fea9686b32fc38e1157df7d7e"
     }
   ]
 }

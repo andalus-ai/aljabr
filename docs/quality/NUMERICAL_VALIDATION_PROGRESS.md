@@ -30,7 +30,8 @@
 ## Remaining gates for `beta` / `1.0.0`
 
 - [ ] Evaluate sweep reduction for `SVD` `graded` (28 sweeps) and `ill-conditioned` (37 sweeps) without degrading `finalMaxCorrelation` (~1e-10).
-- [ ] Promote `svd-apple-m4-cpu-tall-256-random` in `benchmarks/baselines/registry.json` from `provisional` by recapturing from a clean working tree with multiple forks and longer measurement time, and add the remaining spectra.
+- [x] Register clean two-fork Apple M4 SVD baselines (`svd-apple-m4-cpu-tall-256-random-f2`: `463.732 ± 12.125 ms/op`, `svd-apple-m4-cpu-tall-256-rank-deficient-f2`: `700.748 ± 7.581 ms/op`) in `benchmarks/baselines/registry.json` from clean commit `923d09c5f`.
+- [ ] Add clean Apple M4 SVD baselines for `graded` and `ill-conditioned` spectra (and `wide` / `square` shapes).
 - [ ] Wire `scripts/perf/check-jmh-regression.py --require-provenance` into `real-schur-baseline-comparison.yml` and `svd-jmh-profile-matrix.yml` (and add a CPU attention JMH allocation baseline with `-prof gc`).
 - [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights and document/resolve the B4 batch > 15 path.
 - [ ] Publish `0.2.0-alpha.1` (or `v*` release tag) to `andalus-ai` GitHub Packages to unblock `Audit published public API compatibility` in `Aljabr CI`.
