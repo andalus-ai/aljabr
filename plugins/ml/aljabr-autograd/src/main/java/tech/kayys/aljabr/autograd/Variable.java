@@ -41,6 +41,8 @@ public final class Variable {
     }
     public Variable matmul(Variable other) { return binary(other, Tensor::matmul); }
     public Variable transpose(int dim0, int dim1) { context.ensureOpen(); return context.result(value.transpose(dim0, dim1)); }
+    public Variable reshape(long... newShape) { context.ensureOpen(); return context.result(value.reshape(newShape)); }
+    public AutogradContext autogradContext() { return context; }
     public Variable sum() { context.ensureOpen(); return context.result(value.sum()); }
     public Variable sum(int dim, boolean keepDim) { context.ensureOpen(); return context.result(value.sum(dim, keepDim)); }
     public Variable mean() { context.ensureOpen(); return context.result(value.mean()); }

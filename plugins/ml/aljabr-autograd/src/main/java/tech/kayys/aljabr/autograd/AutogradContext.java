@@ -40,6 +40,19 @@ public final class AutogradContext implements AutoCloseable {
 
     public Variable variable(Tensor value) { return variable(value, true); }
 
+    /**
+     * Adopts a newly created non-differentiable tensor (such as a causal or
+     * padding mask) into this context so it is released on {@link #close()}.
+     */
+    public Variable constant(Tensor value) {
+        ensureOpen();
+        Objects.requireNonNull(value, "value must not be null");
+        if (value.backend() == null) throw new IllegalArgumentException("Autograd requires a tensor with an explicit backend");
+        if (value.dtype() != DType.F32) throw new IllegalArgumentException("The current Tensor autograd contract supports F32 tensors only");
+        value.setRequiresGrad(false);
+        return result(value);
+    }
+
     Tensor own(Tensor tensor) {
         ensureOpen();
         Objects.requireNonNull(tensor, "owned tensor must not be null");
