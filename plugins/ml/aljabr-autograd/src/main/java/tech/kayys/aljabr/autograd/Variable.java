@@ -57,6 +57,32 @@ public final class Variable {
     public Variable sqrt() { context.ensureOpen(); return context.result(value.sqrt()); }
     public Variable abs() { context.ensureOpen(); return context.result(value.abs()); }
     public Variable pow(float exponent) { context.ensureOpen(); return context.result(value.pow(exponent)); }
+    public Variable indexSelect(int axis, Tensor indices) {
+        context.ensureOpen();
+        Objects.requireNonNull(indices, "indices must not be null");
+        return context.result(value.indexSelect(axis, indices));
+    }
+
+    /**
+     * Numerically stable differentiable softmax over {@code dim} composed from
+     * primitive autograd operations using a detached max shift.
+     */
+    public Variable softmax(int dim) {
+        context.ensureOpen();
+        Tensor detachedMax;
+        Tensor maxValues = value.max(dim, true);
+        try {
+            detachedMax = tech.kayys.aljabr.core.tensor.TensorFactory.of(
+                    maxValues.toFloatArray(), value.backend(), maxValues.shape().dims());
+        } finally {
+            maxValues.release();
+        }
+        context.own(detachedMax);
+        detachedMax.setRequiresGrad(false);
+        Variable shifted = this.sub(new Variable(context, detachedMax));
+        Variable expValues = shifted.exp();
+        return expValues.div(expValues.sum(dim, true));
+    }
 
     private Variable binary(Variable other, TensorBinary operation) {
         requireCompatibleContext(other);

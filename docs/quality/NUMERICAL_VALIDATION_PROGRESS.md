@@ -88,6 +88,6 @@
 | **P2** | `DataFrame ↔ Tensor ↔ Matrix` interoperability | **Done** (`DataFrameAdapter` `cb061cf74`, `MatrixTensorAdapter` `cf88eefe3`) |
 | **P2** | CSV, Parquet, Arrow I/O | CSV **done** (`CsvDataFrameIO` `753c27923`); Parquet/Arrow open |
 | **P2** | Classical ML pipeline contract | **Done** (`MlPipeline` `6ca4b359b`) |
-| **P3** | Differentiable transformer components | `AutogradLosses`, `RMSNorm`, `LayerNorm`, `SwiGLU` verified; attention/embedding open |
+| **P3** | Differentiable transformer components | **Done** (`AutogradLosses`, `RMSNorm`, `LayerNorm`, `SwiGLU`, `Embedding`, `Attention` — all finite-diff verified) |
 | **P3** | CUDA backend parity | Broader hardware support |
 | **P3** | JBang and notebook integration | Better developer experience |
