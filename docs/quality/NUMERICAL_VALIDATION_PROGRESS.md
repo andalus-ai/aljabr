@@ -84,7 +84,10 @@
   - `AutogradLosses.crossEntropyWithLogits` supporting both soft/one-hot `Variable` targets and `int[]` class indices (rank ≥ 2, e.g. `[batch, classes]` or `[batch, seq, vocab]`).
   - Added large-shift finite-difference test (`AutogradLossesAndNormsFiniteDifferenceTest`), CPU vs Metal parity check (`CrossBackendAutogradParityTest`), and `MiniTransformerTrainingTest` (Embedding → RMSNorm → Causal MHA → Residual → RMSNorm → SwiGLU → Residual → LM Head → Cross-Entropy → Backward → SGD; >50% loss reduction over 12 steps).
 - [x] Added `KFold` and `CrossValidation` in `aljabr-classical-ml` (reusing `SplitMix64` and `CompensatedSum` from `aljabr-numerics`) with leak-free `MlPipeline` evaluation for both regression (R²) and classification (accuracy), verified by `CrossValidationTest`.
-- [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights (synthetic suites `MetalQ4KProductionDispatchCorrectnessTest`, `MetalQ4KDispatchIsolationTest`, and `MetalQ4KTripleWrapperIsolationTest` all passed on Apple M4; no local `Q4_K`/`Q6_K` GGUF model on this host yet).
+- [x] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27, 32`) on Apple M4 with real Granite 4.1 3B GGUF weights (`MetalRealGgufQuantizedParityTest`, `ALJABR_METAL_REAL_GGUF`):
+  - `Q4_K` (`blk.23.attn_v`, `blk.11.attn_k`, `blk.16.attn_k`, `K=2560, N=512`): **maxRelErr ≤ `5.81e-7`** on B4 (`batch=4, 8, 15`) and **`0.0` (bit-exact)** on MR4 (`batch=1, 16, 27, 32`).
+  - `Q6_K` (`blk.19.attn_v`, `blk.28.attn_v`, `K=2560, N=512`): **`0.0` (bit-exact)** across all batch sizes `1, 4, 8, 15, 16, 27, 32`.
+  - Mixed `QKV` triple batch (`Q=Q4_K, K=Q4_K, V=Q6_K`): **`0.0` (bit-exact)** across all batch sizes `1, 4, 8, 15, 16, 27, 32`.
 - [x] Publish `0.2.0-alpha.2` to `andalus-ai` GitHub Packages (`run 53132905254`, `Publish to GitHub Packages` succeeded). Updated `ci.yml`, `check-api-compatibility.sh`, and `published-consumer-smoke-test.sh` to target `0.2.0-alpha.2` / `andalus-ai/aljabr`.
 - [x] Run the full 3x `--rerun-tasks` numerical soak on Apple M4 (JDK 25): all 3 passes succeeded (`72/72` tasks executed per pass, `1m20s` total) across `aljabr-numerics`, `aljabr-linear-algebra`, `aljabr-signal`, `aljabr-classical-ml`, `aljabr-optim`, `aljabr-autograd`, `aljabr-autograd-nn`, `aljabr-tensor`, `aljabr-dataframe`, and `aljabr-backend-cpu`, plus `33/33` Python JMH checks and `18/18` validated baselines.
 - [ ] Run Metal CI on release candidate tags.
@@ -94,8 +97,8 @@
 | Priority | Work | Expected outcome |
 |---|---|---|
 | **P0** | Release publication and compatibility | **Published** `0.2.0-alpha.2` to `andalus-ai` GitHub Packages; CI baseline updated |
-| **P1** | Real-weight Metal `Q4_K`/`Q6_K` parity | Production inference confidence |
-| **P1** | Full numerical soak and Metal release validation | Release confidence |
+| **P1** | Real-weight Metal `Q4_K`/`Q6_K` parity | **Done** (`MetalRealGgufQuantizedParityTest` on Granite 4.1 3B, Apple M4: `Q4_K ≤ 5.81e-7`, `Q6_K` & mixed `QKV` bit-exact) |
+| **P1** | Full numerical soak and Metal release validation | **3× soak done** on Apple M4 (`72/72` tasks × 3); Metal CI on RC tags open |
 | **P2** | `DataFrame ↔ Tensor ↔ Matrix` interoperability | **Done** (`DataFrameAdapter` `cb061cf74`, `MatrixTensorAdapter` `cf88eefe3`) |
 | **P2** | CSV, Parquet, Arrow I/O | CSV **done** (`CsvDataFrameIO` `753c27923`); Parquet/Arrow open |
 | **P2** | Classical ML pipeline contract | **Done** (`MlPipeline` `6ca4b359b`) |
