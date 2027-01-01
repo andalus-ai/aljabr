@@ -101,6 +101,32 @@ class KVCacheAttentionBlockReaderTest {
         assertEquals(1, callbacks[0]);
     }
 
+    @Test
+    void heapStorageDeliversZeroCopySegmentAtRequestedOffset() {
+        KVCacheLayout layout = KVCacheLayout.uniform(1, 8, 1, 4);
+        HeapKVCacheStorage storage = new HeapKVCacheStorage(layout);
+        KVCacheSession session = new KVCacheSession(storage);
+        float[] keys = vectors(4, 0.25f);
+        float[] values = vectors(4, -0.25f);
+        session.writeRange(0, 0, 4, keys, 0, values, 0);
+        session.commit(4);
+
+        int[] callbacks = {0};
+        session.readBlocksForAttention(0, 1, 2, (first, count, k, v, offset) -> {
+            callbacks[0]++;
+            assertEquals(1, first);
+            assertEquals(2, count);
+            assertEquals(4, offset);
+            assertEquals(8 * 4, k.length);
+            assertEquals(8 * 4, v.length);
+            for (int i = 0; i < count * 4; i++) {
+                assertEquals(keys[offset + i], k[offset + i]);
+                assertEquals(values[offset + i], v[offset + i]);
+            }
+        });
+        assertEquals(1, callbacks[0]);
+    }
+
     private static float[] vectors(int tokens, float start) {
         float[] values = new float[tokens * 4];
         for (int i = 0; i < values.length; i++) {

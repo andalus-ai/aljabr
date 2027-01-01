@@ -16,7 +16,7 @@ import java.util.function.Function;
  * providers can implement the same contract without changing model formats.
  */
 public final class HeapKVCacheStorage
-        implements KVCacheStorage, KVCacheBufferRegionProvider {
+        implements KVCacheStorage, KVCacheBufferRegionProvider, KVCacheAttentionBlockReader {
     private final KVCacheLayout layout;
     private float[][] keys;
     private float[][] values;
@@ -109,6 +109,20 @@ public final class HeapKVCacheStorage
         checkArrayRange(destination, destinationOffset, elements, "destination");
         int sourceOffset = Math.multiplyExact(firstPosition, stride);
         System.arraycopy(values[layer], sourceOffset, destination, destinationOffset, elements);
+    }
+
+    @Override
+    public void readAttentionBlocks(
+            int layer, int firstPosition, int tokenCount,
+            KVCacheAttentionBlockConsumer consumer) {
+        ensureOpen();
+        Objects.requireNonNull(consumer, "consumer");
+        int stride = checkedRange(layer, firstPosition, tokenCount);
+        if (tokenCount == 0) {
+            return;
+        }
+        int sourceOffset = Math.multiplyExact(firstPosition, stride);
+        consumer.accept(firstPosition, tokenCount, keys[layer], values[layer], sourceOffset);
     }
 
     private int checkedRange(int layer, int firstPosition, int tokenCount) {
