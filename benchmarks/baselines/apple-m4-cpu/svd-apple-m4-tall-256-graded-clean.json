@@ -1,0 +1,187 @@
+[
+    {
+        "jmhVersion" : "1.37",
+        "benchmark" : "tech.kayys.aljabr.linalg.SingularValueDecompositionBenchmark.factorWithDiagnostics",
+        "mode" : "avgt",
+        "threads" : 1,
+        "forks" : 2,
+        "jvm" : "/Library/Java/JavaVirtualMachines/graalvm-25.jdk/Contents/Home/bin/java",
+        "jvmArgs" : [
+            "-XX:ThreadPriorityPolicy=1",
+            "-XX:+UnlockExperimentalVMOptions",
+            "-XX:+EnableJVMCIProduct",
+            "-XX:+EnableJVMCI",
+            "-XX:-UnlockExperimentalVMOptions",
+            "-Dfile.encoding=UTF-8",
+            "-Duser.country=ID",
+            "-Duser.language=en",
+            "-Duser.variant"
+        ],
+        "jdkVersion" : "25.0.2",
+        "vmName" : "Java HotSpot(TM) 64-Bit Server VM",
+        "vmVersion" : "25.0.2+10-LTS-jvmci-b01",
+        "warmupIterations" : 3,
+        "warmupTime" : "2 s",
+        "warmupBatchSize" : 1,
+        "measurementIterations" : 5,
+        "measurementTime" : "2 s",
+        "measurementBatchSize" : 1,
+        "params" : {
+            "dimension" : "256",
+            "shape" : "tall",
+            "spectrum" : "graded"
+        },
+        "primaryMetric" : {
+            "score" : 1007.3814333500001,
+            "scoreError" : 32.17032816594295,
+            "scoreConfidence" : [
+                975.2111051840571,
+                1039.551761515943
+            ],
+            "scorePercentiles" : {
+                "0.0" : 988.734611,
+                "50.0" : 1000.6741666666667,
+                "90.0" : 1055.9893207,
+                "95.0" : 1058.971729,
+                "99.0" : 1058.971729,
+                "99.9" : 1058.971729,
+                "99.99" : 1058.971729,
+                "99.999" : 1058.971729,
+                "99.9999" : 1058.971729,
+                "100.0" : 1058.971729
+            },
+            "scoreUnit" : "ms/op",
+            "rawData" : [
+                [
+                    991.953639,
+                    1058.971729,
+                    1029.147646,
+                    995.4729166666667,
+                    997.13725
+                ],
+                [
+                    988.734611,
+                    998.5688333333334,
+                    1006.389417,
+                    1002.7795,
+                    1004.6587915
+                ]
+            ]
+        },
+        "secondaryMetrics" : {
+            "factorizations" : {
+                "score" : 25.0,
+                "scoreError" : "NaN",
+                "scoreConfidence" : [
+                    25.0,
+                    25.0
+                ],
+                "scorePercentiles" : {
+                    "0.0" : 2.0,
+                    "50.0" : 2.5,
+                    "90.0" : 3.0,
+                    "95.0" : 3.0,
+                    "99.0" : 3.0,
+                    "99.9" : 3.0,
+                    "99.99" : 3.0,
+                    "99.999" : 3.0,
+                    "99.9999" : 3.0,
+                    "100.0" : 3.0
+                },
+                "scoreUnit" : "#",
+                "rawData" : [
+                    [
+                        3.0,
+                        2.0,
+                        2.0,
+                        3.0,
+                        3.0
+                    ],
+                    [
+                        3.0,
+                        3.0,
+                        2.0,
+                        2.0,
+                        2.0
+                    ]
+                ]
+            },
+            "finalMaxCorrelation" : {
+                "score" : 2.495087775867062E-9,
+                "scoreError" : "NaN",
+                "scoreConfidence" : [
+                    2.495087775867062E-9,
+                    2.495087775867062E-9
+                ],
+                "scorePercentiles" : {
+                    "0.0" : 1.9960702206936493E-10,
+                    "50.0" : 2.495087775867062E-10,
+                    "90.0" : 2.994105331040474E-10,
+                    "95.0" : 2.994105331040474E-10,
+                    "99.0" : 2.994105331040474E-10,
+                    "99.9" : 2.994105331040474E-10,
+                    "99.99" : 2.994105331040474E-10,
+                    "99.999" : 2.994105331040474E-10,
+                    "99.9999" : 2.994105331040474E-10,
+                    "100.0" : 2.994105331040474E-10
+                },
+                "scoreUnit" : "#",
+                "rawData" : [
+                    [
+                        2.994105331040474E-10,
+                        1.9960702206936493E-10,
+                        1.9960702206936493E-10,
+                        2.994105331040474E-10,
+                        2.994105331040474E-10
+                    ],
+                    [
+                        2.994105331040474E-10,
+                        2.994105331040474E-10,
+                        1.9960702206936493E-10,
+                        1.9960702206936493E-10,
+                        1.9960702206936493E-10
+                    ]
+                ]
+            },
+            "sweeps" : {
+                "score" : 700.0,
+                "scoreError" : "NaN",
+                "scoreConfidence" : [
+                    700.0,
+                    700.0
+                ],
+                "scorePercentiles" : {
+                    "0.0" : 56.0,
+                    "50.0" : 70.0,
+                    "90.0" : 84.0,
+                    "95.0" : 84.0,
+                    "99.0" : 84.0,
+                    "99.9" : 84.0,
+                    "99.99" : 84.0,
+                    "99.999" : 84.0,
+                    "99.9999" : 84.0,
+                    "100.0" : 84.0
+                },
+                "scoreUnit" : "#",
+                "rawData" : [
+                    [
+                        84.0,
+                        56.0,
+                        56.0,
+                        84.0,
+                        84.0
+                    ],
+                    [
+                        84.0,
+                        84.0,
+                        56.0,
+                        56.0,
+                        56.0
+                    ]
+                ]
+            }
+        }
+    }
+]
+
+
