@@ -55,4 +55,25 @@ class StableNormTest {
 
         assertEquals(Double.POSITIVE_INFINITY, norm.value());
     }
+
+    @Test
+    void mergeCombinesExtremeScalesAndEmptyAccumulators() {
+        StableNorm left = new StableNorm();
+        left.addAll(new double[]{3.0e200, 4.0e200});
+
+        StableNorm right = new StableNorm();
+        right.add(12.0e200);
+
+        StableNorm empty = new StableNorm();
+        left.merge(empty);
+        empty.merge(left);
+        assertEquals(5.0e200, empty.value(), 1.0e186);
+
+        left.merge(right);
+        assertEquals(13.0e200, left.value(), 1.0e186);
+
+        StableNorm copy = new StableNorm();
+        copy.copyFrom(left);
+        assertEquals(left.value(), copy.value());
+    }
 }

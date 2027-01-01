@@ -6,6 +6,7 @@ import tech.kayys.aljabr.linalg.Matrix;
 import tech.kayys.aljabr.linalg.SingularValueDecomposition;
 import tech.kayys.aljabr.linalg.Vector;
 import tech.kayys.aljabr.numerics.NumericalPrecision;
+import tech.kayys.aljabr.numerics.StableNorm;
 import tech.kayys.aljabr.numerics.Tolerance;
 
 /**
@@ -21,7 +22,7 @@ public final class FrequentDirectionsPCA {
     private final int componentCount;
     private final Sketch sketch;
     private final double[] mean;
-    private final ScaledSquares totalScatter = new ScaledSquares();
+    private final StableNorm totalScatter = new StableNorm();
     private long count;
 
     /**
@@ -78,7 +79,7 @@ public final class FrequentDirectionsPCA {
         }
         // Validate all derived state before mutating the sketch or mean.
         sketch.append(residualRow);
-        totalScatter.addNorm(residualRow);
+        totalScatter.addAll(residualRow);
         System.arraycopy(nextMean, 0, mean, 0, featureCount);
         count = nextCount;
         return this;
@@ -135,10 +136,10 @@ public final class FrequentDirectionsPCA {
         for (double[] row : rightRows) mergedSketch.append(row);
         mergedSketch.append(correction);
 
-        ScaledSquares mergedScatter = new ScaledSquares();
+        StableNorm mergedScatter = new StableNorm();
         mergedScatter.merge(totalScatter);
         mergedScatter.merge(other.totalScatter);
-        mergedScatter.addNorm(correction);
+        mergedScatter.addAll(correction);
 
         sketch.replace(mergedSketch.snapshot());
         System.arraycopy(combinedMean, 0, mean, 0, featureCount);
@@ -150,7 +151,7 @@ public final class FrequentDirectionsPCA {
     /** Fits an immutable PCA model using the configured retained component count. */
     public PrincipalComponentAnalysis fit() {
         if (count < 2) throw new IllegalStateException("PCA requires at least two observations");
-        double totalNorm = totalScatter.norm();
+        double totalNorm = totalScatter.value();
         if (!Double.isFinite(totalNorm)) {
             throw new ArithmeticException("total centered scatter norm exceeds the finite double range");
         }
@@ -163,7 +164,7 @@ public final class FrequentDirectionsPCA {
     public PrincipalComponentAnalysis fit(Tolerance tolerance) {
         Objects.requireNonNull(tolerance, "tolerance");
         if (count < 2) throw new IllegalStateException("PCA requires at least two observations");
-        double totalNorm = totalScatter.norm();
+        double totalNorm = totalScatter.value();
         if (!Double.isFinite(totalNorm)) {
             throw new ArithmeticException("total centered scatter norm exceeds the finite double range");
         }
@@ -243,50 +244,6 @@ public final class FrequentDirectionsPCA {
             double result = value * value;
             if (!Double.isFinite(result)) throw new ArithmeticException("singular value square overflow");
             return result;
-        }
-    }
-
-    /** LAPACK-style scaled sum of squares; mergeable without forming squares eagerly. */
-    private static final class ScaledSquares {
-        private double scale;
-        private double sumSquares = 1.0;
-
-        private void addNorm(double[] values) {
-            for (double value : values) add(value);
-        }
-
-        private void add(double value) {
-            double magnitude = Math.abs(value);
-            if (magnitude == 0.0) return;
-            if (scale < magnitude) {
-                double ratio = scale / magnitude;
-                sumSquares = 1.0 + sumSquares * ratio * ratio;
-                scale = magnitude;
-            } else {
-                double ratio = magnitude / scale;
-                sumSquares += ratio * ratio;
-            }
-        }
-
-        private void merge(ScaledSquares other) {
-            if (other.scale == 0.0) return;
-            if (scale == 0.0) {
-                copyFrom(other);
-            } else if (scale < other.scale) {
-                double ratio = scale / other.scale;
-                sumSquares = other.sumSquares + sumSquares * ratio * ratio;
-                scale = other.scale;
-            } else {
-                double ratio = other.scale / scale;
-                sumSquares += other.sumSquares * ratio * ratio;
-            }
-        }
-
-        private double norm() { return scale == 0.0 ? 0.0 : scale * Math.sqrt(sumSquares); }
-
-        private void copyFrom(ScaledSquares other) {
-            scale = other.scale;
-            sumSquares = other.sumSquares;
         }
     }
 }

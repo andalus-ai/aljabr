@@ -1,5 +1,7 @@
 package tech.kayys.aljabr.numerics;
 
+import java.util.Objects;
+
 /**
  * Incremental, overflow- and underflow-resistant Euclidean norm accumulator.
  *
@@ -31,6 +33,42 @@ public final class StableNorm {
             double ratio = magnitude / scale;
             scaledSumSquares += ratio * ratio;
         }
+    }
+
+    /** Adds every finite element of {@code values} to this norm calculation. */
+    public void addAll(double[] values) {
+        Objects.requireNonNull(values, "values");
+        for (double value : values) {
+            add(value);
+        }
+    }
+
+    /**
+     * Combines another norm accumulator into this one without materializing an
+     * intermediate norm, preserving overflow/underflow safety across partitions.
+     */
+    public void merge(StableNorm other) {
+        Objects.requireNonNull(other, "other");
+        if (other.scale == 0.0) {
+            return;
+        }
+        if (scale == 0.0) {
+            copyFrom(other);
+        } else if (scale < other.scale) {
+            double ratio = scale / other.scale;
+            scaledSumSquares = other.scaledSumSquares + scaledSumSquares * ratio * ratio;
+            scale = other.scale;
+        } else {
+            double ratio = other.scale / scale;
+            scaledSumSquares += other.scaledSumSquares * ratio * ratio;
+        }
+    }
+
+    /** Replaces this accumulator's state with a snapshot of {@code other}. */
+    public void copyFrom(StableNorm other) {
+        Objects.requireNonNull(other, "other");
+        this.scale = other.scale;
+        this.scaledSumSquares = other.scaledSumSquares;
     }
 
     /** Returns the Euclidean norm of all values added so far. */

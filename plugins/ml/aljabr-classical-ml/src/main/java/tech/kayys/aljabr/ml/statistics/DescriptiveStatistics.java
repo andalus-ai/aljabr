@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.ml.statistics;
 
 import java.util.Objects;
+import tech.kayys.aljabr.numerics.CompensatedSum;
 
 /**
  * Stable descriptive statistics for finite double-precision observations.
@@ -62,35 +63,27 @@ public final class DescriptiveStatistics {
 
         // Compensated sum of normalized values; the normalized mean remains
         // bounded by one even when the original values approach MAX_VALUE.
-        double normalizedSum = 0.0;
-        double sumCompensation = 0.0;
+        CompensatedSum normalizedSum = new CompensatedSum();
         for (double value : observations) {
-            double adjusted = value / scale - sumCompensation;
-            double next = normalizedSum + adjusted;
-            sumCompensation = (next - normalizedSum) - adjusted;
-            normalizedSum = next;
+            normalizedSum.add(value / scale);
         }
-        double normalizedMean = normalizedSum / observations.length;
+        double normalizedMean = normalizedSum.value() / observations.length;
         double mean = normalizedMean * scale;
 
         // A second compensated pass avoids the cancellation inherent in
         // E[x^2] - E[x]^2 and keeps every squared deviation bounded.
-        double sumSquares = 0.0;
-        double squareCompensation = 0.0;
+        CompensatedSum sumSquares = new CompensatedSum();
         for (double value : observations) {
             double deviation = value / scale - normalizedMean;
-            double term = deviation * deviation;
-            double adjusted = term - squareCompensation;
-            double next = sumSquares + adjusted;
-            squareCompensation = (next - sumSquares) - adjusted;
-            sumSquares = next;
+            sumSquares.add(deviation * deviation);
         }
+        double totalSquaredDeviation = sumSquares.value();
 
-        double populationNormalized = sumSquares / observations.length;
+        double populationNormalized = totalSquaredDeviation / observations.length;
         double populationVariance = StatisticsScaling.product(
                 populationNormalized, scale, scale, "variance");
         double sampleVariance = observations.length > 1
-                ? StatisticsScaling.product(sumSquares / (observations.length - 1.0),
+                ? StatisticsScaling.product(totalSquaredDeviation / (observations.length - 1.0),
                         scale, scale, "variance")
                 : Double.NaN;
         return new Summary(observations.length, mean, populationVariance,
