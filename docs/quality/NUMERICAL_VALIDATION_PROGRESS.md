@@ -66,6 +66,14 @@
   - `e0318c56b`: Added `SplitMix64.mix64(long)` and updated `TurboQuantHadamardTransform`, `TurboQuantProdCodec`, and `TurboQuantQjlResidual` to reuse `SplitMix64`.
   - `StableNorm.addAll` / `merge` / `copyFrom` added; deleted duplicate `FrequentDirectionsPCA.ScaledSquares` and replaced manual Kahan loops in `DescriptiveStatistics` with `CompensatedSum`.
 - [x] Documented `aljabr-numerics` reuse rule in `AGENTS.md` (no private copies of `CompensatedSum`, `erf`/`logGamma`, `SplitMix64`, `StableNorm`, `Tolerance`, etc.).
+- [x] Expanded Python-ecosystem foundations (classical ML, SciPy-style stats, autograd-nn, DataFrame bridge):
+  - `030e3658e`: Added `StandardScaler`, `TrainTestSplit`, `RidgeRegression`, `RegressionMetrics`, and `ClassificationMetrics` (tie-aware binary `rocAuc`).
+  - `7cfa3aa74`: Added `LogisticRegression` (L2 IRLS via SVD), `MinMaxScaler`, and `OneHotEncoder`.
+  - `dfb7bb6fb`: Added `NormalDistribution` (`ppf` via Acklam + Halley), `GammaDistribution`, `ChiSquaredDistribution`, `BetaDistribution`, and `StudentTDistribution`.
+  - `9a6d4f83f`: Added `HypothesisTests` (`oneSampleTTest`, `twoSampleWelchTTest`).
+  - `7e4e7a6d0`: Exposed `relu`, `silu`, `gelu`, `sigmoid`, `tanh`, `exp`, `log`, `sqrt`, `abs`, `pow`, `sum(dim, keepDim)`, `mean(dim, keepDim)`, and `max()` on `Variable` with central finite-difference verification.
+  - `3d3ad2b0e`: Added `AutogradLosses` (`mseLoss`, `maeLoss`, `binaryCrossEntropyWithLogits`), `DifferentiableRMSNorm`, and `DifferentiableLayerNorm` with central finite-difference verification.
+  - Added `DataFrameAdapter` (`toMatrix`, `toVector`, `toBinaryLabels`, `toDataFrame`) connecting `aljabr-dataframe` directly to `aljabr-classical-ml`.
 - [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights (synthetic suites `MetalQ4KProductionDispatchCorrectnessTest`, `MetalQ4KDispatchIsolationTest`, and `MetalQ4KTripleWrapperIsolationTest` all passed on Apple M4; no local `Q4_K`/`Q6_K` GGUF model on this host yet).
 - [ ] Publish `0.2.0-alpha.2` (or `v*` release tag) to `andalus-ai` GitHub Packages to unblock `Audit published public API compatibility` in `Aljabr CI` (`Numerical Validation` and `Aljabr Core CI` are green).
 - [ ] Run the full 3x `--rerun-tasks` numerical soak and Metal CI on release candidate tags.
