@@ -13,6 +13,7 @@ dependencies {
     api(project(":models:aljabr-model-qwen"))
     implementation(project(":spi:aljabr-spi-tokenizer"))
     implementation(project(":plugins:ml:aljabr-nn"))
+    implementation(project(":plugins:ml:aljabr-numerics"))
     implementation(project(":engine:audio:aljabr-audio-encoder"))
     // Reuse Whisper-compatible PCM and log-Mel DSP; no Qwen-specific DSP fork.
     implementation(project(":models:aljabr-model-whisper"))

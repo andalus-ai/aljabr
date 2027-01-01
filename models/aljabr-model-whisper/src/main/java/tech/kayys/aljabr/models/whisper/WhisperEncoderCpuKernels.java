@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.models.whisper;
 
 import java.util.Objects;
+import tech.kayys.aljabr.numerics.SpecialFunctions;
 
 /**
  * Small, deterministic Java CPU reference kernels used to validate Whisper
@@ -200,13 +201,7 @@ public final class WhisperEncoderCpuKernels {
         return channels;
     }
 
-    // Abramowitz-Stegun 7.1.26; max absolute error is below 1.5e-7.
     private static double erf(double value) {
-        double sign = Math.copySign(1.0, value);
-        double x = Math.abs(value);
-        double t = 1.0 / (1.0 + 0.3275911 * x);
-        double polynomial = (((((1.061405429 * t - 1.453152027) * t)
-                + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
-        return sign * (1.0 - polynomial * Math.exp(-x * x));
+        return SpecialFunctions.erf(value);
     }
 }

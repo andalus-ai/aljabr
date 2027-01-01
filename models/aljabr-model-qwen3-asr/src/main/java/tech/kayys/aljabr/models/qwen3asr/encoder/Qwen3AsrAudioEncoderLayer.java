@@ -1,6 +1,7 @@
 package tech.kayys.aljabr.models.qwen3asr.encoder;
 
 import java.util.Objects;
+import tech.kayys.aljabr.numerics.SpecialFunctions;
 
 /**
  * CPU reference implementation of one Qwen3-ASR acoustic transformer layer.
@@ -170,18 +171,9 @@ public final class Qwen3AsrAudioEncoderLayer {
         for (float[] row : values) {
             for (int i = 0; i < row.length; i++) {
                 double x = row[i] / Math.sqrt(2.0);
-                row[i] = (float) (row[i] * 0.5 * (1.0 + erf(x)));
+                row[i] = (float) (row[i] * 0.5 * (1.0 + SpecialFunctions.erf(x)));
             }
         }
-    }
-
-    private static double erf(double x) {
-        double sign = Math.copySign(1.0, x);
-        double z = Math.abs(x);
-        double t = 1.0 / (1.0 + 0.3275911 * z);
-        double polynomial = (((((1.061405429 * t - 1.453152027) * t)
-                + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
-        return sign * (1.0 - polynomial * Math.exp(-z * z));
     }
 
     private static float[][] add(float[][] left, float[][] right) {

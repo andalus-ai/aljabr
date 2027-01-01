@@ -2,6 +2,7 @@ package tech.kayys.aljabr.models.qwen3asr.encoder;
 
 import java.util.Objects;
 import tech.kayys.aljabr.models.qwen3asr.Qwen3AsrConfig;
+import tech.kayys.aljabr.numerics.SpecialFunctions;
 
 /**
  * Scalar reference for the Qwen3-ASR audio encoder's post-normalization and
@@ -107,12 +108,7 @@ public final class Qwen3AsrAudioEncoderOutputHead
     }
 
     private static double erf(double x) {
-        double sign = Math.copySign(1.0, x);
-        double z = Math.abs(x);
-        double t = 1.0 / (1.0 + 0.3275911 * z);
-        double polynomial = (((((1.061405429 * t - 1.453152027) * t)
-                + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t;
-        return sign * (1.0 - polynomial * Math.exp(-z * z));
+        return SpecialFunctions.erf(x);
     }
 
     private void validateInput(float[][] input) {
