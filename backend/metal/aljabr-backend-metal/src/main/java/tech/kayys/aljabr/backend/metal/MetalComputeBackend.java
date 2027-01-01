@@ -674,11 +674,14 @@ public class MetalComputeBackend implements ComputeBackend {
             return matmulQuantized(a, b);
         }
 
-        // The current Metal entry point is a two-dimensional F32 kernel.
-        // Batched tensors and unsupported dtypes must use the validated CPU
-        // implementation rather than being interpreted as a single matrix.
+        // The current Metal entry point is a two-dimensional contiguous zero-offset F32 kernel.
+        // Batched tensors, non-contiguous views (e.g. transpose), non-zero offsets, and
+        // unsupported dtypes must use the validated CPU implementation rather than being
+        // interpreted as dense row-major storage.
         if (a.dtype() != DType.F32 || b.dtype() != DType.F32
-                || a.shape().rank() != 2 || b.shape().rank() != 2) {
+                || a.shape().rank() != 2 || b.shape().rank() != 2
+                || !a.layout().isContiguous() || a.layout().storageOffset() != 0
+                || !b.layout().isContiguous() || b.layout().storageOffset() != 0) {
             return fallback("matmul", () -> wrap(cpuFallback.matmul(a, b)));
         }
 
@@ -875,6 +878,11 @@ public class MetalComputeBackend implements ComputeBackend {
     @Override
     public Tensor abs(Tensor a) {
         return fallback("abs", () -> wrap(cpuFallback.abs(a)));
+    }
+
+    @Override
+    public Tensor sign(Tensor a) {
+        return fallback("sign", () -> wrap(cpuFallback.sign(a)));
     }
 
     @Override
