@@ -23,6 +23,7 @@ import tech.kayys.aljabr.core.tensor.Tensor;
  * {@link Variable#grad()}.</p>
  */
 public final class AutogradContext implements AutoCloseable {
+    private final Thread ownerThread = Thread.currentThread();
     private final List<Tensor> ownedTensors = new ArrayList<>();
     private final Map<Tensor, Boolean> originalRequiresGrad = new IdentityHashMap<>();
     private final Map<Tensor, Boolean> ownedTensorIdentities = new IdentityHashMap<>();
@@ -69,9 +70,10 @@ public final class AutogradContext implements AutoCloseable {
         ensureOpen();
         Objects.requireNonNull(tensor, "owned tensor must not be null");
         if (originalRequiresGrad.containsKey(tensor)) throw new IllegalArgumentException("A borrowed leaf tensor cannot be adopted as an intermediate");
-        if (ownedTensorIdentities.put(tensor, Boolean.TRUE) != null) {
+        if (ownedTensorIdentities.containsKey(tensor)) {
             throw new IllegalArgumentException("Tensor is already owned by this autograd context");
         }
+        ownedTensorIdentities.put(tensor, Boolean.TRUE);
         ownedTensors.add(tensor);
         return tensor;
     }
@@ -109,12 +111,20 @@ public final class AutogradContext implements AutoCloseable {
         if (backwardCompleted) throw new IllegalStateException("This autograd context has already run backward");
     }
 
+    private void ensureOwnerThread() {
+        if (Thread.currentThread() != ownerThread) {
+            throw new IllegalStateException("Autograd context is confined to its creating thread");
+        }
+    }
+
     void ensureOpen() {
+        ensureOwnerThread();
         if (closed) throw new IllegalStateException("Autograd context has been closed");
     }
 
     @Override
     public void close() {
+        ensureOwnerThread();
         if (closed) return;
         closed = true;
         Throwable failure = null;
