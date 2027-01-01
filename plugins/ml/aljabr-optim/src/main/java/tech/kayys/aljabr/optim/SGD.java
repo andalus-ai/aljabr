@@ -1,7 +1,10 @@
 package tech.kayys.aljabr.optim;
 
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.Objects;
 import tech.kayys.aljabr.core.nn.Parameter;
 import tech.kayys.aljabr.core.tensor.Tensor;
@@ -27,17 +30,30 @@ public final class SGD implements Optimizer {
         Objects.requireNonNull(parameters, "parameters must not be null");
         Objects.requireNonNull(gradients, "gradients must not be null");
 
+        Set<Parameter> seenParameters = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Map.Entry<String, Parameter> entry : parameters.entrySet()) {
+            String name = Objects.requireNonNull(entry.getKey(), "parameter name must not be null");
+            Parameter parameter = Objects.requireNonNull(entry.getValue(), "parameter " + name);
+            if (!seenParameters.add(parameter)) {
+                throw new IllegalArgumentException(
+                        "The same parameter handle is registered under multiple names: " + name);
+            }
+            Tensor gradient = gradients.get(name);
+            if (gradient != null && parameter.isTrainable()) {
+                parameter.validateGradient(gradient);
+            }
+        }
+
         Map<String, Tensor> updates = new LinkedHashMap<>();
         try (AutogradContext.Scope ignored = AutogradContext.pauseRecording()) {
             try {
                 for (Map.Entry<String, Parameter> entry : parameters.entrySet()) {
-                    String name = Objects.requireNonNull(entry.getKey(), "parameter name must not be null");
-                    Parameter parameter = Objects.requireNonNull(entry.getValue(), "parameter " + name);
+                    String name = entry.getKey();
+                    Parameter parameter = entry.getValue();
                     Tensor gradient = gradients.get(name);
                     if (gradient == null || !parameter.isTrainable()) {
                         continue;
                     }
-                    parameter.validateGradient(gradient);
                     Tensor scaledGradient = gradient.mul(learningRate);
                     try {
                         updates.put(name, parameter.tensor().sub(scaledGradient));
