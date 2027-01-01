@@ -20,6 +20,10 @@ is the index; it does not replace the full JMH result or metadata.
 | `svd-apple-m4-cpu-tall-256-ill-conditioned-v2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / tall / 256 / ill-conditioned (`-f 2 -w 1s -r 1s`, clean `c0795e0b6`) | 382.379 ± 4.785 ms/op |
 | `svd-apple-m4-cpu-wide-256-random-v2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / wide / 256 / random (`-f 2 -w 1s -r 1s`, clean `c0795e0b6`) | 181.987 ± 4.239 ms/op |
 | `svd-apple-m4-cpu-square-256-random-v2` | Accepted | SVD `factorWithDiagnostics` | Apple M4 / CPU / square / 256 / random (`-f 2 -w 1s -r 1s`, clean `c0795e0b6`) | 98.437 ± 1.716 ms/op |
+| `cpu-attention-r4-sdpa-apple-m4-h8-s256-d64` | Accepted | `CpuAttentionBenchmark.scaledDotProductAttention` | Apple M4 / CPU / H=8 / S=256 / D=64 (`-f 2 -w 1s -r 1s -prof gc`, clean `b5c6b1bf6`) | 76.225 ± 12.205 ops/s (5661 B/op) |
+| `cpu-attention-r4-causal-apple-m4-h8-s256-d64` | Accepted | `CpuAttentionBenchmark.causalAttention` | Apple M4 / CPU / H=8 / S=256 / D=64 (`-f 2 -w 1s -r 1s -prof gc`, clean `b5c6b1bf6`) | 162.481 ± 8.052 ops/s (5610 B/op) |
+| `cpu-kvcache-attn-apple-m4-s512-d64-heap` | Accepted | `CpuKVCacheStreamingAttentionBenchmark.streamingAttention` | Apple M4 / CPU / S=512 / D=64 / heap (`-f 2 -w 1s -r 1s -prof gc`, clean `b5c6b1bf6`) | 7558.014 ± 401.708 ops/s (2.10 MB/op) |
+| `cpu-kvcache-attn-apple-m4-s512-d64-block-compressed` | Accepted | `CpuKVCacheStreamingAttentionBenchmark.streamingAttention` | Apple M4 / CPU / S=512 / D=64 / block-compressed (`-f 2 -w 1s -r 1s -prof gc`, clean `b5c6b1bf6`) | 41.113 ± 0.590 ops/s (16.62 MB/op) |
 
 The full measurement reports a score error of 26.175 ms/op and a confidence
 interval of 438.225–490.576 ms/op. See the JSON for raw measurement iterations

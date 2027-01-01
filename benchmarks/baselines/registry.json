@@ -540,6 +540,186 @@
       "sourceCommit": "c0795e0b6a9ded7f56fa0bd5f7b5b23a5bc3e734",
       "sourceWorkingTreeClean": true,
       "resultSha256": "8dfb3466567ad34ab9418b84ad6d486ffa122d459672d9ea0fde5e87e1134bc9"
+    },
+    {
+      "id": "cpu-attention-r4-sdpa-apple-m4-h8-s256-d64",
+      "status": "accepted",
+      "statusReason": "2-fork Apple M4 CPU baseline (3x1s warmup, 5x1s measurement, -prof gc) for rank-4 SDPA attention (B=1, H=8, S=256, D=64).",
+      "result": "apple-m4-cpu/cpu-attention-r4-sdpa-apple-m4-h8-s256-d64.json",
+      "metadata": "apple-m4-cpu/cpu-attention-r4-sdpa-apple-m4-h8-s256-d64.metadata.json",
+      "benchmark": "tech.kayys.aljabr.backend.cpu.CpuAttentionBenchmark.scaledDotProductAttention",
+      "mode": "thrpt",
+      "parameters": {
+        "batchHeads": "8",
+        "headDimension": "64",
+        "sequenceLength": "256"
+      },
+      "measurement": {
+        "score": 76.22522236734311,
+        "scoreError": 12.205101056662608,
+        "confidenceInterval": [
+          64.0201213106805,
+          88.43032342400572
+        ],
+        "unit": "ops/s",
+        "threads": 1,
+        "forks": 2,
+        "warmupIterations": 3,
+        "measurementIterations": 5,
+        "warmupTime": "1 s",
+        "measurementTime": "1 s"
+      },
+      "environment": {
+        "backend": "cpu",
+        "device": "Apple M4",
+        "hostSystem": "Darwin",
+        "hostArchitecture": "arm64",
+        "hostRelease": "27.3.0",
+        "logicalCpuCount": 10,
+        "javaVendor": "Oracle Corporation",
+        "javaVersion": "25.0.2",
+        "javaVmVersion": "25.0.2+10-LTS-jvmci-b01",
+        "gradleVersion": "9.4.0"
+      },
+      "capturedAt": "2027-01-01T10:21:58.000660+00:00",
+      "sourceCommit": "b5c6b1bf69e245a7fa77d07953988dcd2e2049bf",
+      "sourceWorkingTreeClean": true,
+      "resultSha256": "7829c1d3522dca86657f561887c319441f03fd6d52e15f5bef2393e0a8c9f61d"
+    },
+    {
+      "id": "cpu-attention-r4-causal-apple-m4-h8-s256-d64",
+      "status": "accepted",
+      "statusReason": "2-fork Apple M4 CPU baseline (3x1s warmup, 5x1s measurement, -prof gc) for rank-4 causal attention (B=1, H=8, S=256, D=64).",
+      "result": "apple-m4-cpu/cpu-attention-r4-causal-apple-m4-h8-s256-d64.json",
+      "metadata": "apple-m4-cpu/cpu-attention-r4-causal-apple-m4-h8-s256-d64.metadata.json",
+      "benchmark": "tech.kayys.aljabr.backend.cpu.CpuAttentionBenchmark.causalAttention",
+      "mode": "thrpt",
+      "parameters": {
+        "batchHeads": "8",
+        "headDimension": "64",
+        "sequenceLength": "256"
+      },
+      "measurement": {
+        "score": 162.4806163004473,
+        "scoreError": 8.052239346361503,
+        "confidenceInterval": [
+          154.42837695408582,
+          170.5328556468088
+        ],
+        "unit": "ops/s",
+        "threads": 1,
+        "forks": 2,
+        "warmupIterations": 3,
+        "measurementIterations": 5,
+        "warmupTime": "1 s",
+        "measurementTime": "1 s"
+      },
+      "environment": {
+        "backend": "cpu",
+        "device": "Apple M4",
+        "hostSystem": "Darwin",
+        "hostArchitecture": "arm64",
+        "hostRelease": "27.3.0",
+        "logicalCpuCount": 10,
+        "javaVendor": "Oracle Corporation",
+        "javaVersion": "25.0.2",
+        "javaVmVersion": "25.0.2+10-LTS-jvmci-b01",
+        "gradleVersion": "9.4.0"
+      },
+      "capturedAt": "2027-01-01T10:22:26.194953+00:00",
+      "sourceCommit": "b5c6b1bf69e245a7fa77d07953988dcd2e2049bf",
+      "sourceWorkingTreeClean": true,
+      "resultSha256": "8f3ed92864e058b2a323e1418af800395aa4757be00f677f5ae1c356c0aedc87"
+    },
+    {
+      "id": "cpu-kvcache-attn-apple-m4-s512-d64-heap",
+      "status": "accepted",
+      "statusReason": "2-fork Apple M4 CPU baseline (3x1s warmup, 5x1s measurement, -prof gc) for KV-cache streaming attention (S=512, D=64, heap).",
+      "result": "apple-m4-cpu/cpu-kvcache-attn-apple-m4-s512-d64-heap.json",
+      "metadata": "apple-m4-cpu/cpu-kvcache-attn-apple-m4-s512-d64-heap.metadata.json",
+      "benchmark": "tech.kayys.aljabr.backend.cpu.CpuKVCacheStreamingAttentionBenchmark.streamingAttention",
+      "mode": "thrpt",
+      "parameters": {
+        "headDimension": "64",
+        "sequenceLength": "512",
+        "storageFormat": "heap"
+      },
+      "measurement": {
+        "score": 7558.014356294149,
+        "scoreError": 401.7079817695027,
+        "confidenceInterval": [
+          7156.306374524646,
+          7959.722338063652
+        ],
+        "unit": "ops/s",
+        "threads": 1,
+        "forks": 2,
+        "warmupIterations": 3,
+        "measurementIterations": 5,
+        "warmupTime": "1 s",
+        "measurementTime": "1 s"
+      },
+      "environment": {
+        "backend": "cpu",
+        "device": "Apple M4",
+        "hostSystem": "Darwin",
+        "hostArchitecture": "arm64",
+        "hostRelease": "27.3.0",
+        "logicalCpuCount": 10,
+        "javaVendor": "Oracle Corporation",
+        "javaVersion": "25.0.2",
+        "javaVmVersion": "25.0.2+10-LTS-jvmci-b01",
+        "gradleVersion": "9.4.0"
+      },
+      "capturedAt": "2027-01-01T10:22:53.406847+00:00",
+      "sourceCommit": "b5c6b1bf69e245a7fa77d07953988dcd2e2049bf",
+      "sourceWorkingTreeClean": true,
+      "resultSha256": "33187d5d9d5bc39fe1e7cb5729c1f24521800c14a2eea72fffa0b0c530fc67a5"
+    },
+    {
+      "id": "cpu-kvcache-attn-apple-m4-s512-d64-block-compressed",
+      "status": "accepted",
+      "statusReason": "2-fork Apple M4 CPU baseline (3x1s warmup, 5x1s measurement, -prof gc) for KV-cache streaming attention (S=512, D=64, block-compressed).",
+      "result": "apple-m4-cpu/cpu-kvcache-attn-apple-m4-s512-d64-block-compressed.json",
+      "metadata": "apple-m4-cpu/cpu-kvcache-attn-apple-m4-s512-d64-block-compressed.metadata.json",
+      "benchmark": "tech.kayys.aljabr.backend.cpu.CpuKVCacheStreamingAttentionBenchmark.streamingAttention",
+      "mode": "thrpt",
+      "parameters": {
+        "headDimension": "64",
+        "sequenceLength": "512",
+        "storageFormat": "block-compressed"
+      },
+      "measurement": {
+        "score": 41.113192504463946,
+        "scoreError": 0.5898609274359383,
+        "confidenceInterval": [
+          40.52333157702801,
+          41.70305343189988
+        ],
+        "unit": "ops/s",
+        "threads": 1,
+        "forks": 2,
+        "warmupIterations": 3,
+        "measurementIterations": 5,
+        "warmupTime": "1 s",
+        "measurementTime": "1 s"
+      },
+      "environment": {
+        "backend": "cpu",
+        "device": "Apple M4",
+        "hostSystem": "Darwin",
+        "hostArchitecture": "arm64",
+        "hostRelease": "27.3.0",
+        "logicalCpuCount": 10,
+        "javaVendor": "Oracle Corporation",
+        "javaVersion": "25.0.2",
+        "javaVmVersion": "25.0.2+10-LTS-jvmci-b01",
+        "gradleVersion": "9.4.0"
+      },
+      "capturedAt": "2027-01-01T10:23:20.753717+00:00",
+      "sourceCommit": "b5c6b1bf69e245a7fa77d07953988dcd2e2049bf",
+      "sourceWorkingTreeClean": true,
+      "resultSha256": "d4447bb445820578dde1e8a3b69019c47083912c6dd61244b54e4bb23fbfb5e5"
     }
   ]
 }

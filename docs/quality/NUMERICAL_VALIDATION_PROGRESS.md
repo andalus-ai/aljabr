@@ -52,7 +52,12 @@
   - `svd-apple-m4-cpu-tall-256-ill-conditioned-v2`: `382.379 ± 4.785 ms/op` (`20.0` sweeps, **3.70× faster**)
   - `svd-apple-m4-cpu-wide-256-random-v2`: `181.987 ± 4.239 ms/op` (`9.0` sweeps)
   - `svd-apple-m4-cpu-square-256-random-v2`: `98.437 ± 1.716 ms/op` (`9.0` sweeps)
-- [ ] Add rank-4 / KV-cache CPU attention `-prof gc` baselines.
+- [x] Add rank-4 / KV-cache CPU attention `-prof gc` baselines (clean `b5c6b1bf6`):
+  - `cpu-attention-r4-sdpa-apple-m4-h8-s256-d64`: `76.225 ± 12.205 ops/s`, `5,661 B/op` (`0.4 MB/s`, `0` GC)
+  - `cpu-attention-r4-causal-apple-m4-h8-s256-d64`: `162.481 ± 8.052 ops/s`, `5,610 B/op` (`0.9 MB/s`, `0` GC)
+  - `cpu-kvcache-attn-apple-m4-s512-d64-heap`: `7,558.014 ± 401.708 ops/s`, `2.10 MB/op` (`15.1 GB/s` alloc rate, `608` GC / `257 ms`)
+  - `cpu-kvcache-attn-apple-m4-s512-d64-block-compressed`: `41.113 ± 0.590 ops/s`, `16.62 MB/op` (`651.5 MB/s`, `44` GC / `14 ms`)
+- [ ] Reduce per-query allocation in `CpuKVCacheStreamingAttention` (`heap` `2.10 MB/op` and `block-compressed` `16.62 MB/op`).
 - [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights and document/resolve the B4 batch > 15 path (`MetalQ4KProductionDispatchCorrectnessTest` synthetic suite passed on Apple M4).
 - [ ] Publish `0.2.0-alpha.1` (or `v*` release tag) to `andalus-ai` GitHub Packages to unblock `Audit published public API compatibility` in `Aljabr CI`.
 - [ ] Run the full 3x `--rerun-tasks` numerical soak and Metal CI on release candidate tags.
