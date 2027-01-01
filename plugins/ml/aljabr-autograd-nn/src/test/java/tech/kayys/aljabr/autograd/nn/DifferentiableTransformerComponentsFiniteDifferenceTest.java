@@ -54,6 +54,32 @@ class DifferentiableTransformerComponentsFiniteDifferenceTest {
     }
 
     @Test
+    void embeddingRejectsNonRank2WeightsAndOutOfRangeIndices() {
+        try (CpuBackend backend = new CpuBackend()) {
+            Tensor badWeight = TensorFactory.of(new float[6], backend, 6);
+            Tensor goodWeight = TensorFactory.of(new float[6], backend, 2, 3);
+            Tensor negIdx = TensorFactory.of(new int[]{ -1 }, backend, 1);
+            Tensor oobIdx = TensorFactory.of(new int[]{ 2 }, backend, 1);
+            try (AutogradContext ctx = new AutogradContext()) {
+                Variable badW = ctx.variable(badWeight, false);
+                Variable goodW = ctx.variable(goodWeight, true);
+                org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                        () -> new DifferentiableEmbedding(badW));
+                DifferentiableEmbedding emb = new DifferentiableEmbedding(goodW);
+                org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
+                        () -> emb.forward(negIdx));
+                org.junit.jupiter.api.Assertions.assertThrows(RuntimeException.class,
+                        () -> emb.forward(oobIdx));
+            } finally {
+                oobIdx.release();
+                negIdx.release();
+                goodWeight.release();
+                badWeight.release();
+            }
+        }
+    }
+
+    @Test
     void scaledDotProductAttentionMatchesFiniteDifferences() {
         CpuBackend backend = new CpuBackend();
         // Q: [2, 3], K: [2, 3], V: [2, 2]

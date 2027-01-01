@@ -33,7 +33,15 @@ public final class AutogradContext implements AutoCloseable {
         Objects.requireNonNull(value, "value must not be null");
         if (value.backend() == null) throw new IllegalArgumentException("Autograd requires a tensor with an explicit backend");
         if (value.dtype() != DType.F32) throw new IllegalArgumentException("The current Tensor autograd contract supports F32 tensors only");
-        originalRequiresGrad.putIfAbsent(value, value.requiresGrad());
+        if (originalRequiresGrad.containsKey(value)) {
+            if (value.requiresGrad() != requiresGrad) {
+                throw new IllegalArgumentException(
+                        "Tensor is already registered in this autograd context with requiresGrad="
+                                + value.requiresGrad() + "; cannot re-register with requiresGrad=" + requiresGrad);
+            }
+            return new Variable(this, value);
+        }
+        originalRequiresGrad.put(value, value.requiresGrad());
         value.setRequiresGrad(requiresGrad);
         return new Variable(this, value);
     }
@@ -49,6 +57,9 @@ public final class AutogradContext implements AutoCloseable {
         Objects.requireNonNull(value, "value must not be null");
         if (value.backend() == null) throw new IllegalArgumentException("Autograd requires a tensor with an explicit backend");
         if (value.dtype() != DType.F32) throw new IllegalArgumentException("The current Tensor autograd contract supports F32 tensors only");
+        if (originalRequiresGrad.containsKey(value)) {
+            throw new IllegalArgumentException("A borrowed leaf tensor cannot be adopted as a context-owned constant");
+        }
         value.setRequiresGrad(false);
         return result(value);
     }

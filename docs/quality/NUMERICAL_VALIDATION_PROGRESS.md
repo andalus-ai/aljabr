@@ -74,6 +74,11 @@
   - `7e4e7a6d0`: Exposed `relu`, `silu`, `gelu`, `sigmoid`, `tanh`, `exp`, `log`, `sqrt`, `abs`, `pow`, `sum(dim, keepDim)`, `mean(dim, keepDim)`, and `max()` on `Variable` with central finite-difference verification.
   - `3d3ad2b0e`: Added `AutogradLosses` (`mseLoss`, `maeLoss`, `binaryCrossEntropyWithLogits`), `DifferentiableRMSNorm`, and `DifferentiableLayerNorm` with central finite-difference verification.
   - Added `DataFrameAdapter` (`toMatrix`, `toVector`, `toBinaryLabels`, `toDataFrame`) connecting `aljabr-dataframe` directly to `aljabr-classical-ml`.
+- [x] Hardened autograd contracts and cross-backend Metal parity:
+  - `AutogradContext`: Reject conflicting leaf re-registration in `variable(value, requiresGrad)` and reject adopting a registered leaf in `constant(value)`; added `AutogradContextLifecycleTest` covering conflict rejection, `close()` restoring `requiresGrad`, idempotent `close()`, post-close rejection, and double-backward rejection.
+  - `DifferentiableAttention`: Enforced strict rank, `headDim`, `seqK == seqV`, `additiveMask` rank/trailing dim, MHA batch/seq/embedDim match, and square `[embedDim, embedDim]` projections.
+  - Split causal attention finite-difference test into independent `dQ`, `dK`, and `dV` checks; added `DifferentiableEmbedding` rank-2 weight and out-of-range index validation tests.
+  - `MetalComputeBackend`: Added `indexSelect` and `indexAdd` CPU fallback overrides using `borrowForCpu(...)` in `try`-with-resources; `CrossBackendAutogradParityTest` passes on Apple M4 for RMSNorm, LayerNorm, SwiGLU, MHA, BCEWithLogits, and Embedding (`indexSelect` + `indexAdd`).
 - [ ] Run quantized Metal `Q4_K`/`Q6_K` batch parity tests (`1, 4, 8, 15, 16, 27`) on Apple Silicon with real model weights (synthetic suites `MetalQ4KProductionDispatchCorrectnessTest`, `MetalQ4KDispatchIsolationTest`, and `MetalQ4KTripleWrapperIsolationTest` all passed on Apple M4; no local `Q4_K`/`Q6_K` GGUF model on this host yet).
 - [x] Publish `0.2.0-alpha.2` to `andalus-ai` GitHub Packages (`run 53132905254`, `Publish to GitHub Packages` succeeded). Updated `ci.yml`, `check-api-compatibility.sh`, and `published-consumer-smoke-test.sh` to target `0.2.0-alpha.2` / `andalus-ai/aljabr`.
 - [ ] Run the full 3x `--rerun-tasks` numerical soak and Metal CI on release candidate tags.

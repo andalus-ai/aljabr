@@ -43,13 +43,21 @@ class DifferentiableAttentionAdvancedFiniteDifferenceTest {
             for (float val : kg) assertTrue(Float.isFinite(val));
             for (float val : vg) assertTrue(Float.isFinite(val));
 
-            float analytic = dot(qg, dq) + dot(kg, dk) + dot(vg, dv);
-            float upper = causalAttnLoss(
-                    perturb(q, dq, eps), perturb(k, dk, eps), perturb(v, dv, eps), 3, 2, null);
-            float lower = causalAttnLoss(
-                    perturb(q, dq, -eps), perturb(k, dk, -eps), perturb(v, dv, -eps), 3, 2, null);
-            assertEquals((upper - lower) / (2.0f * eps), analytic, 6.0e-3f,
-                    "causal attention directional derivative should match central differences");
+            // Check Q, K, and V independently so canceling errors cannot hide.
+            float upperQ = causalAttnLoss(perturb(q, dq, eps), k, v, 3, 2, null);
+            float lowerQ = causalAttnLoss(perturb(q, dq, -eps), k, v, 3, 2, null);
+            assertEquals((upperQ - lowerQ) / (2.0f * eps), dot(qg, dq), 4.0e-3f,
+                    "causal attention dQ directional derivative mismatch");
+
+            float upperK = causalAttnLoss(q, perturb(k, dk, eps), v, 3, 2, null);
+            float lowerK = causalAttnLoss(q, perturb(k, dk, -eps), v, 3, 2, null);
+            assertEquals((upperK - lowerK) / (2.0f * eps), dot(kg, dk), 4.0e-3f,
+                    "causal attention dK directional derivative mismatch");
+
+            float upperV = causalAttnLoss(q, k, perturb(v, dv, eps), 3, 2, null);
+            float lowerV = causalAttnLoss(q, k, perturb(v, dv, -eps), 3, 2, null);
+            assertEquals((upperV - lowerV) / (2.0f * eps), dot(vg, dv), 4.0e-3f,
+                    "causal attention dV directional derivative mismatch");
         } finally {
             vt.release();
             kt.release();
@@ -136,6 +144,45 @@ class DifferentiableAttentionAdvancedFiniteDifferenceTest {
             wqt.release();
             xt.release();
             backend.close();
+        }
+    }
+
+    @Test
+    void validatesAttentionRanksDimensionsAndMasks() {
+        try (CpuBackend backend = new CpuBackend()) {
+            Tensor q = TensorFactory.of(new float[6], backend, 2, 3);
+            Tensor kBadHead = TensorFactory.of(new float[8], backend, 2, 4);
+            Tensor kGood = TensorFactory.of(new float[9], backend, 3, 3);
+            Tensor vBadSeq = TensorFactory.of(new float[4], backend, 2, 2);
+            Tensor vGood = TensorFactory.of(new float[6], backend, 3, 2);
+            Tensor badMask = TensorFactory.of(new float[5], backend, 1, 5);
+            Tensor k3d = TensorFactory.of(new float[12], backend, 1, 2, 6);
+            try (AutogradContext ctx = new AutogradContext()) {
+                Variable qv = ctx.variable(q, false);
+                Variable kBadV = ctx.variable(kBadHead, false);
+                Variable kGoodV = ctx.variable(kGood, false);
+                Variable vBadV = ctx.variable(vBadSeq, false);
+                Variable vGoodV = ctx.variable(vGood, false);
+                Variable badMaskV = ctx.variable(badMask, false);
+                Variable k3dV = ctx.variable(k3d, false);
+
+                org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                        () -> DifferentiableAttention.scaledDotProduct(qv, kBadV, vBadV));
+                org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                        () -> DifferentiableAttention.scaledDotProduct(qv, kGoodV, vBadV));
+                org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                        () -> DifferentiableAttention.scaledDotProduct(qv, kGoodV, vGoodV, badMaskV));
+                org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                        () -> DifferentiableAttention.scaledDotProduct(qv, k3dV, vGoodV));
+            } finally {
+                k3d.release();
+                badMask.release();
+                vGood.release();
+                vBadSeq.release();
+                kGood.release();
+                kBadHead.release();
+                q.release();
+            }
         }
     }
 

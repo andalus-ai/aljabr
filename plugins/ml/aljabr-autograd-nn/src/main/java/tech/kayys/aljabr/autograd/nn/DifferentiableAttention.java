@@ -54,16 +54,45 @@ public final class DifferentiableAttention {
         Objects.requireNonNull(value, "value must not be null");
         Shape qShape = query.value().shape();
         Shape kShape = key.value().shape();
+        Shape vShape = value.value().shape();
         int qRank = qShape.rank();
         int kRank = kShape.rank();
-        if (qRank < 2 || kRank < 2) {
-            throw new IllegalArgumentException("query and key must have rank >= 2");
+        int vRank = vShape.rank();
+        if (qRank < 2 || kRank < 2 || vRank < 2) {
+            throw new IllegalArgumentException("query, key, and value must have rank >= 2");
+        }
+        if (qRank != kRank || kRank != vRank) {
+            throw new IllegalArgumentException(
+                    "query, key, and value must have identical rank; got Q=" + qShape
+                            + ", K=" + kShape + ", V=" + vShape);
         }
         long seqQ = qShape.dim(qRank - 2);
         long seqK = kShape.dim(kRank - 2);
+        long seqV = vShape.dim(vRank - 2);
         long headDim = qShape.dim(qRank - 1);
-        if (headDim <= 0) {
-            throw new IllegalArgumentException("head dimension must be positive");
+        long keyDim = kShape.dim(kRank - 1);
+        if (seqQ <= 0 || seqK <= 0 || headDim <= 0) {
+            throw new IllegalArgumentException("sequence and head dimensions must be positive");
+        }
+        if (headDim != keyDim) {
+            throw new IllegalArgumentException(
+                    "query and key head dimensions must match; got Q=" + headDim + ", K=" + keyDim);
+        }
+        if (seqK != seqV) {
+            throw new IllegalArgumentException(
+                    "key and value sequence lengths must match; got K=" + seqK + ", V=" + seqV);
+        }
+        if (additiveMask != null) {
+            Shape maskShape = additiveMask.value().shape();
+            if (maskShape.rank() < 1 || maskShape.rank() > qRank) {
+                throw new IllegalArgumentException(
+                        "additiveMask rank must be in [1, " + qRank + "]; got " + maskShape);
+            }
+            long maskLast = maskShape.dim(maskShape.rank() - 1);
+            if (maskLast != seqK && maskLast != 1) {
+                throw new IllegalArgumentException(
+                        "additiveMask trailing dimension must be " + seqK + " or 1; got " + maskShape);
+            }
         }
         float scale = (float) Math.sqrt(headDim);
         Variable scores = query.matmul(key.transpose(kRank - 2, kRank - 1)).div(scale);
@@ -109,7 +138,8 @@ public final class DifferentiableAttention {
         }
         Shape qShape = query.value().shape();
         Shape kShape = key.value().shape();
-        if (qShape.rank() != 3 || kShape.rank() != 3 || value.value().shape().rank() != 3) {
+        Shape vShape = value.value().shape();
+        if (qShape.rank() != 3 || kShape.rank() != 3 || vShape.rank() != 3) {
             throw new IllegalArgumentException(
                     "multiHeadAttention expects rank-3 [batch, seq, embedDim] tensors");
         }
@@ -117,6 +147,23 @@ public final class DifferentiableAttention {
         long seqQ = qShape.dim(1);
         long embedDim = qShape.dim(2);
         long seqK = kShape.dim(1);
+        if (kShape.dim(0) != batch || vShape.dim(0) != batch) {
+            throw new IllegalArgumentException(
+                    "query, key, and value batch dimensions must match; got Q=" + qShape
+                            + ", K=" + kShape + ", V=" + vShape);
+        }
+        if (kShape.dim(1) != vShape.dim(1)) {
+            throw new IllegalArgumentException(
+                    "key and value sequence lengths must match; got K=" + kShape + ", V=" + vShape);
+        }
+        if (kShape.dim(2) != embedDim || vShape.dim(2) != embedDim) {
+            throw new IllegalArgumentException(
+                    "query, key, and value embedDim must match (" + embedDim + ")");
+        }
+        requireSquareProjection("wq", wq, embedDim);
+        requireSquareProjection("wk", wk, embedDim);
+        requireSquareProjection("wv", wv, embedDim);
+        requireSquareProjection("wo", wo, embedDim);
         if (embedDim % numHeads != 0) {
             throw new IllegalArgumentException(
                     "embedDim (" + embedDim + ") must be divisible by numHeads (" + numHeads + ")");
@@ -207,5 +254,13 @@ public final class DifferentiableAttention {
         }
         Tensor tensor = TensorFactory.of(mask, backend, batch, 1, 1, seqK);
         return context.constant(tensor);
+    }
+
+    private static void requireSquareProjection(String name, Variable weight, long embedDim) {
+        Shape shape = weight.value().shape();
+        if (shape.rank() != 2 || shape.dim(0) != embedDim || shape.dim(1) != embedDim) {
+            throw new IllegalArgumentException(
+                    name + " must have shape [" + embedDim + ", " + embedDim + "], got " + shape);
+        }
     }
 }

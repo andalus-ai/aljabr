@@ -46,6 +46,7 @@ class CrossBackendAutogradParityTest {
             verifySwiGluParity(cpu, metal);
             verifyMhaParity(cpu, metal);
             verifyBceLossParity(cpu, metal);
+            verifyEmbeddingParity(cpu, metal);
         } finally {
             restore("aljabr.metal.enable_elementwise_kernels", prevKernels);
             restore("aljabr.kernel.force.cpu", prevCpu);
@@ -228,6 +229,34 @@ class CrossBackendAutogradParityTest {
         } finally {
             yt.release();
             lt.release();
+        }
+    }
+
+    private static void verifyEmbeddingParity(ComputeBackend cpu, ComputeBackend metal) {
+        float[] table = {
+                0.1f, 0.2f, 0.3f,
+                0.4f, 0.5f, 0.6f,
+                0.7f, 0.8f, 0.9f
+        };
+        int[] indices = { 2, 0, 2 };
+        float[][] cpuRes = runEmbedding(cpu, table, indices);
+        float[][] metalRes = runEmbedding(metal, table, indices);
+        assertArrayClose("Embedding out", cpuRes[0], metalRes[0]);
+        assertArrayClose("Embedding dTable", cpuRes[1], metalRes[1]);
+    }
+
+    private static float[][] runEmbedding(ComputeBackend backend, float[] table, int[] indices) {
+        Tensor wt = TensorFactory.of(table, backend, 3, 3);
+        Tensor idx = TensorFactory.of(indices, backend, 3);
+        try (AutogradContext ctx = new AutogradContext()) {
+            Variable wv = ctx.variable(wt, true);
+            Variable out = new DifferentiableEmbedding(wv).forward(idx);
+            float[] outVals = out.value().toFloatArray();
+            out.mul(out).sum().backward();
+            return new float[][]{ outVals, wv.grad().toFloatArray() };
+        } finally {
+            idx.release();
+            wt.release();
         }
     }
 

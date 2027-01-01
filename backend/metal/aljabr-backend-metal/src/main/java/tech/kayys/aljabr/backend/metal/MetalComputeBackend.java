@@ -886,6 +886,27 @@ public class MetalComputeBackend implements ComputeBackend {
     }
 
     @Override
+    public Tensor indexSelect(Tensor input, int axis, Tensor indices) {
+        return fallback("indexSelect", () -> {
+            try (Tensor inputCpu = borrowForCpu(input);
+                 Tensor indicesCpu = borrowForCpu(indices)) {
+                return wrap(cpuFallback.indexSelect(inputCpu, axis, indicesCpu));
+            }
+        });
+    }
+
+    @Override
+    public Tensor indexAdd(Tensor input, int axis, Tensor indices, Tensor source) {
+        return fallback("indexAdd", () -> {
+            try (Tensor inputCpu = borrowForCpu(input);
+                 Tensor indicesCpu = borrowForCpu(indices);
+                 Tensor sourceCpu = borrowForCpu(source)) {
+                return wrap(cpuFallback.indexAdd(inputCpu, axis, indicesCpu, sourceCpu));
+            }
+        });
+    }
+
+    @Override
     public Tensor crossEntropy(Tensor pred, Tensor target) {
         return fallback("crossEntropy", () -> wrap(cpuFallback.crossEntropy(pred, target)));
     }
