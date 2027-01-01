@@ -267,6 +267,16 @@ For the first execution increment, prioritize completing the six audits and agre
 - Do not claim local hardware validation unless the corresponding test was actually run on that hardware.
 - Do not claim a capability is implemented, validated, stable, accelerated, or distributable merely because its API, descriptor, or provider declaration exists.
 
+## Shared numerical primitives (`aljabr-numerics`)
+
+- `:plugins:ml:aljabr-numerics` is a **zero-runtime-dependency** pure-Java foundation for reusable numerical primitives. Any Aljabr module (`core`, `engine`, `models`, `plugins`, `backend`) may depend on it without introducing cycles or dependency bloat.
+- **Reuse before duplicating:** Do not add private copies of compensated summation, error/gamma special functions, SplitMix64 mixing/RNG, stable norms, tolerances, or precision checks. Use `tech.kayys.aljabr.numerics`:
+  - `CompensatedSum` (defaults to `NonFinitePolicy.REJECT`; pass `NonFinitePolicy.ALLOW` for IEEE-754 `NaN`/`±Inf` propagation, as used by `aljabr-dataframe`)
+  - `SpecialFunctions` (`erf`, `erfc`, `gamma`, `logGamma`, `digamma`, `beta`, `logBeta` — bit-reproducible via `StrictMath`)
+  - `SplitMix64` (including `SplitMix64.mix64(long)`) and `RandomSource`
+  - `StableNorm`, `Tolerance`, `NumericalPrecision`, `NumericalChecks`, `NonFinitePolicy`, `GammaFunctions`, `Chebyshev`
+- Keep `aljabr-numerics` free of dependencies on `core`, `spi`, `tensor`, or third-party libraries so every module can consume it cleanly.
+
 ## Current Metal Q4_K dispatch policy
 
 - Batch size 1 uses the single-row Q4_K path.
