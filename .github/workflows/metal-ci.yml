@@ -14,7 +14,7 @@ on:
     branches: [main, master]
     paths:
       - "backend/metal/aljabr-backend-metal/**"
-      - "core/aljabr-gguf-java/**"
+      - "engine/gguf/aljabr-gguf-java/**"
       - ".github/workflows/metal-ci.yml"
       - "gradle/**"
       - "gradlew"
@@ -137,6 +137,6 @@ jobs:
           path: |
             backend/metal/aljabr-backend-metal/build/test-results/test/**
             backend/metal/aljabr-backend-metal/build/reports/tests/test/**
-            core/aljabr-gguf-java/build/test-results/test/**
-            core/aljabr-gguf-java/build/reports/tests/test/**
+            engine/gguf/aljabr-gguf-java/build/test-results/test/**
+            engine/gguf/aljabr-gguf-java/build/reports/tests/test/**
             build/reports/problems/**

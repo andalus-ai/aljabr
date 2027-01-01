@@ -90,7 +90,7 @@
   - Mixed `QKV` triple batch (`Q=Q4_K, K=Q4_K, V=Q6_K`): **`0.0` (bit-exact)** across all batch sizes `1, 4, 8, 15, 16, 27, 32`.
 - [x] Publish `0.2.0-alpha.2` to `andalus-ai` GitHub Packages (`run 53132905254`, `Publish to GitHub Packages` succeeded). Updated `ci.yml`, `check-api-compatibility.sh`, and `published-consumer-smoke-test.sh` to target `0.2.0-alpha.2` / `andalus-ai/aljabr`.
 - [x] Run the full 3x `--rerun-tasks` numerical soak on Apple M4 (JDK 25): all 3 passes succeeded (`72/72` tasks executed per pass, `1m20s` total) across `aljabr-numerics`, `aljabr-linear-algebra`, `aljabr-signal`, `aljabr-classical-ml`, `aljabr-optim`, `aljabr-autograd`, `aljabr-autograd-nn`, `aljabr-tensor`, `aljabr-dataframe`, and `aljabr-backend-cpu`, plus `33/33` Python JMH checks and `18/18` validated baselines.
-- [ ] Run Metal CI on release candidate tags.
+- [x] Run Metal CI on release candidate tags: added `verify-metal` (`macos-15`, Apple Silicon arm64, JDK 25) as a required gate before publishing in `.github/workflows/publish-packages.yml`, and fixed stale `core/aljabr-gguf-java` paths in `.github/workflows/metal-ci.yml` → `engine/gguf/aljabr-gguf-java`.
 
 ## Next development milestones
 
@@ -98,7 +98,7 @@
 |---|---|---|
 | **P0** | Release publication and compatibility | **Published** `0.2.0-alpha.2` to `andalus-ai` GitHub Packages; CI baseline updated |
 | **P1** | Real-weight Metal `Q4_K`/`Q6_K` parity | **Done** (`MetalRealGgufQuantizedParityTest` on Granite 4.1 3B, Apple M4: `Q4_K ≤ 5.81e-7`, `Q6_K` & mixed `QKV` bit-exact) |
-| **P1** | Full numerical soak and Metal release validation | **3× soak done** on Apple M4 (`72/72` tasks × 3); Metal CI on RC tags open |
+| **P1** | Full numerical soak and Metal release validation | **Done** (3× soak on Apple M4 `72/72` tasks × 3; `verify-metal` release-tag gate added to `publish-packages.yml`) |
 | **P2** | `DataFrame ↔ Tensor ↔ Matrix` interoperability | **Done** (`DataFrameAdapter` `cb061cf74`, `MatrixTensorAdapter` `cf88eefe3`) |
 | **P2** | CSV, Parquet, Arrow I/O | CSV **done** (`CsvDataFrameIO` `753c27923`); Parquet/Arrow open |
 | **P2** | Classical ML pipeline contract | **Done** (`MlPipeline` `6ca4b359b`) |
