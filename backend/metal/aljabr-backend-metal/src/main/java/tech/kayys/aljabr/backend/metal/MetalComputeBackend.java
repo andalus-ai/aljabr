@@ -968,6 +968,11 @@ public class MetalComputeBackend implements ComputeBackend {
     }
 
     @Override
+    public Tensor softplus(Tensor a) {
+        return fallback("softplus", () -> wrap(cpuFallback.softplus(a)));
+    }
+
+    @Override
     public Tensor sin(Tensor a) { return unaryTrig("sin", a); }
 
     @Override
