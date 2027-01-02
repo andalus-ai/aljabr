@@ -55,103 +55,103 @@ public final class AdamW implements Optimizer, AutoCloseable {
     public synchronized void step(Map<String, Parameter> parameters, Map<String, Tensor> gradients) {
         beginOperation();
         try {
-        Objects.requireNonNull(parameters, "parameters must not be null");
-        Objects.requireNonNull(gradients, "gradients must not be null");
-
-        boolean hasGradient = false;
-        Set<Parameter> seenParameters = Collections.newSetFromMap(new IdentityHashMap<>());
-        for (Map.Entry<String, Parameter> entry : parameters.entrySet()) {
-            String name = Objects.requireNonNull(entry.getKey(), "parameter name must not be null");
-            Parameter parameter = Objects.requireNonNull(entry.getValue(), "parameter " + name);
-            if (!seenParameters.add(parameter)) {
-                throw new IllegalArgumentException(
-                        "The same parameter handle is registered under multiple names: " + name);
-            }
-            Tensor gradient = gradients.get(name);
-            if (gradient != null && parameter.isTrainable()) {
-                parameter.validateGradient(gradient);
-                hasGradient = true;
-            }
-        }
-        if (!hasGradient) {
-            return;
-        }
-
-        try (AutogradContext.Scope ignored = AutogradContext.pauseRecording()) {
-            Map<String, Tensor> nextFirst = new LinkedHashMap<>();
-            Map<String, Tensor> nextSecond = new LinkedHashMap<>();
-            Map<String, Tensor> updates = new LinkedHashMap<>();
-            Map<String, Long> nextSteps = new LinkedHashMap<>();
-            try {
-                for (Map.Entry<String, Parameter> entry : parameters.entrySet()) {
-                    String name = entry.getKey();
-                    Parameter parameter = entry.getValue();
-                    Tensor gradient = gradients.get(name);
-                    if (gradient == null || !parameter.isTrainable()) {
-                        continue;
-                    }
-
-                    Tensor current = parameter.tensor();
-                    boolean parameterReplaced = state.parameterSnapshots.containsKey(name)
-                            && state.parameterSnapshots.get(name) != current;
-                    long nextStep = parameterReplaced ? 1L : state.parameterSteps.getOrDefault(name, 0L) + 1L;
-                    float correction1 = 1.0f - (float) Math.pow(beta1, nextStep);
-                    float correction2 = 1.0f - (float) Math.pow(beta2, nextStep);
-                    Tensor previousFirst = parameterReplaced ? null : state.firstMoment.get(name);
-                    Tensor previousSecond = parameterReplaced ? null : state.secondMoment.get(name);
-                    Tensor first = updateFirstMoment(gradient, previousFirst);
-                    nextFirst.put(name, first);
-                    Tensor second = updateSecondMoment(gradient, previousSecond);
-                    nextSecond.put(name, second);
-                    Tensor update = computeUpdate(current, first, second, correction1, correction2);
-                    updates.put(name, update);
-                    nextSteps.put(name, nextStep);
+            Objects.requireNonNull(parameters, "parameters must not be null");
+            Objects.requireNonNull(gradients, "gradients must not be null");
+    
+            boolean hasGradient = false;
+            Set<Parameter> seenParameters = Collections.newSetFromMap(new IdentityHashMap<>());
+            for (Map.Entry<String, Parameter> entry : parameters.entrySet()) {
+                String name = Objects.requireNonNull(entry.getKey(), "parameter name must not be null");
+                Parameter parameter = Objects.requireNonNull(entry.getValue(), "parameter " + name);
+                if (!seenParameters.add(parameter)) {
+                    throw new IllegalArgumentException(
+                            "The same parameter handle is registered under multiple names: " + name);
                 }
-
-                // Publish every parameter before committing optimizer state. If a
-                // publication fails partway through, the old moments and step counts
-                // remain intact; snapshot checks reset state for values already published.
-                updates.forEach((name, value) -> parameters.get(name).updateTensor(value));
-
-                // Commit every state map before releasing any retired moment. A release
-                // failure must not leave first/second moments, snapshots, and step counts
-                // describing different optimizer iterations.
-                java.util.List<Tensor> retiredMoments = new ArrayList<>(
-                        nextFirst.size() + nextSecond.size());
-                nextFirst.forEach((name, value) -> {
-                    Tensor old = state.firstMoment.put(name, value);
-                    if (old != null) retiredMoments.add(old);
-                });
-                nextSecond.forEach((name, value) -> {
-                    Tensor old = state.secondMoment.put(name, value);
-                    if (old != null) retiredMoments.add(old);
-                });
-                updates.forEach((name, value) -> {
-                    state.parameterSnapshots.put(name, value);
-                    state.parameterSteps.put(name, nextSteps.get(name));
-                });
-
-                // State and model publication are complete at this point. Cleanup
-                // failures are reported, but cannot roll back or partially commit state.
-                OptimizerState.releaseAll(retiredMoments, null);
-            } catch (RuntimeException | Error failure) {
-                // Keep cleanup failures secondary to the computation/publication
-                // failure, and attempt every still-owned staged tensor.
-                java.util.List<Tensor> cleanup = new ArrayList<>();
-                nextFirst.forEach((name, value) -> {
-                    if (state.firstMoment.get(name) != value) cleanup.add(value);
-                });
-                nextSecond.forEach((name, value) -> {
-                    if (state.secondMoment.get(name) != value) cleanup.add(value);
-                });
-                updates.forEach((name, value) -> {
-                    if (parameters.get(name).tensor() != value) cleanup.add(value);
-                });
-                OptimizerState.releaseAll(cleanup, failure);
-                throw failure;
+                Tensor gradient = gradients.get(name);
+                if (gradient != null && parameter.isTrainable()) {
+                    parameter.validateGradient(gradient);
+                    hasGradient = true;
+                }
             }
-        }
-        } finally {
+            if (!hasGradient) {
+                return;
+            }
+    
+            try (AutogradContext.Scope ignored = AutogradContext.pauseRecording()) {
+                Map<String, Tensor> nextFirst = new LinkedHashMap<>();
+                Map<String, Tensor> nextSecond = new LinkedHashMap<>();
+                Map<String, Tensor> updates = new LinkedHashMap<>();
+                Map<String, Long> nextSteps = new LinkedHashMap<>();
+                try {
+                    for (Map.Entry<String, Parameter> entry : parameters.entrySet()) {
+                        String name = entry.getKey();
+                        Parameter parameter = entry.getValue();
+                        Tensor gradient = gradients.get(name);
+                        if (gradient == null || !parameter.isTrainable()) {
+                            continue;
+                        }
+    
+                        Tensor current = parameter.tensor();
+                        boolean parameterReplaced = state.parameterSnapshots.containsKey(name)
+                                && state.parameterSnapshots.get(name) != current;
+                        long nextStep = parameterReplaced ? 1L : state.parameterSteps.getOrDefault(name, 0L) + 1L;
+                        float correction1 = 1.0f - (float) Math.pow(beta1, nextStep);
+                        float correction2 = 1.0f - (float) Math.pow(beta2, nextStep);
+                        Tensor previousFirst = parameterReplaced ? null : state.firstMoment.get(name);
+                        Tensor previousSecond = parameterReplaced ? null : state.secondMoment.get(name);
+                        Tensor first = updateFirstMoment(gradient, previousFirst);
+                        nextFirst.put(name, first);
+                        Tensor second = updateSecondMoment(gradient, previousSecond);
+                        nextSecond.put(name, second);
+                        Tensor update = computeUpdate(current, first, second, correction1, correction2);
+                        updates.put(name, update);
+                        nextSteps.put(name, nextStep);
+                    }
+    
+                    // Publish every parameter before committing optimizer state. If a
+                    // publication fails partway through, the old moments and step counts
+                    // remain intact; snapshot checks reset state for values already published.
+                    updates.forEach((name, value) -> parameters.get(name).updateTensor(value));
+    
+                    // Commit every state map before releasing any retired moment. A release
+                    // failure must not leave first/second moments, snapshots, and step counts
+                    // describing different optimizer iterations.
+                    java.util.List<Tensor> retiredMoments = new ArrayList<>(
+                            nextFirst.size() + nextSecond.size());
+                    nextFirst.forEach((name, value) -> {
+                        Tensor old = state.firstMoment.put(name, value);
+                        if (old != null) retiredMoments.add(old);
+                    });
+                    nextSecond.forEach((name, value) -> {
+                        Tensor old = state.secondMoment.put(name, value);
+                        if (old != null) retiredMoments.add(old);
+                    });
+                    updates.forEach((name, value) -> {
+                        state.parameterSnapshots.put(name, value);
+                        state.parameterSteps.put(name, nextSteps.get(name));
+                    });
+    
+                    // State and model publication are complete at this point. Cleanup
+                    // failures are reported, but cannot roll back or partially commit state.
+                    OptimizerState.releaseAll(retiredMoments, null);
+                } catch (RuntimeException | Error failure) {
+                    // Keep cleanup failures secondary to the computation/publication
+                    // failure, and attempt every still-owned staged tensor.
+                    java.util.List<Tensor> cleanup = new ArrayList<>();
+                    nextFirst.forEach((name, value) -> {
+                        if (state.firstMoment.get(name) != value) cleanup.add(value);
+                    });
+                    nextSecond.forEach((name, value) -> {
+                        if (state.secondMoment.get(name) != value) cleanup.add(value);
+                    });
+                    updates.forEach((name, value) -> {
+                        if (parameters.get(name).tensor() != value) cleanup.add(value);
+                    });
+                    OptimizerState.releaseAll(cleanup, failure);
+                    throw failure;
+                }
+            }
+            } finally {
             endOperation();
         }
     }
