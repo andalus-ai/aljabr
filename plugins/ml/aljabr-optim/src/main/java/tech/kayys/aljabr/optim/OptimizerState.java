@@ -58,20 +58,26 @@ final class OptimizerState {
         }
     }
 
-    private static void releaseAll(List<Tensor> tensors) {
-        Throwable failure = null;
+    static void releaseAll(Iterable<? extends Tensor> tensors, Throwable primaryFailure) {
+        Throwable failure = primaryFailure;
         for (Tensor tensor : tensors) {
             try {
                 tensor.release();
             } catch (RuntimeException | Error cleanupFailure) {
                 if (failure == null) {
                     failure = cleanupFailure;
-                } else {
+                } else if (failure != cleanupFailure) {
                     failure.addSuppressed(cleanupFailure);
                 }
             }
         }
-        rethrow(failure);
+        if (primaryFailure == null) {
+            rethrow(failure);
+        }
+    }
+
+    private static void releaseAll(List<Tensor> tensors) {
+        releaseAll(tensors, null);
     }
 
     private static void rethrow(Throwable failure) {

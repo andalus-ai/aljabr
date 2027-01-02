@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.optim;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -115,76 +116,50 @@ public final class AdamW implements Optimizer, AutoCloseable {
                     state.parameterSteps.put(name, nextSteps.get(name));
                 });
             } catch (RuntimeException | Error failure) {
+                // Keep cleanup failures secondary to the computation/publication
+                // failure, and attempt every still-owned staged tensor.
+                java.util.List<Tensor> cleanup = new ArrayList<>();
                 nextFirst.forEach((name, value) -> {
-                    if (state.firstMoment.get(name) != value) value.release();
+                    if (state.firstMoment.get(name) != value) cleanup.add(value);
                 });
                 nextSecond.forEach((name, value) -> {
-                    if (state.secondMoment.get(name) != value) value.release();
+                    if (state.secondMoment.get(name) != value) cleanup.add(value);
                 });
                 updates.forEach((name, value) -> {
-                    if (parameters.get(name).tensor() != value) value.release();
+                    if (parameters.get(name).tensor() != value) cleanup.add(value);
                 });
+                OptimizerState.releaseAll(cleanup, failure);
                 throw failure;
             }
         }
     }
 
     private Tensor updateFirstMoment(Tensor gradient, Tensor previous) {
-        Tensor base = previous == null ? gradient.zerosLike() : previous.mul(beta1);
-        Tensor contribution = null;
-        try {
-            contribution = gradient.mul(1.0f - beta1);
+        try (Tensor base = previous == null ? gradient.zerosLike() : previous.mul(beta1);
+             Tensor contribution = gradient.mul(1.0f - beta1)) {
             return base.add(contribution);
-        } finally {
-            base.release();
-            if (contribution != null) contribution.release();
         }
     }
 
     private Tensor updateSecondMoment(Tensor gradient, Tensor previous) {
-        Tensor base = previous == null ? gradient.zerosLike() : previous.mul(beta2);
-        Tensor squared = null;
-        Tensor contribution = null;
-        try {
-            squared = gradient.mul(gradient);
-            contribution = squared.mul(1.0f - beta2);
+        try (Tensor base = previous == null ? gradient.zerosLike() : previous.mul(beta2);
+             Tensor squared = gradient.mul(gradient);
+             Tensor contribution = squared.mul(1.0f - beta2)) {
             return base.add(contribution);
-        } finally {
-            base.release();
-            if (squared != null) squared.release();
-            if (contribution != null) contribution.release();
         }
     }
 
     private Tensor computeUpdate(
             Tensor current, Tensor first, Tensor second, float correction1, float correction2) {
-        Tensor firstHat = null;
-        Tensor secondHat = null;
-        Tensor root = null;
-        Tensor denominator = null;
-        Tensor adaptive = null;
-        Tensor decay = null;
-        Tensor decayed = null;
-        Tensor scaledAdaptive = null;
-        try {
-            firstHat = first.div(correction1);
-            secondHat = second.div(correction2);
-            root = secondHat.sqrt();
-            denominator = root.add(epsilon);
-            adaptive = firstHat.div(denominator);
-            decay = current.mul(learningRate * weightDecay);
-            decayed = current.sub(decay);
-            scaledAdaptive = adaptive.mul(learningRate);
+        try (Tensor firstHat = first.div(correction1);
+             Tensor secondHat = second.div(correction2);
+             Tensor root = secondHat.sqrt();
+             Tensor denominator = root.add(epsilon);
+             Tensor adaptive = firstHat.div(denominator);
+             Tensor decay = current.mul(learningRate * weightDecay);
+             Tensor decayed = current.sub(decay);
+             Tensor scaledAdaptive = adaptive.mul(learningRate)) {
             return decayed.sub(scaledAdaptive);
-        } finally {
-            if (firstHat != null) firstHat.release();
-            if (secondHat != null) secondHat.release();
-            if (root != null) root.release();
-            if (denominator != null) denominator.release();
-            if (adaptive != null) adaptive.release();
-            if (decay != null) decay.release();
-            if (decayed != null) decayed.release();
-            if (scaledAdaptive != null) scaledAdaptive.release();
         }
     }
 

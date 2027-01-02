@@ -81,4 +81,29 @@ class OptimizerStateTest {
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
     }
+ 
+    @Test
+    void releaseAllAttemptsEveryTensorAndSuppressesCleanupFailuresOnPrimaryFailure() {
+        AtomicInteger firstReleases = new AtomicInteger();
+        AtomicInteger secondReleases = new AtomicInteger();
+        AtomicInteger thirdReleases = new AtomicInteger();
+        IllegalStateException primary = new IllegalStateException("optimizer computation failed");
+        IllegalStateException firstCleanup = new IllegalStateException("first cleanup failed");
+        IllegalArgumentException secondCleanup = new IllegalArgumentException("second cleanup failed");
+
+        java.util.List<Tensor> staged = java.util.List.of(
+                tensor(firstReleases, firstCleanup),
+                tensor(secondReleases, secondCleanup),
+                tensor(thirdReleases, null));
+
+        OptimizerState.releaseAll(staged, primary);
+
+        assertEquals(1, firstReleases.get());
+        assertEquals(1, secondReleases.get());
+        assertEquals(1, thirdReleases.get(), "cleanup must continue after release failures");
+        assertEquals(2, primary.getSuppressed().length);
+        assertSame(firstCleanup, primary.getSuppressed()[0]);
+        assertSame(secondCleanup, primary.getSuppressed()[1]);
+    }
+
 }
