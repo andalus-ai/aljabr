@@ -54,6 +54,8 @@ class ParameterTest {
         CpuBackend backend = new CpuBackend();
         var original = tech.kayys.aljabr.core.tensor.TensorFactory.zeros(backend, 2);
         var replacement = tech.kayys.aljabr.core.tensor.TensorFactory.ones(backend, 2);
+        original.setRequiresGrad(false);
+        replacement.setRequiresGrad(true);
         Parameter parameter = new Parameter("weight", original, ignored -> {
             throw new IllegalStateException("owner rejected replacement");
         });
@@ -63,6 +65,7 @@ class ParameterTest {
                     IllegalStateException.class, () -> parameter.updateTensor(replacement)))
                     .hasMessage("owner rejected replacement");
             assertThat(parameter.tensor()).isSameAs(original);
+            assertThat(replacement.requiresGrad()).isTrue();
         } finally {
             original.release();
             replacement.release();
