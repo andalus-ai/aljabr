@@ -1017,7 +1017,16 @@ public final class CpuBackend implements ComputeBackend, KVCacheAttentionBackend
         Shape shape = a.shape();
         long elements = shape.numel();
         HostAccessibleStorage output = allocateOutput(Math.multiplyExact(elements, Float.BYTES));
-        CpuTensorLayoutAccess.unary(a, output.segment(), elements, null,
+        CpuTensorLayoutAccess.unary(a, output.segment(), elements,
+                (source, destination, count) -> {
+                    for (long index = 0; index < count; index++) {
+                        float value = source.get(ValueLayout.JAVA_FLOAT, index * Float.BYTES);
+                        float result = value > 0.0f
+                                ? (float) (value + Math.log1p(Math.exp(-value)))
+                                : (float) Math.log1p(Math.exp(value));
+                        destination.set(ValueLayout.JAVA_FLOAT, index * Float.BYTES, result);
+                    }
+                },
                 x -> x > 0.0f
                         ? (float) (x + Math.log1p(Math.exp(-x)))
                         : (float) Math.log1p(Math.exp(x)));
