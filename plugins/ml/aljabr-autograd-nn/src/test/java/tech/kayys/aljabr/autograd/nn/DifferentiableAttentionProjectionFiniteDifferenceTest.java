@@ -45,8 +45,7 @@ class DifferentiableAttentionProjectionFiniteDifferenceTest {
         float[] dwv = direction(0.17f);
         float[] dwo = direction(-0.12f);
 
-        try (CpuBackend backend = new CpuBackend();
-             AutogradContext context = new AutogradContext()) {
+        try (CpuBackend backend = new CpuBackend()) {
             Tensor qt = TensorFactory.of(q, backend, 1, SEQ, EMBED);
             Tensor kt = TensorFactory.of(k, backend, 1, SEQ, EMBED);
             Tensor vt = TensorFactory.of(v, backend, 1, SEQ, EMBED);
@@ -54,7 +53,7 @@ class DifferentiableAttentionProjectionFiniteDifferenceTest {
             Tensor wkt = TensorFactory.of(wk, backend, EMBED, EMBED);
             Tensor wvt = TensorFactory.of(wv, backend, EMBED, EMBED);
             Tensor wot = TensorFactory.of(wo, backend, EMBED, EMBED);
-            try {
+            try (AutogradContext context = new AutogradContext()) {
                 Variable qv = context.variable(qt, false);
                 Variable kv = context.variable(kt, false);
                 Variable vv = context.variable(vt, false);
