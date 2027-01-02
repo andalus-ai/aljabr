@@ -182,4 +182,58 @@ class OffHeapMemoryStoreTest {
             System.out.println("Stats: " + stats);
         }
     }
+
+    @Test
+    void configuredCapacityRejectsOversizedWriteWithoutMutatingStore() {
+        OffHeapMemoryStore.Config config = new OffHeapMemoryStore.Config(1L);
+        try (OffHeapMemoryStore store = new OffHeapMemoryStore(config);
+                Arena arena = Arena.ofConfined()) {
+            MemorySegment oversized = arena.allocate(1024L * 1024L + 1L);
+
+            assertThrows(IllegalStateException.class,
+                    () -> store.put("too-large".getBytes(), oversized));
+            assertEquals(0, store.entryCount());
+            assertEquals(0L, store.storedBytes());
+            assertEquals(0L, store.deletedBytes());
+
+            MemorySegment valid = arena.allocate(16);
+            store.put("valid-after-rejection".getBytes(), valid);
+            assertEquals(1, store.entryCount());
+        }
+    }
+
+    @Test
+    void configuredCapacityAccountsForReplacementRatherThanDoubleCountingOldValue() {
+        OffHeapMemoryStore.Config config = new OffHeapMemoryStore.Config(1L);
+        try (OffHeapMemoryStore store = new OffHeapMemoryStore(config);
+                Arena arena = Arena.ofConfined()) {
+            byte[] firstKey = "replace-me".getBytes();
+            MemorySegment first = arena.allocate(700L * 1024L);
+            store.put(firstKey, first);
+
+            MemorySegment additional = arena.allocate(400L * 1024L);
+            assertThrows(IllegalStateException.class,
+                    () -> store.put("additional".getBytes(), additional));
+            assertEquals(1, store.entryCount());
+
+            MemorySegment replacement = arena.allocate(900L * 1024L);
+            store.put(firstKey, replacement);
+
+            assertEquals(1, store.entryCount());
+            assertEquals(900L * 1024L, store.storedBytes() - store.deletedBytes());
+            try (var lease = store.borrow(firstKey).orElseThrow()) {
+                assertEquals(900L * 1024L, lease.segment().byteSize());
+            }
+        }
+    }
+
+    @Test
+    void configuredCapacityMustBePositiveAndRepresentableInBytes() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new OffHeapMemoryStore.Config(0L));
+        assertThrows(IllegalArgumentException.class,
+                () -> new OffHeapMemoryStore.Config(-1L));
+        assertThrows(IllegalArgumentException.class,
+                () -> new OffHeapMemoryStore.Config(Long.MAX_VALUE));
+    }
 }

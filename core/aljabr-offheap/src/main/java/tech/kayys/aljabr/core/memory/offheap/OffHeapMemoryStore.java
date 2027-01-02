@@ -67,10 +67,28 @@ public class OffHeapMemoryStore implements BorrowableMemoryStore {
             ensureOpen();
             String keyString = keyString(key);
             long size = valueSegment.byteSize();
-            long maxBytes = config.maxStorageMiB() * 1024L * 1024L;
-            if (storedBytes.get() - deletedBytes.get() > maxBytes) {
+            long maxBytes = maxStorageBytes();
+
+            // Enforce the configured limit against the resulting live value set,
+            // not the pre-write total. Replacing a key frees its previous logical
+            // value and must not be rejected as if it were an additional entry.
+            Entry previous = index.get(keyString);
+            long replacedBytes = previous == null ? 0L : previous.segment().byteSize();
+            long liveBytes = storedBytes.get() - deletedBytes.get();
+            long retainedBytes = liveBytes - replacedBytes;
+            if (size > maxBytes - retainedBytes) {
+                throw new IllegalStateException(
+                        "Off-heap storage capacity exceeded: live=" + retainedBytes
+                                + " bytes, requested=" + size + " bytes, maximum="
+                                + maxBytes + " bytes");
+            }
+
+            // Reclaim dead allocations before adding more physical storage.
+            // The subtraction form avoids overflowing when checking the limit.
+            if (deletedBytes.get() > 0 && storedBytes.get() > maxBytes - size) {
                 compact();
             }
+
             MemorySegment stored = storageArena.allocate(size);
             MemorySegment.copy(valueSegment, 0, stored, 0, size);
             Entry old = index.put(keyString, new Entry(stored, storageArena));
@@ -167,6 +185,11 @@ public class OffHeapMemoryStore implements BorrowableMemoryStore {
                 storedBytes.get() == 0 ? 0.0 : 100.0 * deleted / storedBytes.get());
     }
 
+    private long maxStorageBytes() {
+        // Config validates this conversion at construction time.
+        return Math.multiplyExact(config.maxStorageMiB(), 1024L * 1024L);
+    }
+
     private void compact() {
         LOG.info("Off-heap store compaction starting — " + stats());
         Arena newArena = Arena.ofShared();
@@ -209,7 +232,23 @@ public class OffHeapMemoryStore implements BorrowableMemoryStore {
         return String.format("%.2f GiB", bytes / (1024.0 * 1024 * 1024));
     }
 
+    /**
+     * Maximum live indexed payload size. Replaced and deleted values count
+     * toward fragmentation until compaction reclaims their arena allocations;
+     * this is a payload limit, not a hard process-RSS limit.
+     */
     public record Config(long maxStorageMiB) {
+        public Config {
+            if (maxStorageMiB <= 0) {
+                throw new IllegalArgumentException("maxStorageMiB must be greater than zero");
+            }
+            try {
+                Math.multiplyExact(maxStorageMiB, 1024L * 1024L);
+            } catch (ArithmeticException overflow) {
+                throw new IllegalArgumentException("maxStorageMiB is too large", overflow);
+            }
+        }
+
         public static Config defaults() { return new Config(512L); }
         public static Config forTest() { return new Config(32L); }
         public static Builder builder() { return new Builder(); }
