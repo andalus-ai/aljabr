@@ -68,6 +68,9 @@ class NNModuleCloseTest {
                         }
                         return null;
                     }
+                    if (method.getName().equals("setRequiresGrad")) {
+                        return null;
+                    }
                     if (method.getName().equals("toString")) {
                         return "TrackedTensor";
                     }
