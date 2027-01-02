@@ -63,8 +63,11 @@ public final class SGD implements Optimizer {
                     }
                 }
 
-                // Validation and computation finish before any registered value changes.
-                updates.forEach((name, value) -> parameters.get(name).updateTensor(value));
+                // Validate and publish the complete update set together. If an owner
+                // rejects a replacement, Parameter restores earlier publications.
+                Map<Parameter, Tensor> parameterUpdates = new LinkedHashMap<>();
+                updates.forEach((name, value) -> parameterUpdates.put(parameters.get(name), value));
+                Parameter.updateAll(parameterUpdates);
             } catch (RuntimeException | Error failure) {
                 java.util.List<Tensor> cleanup = new ArrayList<>();
                 updates.forEach((name, value) -> {
