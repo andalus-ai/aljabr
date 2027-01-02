@@ -11,7 +11,13 @@ import tech.kayys.aljabr.core.nn.Parameter;
 import tech.kayys.aljabr.core.tensor.Tensor;
 import tech.kayys.aljabr.core.tensor.autograd.AutogradContext;
 
-/** Adam with decoupled weight decay. */
+/**
+ * Adam with decoupled weight decay.
+ *
+ * <p>Operations on one optimizer instance are serialized because its moment
+ * tensors and step counters are mutable owned state. This does not coordinate
+ * external parameter access or updates made through another optimizer instance.</p>
+ */
 public final class AdamW implements Optimizer, AutoCloseable {
     private final float learningRate;
     private final float beta1;
@@ -57,7 +63,7 @@ public final class AdamW implements Optimizer, AutoCloseable {
         try {
             Objects.requireNonNull(parameters, "parameters must not be null");
             Objects.requireNonNull(gradients, "gradients must not be null");
-    
+
             boolean hasGradient = false;
             Set<Parameter> seenParameters = Collections.newSetFromMap(new IdentityHashMap<>());
             for (Map.Entry<String, Parameter> entry : parameters.entrySet()) {
@@ -76,7 +82,7 @@ public final class AdamW implements Optimizer, AutoCloseable {
             if (!hasGradient) {
                 return;
             }
-    
+
             try (AutogradContext.Scope ignored = AutogradContext.pauseRecording()) {
                 Map<String, Tensor> nextFirst = new LinkedHashMap<>();
                 Map<String, Tensor> nextSecond = new LinkedHashMap<>();
@@ -90,7 +96,7 @@ public final class AdamW implements Optimizer, AutoCloseable {
                         if (gradient == null || !parameter.isTrainable()) {
                             continue;
                         }
-    
+
                         Tensor current = parameter.tensor();
                         boolean parameterReplaced = state.parameterSnapshots.containsKey(name)
                                 && state.parameterSnapshots.get(name) != current;
@@ -107,12 +113,12 @@ public final class AdamW implements Optimizer, AutoCloseable {
                         updates.put(name, update);
                         nextSteps.put(name, nextStep);
                     }
-    
+
                     // Publish every parameter before committing optimizer state. If a
                     // publication fails partway through, the old moments and step counts
                     // remain intact; snapshot checks reset state for values already published.
                     updates.forEach((name, value) -> parameters.get(name).updateTensor(value));
-    
+
                     // Commit every state map before releasing any retired moment. A release
                     // failure must not leave first/second moments, snapshots, and step counts
                     // describing different optimizer iterations.
@@ -130,7 +136,7 @@ public final class AdamW implements Optimizer, AutoCloseable {
                         state.parameterSnapshots.put(name, value);
                         state.parameterSteps.put(name, nextSteps.get(name));
                     });
-    
+
                     // State and model publication are complete at this point. Cleanup
                     // failures are reported, but cannot roll back or partially commit state.
                     OptimizerState.releaseAll(retiredMoments, null);
