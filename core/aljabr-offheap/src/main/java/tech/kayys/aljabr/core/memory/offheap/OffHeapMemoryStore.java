@@ -85,7 +85,7 @@ public class OffHeapMemoryStore implements BorrowableMemoryStore {
 
             // Reclaim dead allocations before adding more physical storage.
             // The subtraction form avoids overflowing when checking the limit.
-            if (storedBytes.get() > maxBytes - size) {
+            if (deletedBytes.get() > 0 && storedBytes.get() > maxBytes - size) {
                 compact();
             }
 
@@ -232,6 +232,11 @@ public class OffHeapMemoryStore implements BorrowableMemoryStore {
         return String.format("%.2f GiB", bytes / (1024.0 * 1024 * 1024));
     }
 
+    /**
+     * Maximum live indexed payload size. Replaced and deleted values count
+     * toward fragmentation until compaction reclaims their arena allocations;
+     * this is a payload limit, not a hard process-RSS limit.
+     */
     public record Config(long maxStorageMiB) {
         public Config {
             if (maxStorageMiB <= 0) {
