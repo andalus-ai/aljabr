@@ -221,8 +221,9 @@ class OffHeapMemoryStoreTest {
 
             assertEquals(1, store.entryCount());
             assertEquals(900L * 1024L, store.storedBytes() - store.deletedBytes());
-            assertEquals(900L * 1024L,
-                    store.borrow(firstKey).orElseThrow().segment().byteSize());
+            try (var lease = store.borrow(firstKey).orElseThrow()) {
+                assertEquals(900L * 1024L, lease.segment().byteSize());
+            }
         }
     }
 
