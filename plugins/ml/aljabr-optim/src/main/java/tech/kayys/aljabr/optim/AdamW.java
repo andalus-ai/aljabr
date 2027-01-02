@@ -19,6 +19,9 @@ public final class AdamW implements Optimizer, AutoCloseable {
     private final float epsilon;
     private final float weightDecay;
     private final OptimizerState state = new OptimizerState();
+    // Guards this instance's mutable moments and tensor ownership transitions.
+    // The monitor serializes callers; this flag rejects same-thread reentrant lifecycle calls.
+    private boolean operationActive;
 
     public AdamW(float learningRate, float beta1, float beta2, float epsilon, float weightDecay) {
         if (!Float.isFinite(learningRate) || learningRate < 0.0f) {
@@ -43,8 +46,15 @@ public final class AdamW implements Optimizer, AutoCloseable {
         this.weightDecay = weightDecay;
     }
 
+    /**
+     * Applies one update. Calls on this optimizer instance are serialized because
+     * its moment tensors and per-parameter step counters are mutable owned state.
+     * Reentrant lifecycle calls from tensor/backend callbacks are rejected.
+     */
     @Override
-    public void step(Map<String, Parameter> parameters, Map<String, Tensor> gradients) {
+    public synchronized void step(Map<String, Parameter> parameters, Map<String, Tensor> gradients) {
+        beginOperation();
+        try {
         Objects.requireNonNull(parameters, "parameters must not be null");
         Objects.requireNonNull(gradients, "gradients must not be null");
 
@@ -141,6 +151,20 @@ public final class AdamW implements Optimizer, AutoCloseable {
                 throw failure;
             }
         }
+        } finally {
+            endOperation();
+        }
+    }
+
+    private void beginOperation() {
+        if (operationActive) {
+            throw new IllegalStateException("AdamW lifecycle operations cannot be re-entered");
+        }
+        operationActive = true;
+    }
+
+    private void endOperation() {
+        operationActive = false;
     }
 
     private Tensor updateFirstMoment(Tensor gradient, Tensor previous) {
@@ -173,12 +197,17 @@ public final class AdamW implements Optimizer, AutoCloseable {
     }
 
     @Override
-    public void reset() {
-        state.clear();
+    public synchronized void reset() {
+        beginOperation();
+        try {
+            state.clear();
+        } finally {
+            endOperation();
+        }
     }
 
     @Override
-    public void close() {
+    public synchronized void close() {
         reset();
     }
 }
