@@ -441,16 +441,70 @@ public abstract class NNModule implements AutoCloseable {
 
     @Override
     public void close() {
-        java.util.Set<Tensor> owned = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        owned.addAll(parameters.values());
-        owned.addAll(buffers.values());
-        owned.addAll(retiredStateTensors);
-        owned.forEach(Tensor::release);
-        retiredStateTensors.clear();
+        java.util.Set<Tensor> seenTensors =
+                Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        List<Tensor> ownedTensors = new ArrayList<>();
+        addOwnedTensors(parameters.values(), seenTensors, ownedTensors);
+        addOwnedTensors(buffers.values(), seenTensors, ownedTensors);
+        addOwnedTensors(retiredStateTensors, seenTensors, ownedTensors);
+
+        java.util.Set<NNModule> seenModules =
+                Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        List<NNModule> ownedModules = new ArrayList<>();
+        for (NNModule module : submodules.values()) {
+            if (module != null && seenModules.add(module)) {
+                ownedModules.add(module);
+            }
+        }
+
+        // Detach ownership before invoking user/backend cleanup code. A failed
+        // release must not prevent later resources from being attempted, nor
+        // cause already-attempted resources to be released again on close().
         parameters.clear();
+        parameterObjects.clear();
         buffers.clear();
-        submodules.values().forEach(NNModule::close);
+        retiredStateTensors.clear();
         submodules.clear();
+
+        Throwable failure = null;
+        for (Tensor tensor : ownedTensors) {
+            try {
+                tensor.release();
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (failure == null) {
+                    failure = cleanupFailure;
+                } else if (cleanupFailure != failure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+            }
+        }
+        for (NNModule module : ownedModules) {
+            try {
+                module.close();
+            } catch (RuntimeException | Error cleanupFailure) {
+                if (failure == null) {
+                    failure = cleanupFailure;
+                } else if (cleanupFailure != failure) {
+                    failure.addSuppressed(cleanupFailure);
+                }
+            }
+        }
+
+        if (failure instanceof RuntimeException runtimeFailure) {
+            throw runtimeFailure;
+        }
+        if (failure instanceof Error errorFailure) {
+            throw errorFailure;
+        }
+    }
+
+    private static void addOwnedTensors(
+            Iterable<Tensor> candidates, java.util.Set<Tensor> seen, List<Tensor> owned) {
+        for (Tensor tensor : candidates) {
+            if (tensor != null && seen.add(tensor)) {
+                owned.add(tensor);
+            }
+        }
     }
 
     @Override
