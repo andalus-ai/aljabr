@@ -114,10 +114,11 @@ public final class AdamW implements Optimizer, AutoCloseable {
                         nextSteps.put(name, nextStep);
                     }
 
-                    // Publish every parameter before committing optimizer state. If a
-                    // publication fails partway through, the old moments and step counts
-                    // remain intact; snapshot checks reset state for values already published.
-                    updates.forEach((name, value) -> parameters.get(name).updateTensor(value));
+                    // Publish the complete parameter set as one failure-atomic operation.
+                    // Optimizer state remains untouched until every owner accepts the update.
+                    Map<Parameter, Tensor> parameterUpdates = new LinkedHashMap<>();
+                    updates.forEach((name, value) -> parameterUpdates.put(parameters.get(name), value));
+                    Parameter.updateAll(parameterUpdates);
 
                     // Commit every state map before releasing any retired moment. A release
                     // failure must not leave first/second moments, snapshots, and step counts
