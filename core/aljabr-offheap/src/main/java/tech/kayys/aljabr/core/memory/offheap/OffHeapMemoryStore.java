@@ -89,11 +89,22 @@ public class OffHeapMemoryStore implements BorrowableMemoryStore {
                 compact();
             }
 
-            MemorySegment stored = storageArena.allocate(size);
-            MemorySegment.copy(valueSegment, 0, stored, 0, size);
-            Entry old = index.put(keyString, new Entry(stored, storageArena));
-            if (old != null) deletedBytes.addAndGet(old.segment().byteSize());
-            storedBytes.addAndGet(size);
+            // Read and copy the caller-owned segment before allocating from the
+            // long-lived store arena. A closed, inaccessible, or otherwise invalid
+            // source must not consume permanent off-heap capacity or disturb an
+            // existing value. The staging arena is always closed on success/failure.
+            try (Arena stagingArena = Arena.ofConfined()) {
+                MemorySegment staged = stagingArena.allocate(size);
+                MemorySegment.copy(valueSegment, 0, staged, 0, size);
+
+                MemorySegment stored = storageArena.allocate(size);
+                MemorySegment.copy(staged, 0, stored, 0, size);
+
+                // Publish only after both copies have completed successfully.
+                Entry old = index.put(keyString, new Entry(stored, storageArena));
+                if (old != null) deletedBytes.addAndGet(old.segment().byteSize());
+                storedBytes.addAndGet(size);
+            }
         } finally {
             lifecycleLock.unlockWrite(stamp);
         }
