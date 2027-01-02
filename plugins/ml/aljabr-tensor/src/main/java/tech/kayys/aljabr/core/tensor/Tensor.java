@@ -347,6 +347,9 @@ public interface Tensor extends AutoCloseable {
 
     Tensor exp();
 
+    /** Numerically stable element-wise softplus: log(1 + exp(x)). */
+    Tensor softplus();
+
     /** Returns a newly owned tensor containing the element-wise sine. */
     default Tensor sin() {
         return backend().sin(this);

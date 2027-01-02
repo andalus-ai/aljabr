@@ -53,7 +53,7 @@ class AutogradLossesAndNormsFiniteDifferenceTest {
     @Test
     void binaryCrossEntropyWithLogitsMatchesFiniteDifferences() {
         CpuBackend backend = new CpuBackend();
-        float[] logits = { 0.7f, -1.2f, 0.4f, 1.6f };
+        float[] logits = { 0.0f, -1.2f, 0.4f, 1.6f };
         float[] targets = { 1.0f, 0.0f, 0.0f, 1.0f };
         float[] dlogits = { 0.25f, -0.35f, 0.15f, -0.2f };
         float eps = 1.0e-3f;
@@ -72,6 +72,30 @@ class AutogradLossesAndNormsFiniteDifferenceTest {
             y.release();
             l.release();
             backend.close();
+        }
+    }
+
+    @Test
+    void binaryCrossEntropyWithLogitsHasCorrectGradientAtZeroAndStableExtremeValues() {
+        try (CpuBackend backend = new CpuBackend()) {
+            Tensor logits = TensorFactory.of(new float[] { 0.0f, 0.0f, 0.0f, -100.0f, 100.0f }, backend, 5);
+            Tensor targets = TensorFactory.of(new float[] { 0.0f, 1.0f, 0.5f, 0.0f, 1.0f }, backend, 5);
+            try (AutogradContext ctx = new AutogradContext()) {
+                Variable lv = ctx.variable(logits, true);
+                Variable yv = ctx.constant(targets);
+                Variable loss = AutogradLosses.binaryCrossEntropyWithLogits(lv, yv);
+                assertEquals((3.0f * (float) Math.log(2.0)) / 5.0f, loss.value().item(), 1.0e-5f, "stable extreme forward mean");
+                loss.backward();
+                float[] gradient = lv.grad().toFloatArray();
+                assertEquals(0.1f, gradient[0], 1.0e-6f, "zero logit, target 0");
+                assertEquals(-0.1f, gradient[1], 1.0e-6f, "zero logit, target 1");
+                assertEquals(0.0f, gradient[2], 1.0e-6f, "zero logit, target 0.5");
+                assertEquals(0.0f, gradient[3], 1.0e-6f, "negative extreme");
+                assertEquals(0.0f, gradient[4], 1.0e-6f, "positive extreme");
+            } finally {
+                targets.release();
+                logits.release();
+            }
         }
     }
 

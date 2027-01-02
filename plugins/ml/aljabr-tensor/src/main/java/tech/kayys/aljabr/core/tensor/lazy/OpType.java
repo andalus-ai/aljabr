@@ -42,6 +42,7 @@ public enum OpType {
     TANH,
     GELU,
     SILU,
+    SOFTPLUS,
 
     // Math
     POW,

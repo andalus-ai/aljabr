@@ -466,6 +466,11 @@ public interface ComputeBackend extends AutoCloseable {
 
     Tensor log(Tensor a);
 
+    /** Numerically stable element-wise softplus. */
+    default Tensor softplus(Tensor a) {
+        throw new UnsupportedOperationException("Softplus is not supported by backend " + getClass().getName());
+    }
+
     Tensor pow(Tensor a, float exponent);
 
     // ── Normalization ─────────────────────────────────────────────────

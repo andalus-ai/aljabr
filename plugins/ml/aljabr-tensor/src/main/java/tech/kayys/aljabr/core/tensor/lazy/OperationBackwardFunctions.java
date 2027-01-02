@@ -46,6 +46,7 @@ public final class OperationBackwardFunctions {
             case SILU -> OperationBackwardFunctions::silu;
             case GELU -> OperationBackwardFunctions::gelu;
             case SIGMOID -> OperationBackwardFunctions::sigmoid;
+            case SOFTPLUS -> OperationBackwardFunctions::softplus;
             case TANH -> OperationBackwardFunctions::tanh;
             case EXP -> OperationBackwardFunctions::exp;
             case LOG -> OperationBackwardFunctions::log;
@@ -697,6 +698,17 @@ public final class OperationBackwardFunctions {
                     failure.addSuppressed(cleanupFailure);
                 }
             }
+        }
+    }
+
+    /** Softplus has the smooth derivative sigmoid(x), including 0.5 at x=0. */
+    private static Tensor[] softplus(
+            Tensor output, Tensor gradient, List<Tensor> inputs, Object[] arguments) {
+        Tensor derivative = inputs.get(0).sigmoid();
+        try {
+            return new Tensor[] { gradient.mul(derivative) };
+        } finally {
+            derivative.release();
         }
     }
 
