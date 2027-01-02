@@ -236,4 +236,39 @@ class OffHeapMemoryStoreTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new OffHeapMemoryStore.Config(Long.MAX_VALUE));
     }
+
+    @Test
+    void failedSourceCopyDoesNotPublishOrConsumeStoreCapacity() {
+        OffHeapMemoryStore.Config config = new OffHeapMemoryStore.Config(1L);
+        try (OffHeapMemoryStore store = new OffHeapMemoryStore(config);
+                Arena validArena = Arena.ofConfined()) {
+            byte[] key = "stable-value".getBytes();
+            MemorySegment valid = validArena.allocate(32);
+            valid.set(ValueLayout.JAVA_LONG, 0, 0x1020304050607080L);
+            store.put(key, valid);
+
+            long storedBefore = store.storedBytes();
+            long deletedBefore = store.deletedBytes();
+
+            Arena closedArena = Arena.ofConfined();
+            MemorySegment inaccessible = closedArena.allocate(64);
+            closedArena.close();
+
+            assertThrows(IllegalStateException.class, () -> store.put(key, inaccessible));
+            assertEquals(1, store.entryCount());
+            assertEquals(storedBefore, store.storedBytes());
+            assertEquals(deletedBefore, store.deletedBytes());
+
+            try (var lease = store.borrow(key).orElseThrow()) {
+                assertEquals(0x1020304050607080L,
+                        lease.segment().get(ValueLayout.JAVA_LONG, 0));
+            }
+
+            // A rejected source must not poison the provider; a subsequent write
+            // from a valid source is still accepted.
+            MemorySegment next = validArena.allocate(16);
+            store.put("next-value".getBytes(), next);
+            assertEquals(2, store.entryCount());
+        }
+    }
 }
