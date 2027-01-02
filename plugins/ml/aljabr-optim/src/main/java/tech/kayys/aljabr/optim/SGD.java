@@ -1,5 +1,6 @@
 package tech.kayys.aljabr.optim;
 
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -65,9 +66,11 @@ public final class SGD implements Optimizer {
                 // Validation and computation finish before any registered value changes.
                 updates.forEach((name, value) -> parameters.get(name).updateTensor(value));
             } catch (RuntimeException | Error failure) {
+                java.util.List<Tensor> cleanup = new ArrayList<>();
                 updates.forEach((name, value) -> {
-                    if (parameters.get(name).tensor() != value) value.release();
+                    if (parameters.get(name).tensor() != value) cleanup.add(value);
                 });
+                OptimizerState.releaseAll(cleanup, failure);
                 throw failure;
             }
         }
