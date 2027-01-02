@@ -166,64 +166,118 @@ public abstract class NNModule implements AutoCloseable {
     public NNModule to(DeviceType device) {
         Objects.requireNonNull(device, "device must not be null");
 
-        // Prepare every local replacement before changing the live module state.
-        Map<String, Tensor> movedParameters = new LinkedHashMap<>();
-        Map<String, Tensor> movedBuffers = new LinkedHashMap<>();
-        Map<String, Tensor> movedGradients = new LinkedHashMap<>();
-        List<Tensor> stagedTensors = new ArrayList<>();
+        List<DeviceMigrationPlan> plans = new ArrayList<>();
         try {
-            for (Map.Entry<String, Tensor> entry : parameters.entrySet()) {
-                Tensor previous = entry.getValue();
-                Tensor moved = previous.to(device);
-                if (moved != previous) {
-                    stagedTensors.add(moved);
-                }
-                movedParameters.put(entry.getKey(), moved);
-
-                Tensor gradient = previous.grad();
-                if (gradient != null && (moved != previous || gradient.device() != device)) {
-                    Tensor movedGradient = copyToDevice(gradient, device);
-                    movedGradients.put(entry.getKey(), movedGradient);
-                    stagedTensors.add(movedGradient);
-                }
-            }
-
-            for (Map.Entry<String, Tensor> entry : buffers.entrySet()) {
-                Tensor previous = entry.getValue();
-                Tensor moved = previous.to(device);
-                movedBuffers.put(entry.getKey(), moved);
-                if (moved != previous) {
-                    stagedTensors.add(moved);
-                }
-            }
-
-            // Install gradients only after all parameter and buffer transfers succeed.
-            movedGradients.forEach((name, gradient) ->
-                    movedParameters.get(name).setGrad(gradient));
-            stagedTensors.removeAll(movedGradients.values());
+            prepareDeviceMigration(device, plans,
+                    Collections.newSetFromMap(new java.util.IdentityHashMap<>()));
         } catch (RuntimeException | Error failure) {
-            stagedTensors.forEach(Tensor::release);
+            releaseStagedTensors(plans, failure);
             throw failure;
         }
 
-        movedParameters.forEach((name, moved) -> {
-            Tensor previous = parameters.put(name, moved);
-            Parameter registered = parameterObjects.get(name);
-            if (registered != null && registered.tensor() != moved) {
-                registered.replaceTensor(moved);
-            }
-            if (previous != moved) {
-                retiredStateTensors.add(previous);
-            }
-        });
-        movedBuffers.forEach((name, moved) -> {
-            Tensor previous = buffers.put(name, moved);
-            if (previous != moved) {
-                retiredStateTensors.add(previous);
-            }
-        });
-        submodules.values().forEach(m -> m.to(device));
+        // Preparation has completed for the entire module tree. Publication below
+        // performs only in-memory ownership/map updates; no backend allocation occurs.
+        for (DeviceMigrationPlan plan : plans) {
+            plan.commit();
+        }
         return this;
+    }
+
+    private void prepareDeviceMigration(
+            DeviceType device,
+            List<DeviceMigrationPlan> plans,
+            java.util.Set<NNModule> visited) {
+        if (!visited.add(this)) {
+            return;
+        }
+
+        DeviceMigrationPlan plan = new DeviceMigrationPlan(this);
+        plans.add(plan);
+
+        for (Map.Entry<String, Tensor> entry : parameters.entrySet()) {
+            Tensor previous = entry.getValue();
+            Tensor moved = previous.to(device);
+            if (moved != previous) {
+                plan.stagedTensors.add(moved);
+            }
+            plan.movedParameters.put(entry.getKey(), moved);
+
+            Tensor gradient = previous.grad();
+            if (gradient != null && (moved != previous || gradient.device() != device)) {
+                Tensor movedGradient = copyToDevice(gradient, device);
+                plan.movedGradients.put(entry.getKey(), movedGradient);
+                plan.stagedTensors.add(movedGradient);
+            }
+        }
+
+        for (Map.Entry<String, Tensor> entry : buffers.entrySet()) {
+            Tensor previous = entry.getValue();
+            Tensor moved = previous.to(device);
+            plan.movedBuffers.put(entry.getKey(), moved);
+            if (moved != previous) {
+                plan.stagedTensors.add(moved);
+            }
+        }
+
+        // setGrad transfers ownership only when it succeeds. Remove each gradient
+        // from the staging list immediately after that transfer to avoid double release.
+        for (Map.Entry<String, Tensor> entry : plan.movedGradients.entrySet()) {
+            plan.movedParameters.get(entry.getKey()).setGrad(entry.getValue());
+            plan.stagedTensors.remove(entry.getValue());
+        }
+
+        for (NNModule child : submodules.values()) {
+            if (child != null) {
+                child.prepareDeviceMigration(device, plans, visited);
+            }
+        }
+    }
+
+    private static void releaseStagedTensors(List<DeviceMigrationPlan> plans, Throwable primaryFailure) {
+        for (DeviceMigrationPlan plan : plans) {
+            for (Tensor tensor : plan.stagedTensors) {
+                try {
+                    tensor.release();
+                } catch (RuntimeException | Error cleanupFailure) {
+                    if (cleanupFailure != primaryFailure) {
+                        primaryFailure.addSuppressed(cleanupFailure);
+                    }
+                }
+            }
+            plan.stagedTensors.clear();
+        }
+    }
+
+    private static final class DeviceMigrationPlan {
+        private final NNModule module;
+        private final Map<String, Tensor> movedParameters = new LinkedHashMap<>();
+        private final Map<String, Tensor> movedBuffers = new LinkedHashMap<>();
+        private final Map<String, Tensor> movedGradients = new LinkedHashMap<>();
+        private final List<Tensor> stagedTensors = new ArrayList<>();
+
+        private DeviceMigrationPlan(NNModule module) {
+            this.module = module;
+        }
+
+        private void commit() {
+            movedParameters.forEach((name, moved) -> {
+                Tensor previous = module.parameters.put(name, moved);
+                Parameter registered = module.parameterObjects.get(name);
+                if (registered != null && registered.tensor() != moved) {
+                    registered.replaceTensor(moved);
+                }
+                if (previous != moved) {
+                    module.retiredStateTensors.add(previous);
+                }
+            });
+            movedBuffers.forEach((name, moved) -> {
+                Tensor previous = module.buffers.put(name, moved);
+                if (previous != moved) {
+                    module.retiredStateTensors.add(previous);
+                }
+            });
+            stagedTensors.clear();
+        }
     }
 
     /**
