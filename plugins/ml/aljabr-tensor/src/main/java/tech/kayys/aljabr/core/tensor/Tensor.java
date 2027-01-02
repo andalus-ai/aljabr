@@ -347,8 +347,30 @@ public interface Tensor extends AutoCloseable {
 
     Tensor exp();
 
-    /** Numerically stable element-wise softplus: log(1 + exp(x)). */
-    Tensor softplus();
+    /**
+     * Numerically stable element-wise softplus: log(1 + exp(x)).
+     *
+     * <p>Lazy tensors record this operation in their graph so reverse-mode
+     * differentiation remains connected to the original leaves. Eager tensors
+     * delegate to their backend implementation.</p>
+     */
+    default Tensor softplus() {
+        if (this instanceof tech.kayys.aljabr.core.tensor.lazy.LazyTensor lazy) {
+            tech.kayys.aljabr.core.tensor.lazy.OpType operation =
+                    tech.kayys.aljabr.core.tensor.lazy.OpType.SOFTPLUS;
+            tech.kayys.aljabr.core.tensor.lazy.GraphNode output =
+                    new tech.kayys.aljabr.core.tensor.lazy.GraphNode(
+                            operation,
+                            java.util.List.of(lazy.getNode()),
+                            new Object[0],
+                            shape(),
+                            dtype(),
+                            tech.kayys.aljabr.core.tensor.lazy.OperationBackwardFunctions
+                                    .forOperation(operation));
+            return new tech.kayys.aljabr.core.tensor.lazy.LazyTensor(output, backend());
+        }
+        return backend().softplus(this);
+    }
 
     /** Returns a newly owned tensor containing the element-wise sine. */
     default Tensor sin() {
