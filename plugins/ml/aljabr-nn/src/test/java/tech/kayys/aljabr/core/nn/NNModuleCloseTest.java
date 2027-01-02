@@ -11,7 +11,7 @@ import tech.kayys.aljabr.core.tensor.Tensor;
 class NNModuleCloseTest {
 
     @Test
-    void closeAttemptsEveryUniqueResourceAndDetachesStateBeforeRethrowing() {
+    void closeAttemptsEveryUniqueResourceAndRetainsFailedOwnershipForRetry() {
         RecordingModule parent = new RecordingModule(false);
         RecordingModule child = new RecordingModule(true);
         AtomicInteger failedReleaseAttempts = new AtomicInteger();
@@ -45,15 +45,16 @@ class NNModuleCloseTest {
         assertThat(parent.parameters()).isEmpty();
         assertThat(parent.namedParameterObjects()).isEmpty();
         assertThat(parent.buffers).isEmpty();
-        assertThat(parent.submodules).isEmpty();
+        assertThat(parent.submodules).containsEntry("child", child);
 
-        // A failed close is still terminal: detached resources are not retried
-        // implicitly and therefore cannot be released twice.
+        // Failed ownership remains reachable and is retried. Successful cleanup
+        // is not repeated, and the child is attempted only once per close pass.
         parent.close();
-        assertThat(failedReleaseAttempts).hasValue(1);
+        assertThat(failedReleaseAttempts).hasValue(2);
         assertThat(successfulReleaseAttempts).hasValue(1);
         assertThat(childReleaseAttempts).hasValue(1);
-        assertThat(child.closeAttempts).hasValue(1);
+        assertThat(child.closeAttempts).hasValue(2);
+        assertThat(parent.submodules).isEmpty();
     }
 
     private static Tensor tensor(AtomicInteger releaseAttempts, boolean fail) {
@@ -63,7 +64,7 @@ class NNModuleCloseTest {
                 (proxy, method, args) -> {
                     if (method.getName().equals("release")) {
                         releaseAttempts.incrementAndGet();
-                        if (fail) {
+                        if (fail && releaseAttempts.get() == 1) {
                             throw new IllegalStateException("injected tensor release failure");
                         }
                         return null;
@@ -99,7 +100,7 @@ class NNModuleCloseTest {
         public void close() {
             closeAttempts.incrementAndGet();
             super.close();
-            if (failAfterClose) {
+            if (failAfterClose && closeAttempts.get() == 1) {
                 throw new IllegalStateException("injected child close failure");
             }
         }
