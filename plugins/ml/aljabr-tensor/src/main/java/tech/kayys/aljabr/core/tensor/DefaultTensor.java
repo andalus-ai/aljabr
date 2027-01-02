@@ -517,6 +517,11 @@ public final class DefaultTensor implements Tensor {
     }
 
     @Override
+    public Tensor softplus() {
+        return record(OpType.SOFTPLUS, new Tensor[] { this }, new Object[0], backend.softplus(this));
+    }
+
+    @Override
     public Tensor silu() {
         return record(OpType.SILU, new Tensor[] { this }, new Object[0], backend.silu(this));
     }
