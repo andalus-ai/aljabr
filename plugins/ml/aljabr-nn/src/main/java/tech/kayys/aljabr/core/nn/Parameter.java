@@ -1,5 +1,9 @@
 package tech.kayys.aljabr.core.nn;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 import tech.kayys.aljabr.core.tensor.Tensor;
@@ -13,6 +17,8 @@ import tech.kayys.aljabr.core.tensor.Tensor;
  * are moved between devices.</p>
  */
 public final class Parameter {
+
+    private static final Object PUBLICATION_LOCK = new Object();
 
     private final String name;
     private volatile Tensor tensor;
@@ -64,28 +70,85 @@ public final class Parameter {
      * @param replacement updated tensor value
      */
     public void updateTensor(Tensor replacement) {
-        Objects.requireNonNull(replacement, "replacement must not be null");
-        Tensor current = tensor;
-        validateCompatibleValue(current, replacement, "replacement");
-        boolean replacementRequiresGrad = replacement.requiresGrad();
-        try {
-            replacement.setRequiresGrad(current.requiresGrad());
-            // Let the owning module publish and retain the previous value first.
-            // If that callback rejects the replacement, this handle stays unchanged.
-            updateListener.accept(replacement);
-        } catch (RuntimeException | Error failure) {
-            // A rejected replacement remains caller-owned and must retain its
-            // original gradient-tracking configuration.
-            try {
-                replacement.setRequiresGrad(replacementRequiresGrad);
-            } catch (RuntimeException | Error restoreFailure) {
-                if (restoreFailure != failure) {
-                    failure.addSuppressed(restoreFailure);
-                }
+        updateAll(Map.of(this, Objects.requireNonNull(replacement, "replacement must not be null")));
+    }
+
+    /**
+     * Publishes a group of parameter replacements as one failure-atomic operation.
+     *
+     * <p>All replacements are validated before any owner is notified. If an owner
+     * rejects a later replacement, already-published parameters are restored in
+     * reverse order. Rollback failures are attached to the original publication
+     * failure. The lock also serializes single-parameter and grouped publications
+     * across optimizer instances; it does not lock model reads or tensor mutation.</p>
+     *
+     * @param replacements parameter handles and their staged replacement tensors
+     */
+    public static void updateAll(Map<Parameter, Tensor> replacements) {
+        Objects.requireNonNull(replacements, "replacements must not be null");
+        synchronized (PUBLICATION_LOCK) {
+            Map<Parameter, Tensor> previousValues = new LinkedHashMap<>();
+            for (Map.Entry<Parameter, Tensor> entry : replacements.entrySet()) {
+                Parameter parameter = Objects.requireNonNull(entry.getKey(), "parameter must not be null");
+                Tensor replacement = Objects.requireNonNull(entry.getValue(), "replacement must not be null");
+                Tensor current = parameter.tensor;
+                validateCompatibleValue(current, replacement, "replacement");
+                previousValues.put(parameter, current);
             }
-            throw failure;
+
+            List<Parameter> published = new ArrayList<>();
+            try {
+                for (Map.Entry<Parameter, Tensor> entry : replacements.entrySet()) {
+                    Parameter parameter = entry.getKey();
+                    Tensor replacement = entry.getValue();
+                    Tensor current = previousValues.get(parameter);
+                    boolean replacementRequiresGrad = replacement.requiresGrad();
+                    try {
+                        replacement.setRequiresGrad(current.requiresGrad());
+                        parameter.updateListener.accept(replacement);
+                    } catch (RuntimeException | Error failure) {
+                        restoreRejectedReplacement(parameter, current, replacement,
+                                replacementRequiresGrad, failure);
+                        throw failure;
+                    }
+                    parameter.tensor = replacement;
+                    published.add(parameter);
+                }
+            } catch (RuntimeException | Error failure) {
+                for (int index = published.size() - 1; index >= 0; index--) {
+                    Parameter parameter = published.get(index);
+                    Tensor previous = previousValues.get(parameter);
+                    try {
+                        parameter.updateListener.accept(previous);
+                        parameter.tensor = previous;
+                    } catch (RuntimeException | Error rollbackFailure) {
+                        if (rollbackFailure != failure) {
+                            failure.addSuppressed(rollbackFailure);
+                        }
+                    }
+                }
+                throw failure;
+            }
         }
-        this.tensor = replacement;
+    }
+
+    private static void restoreRejectedReplacement(
+            Parameter parameter, Tensor current, Tensor replacement,
+            boolean originalRequiresGrad, Throwable failure) {
+        try {
+            parameter.updateListener.accept(current);
+        } catch (RuntimeException | Error rollbackFailure) {
+            if (rollbackFailure != failure) {
+                failure.addSuppressed(rollbackFailure);
+            }
+        }
+        try {
+            replacement.setRequiresGrad(originalRequiresGrad);
+        } catch (RuntimeException | Error restoreFailure) {
+            if (restoreFailure != failure) {
+                failure.addSuppressed(restoreFailure);
+            }
+        }
     }
 
     /** Validates that a gradient is compatible with this parameter. */
