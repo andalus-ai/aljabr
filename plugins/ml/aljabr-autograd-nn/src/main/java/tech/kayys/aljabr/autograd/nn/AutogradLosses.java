@@ -34,7 +34,7 @@ public final class AutogradLosses {
 
     /**
      * Numerically stable binary cross-entropy with logits:
-     * {@code mean(max(z, 0) - z * y + log(1 + exp(-|z|)))}.
+     * {@code mean(softplus(z) - z * y)}, with a smooth derivative at zero.
      *
      * <p>Requires {@code logits} and {@code targets} to have identical shapes,
      * and every target value to be finite and within {@code [0, 1]}. Note that
@@ -73,8 +73,7 @@ public final class AutogradLosses {
                 }
             }
         }
-        Variable stableLogExp = logits.abs().mul(-1.0f).exp().add(1.0f).log();
-        return logits.relu().sub(logits.mul(targets)).add(stableLogExp).mean();
+        return logits.softplus().sub(logits.mul(targets)).mean();
     }
 
     /**
