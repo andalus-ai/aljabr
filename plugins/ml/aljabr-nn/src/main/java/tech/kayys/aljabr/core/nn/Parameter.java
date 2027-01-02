@@ -67,10 +67,24 @@ public final class Parameter {
         Objects.requireNonNull(replacement, "replacement must not be null");
         Tensor current = tensor;
         validateCompatibleValue(current, replacement, "replacement");
-        replacement.setRequiresGrad(current.requiresGrad());
-        // Let the owning module publish and retain the previous value first.
-        // If that callback rejects the replacement, this handle stays unchanged.
-        updateListener.accept(replacement);
+        boolean replacementRequiresGrad = replacement.requiresGrad();
+        try {
+            replacement.setRequiresGrad(current.requiresGrad());
+            // Let the owning module publish and retain the previous value first.
+            // If that callback rejects the replacement, this handle stays unchanged.
+            updateListener.accept(replacement);
+        } catch (RuntimeException | Error failure) {
+            // A rejected replacement remains caller-owned and must retain its
+            // original gradient-tracking configuration.
+            try {
+                replacement.setRequiresGrad(replacementRequiresGrad);
+            } catch (RuntimeException | Error restoreFailure) {
+                if (restoreFailure != failure) {
+                    failure.addSuppressed(restoreFailure);
+                }
+            }
+            throw failure;
+        }
         this.tensor = replacement;
     }
 
