@@ -86,9 +86,10 @@ public final class Parameter {
      */
     public static void updateAll(Map<Parameter, Tensor> replacements) {
         Objects.requireNonNull(replacements, "replacements must not be null");
+        Map<Parameter, Tensor> stagedReplacements = new LinkedHashMap<>(replacements);
         synchronized (PUBLICATION_LOCK) {
             Map<Parameter, Tensor> previousValues = new LinkedHashMap<>();
-            for (Map.Entry<Parameter, Tensor> entry : replacements.entrySet()) {
+            for (Map.Entry<Parameter, Tensor> entry : stagedReplacements.entrySet()) {
                 Parameter parameter = Objects.requireNonNull(entry.getKey(), "parameter must not be null");
                 Tensor replacement = Objects.requireNonNull(entry.getValue(), "replacement must not be null");
                 Tensor current = parameter.tensor;
@@ -96,11 +97,12 @@ public final class Parameter {
                 previousValues.put(parameter, current);
             }
 
-            List<Parameter> published = new ArrayList<>();
+            // Allocate rollback bookkeeping before the first owner is changed.
+            List<Parameter> orderedParameters = new ArrayList<>(stagedReplacements.keySet());
+            int publishedCount = 0;
             try {
-                for (Map.Entry<Parameter, Tensor> entry : replacements.entrySet()) {
-                    Parameter parameter = entry.getKey();
-                    Tensor replacement = entry.getValue();
+                for (Parameter parameter : orderedParameters) {
+                    Tensor replacement = stagedReplacements.get(parameter);
                     Tensor current = previousValues.get(parameter);
                     boolean replacementRequiresGrad = replacement.requiresGrad();
                     try {
@@ -112,11 +114,11 @@ public final class Parameter {
                         throw failure;
                     }
                     parameter.tensor = replacement;
-                    published.add(parameter);
+                    publishedCount++;
                 }
             } catch (RuntimeException | Error failure) {
-                for (int index = published.size() - 1; index >= 0; index--) {
-                    Parameter parameter = published.get(index);
+                for (int index = publishedCount - 1; index >= 0; index--) {
+                    Parameter parameter = orderedParameters.get(index);
                     Tensor previous = previousValues.get(parameter);
                     try {
                         parameter.updateListener.accept(previous);
@@ -131,7 +133,6 @@ public final class Parameter {
             }
         }
     }
-
     private static void restoreRejectedReplacement(
             Parameter parameter, Tensor current, Tensor replacement,
             boolean originalRequiresGrad, Throwable failure) {
