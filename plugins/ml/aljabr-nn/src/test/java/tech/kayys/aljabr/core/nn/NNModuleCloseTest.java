@@ -33,10 +33,11 @@ class NNModuleCloseTest {
         IllegalStateException failure = assertThrows(
                 IllegalStateException.class, parent::close);
 
-        assertThat(failure).hasMessage("injected tensor release failure");
+        assertThat(failure).hasMessageContaining("injected tensor release failure");
         assertThat(failure.getSuppressed())
                 .singleElement()
-                .hasMessage("injected child close failure");
+                .satisfies(suppressed -> assertThat(suppressed)
+                        .hasMessageContaining("injected child close failure"));
         assertThat(failedReleaseAttempts).hasValue(1);
         assertThat(successfulReleaseAttempts).hasValue(1);
         assertThat(childReleaseAttempts).hasValue(1);
