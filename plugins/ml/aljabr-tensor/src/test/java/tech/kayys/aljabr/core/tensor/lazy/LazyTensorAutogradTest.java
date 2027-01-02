@@ -74,6 +74,40 @@ class LazyTensorAutogradTest {
     }
 
     @Test
+    void softplusRemainsInLazyGraphAndUsesSigmoidGradientAtZero() {
+        CpuBackend backend = new CpuBackend();
+        Tensor leafValue = TensorFactory.of(new float[] { 0.0f, -2.0f, 2.0f }, backend, 3);
+        leafValue.setRequiresGrad(true);
+        LazyTensor leaf = LazyTensor.of(leafValue);
+        Tensor output = leaf.softplus().sum();
+
+        try {
+            assertArrayEquals(
+                    new float[] {
+                            (float) Math.log(2.0),
+                            (float) Math.log1p(Math.exp(-2.0)),
+                            (float) (2.0 + Math.log1p(Math.exp(-2.0)))
+                    },
+                    leaf.softplus().toFloatArray(),
+                    1.0e-6f);
+            output.backward();
+            assertArrayEquals(
+                    new float[] {
+                            0.5f,
+                            (float) (1.0 / (1.0 + Math.exp(2.0))),
+                            (float) (1.0 / (1.0 + Math.exp(-2.0)))
+                    },
+                    leaf.grad().toFloatArray(),
+                    1.0e-6f);
+        } finally {
+            output.release();
+            leaf.release();
+            leafValue.release();
+            backend.close();
+        }
+    }
+
+    @Test
     void implicitBackwardRequiresScalarOutput() {
         CpuBackend backend = new CpuBackend();
         Tensor leafValue = TensorFactory.of(new float[] { 1.0f, 2.0f }, backend, 2);
