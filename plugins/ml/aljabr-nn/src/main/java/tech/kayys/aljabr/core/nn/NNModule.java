@@ -204,6 +204,16 @@ public abstract class NNModule implements AutoCloseable {
 
             Tensor gradient = previous.grad();
             if (gradient != null && (moved != previous || gradient.device() != device)) {
+                // A same-device parameter move may return the original tensor. Do
+                // not attach a migrated gradient to that live tensor during prepare:
+                // a later child failure must leave the original parameter untouched.
+                if (moved == previous) {
+                    moved = copyToDevice(previous, device);
+                    moved.setRequiresGrad(previous.requiresGrad());
+                    plan.movedParameters.put(entry.getKey(), moved);
+                    plan.stagedTensors.add(moved);
+                }
+
                 Tensor movedGradient = copyToDevice(gradient, device);
                 plan.movedGradients.put(entry.getKey(), movedGradient);
                 plan.stagedTensors.add(movedGradient);
