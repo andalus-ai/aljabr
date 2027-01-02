@@ -103,18 +103,27 @@ public final class AdamW implements Optimizer, AutoCloseable {
                 // remain intact; snapshot checks reset state for values already published.
                 updates.forEach((name, value) -> parameters.get(name).updateTensor(value));
 
+                // Commit every state map before releasing any retired moment. A release
+                // failure must not leave first/second moments, snapshots, and step counts
+                // describing different optimizer iterations.
+                java.util.List<Tensor> retiredMoments = new ArrayList<>(
+                        nextFirst.size() + nextSecond.size());
                 nextFirst.forEach((name, value) -> {
                     Tensor old = state.firstMoment.put(name, value);
-                    if (old != null) old.release();
+                    if (old != null) retiredMoments.add(old);
                 });
                 nextSecond.forEach((name, value) -> {
                     Tensor old = state.secondMoment.put(name, value);
-                    if (old != null) old.release();
+                    if (old != null) retiredMoments.add(old);
                 });
                 updates.forEach((name, value) -> {
                     state.parameterSnapshots.put(name, value);
                     state.parameterSteps.put(name, nextSteps.get(name));
                 });
+
+                // State and model publication are complete at this point. Cleanup
+                // failures are reported, but cannot roll back or partially commit state.
+                OptimizerState.releaseAll(retiredMoments, null);
             } catch (RuntimeException | Error failure) {
                 // Keep cleanup failures secondary to the computation/publication
                 // failure, and attempt every still-owned staged tensor.
