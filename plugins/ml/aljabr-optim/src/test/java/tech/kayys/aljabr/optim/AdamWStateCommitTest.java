@@ -75,6 +75,7 @@ class AdamWStateCommitTest {
                 new Class<?>[] { Tensor.class },
                 (proxy, method, args) -> {
                     if (method.getName().equals("release")) {
+                        delegate.release();
                         throw new IllegalStateException("injected retired moment release failure");
                     }
                     try {
