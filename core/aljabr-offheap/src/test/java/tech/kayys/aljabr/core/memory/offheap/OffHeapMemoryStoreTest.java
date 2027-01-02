@@ -236,4 +236,4 @@ class OffHeapMemoryStoreTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new OffHeapMemoryStore.Config(Long.MAX_VALUE));
     }
-}\n
+}}
