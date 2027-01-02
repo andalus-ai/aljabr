@@ -450,16 +450,17 @@ public abstract class NNModule implements AutoCloseable {
 
         java.util.Set<NNModule> seenModules =
                 Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        List<NNModule> ownedModules = new ArrayList<>();
-        for (NNModule module : submodules.values()) {
+        List<Map.Entry<String, NNModule>> ownedModules = new ArrayList<>();
+        for (Map.Entry<String, NNModule> entry : new LinkedHashMap<>(submodules).entrySet()) {
+            NNModule module = entry.getValue();
             if (module != null && seenModules.add(module)) {
-                ownedModules.add(module);
+                ownedModules.add(Map.entry(entry.getKey(), module));
             }
         }
 
-        // Detach ownership before invoking user/backend cleanup code. A failed
-        // release must not prevent later resources from being attempted, nor
-        // cause already-attempted resources to be released again on close().
+        // Detach state before invoking backend cleanup code. Failed resources
+        // are re-attached below so a later close() can retry them. Tensor.release()
+        // is required to be idempotent by the Tensor contract.
         parameters.clear();
         parameterObjects.clear();
         buffers.clear();
@@ -471,6 +472,7 @@ public abstract class NNModule implements AutoCloseable {
             try {
                 tensor.release();
             } catch (RuntimeException | Error cleanupFailure) {
+                retiredStateTensors.add(tensor);
                 if (failure == null) {
                     failure = cleanupFailure;
                 } else if (cleanupFailure != failure) {
@@ -478,10 +480,11 @@ public abstract class NNModule implements AutoCloseable {
                 }
             }
         }
-        for (NNModule module : ownedModules) {
+        for (Map.Entry<String, NNModule> entry : ownedModules) {
             try {
-                module.close();
+                entry.getValue().close();
             } catch (RuntimeException | Error cleanupFailure) {
+                submodules.put(entry.getKey(), entry.getValue());
                 if (failure == null) {
                     failure = cleanupFailure;
                 } else if (cleanupFailure != failure) {
