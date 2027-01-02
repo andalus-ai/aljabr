@@ -98,7 +98,6 @@ class OptimizerStateTest {
 
         OptimizerState.releaseAll(staged, primary);
 
-        assertSame(primary, primary);
         assertEquals(1, firstReleases.get());
         assertEquals(1, secondReleases.get());
         assertEquals(1, thirdReleases.get(), "cleanup must continue after release failures");
