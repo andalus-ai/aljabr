@@ -83,12 +83,6 @@ public class OffHeapMemoryStore implements BorrowableMemoryStore {
                                 + maxBytes + " bytes");
             }
 
-            // Reclaim dead allocations before adding more physical storage.
-            // The subtraction form avoids overflowing when checking the limit.
-            if (deletedBytes.get() > 0 && storedBytes.get() > maxBytes - size) {
-                compact();
-            }
-
             // Read and copy the caller-owned segment before allocating from the
             // long-lived store arena. A closed, inaccessible, or otherwise invalid
             // source must not consume permanent off-heap capacity or disturb an
@@ -96,6 +90,12 @@ public class OffHeapMemoryStore implements BorrowableMemoryStore {
             try (Arena stagingArena = Arena.ofConfined()) {
                 MemorySegment staged = stagingArena.allocate(size);
                 MemorySegment.copy(valueSegment, 0, staged, 0, size);
+
+                // Do not compact or otherwise mutate provider state until the
+                // caller-owned source has been read successfully.
+                if (deletedBytes.get() > 0 && storedBytes.get() > maxBytes - size) {
+                    compact();
+                }
 
                 MemorySegment stored = storageArena.allocate(size);
                 MemorySegment.copy(staged, 0, stored, 0, size);
