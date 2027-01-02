@@ -50,6 +50,7 @@ public final class Variable {
     public Variable max() { context.ensureOpen(); return context.result(value.max()); }
 
     public Variable relu() { context.ensureOpen(); return context.result(value.relu()); }
+    public Variable softplus() { context.ensureOpen(); return context.result(value.softplus()); }
     public Variable silu() { context.ensureOpen(); return context.result(value.silu()); }
     public Variable gelu() { context.ensureOpen(); return context.result(value.gelu()); }
     public Variable sigmoid() { context.ensureOpen(); return context.result(value.sigmoid()); }
