@@ -84,7 +84,7 @@ class AutogradLossesAndNormsFiniteDifferenceTest {
                 Variable lv = ctx.variable(logits, true);
                 Variable yv = ctx.constant(targets);
                 Variable loss = AutogradLosses.binaryCrossEntropyWithLogits(lv, yv);
-                assertEquals(20.0f, loss.value().item(), 1.0e-5f, "stable extreme forward mean");
+                assertEquals((3.0f * (float) Math.log(2.0)) / 5.0f, loss.value().item(), 1.0e-5f, "stable extreme forward mean");
                 loss.backward();
                 float[] gradient = lv.grad().toFloatArray();
                 assertEquals(0.1f, gradient[0], 1.0e-6f, "zero logit, target 0");
