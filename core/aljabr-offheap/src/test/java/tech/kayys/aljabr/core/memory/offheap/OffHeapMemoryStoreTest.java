@@ -271,4 +271,34 @@ class OffHeapMemoryStoreTest {
             assertEquals(2, store.entryCount());
         }
     }
+
+    @Test
+    void failedSourceCopyDoesNotTriggerCompactionOrChangeExistingEntries() {
+        OffHeapMemoryStore.Config config = new OffHeapMemoryStore.Config(1L);
+        try (OffHeapMemoryStore store = new OffHeapMemoryStore(config);
+                Arena inputArena = Arena.ofConfined()) {
+            MemorySegment retired = inputArena.allocate(600L * 1024L);
+            MemorySegment retained = inputArena.allocate(400L * 1024L);
+            store.put("retired".getBytes(), retired);
+            store.put("retained".getBytes(), retained);
+            store.delete("retired".getBytes());
+
+            long storedBefore = store.storedBytes();
+            long deletedBefore = store.deletedBytes();
+
+            Arena closedArena = Arena.ofConfined();
+            MemorySegment inaccessible = closedArena.allocate(900L * 1024L);
+            closedArena.close();
+
+            assertThrows(IllegalStateException.class,
+                    () -> store.put("retained".getBytes(), inaccessible));
+            assertEquals(1, store.entryCount());
+            assertEquals(storedBefore, store.storedBytes());
+            assertEquals(deletedBefore, store.deletedBytes());
+
+            try (var lease = store.borrow("retained".getBytes()).orElseThrow()) {
+                assertEquals(400L * 1024L, lease.segment().byteSize());
+            }
+        }
+    }
 }
