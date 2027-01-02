@@ -532,6 +532,7 @@ public class GraphExecutor {
             case SIGMOID -> backend.sigmoid(inputs.get(0).getMaterializedData());
             case TANH -> backend.tanh(inputs.get(0).getMaterializedData());
             case GELU -> backend.gelu(inputs.get(0).getMaterializedData());
+            case SOFTPLUS -> backend.softplus(inputs.get(0).getMaterializedData());
 
             // Math
             case POW -> backend.pow(inputs.get(0).getMaterializedData(), (float) args[0]);
